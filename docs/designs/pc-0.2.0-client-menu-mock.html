@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>pc 0.2.0 편들 메뉴 (클라 모드) 시안 2차</title>
+<title>pc 0.2.0 편들 메뉴 (클라 모드) 시안 확정</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -196,22 +196,12 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const OPTS = {
-  achTile: { title: "업적 격자 칸 모양", list: [
-    { id: "emoji", name: "이모지 아이콘 칸", desc: "1차 시안 모양. 칸마다 이모지 하나만", old: true },
-    { id: "text", name: "글자 타일", desc: "아이콘 없이 이름·진행 바·점수만. 점수 등급별 왼쪽 색 띠", rec: true },
-    { id: "item", name: "아이템 그림 타일", desc: "이모지 대신 실제 마크 아이템 그림(곡괭이, 다이아 등) + 이름" },
-  ]},
-  score: { title: "보이는 점수", list: [
-    { id: "sum", name: "업적 + 활동 합계", desc: "지금 방식. 순위·점수가 업적 점수와 활동 점수(채굴·전투·이동 등)를 합친 값", old: true },
-    { id: "ach", name: "업적 점수만", desc: "화면엔 업적 점수만 보이고 순위도 그걸로 매김. 활동 점수는 안 보이게 기록만 남겨 둠", rec: true },
-    { id: "off", name: "활동 점수 폐지", desc: "업적 점수만 보이는 건 같고, 활동 점수는 아예 안 쌓음" },
-  ]},
-};
+const OPTS = {};
 const S = {}; const C = {};
-for (const k in OPTS) S[k] = OPTS[k].list.find(o => o.rec).id;
 /* confirmed in round 1 */
 Object.assign(S, { layout: "side", theme: "dark", ach: "grid", stats: "chart", online: "cards", open: "both" });
+/* confirmed in round 2 */
+Object.assign(S, { achTile: "item", score: "off" });
 const SC = (sum, ach) => S.score === "sum" ? sum : ach;
 let tab = "ach";
 
