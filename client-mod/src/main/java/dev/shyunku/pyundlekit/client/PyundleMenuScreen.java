@@ -54,9 +54,8 @@ public final class PyundleMenuScreen extends Screen {
         new Tab("stats", "통계", new ItemStack(Items.BOOK)),
         new Tab("online", "현재 접속자", new ItemStack(Items.PLAYER_HEAD)),
         new Tab("coords", "좌표 공유", new ItemStack(Items.COMPASS)),
-        new Tab("updates", "업데이트 내역", new ItemStack(Items.WRITABLE_BOOK)),
-        new Tab("rules", "이용 수칙", new ItemStack(Items.OAK_SIGN)),
-        new Tab("intro", "서버 소개", new ItemStack(Items.MAP)),
+        // server intro, rules and update notes share one page
+        new Tab("intro", "서버 소개", new ItemStack(Items.WRITABLE_BOOK)),
         new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK)),
         new Tab("settings", "설정", new ItemStack(Items.COMPARATOR))
     );
@@ -88,6 +87,7 @@ public final class PyundleMenuScreen extends Screen {
     public PyundleMenuScreen(MenuData data, String tab) {
         super(Component.literal("편들 메뉴"));
         this.data = data;
+        tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
         }
@@ -111,6 +111,7 @@ public final class PyundleMenuScreen extends Screen {
 
     public void update(MenuData data, String tab) {
         this.data = data;
+        tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             switchTab(tab);
         } else {
@@ -356,9 +357,7 @@ public final class PyundleMenuScreen extends Screen {
             case "stats" -> drawStats(g, cx, top, cw);
             case "online" -> drawOnline(g, cx, top, cw);
             case "coords" -> drawCoords(g, cx, top, cw);
-            case "updates" -> drawUpdates(g, cx, top, cw);
-            case "rules" -> drawTextPage(g, cx, top, cw, "이용 수칙", data.rules(), true);
-            case "intro" -> drawTextPage(g, cx, top, cw, "서버 소개", data.intro(), false);
+            case "intro" -> drawIntroPage(g, cx, top, cw);
             case "admin" -> drawAdmin(g, cx, top, cw);
             case "settings" -> drawSettings(g, cx, top, cw);
             default -> drawHome(g, cx, top, cw);
@@ -580,6 +579,20 @@ public final class PyundleMenuScreen extends Screen {
         return y + 80;
     }
 
+    /** Server intro, rules and update notes in one scrolling page, in that order. */
+    private int drawIntroPage(GuiGraphicsExtractor g, int x, int y, int w) {
+        y = drawTextPage(g, x, y, w, "서버 소개", data.intro(), false);
+        y = sectionGap(g, x, y, w);
+        y = drawTextPage(g, x, y, w, "이용 수칙", data.rules(), true);
+        y = sectionGap(g, x, y, w);
+        return drawUpdates(g, x, y, w);
+    }
+
+    private int sectionGap(GuiGraphicsExtractor g, int x, int y, int w) {
+        g.horizontalLine(x, x + w - 1, y + 8, BORDER);
+        return y + 16;
+    }
+
     private int drawUpdates(GuiGraphicsExtractor g, int x, int y, int w) {
         y = title(g, "업데이트 내역", x, y);
         for (MenuData.Update update : data.updates()) {
@@ -737,6 +750,10 @@ public final class PyundleMenuScreen extends Screen {
 
     private List<Tab> visibleTabs() {
         return TABS.stream().filter(item -> isTabVisible(item.id())).toList();
+    }
+
+    private static String mergedTab(String id) {
+        return "rules".equals(id) || "updates".equals(id) ? "intro" : id;
     }
 
     private boolean isTabVisible(String id) {

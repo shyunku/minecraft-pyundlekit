@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
     private static final List<String> TABS = List.of(
-        "home", "achievements", "stats", "online", "coords", "updates", "rules", "intro", "admin"
+        "home", "achievements", "stats", "online", "coords", "intro", "admin", "settings"
     );
 
     private static final String[] ICONS = {
