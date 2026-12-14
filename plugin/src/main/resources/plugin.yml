@@ -1,0 +1,14 @@
+name: PyundleKit
+main: dev.shyunku.pyundlekit.PyundleKitPlugin
+version: ${project.version}
+api-version: "26.3"
+description: Pyundle server kit (members, achievements, leaderboard, random spawn).
+commands:
+  pyundle:
+    description: Pyundle admin commands.
+    usage: /pyundle <name|reload>
+    permission: pyundlekit.admin
+permissions:
+  pyundlekit.admin:
+    description: Grants access to Pyundle admin commands and the admin menu.
+    default: op

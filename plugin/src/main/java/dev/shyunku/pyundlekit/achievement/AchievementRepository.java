@@ -1,0 +1,633 @@
+package dev.shyunku.pyundlekit.achievement;
+
+import java.io.Closeable;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class AchievementRepository implements Closeable {
+    private static final String BLOCK_BREAK_SCORE_REBALANCE_V2_STAT = "migration:block_break_score_v2";
+    private static final String BLOCK_BREAK_SCORE_REBALANCE_V3_STAT = "migration:block_break_score_v3";
+    private final Connection connection;
+
+    public AchievementRepository(Path databasePath) throws SQLException {
+        this.connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
+        this.connection.setAutoCommit(true);
+        initializeSchema();
+    }
+
+    public synchronized PlayerAchievementProfile loadProfile(String playerKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT
+                player_name,
+                first_joined_at,
+                last_joined_at,
+                last_quit_at,
+                last_seen_date,
+                consecutive_days,
+                last_death_at,
+                last_death_world,
+                last_death_x,
+                last_death_y,
+                last_death_z
+            FROM player_profiles
+            WHERE player_key = ?
+            """)) {
+            statement.setString(1, playerKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return null;
+                }
+
+                return new PlayerAchievementProfile(
+                    playerKey,
+                    resultSet.getString("player_name"),
+                    parseInstant(resultSet.getString("first_joined_at")),
+                    parseInstant(resultSet.getString("last_joined_at")),
+                    parseInstant(resultSet.getString("last_quit_at")),
+                    parseLocalDate(resultSet.getString("last_seen_date")),
+                    resultSet.getInt("consecutive_days"),
+                    parseInstant(resultSet.getString("last_death_at")),
+                    resultSet.getString("last_death_world"),
+                    getNullableInt(resultSet, "last_death_x"),
+                    getNullableInt(resultSet, "last_death_y"),
+                    getNullableInt(resultSet, "last_death_z")
+                );
+            }
+        }
+    }
+
+    public synchronized void createProfile(String playerKey, String playerName, Instant now, LocalDate today) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            INSERT INTO player_profiles (
+                player_key, player_name, first_joined_at, last_joined_at, last_quit_at, last_seen_date, consecutive_days, last_death_at
+            ) VALUES (?, ?, ?, ?, NULL, ?, ?, NULL)
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, playerName);
+            statement.setString(3, now.toString());
+            statement.setString(4, now.toString());
+            statement.setString(5, today.toString());
+            statement.setInt(6, 1);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized void updateJoinState(
+        String playerKey,
+        String playerName,
+        Instant joinedAt,
+        LocalDate seenDate,
+        int consecutiveDays
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            UPDATE player_profiles
+            SET player_name = ?, last_joined_at = ?, last_seen_date = ?, consecutive_days = ?
+            WHERE player_key = ?
+            """)) {
+            statement.setString(1, playerName);
+            statement.setString(2, joinedAt.toString());
+            statement.setString(3, seenDate.toString());
+            statement.setInt(4, consecutiveDays);
+            statement.setString(5, playerKey);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized void updateQuitState(String playerKey, String playerName, Instant quitAt) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            UPDATE player_profiles
+            SET player_name = ?, last_quit_at = ?
+            WHERE player_key = ?
+            """)) {
+            statement.setString(1, playerName);
+            statement.setString(2, quitAt.toString());
+            statement.setString(3, playerKey);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized void updateDeathState(
+        String playerKey,
+        String playerName,
+        Instant deathAt,
+        String deathWorld,
+        int deathX,
+        int deathY,
+        int deathZ
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            UPDATE player_profiles
+            SET player_name = ?, last_death_at = ?, last_death_world = ?, last_death_x = ?, last_death_y = ?, last_death_z = ?
+            WHERE player_key = ?
+            """)) {
+            statement.setString(1, playerName);
+            statement.setString(2, deathAt.toString());
+            statement.setString(3, deathWorld);
+            statement.setInt(4, deathX);
+            statement.setInt(5, deathY);
+            statement.setInt(6, deathZ);
+            statement.setString(7, playerKey);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized long getStat(String playerKey, String statKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT stat_value
+            FROM player_stats
+            WHERE player_key = ? AND stat_key = ?
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, statKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return 0L;
+                }
+                return resultSet.getLong("stat_value");
+            }
+        }
+    }
+
+    public synchronized boolean hasStat(String playerKey, String statKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT 1
+            FROM player_stats
+            WHERE player_key = ? AND stat_key = ?
+            LIMIT 1
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, statKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    public synchronized long addStat(String playerKey, String statKey, long delta, Instant now) throws SQLException {
+        long nextValue = getStat(playerKey, statKey) + delta;
+        upsertStat(playerKey, statKey, nextValue, now);
+        return nextValue;
+    }
+
+    public synchronized long setStatMax(String playerKey, String statKey, long candidate, Instant now) throws SQLException {
+        boolean exists = hasStat(playerKey, statKey);
+        long current = exists ? getStat(playerKey, statKey) : candidate;
+        long nextValue = exists ? Math.max(current, candidate) : candidate;
+        if (!exists || nextValue != current) {
+            upsertStat(playerKey, statKey, nextValue, now);
+        }
+        return nextValue;
+    }
+
+    public synchronized long setStatMin(String playerKey, String statKey, long candidate, Instant now) throws SQLException {
+        boolean exists = hasStat(playerKey, statKey);
+        long current = exists ? getStat(playerKey, statKey) : candidate;
+        long nextValue = exists ? Math.min(current, candidate) : candidate;
+        if (!exists || nextValue != current) {
+            upsertStat(playerKey, statKey, nextValue, now);
+        }
+        return nextValue;
+    }
+
+    public synchronized int countStatsByPrefix(String playerKey, String prefix) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT COUNT(*)
+            FROM player_stats
+            WHERE player_key = ? AND stat_key LIKE ?
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, prefix + "%");
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getInt(1) : 0;
+            }
+        }
+    }
+
+    public synchronized boolean hasUnlocked(String playerKey, String achievementId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT 1
+            FROM achievement_unlocks
+            WHERE player_key = ? AND achievement_id = ?
+            LIMIT 1
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, achievementId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    public synchronized AchievementUnlockResult unlockAchievement(
+        String playerKey,
+        String playerName,
+        AchievementDef definition,
+        long statValue,
+        Instant now
+    ) throws SQLException {
+        if (hasUnlocked(playerKey, definition.id())) {
+            return null;
+        }
+
+        boolean firstUnlock = !hasAnyUnlock(definition.id());
+        int awardedPoints = definition.points() * (firstUnlock ? 2 : 1);
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            INSERT INTO achievement_unlocks (
+                player_key, achievement_id, player_name, stat_value, awarded_points, first_unlock, unlocked_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, definition.id());
+            statement.setString(3, playerName);
+            statement.setLong(4, statValue);
+            statement.setInt(5, awardedPoints);
+            statement.setInt(6, firstUnlock ? 1 : 0);
+            statement.setString(7, now.toString());
+            statement.executeUpdate();
+        }
+
+        return new AchievementUnlockResult(definition, statValue, awardedPoints, firstUnlock);
+    }
+
+    public synchronized int getUnlockedCount(String playerKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT COUNT(*)
+            FROM achievement_unlocks
+            WHERE player_key = ? AND achievement_id <> ?
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, AchievementDefs.ALL_ACHIEVEMENTS_ID);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getInt(1) : 0;
+            }
+        }
+    }
+
+    public synchronized int applyBlockBreakScoreRebalance(Instant now) throws SQLException {
+        List<String> playerKeys = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT player_key
+            FROM player_profiles
+            """);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                playerKeys.add(resultSet.getString("player_key"));
+            }
+        }
+
+        int adjustedPlayers = 0;
+        for (String playerKey : playerKeys) {
+            if (hasStat(playerKey, BLOCK_BREAK_SCORE_REBALANCE_V3_STAT)) {
+                continue;
+            }
+
+            long blockBreak = getStat(playerKey, "block_break");
+            long currentScore = getStat(playerKey, "score");
+            long targetBlockBreakScoreV2 = blockBreak / 10L;
+            long targetBlockBreakScoreV3 = blockBreak / 2L;
+            long nextScore;
+
+            if (hasStat(playerKey, BLOCK_BREAK_SCORE_REBALANCE_V2_STAT)) {
+                long refund = Math.max(0L, targetBlockBreakScoreV3 - targetBlockBreakScoreV2);
+                nextScore = currentScore + refund;
+            } else {
+                long deduction = Math.max(0L, blockBreak - targetBlockBreakScoreV3);
+                nextScore = Math.max(0L, currentScore - deduction);
+            }
+
+            upsertStat(playerKey, "score", nextScore, now);
+            upsertStat(playerKey, BLOCK_BREAK_SCORE_REBALANCE_V3_STAT, 1L, now);
+            adjustedPlayers++;
+        }
+
+        return adjustedPlayers;
+    }
+
+    public synchronized List<LeaderboardEntry> getTopLeaderboardEntries(int limit) throws SQLException {
+        List<LeaderboardEntry> entries = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            WITH ranked AS (
+                SELECT
+                    player_profiles.player_key,
+                    player_profiles.player_name,
+                    COALESCE(player_score.stat_value, 0) AS score,
+                    ROW_NUMBER() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
+                    ) AS ranking
+                FROM player_profiles
+                LEFT JOIN player_stats AS player_score
+                    ON player_score.player_key = player_profiles.player_key
+                    AND player_score.stat_key = 'score'
+            )
+            SELECT ranking, player_key, player_name, score
+            FROM ranked
+            ORDER BY ranking
+            LIMIT ?
+            """)) {
+            statement.setInt(1, limit);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    entries.add(new LeaderboardEntry(
+                        resultSet.getInt("ranking"),
+                        resultSet.getString("player_key"),
+                        resultSet.getString("player_name"),
+                        resultSet.getLong("score")
+                    ));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    public synchronized List<LeaderboardEntry> getAllLeaderboardEntries() throws SQLException {
+        List<LeaderboardEntry> entries = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            WITH ranked AS (
+                SELECT
+                    player_profiles.player_key,
+                    player_profiles.player_name,
+                    COALESCE(player_score.stat_value, 0) AS score,
+                    ROW_NUMBER() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.player_name ASC, player_profiles.first_joined_at ASC
+                    ) AS ranking
+                FROM player_profiles
+                LEFT JOIN player_stats AS player_score
+                    ON player_score.player_key = player_profiles.player_key
+                    AND player_score.stat_key = 'score'
+            )
+            SELECT ranking, player_key, player_name, score
+            FROM ranked
+            ORDER BY ranking
+            """)) {
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    entries.add(new LeaderboardEntry(
+                        resultSet.getInt("ranking"),
+                        resultSet.getString("player_key"),
+                        resultSet.getString("player_name"),
+                        resultSet.getLong("score")
+                    ));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    public synchronized LeaderboardEntry getLeaderboardEntry(String playerKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            WITH ranked AS (
+                SELECT
+                    player_profiles.player_key,
+                    player_profiles.player_name,
+                    COALESCE(player_score.stat_value, 0) AS score,
+                    ROW_NUMBER() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
+                    ) AS ranking
+                FROM player_profiles
+                LEFT JOIN player_stats AS player_score
+                    ON player_score.player_key = player_profiles.player_key
+                    AND player_score.stat_key = 'score'
+            )
+            SELECT ranking, player_key, player_name, score
+            FROM ranked
+            WHERE player_key = ?
+            LIMIT 1
+            """)) {
+            statement.setString(1, playerKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return null;
+                }
+
+                return new LeaderboardEntry(
+                    resultSet.getInt("ranking"),
+                    resultSet.getString("player_key"),
+                    resultSet.getString("player_name"),
+                    resultSet.getLong("score")
+                );
+            }
+        }
+    }
+
+    public synchronized List<UnlockedAchievementEntry> getUnlockedAchievements(String playerKey) throws SQLException {
+        List<UnlockedAchievementEntry> entries = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT
+                current_unlock.achievement_id,
+                current_unlock.awarded_points,
+                current_unlock.first_unlock,
+                current_unlock.unlocked_at,
+                first_unlock.player_name AS first_player_name
+            FROM achievement_unlocks AS current_unlock
+            LEFT JOIN achievement_unlocks AS first_unlock
+                ON first_unlock.achievement_id = current_unlock.achievement_id
+                AND first_unlock.first_unlock = 1
+            WHERE current_unlock.player_key = ?
+              AND current_unlock.achievement_id <> ?
+            ORDER BY current_unlock.unlocked_at DESC, current_unlock.achievement_id ASC
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, AchievementDefs.ALL_ACHIEVEMENTS_ID);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    String achievementId = resultSet.getString("achievement_id");
+                    AchievementDef definition = AchievementDefs.DEFS.get(achievementId);
+                    if (definition == null) {
+                        continue;
+                    }
+
+                    entries.add(new UnlockedAchievementEntry(
+                        achievementId,
+                        definition.name(),
+                        resultSet.getInt("awarded_points"),
+                        resultSet.getString("first_player_name"),
+                        resultSet.getInt("first_unlock") == 1,
+                        parseInstant(resultSet.getString("unlocked_at"))
+                    ));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    public synchronized List<VisibleAchievementEntry> getVisibleLockedAchievements(String playerKey) throws SQLException {
+        List<VisibleAchievementEntry> entries = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT
+                first_unlock.achievement_id,
+                first_unlock.unlocked_at
+            FROM achievement_unlocks AS first_unlock
+            WHERE first_unlock.first_unlock = 1
+              AND first_unlock.achievement_id <> ?
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM achievement_unlocks AS current_unlock
+                  WHERE current_unlock.player_key = ?
+                    AND current_unlock.achievement_id = first_unlock.achievement_id
+              )
+            ORDER BY first_unlock.unlocked_at ASC, first_unlock.achievement_id ASC
+            """)) {
+            statement.setString(1, AchievementDefs.ALL_ACHIEVEMENTS_ID);
+            statement.setString(2, playerKey);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    String achievementId = resultSet.getString("achievement_id");
+                    AchievementDef definition = AchievementDefs.DEFS.get(achievementId);
+                    if (definition == null) {
+                        continue;
+                    }
+
+                    entries.add(new VisibleAchievementEntry(
+                        achievementId,
+                        definition.name(),
+                        parseInstant(resultSet.getString("unlocked_at"))
+                    ));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    private boolean hasAnyUnlock(String achievementId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT 1
+            FROM achievement_unlocks
+            WHERE achievement_id = ?
+            LIMIT 1
+            """)) {
+            statement.setString(1, achievementId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    private void upsertStat(String playerKey, String statKey, long statValue, Instant now) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            INSERT INTO player_stats (player_key, stat_key, stat_value, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(player_key, stat_key)
+            DO UPDATE SET stat_value = excluded.stat_value, updated_at = excluded.updated_at
+            """)) {
+            statement.setString(1, playerKey);
+            statement.setString(2, statKey);
+            statement.setLong(3, statValue);
+            statement.setString(4, now.toString());
+            statement.executeUpdate();
+        }
+    }
+
+    private void initializeSchema() throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS player_profiles (
+                    player_key TEXT PRIMARY KEY,
+                    player_name TEXT NOT NULL,
+                    first_joined_at TEXT NOT NULL,
+                    last_joined_at TEXT NOT NULL,
+                    last_quit_at TEXT,
+                    last_seen_date TEXT,
+                    consecutive_days INTEGER NOT NULL DEFAULT 0,
+                    last_death_at TEXT,
+                    last_death_world TEXT,
+                    last_death_x INTEGER,
+                    last_death_y INTEGER,
+                    last_death_z INTEGER
+                )
+                """);
+            ensureColumn(statement, "player_profiles", "last_death_world", "TEXT");
+            ensureColumn(statement, "player_profiles", "last_death_x", "INTEGER");
+            ensureColumn(statement, "player_profiles", "last_death_y", "INTEGER");
+            ensureColumn(statement, "player_profiles", "last_death_z", "INTEGER");
+
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS player_stats (
+                    player_key TEXT NOT NULL,
+                    stat_key TEXT NOT NULL,
+                    stat_value INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (player_key, stat_key)
+                )
+                """);
+
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS achievement_unlocks (
+                    player_key TEXT NOT NULL,
+                    achievement_id TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    stat_value INTEGER NOT NULL,
+                    awarded_points INTEGER NOT NULL,
+                    first_unlock INTEGER NOT NULL DEFAULT 0,
+                    unlocked_at TEXT NOT NULL,
+                    PRIMARY KEY (player_key, achievement_id)
+                )
+                """);
+
+            statement.execute("""
+                CREATE INDEX IF NOT EXISTS idx_achievement_unlocks_achievement_id
+                ON achievement_unlocks (achievement_id)
+                """);
+        }
+    }
+
+    private Instant parseInstant(String value) {
+        return value == null || value.isBlank() ? null : Instant.parse(value);
+    }
+
+    private LocalDate parseLocalDate(String value) {
+        return value == null || value.isBlank() ? null : LocalDate.parse(value);
+    }
+
+    private Integer getNullableInt(ResultSet resultSet, String columnLabel) throws SQLException {
+        Object value = resultSet.getObject(columnLabel);
+        return value instanceof Number number ? number.intValue() : null;
+    }
+
+    private void ensureColumn(Statement statement, String table, String column, String definition) throws SQLException {
+        try {
+            statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+        } catch (SQLException exception) {
+            String message = exception.getMessage();
+            if (message == null || !message.toLowerCase().contains("duplicate column")) {
+                throw exception;
+            }
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        try {
+            connection.close();
+        } catch (SQLException ignored) {
+        }
+    }
+}

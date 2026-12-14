@@ -1,0 +1,887 @@
+package dev.shyunku.pyundlekit;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.achievement.AchievementListener;
+import dev.shyunku.pyundlekit.achievement.AchievementRepository;
+import dev.shyunku.pyundlekit.achievement.AchievementService;
+import dev.shyunku.pyundlekit.achievement.LeaderboardService;
+import dev.shyunku.pyundlekit.backend.BackendApiClient;
+import dev.shyunku.pyundlekit.backend.BackendApiClient.OnlinePlayerPayload;
+import dev.shyunku.pyundlekit.backend.BackendApiClient.ServerActionResponse;
+import dev.shyunku.pyundlekit.backend.PlayerActionResponse;
+import dev.shyunku.pyundlekit.member.MemberDirectory;
+import dev.shyunku.pyundlekit.server.ServerSettingsService;
+import dev.shyunku.pyundlekit.server.ServerStateSnapshot;
+import dev.shyunku.pyundlekit.spawn.InitialSpawnService;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.GameRule;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class PyundleKitPlugin extends JavaPlugin implements Listener {
+    private static final int MENU_SLOT = 8;
+    private static final String ADMIN_PERMISSION = "pyundlekit.admin";
+    private final Set<UUID> adminPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, String> registeredNames = new ConcurrentHashMap<>();
+    private final Gson gson = new Gson();
+    private BackendApiClient backendApiClient;
+    private MemberDirectory memberDirectory;
+    private AchievementRepository achievementRepository;
+    private AchievementService achievementService;
+    private LeaderboardService leaderboardService;
+    private InitialSpawnService initialSpawnService;
+    private ServerSettingsService serverSettingsService;
+    private volatile ServerStateSnapshot lastServerStateSnapshot;
+    private String kickReason;
+    private NamespacedKey menuItemKey;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        this.backendApiClient = new BackendApiClient(
+            getConfig().getBoolean("backend.enabled", false),
+            getConfig().getString("backend.baseUrl", "http://127.0.0.1:19135")
+        );
+        this.memberDirectory = new MemberDirectory(this);
+        this.kickReason = getConfig().getString("kickReason", "관리자에 의해 퇴장되었습니다.");
+        this.menuItemKey = new NamespacedKey(this, "menu_item");
+        this.initialSpawnService = new InitialSpawnService(
+            this,
+            getConfig().getInt("spawn.minDistance", 300),
+            getConfig().getInt("spawn.maxDistance", 5000)
+        );
+        initializeAchievements();
+        getServer().getPluginManager().registerEvents(this, this);
+        if (achievementService != null) {
+            getServer().getPluginManager().registerEvents(new AchievementListener(this, achievementService), this);
+            Bukkit.getScheduler().runTaskTimer(this, achievementService::tickMinute, 20L * 60L, 20L * 60L);
+            Bukkit.getScheduler().runTaskTimer(this, achievementService::tickLight, 1L, 1L);
+        }
+        if (leaderboardService != null) {
+            Bukkit.getScheduler().runTaskTimer(this, leaderboardService::refreshAll, 20L, 20L);
+        }
+        Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
+        disableAdvancementMessages();
+        if (backendApiClient.isEnabled()) {
+            Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);
+            Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingServerActions, 20L, 10L);
+            Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::syncOnlinePlayerSnapshot, 20L, 20L);
+            Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::syncServerStateSnapshot, 20L, 40L);
+        }
+
+        // Players already online after a reload are treated as freshly joined.
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            registerPlayer(onlinePlayer);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (achievementService != null) {
+            achievementService.shutdown();
+        }
+        if (achievementRepository != null) {
+            achievementRepository.close();
+        }
+        if (leaderboardService != null) {
+            for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+                leaderboardService.clear(onlinePlayer);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        event.joinMessage(null);
+        boolean firstJoin = !player.hasPlayedBefore();
+
+        // The vanilla whitelist already decided who may join; everyone here is a member.
+        registerPlayer(player);
+        announceRegisteredJoin(player, getTrackedPlayerName(player), firstJoin);
+        notifyBackendPlayerEvent("join", player);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        event.quitMessage(null);
+        String registeredName = registeredNames.get(player.getUniqueId());
+
+        if (registeredName != null && !registeredName.isBlank()) {
+            int remainingRegisteredPlayers = Math.max(registeredNames.size() - 1, 0);
+            announceRegisteredQuit(player, registeredName, remainingRegisteredPlayers);
+        }
+
+        notifyBackendPlayerEvent("quit", player);
+        registeredNames.remove(player.getUniqueId());
+        adminPlayers.remove(player.getUniqueId());
+        if (leaderboardService != null) {
+            leaderboardService.clear(player);
+        }
+        scheduleOnlinePlayerSnapshotSync(2L);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAdvancementDone(PlayerAdvancementDoneEvent event) {
+        event.message(null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (!isRegisteredPlayer(player)
+            || event.getHand() != EquipmentSlot.HAND
+            || !isMenuItem(event.getItem())) {
+            return;
+        }
+
+        if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            event.setCancelled(true);
+            openMenu(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+
+
+        if (!isRegisteredPlayer(player)) {
+            return;
+        }
+
+        if (event.getClickedInventory() instanceof PlayerInventory && event.getSlot() == MENU_SLOT) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (isMenuItem(event.getCurrentItem()) || isMenuItem(event.getCursor())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getHotbarButton() == MENU_SLOT) {
+            event.setCancelled(true);
+            return;
+        }
+
+        PlayerInventory inventory = player.getInventory();
+        if (event.getHotbarButton() >= 0 && isMenuItem(inventory.getItem(event.getHotbarButton()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+
+
+        if (isRegisteredPlayer(player) && sanitizeContainerMenuItems(event.getInventory())) {
+            Bukkit.getScheduler().runTask(this, () -> ensureMenuItem(player));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+
+        if (isMenuItem(event.getItemDrop().getItemStack())) {
+            event.setCancelled(true);
+            Bukkit.getScheduler().runTask(this, () -> ensureMenuItem(event.getPlayer()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+
+        if (!isRegisteredPlayer(player)) {
+            return;
+        }
+
+        if (isMenuItem(event.getOldCursor())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        for (int rawSlot : event.getRawSlots()) {
+            if (rawSlot >= event.getView().getTopInventory().getSize()
+                && event.getView().convertSlot(rawSlot) == MENU_SLOT) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+
+
+        if (isRegisteredPlayer(player) && sanitizeContainerMenuItems(event.getInventory())) {
+            Bukkit.getScheduler().runTask(this, () -> ensureMenuItem(player));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryMoveItem(InventoryMoveItemEvent event) {
+
+        if (isMenuItem(event.getItem())) {
+            event.setCancelled(true);
+            sanitizeContainerMenuItems(event.getSource());
+            sanitizeContainerMenuItems(event.getDestination());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSwapHandItems(PlayerSwapHandItemsEvent event) {
+        if (isMenuItem(event.getMainHandItem()) || isMenuItem(event.getOffHandItem())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player player = event.getPlayer();
+        event.getDrops().removeIf(this::isMenuItem);
+        if (!isRegisteredPlayer(player)) {
+            return;
+        }
+
+        String registeredName = registeredNames.get(player.getUniqueId());
+        if (registeredName == null || registeredName.isBlank() || registeredName.equals(player.getName())) {
+            return;
+        }
+
+        Component originalMessage = event.deathMessage();
+        if (originalMessage == null) {
+            return;
+        }
+
+        event.deathMessage(replaceRegisteredNameInComponent(originalMessage, player, registeredName));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        if (!isRegisteredPlayer(event.getPlayer())) {
+            return;
+        }
+
+        if (initialSpawnService != null && !event.isBedSpawn() && !event.isAnchorSpawn()) {
+            Location initialSpawn = initialSpawnService.getAssignedSpawn(getPlayerKey(event.getPlayer()));
+            if (initialSpawn != null) {
+                event.setRespawnLocation(initialSpawn);
+            }
+        }
+
+        Bukkit.getScheduler().runTaskLater(this, () -> ensureMenuItem(event.getPlayer()), 1L);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(ADMIN_PERMISSION)) {
+            sender.sendMessage(Component.text("권한이 없습니다.", NamedTextColor.RED));
+            return true;
+        }
+
+        if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
+            memberDirectory.reload();
+            for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+                applyRegisteredIdentity(onlinePlayer);
+            }
+            sender.sendMessage(Component.text("members.yml을 다시 불러왔습니다.", NamedTextColor.GREEN));
+            return true;
+        }
+
+        if (args.length >= 3 && args[0].equalsIgnoreCase("name")) {
+            OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[1]);
+            if (target == null) {
+                sender.sendMessage(Component.text("접속 기록이 없는 플레이어입니다: " + args[1], NamedTextColor.RED));
+                return true;
+            }
+
+            String displayName = String.join(" ", Arrays.copyOfRange(args, 2, args.length)).trim();
+            if (displayName.equalsIgnoreCase("reset")) {
+                memberDirectory.clearDisplayName(target.getUniqueId());
+                sender.sendMessage(Component.text(args[1] + "의 표시 이름을 초기화했습니다.", NamedTextColor.GREEN));
+            } else {
+                memberDirectory.setDisplayName(target.getUniqueId(), target.getName(), displayName);
+                sender.sendMessage(Component.text(args[1] + "의 표시 이름을 " + displayName + "(으)로 바꿨습니다.", NamedTextColor.GREEN));
+            }
+
+            Player onlineTarget = target.getPlayer();
+            if (onlineTarget != null) {
+                applyRegisteredIdentity(onlineTarget);
+            }
+            return true;
+        }
+
+        sender.sendMessage(Component.text("/" + label + " name <플레이어> <표시 이름|reset>", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("/" + label + " reload", NamedTextColor.YELLOW));
+        return true;
+    }
+
+    private void registerPlayer(Player player) {
+        applyRegisteredIdentity(player);
+        syncAdministrativeState(player);
+        if (achievementService != null) {
+            achievementService.handleAuthenticatedJoin(player);
+        }
+        scheduleInitialSpawnAssignment(player);
+        grantRegisteredPlayerUtilities(player);
+        scheduleOnlinePlayerSnapshotSync(2L);
+    }
+
+    private void openMenu(Player player) {
+        // The in-game menu UI is not ported yet (pending the menu UI decision).
+        player.sendMessage(Component.text("편들 메뉴는 준비 중입니다.", NamedTextColor.GRAY));
+    }
+
+    private void announceRegisteredJoin(Player player, String playerName, boolean firstJoin) {
+        Component coloredName = Component.text(playerName, NamedTextColor.AQUA);
+        Component countMessage = createRegisteredCountSuffix(registeredNames.size());
+        Component broadcastMessage = Component.empty()
+            .append(coloredName)
+            .append(Component.text("님이 접속했습니다."))
+            .append(countMessage);
+        Component selfMessage = Component.empty()
+            .append(coloredName)
+            .append(Component.text("님으로 접속했습니다."))
+            .append(countMessage);
+
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (onlinePlayer.getUniqueId().equals(player.getUniqueId())) {
+                continue;
+            }
+
+            onlinePlayer.sendMessage(broadcastMessage);
+        }
+
+        player.sendMessage(selfMessage);
+        if (firstJoin) {
+            player.sendMessage(Component.empty()
+                .append(Component.text("[시스템]", NamedTextColor.RED, TextDecoration.BOLD))
+                .append(Component.text(" 9번 슬롯의 네더스타(편들 메뉴)에서 ", NamedTextColor.WHITE))
+                .append(Component.text("서버 소개", NamedTextColor.GOLD, TextDecoration.BOLD))
+                .append(Component.text(" / ", NamedTextColor.WHITE))
+                .append(Component.text("이용 수칙", NamedTextColor.RED, TextDecoration.BOLD))
+                .append(Component.text("을 꼭 읽어주세요.", NamedTextColor.WHITE)));
+        }
+    }
+
+    private void announceRegisteredQuit(Player player, String playerName, int remainingRegisteredPlayers) {
+        Component message = Component.empty()
+            .append(Component.text(playerName, NamedTextColor.AQUA))
+            .append(Component.text("님이 나갔습니다."))
+            .append(createRegisteredCountSuffix(remainingRegisteredPlayers));
+
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (onlinePlayer.getUniqueId().equals(player.getUniqueId())) {
+                continue;
+            }
+
+            onlinePlayer.sendMessage(message);
+        }
+    }
+
+    private Component createRegisteredCountSuffix(int onlineRegisteredPlayers) {
+        int total = Math.max(Bukkit.getWhitelistedPlayers().size(), onlineRegisteredPlayers);
+        return Component.text(" (" + onlineRegisteredPlayers + "/" + total + "명)", NamedTextColor.GOLD);
+    }
+
+    private void notifyBackendPlayerEvent(String type, Player player) {
+        if (!backendApiClient.isEnabled()) {
+            return;
+        }
+
+        String playerName = getTrackedPlayerName(player);
+        String playerKey = getPlayerKey(player);
+        String profileName = player.getName();
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                backendApiClient.notifyPlayerEvent(type, playerName, playerKey, profileName);
+            } catch (IOException | InterruptedException exception) {
+                getLogger().warning("Failed to notify player " + type + " event: " + exception.getMessage());
+            }
+        });
+    }
+
+    private void pollPendingPlayerActions() {
+        try {
+            List<PlayerActionResponse> actions = backendApiClient.pullPendingPlayerActions();
+            if (actions.isEmpty()) {
+                return;
+            }
+
+            Bukkit.getScheduler().runTask(this, () -> applyPendingPlayerActions(actions));
+        } catch (IOException | InterruptedException exception) {
+            getLogger().warning("Failed to poll pending player actions: " + exception.getMessage());
+        }
+    }
+
+    private void pollPendingServerActions() {
+        try {
+            List<ServerActionResponse> actions = backendApiClient.pullPendingServerActions();
+            if (actions.isEmpty()) {
+                return;
+            }
+
+            Bukkit.getScheduler().runTask(this, () -> applyPendingServerActions(actions));
+        } catch (IOException | InterruptedException exception) {
+            getLogger().warning("Failed to poll pending server actions: " + exception.getMessage());
+        }
+    }
+
+    private void syncOnlinePlayerSnapshot() {
+        if (!backendApiClient.isEnabled()) {
+            return;
+        }
+
+        try {
+            List<OnlinePlayerPayload> items = Bukkit.getOnlinePlayers().stream()
+                .map(player -> {
+                    Location location = player.getLocation();
+                    return new OnlinePlayerPayload(
+                        getTrackedPlayerName(player),
+                        getPlayerKey(player),
+                        player.getName(),
+                        location.getWorld() == null ? "world" : location.getWorld().getName(),
+                        location.getX(),
+                        location.getY(),
+                        location.getZ(),
+                        player.getHealth(),
+                        player.getFoodLevel()
+                    );
+                })
+                .toList();
+
+            backendApiClient.syncOnlinePlayers(items);
+        } catch (IOException | InterruptedException exception) {
+            getLogger().warning("Failed to sync online player snapshot: " + exception.getMessage());
+        }
+    }
+
+    private void scheduleOnlinePlayerSnapshotSync(long delayTicks) {
+        if (backendApiClient.isEnabled()) {
+            Bukkit.getScheduler().runTaskLaterAsynchronously(this, this::syncOnlinePlayerSnapshot, delayTicks);
+        }
+    }
+
+    private void scheduleInitialSpawnAssignment(Player player) {
+        if (initialSpawnService == null) {
+            return;
+        }
+
+        String playerKey = getPlayerKey(player);
+        if (initialSpawnService.getAssignedSpawn(playerKey) != null) {
+            return;
+        }
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+
+            initialSpawnService.assignInitialSpawnIfAbsent(playerKey, assignedSpawn -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+
+                player.teleportAsync(assignedSpawn);
+                player.setRespawnLocation(assignedSpawn, true);
+            });
+        }, 1L);
+    }
+
+    private void syncServerStateSnapshot() {
+        if (serverSettingsService == null || !backendApiClient.isEnabled()) {
+            return;
+        }
+
+        try {
+            ServerStateSnapshot snapshot = serverSettingsService.snapshot();
+            announceExternalServerStateChanges(snapshot);
+            backendApiClient.syncServerState(new BackendApiClient.ServerStatePayload(
+                snapshot.difficulty(),
+                snapshot.booleanGamerules(),
+                snapshot.integerGamerules()
+            ));
+            lastServerStateSnapshot = snapshot;
+        } catch (IOException | InterruptedException exception) {
+            getLogger().warning("Failed to sync server state snapshot: " + exception.getMessage());
+        }
+    }
+
+    private void applyPendingPlayerActions(List<PlayerActionResponse> actions) {
+        for (PlayerActionResponse action : actions) {
+            switch (action.actionType()) {
+                case "kick" -> kickMatchingPlayer(action);
+                case "sync_admin" -> applyAdministrativeAction(action);
+                case "sync_display_name" -> reloadMatchingIdentity(action);
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void applyPendingServerActions(List<ServerActionResponse> actions) {
+        if (serverSettingsService == null) {
+            return;
+        }
+
+        for (ServerActionResponse action : actions) {
+            Bukkit.getScheduler().runTask(this, () -> {
+                try {
+                    JsonObject payload = gson.fromJson(action.payload(), JsonObject.class);
+                    switch (action.actionType()) {
+                        case "broadcast_notice" -> serverSettingsService.broadcastSystemNotice(payload.get("message").getAsString());
+                        case "set_difficulty" -> serverSettingsService.applyDifficulty(payload.get("difficulty").getAsString());
+                        case "set_gamerule" -> {
+                            String key = payload.get("key").getAsString();
+                            if (payload.get("value").getAsJsonPrimitive().isBoolean()) {
+                                serverSettingsService.applyBooleanSetting(key, payload.get("value").getAsBoolean());
+                            } else {
+                                serverSettingsService.applyIntegerSetting(key, payload.get("value").getAsInt());
+                            }
+                        }
+                        case "execute_command" -> {
+                            String requestId = payload.get("requestId").getAsString();
+                            String command = payload.get("command").getAsString();
+                            ServerSettingsService.CommandExecutionResult result =
+                                serverSettingsService.executeConsoleCommand(command);
+                            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+                                try {
+                                    backendApiClient.notifyCommandExecutionResult(
+                                        requestId,
+                                        command,
+                                        result.success(),
+                                        result.message()
+                                    );
+                                } catch (IOException | InterruptedException exception) {
+                                    getLogger().warning("Failed to notify command result: " + exception.getMessage());
+                                }
+                            });
+                        }
+                        default -> {
+                        }
+                    }
+                } catch (Exception exception) {
+                    getLogger().warning("Failed to apply server action: " + exception.getMessage());
+                }
+            });
+        }
+
+        Bukkit.getScheduler().runTaskLaterAsynchronously(this, this::syncServerStateSnapshot, 2L);
+    }
+
+    private void applyAdministrativeAction(PlayerActionResponse action) {
+        boolean enabled = Boolean.TRUE.equals(action.adminEnabled());
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (!matchesPlayerActionTarget(onlinePlayer, action)) {
+                continue;
+            }
+
+            if (onlinePlayer.isOp() != enabled) {
+                onlinePlayer.setOp(enabled);
+            }
+            syncAdministrativeState(onlinePlayer);
+            onlinePlayer.sendMessage(Component.text(enabled ? "관리자로 등록되었습니다." : "관리자 등록이 해제되었습니다."));
+        }
+    }
+
+    private void reloadMatchingIdentity(PlayerActionResponse action) {
+        memberDirectory.reload();
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (matchesPlayerActionTarget(onlinePlayer, action)) {
+                applyRegisteredIdentity(onlinePlayer);
+            }
+        }
+    }
+
+    private void kickMatchingPlayer(PlayerActionResponse action) {
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (!matchesPlayerActionTarget(onlinePlayer, action)) {
+                continue;
+            }
+
+            onlinePlayer.kick(Component.text(action.reason() == null ? kickReason : action.reason()));
+        }
+    }
+
+    private boolean matchesPlayerActionTarget(Player onlinePlayer, PlayerActionResponse action) {
+        boolean matchesUuid = action.uuid() != null && action.uuid().equalsIgnoreCase(getPlayerKey(onlinePlayer));
+        boolean matchesPlayerName = action.playerName() != null && onlinePlayer.getName().equalsIgnoreCase(action.playerName());
+        return matchesUuid || matchesPlayerName;
+    }
+
+    private void applyRegisteredIdentity(Player player) {
+        String displayName = memberDirectory.getDisplayName(player.getUniqueId());
+        String resolvedName = displayName == null ? player.getName() : displayName;
+        registeredNames.put(player.getUniqueId(), resolvedName);
+        Component displayComponent = Component.text(resolvedName, NamedTextColor.AQUA);
+        player.displayName(displayComponent);
+        player.playerListName(displayComponent);
+    }
+
+    private void syncAdministrativeState(Player player) {
+        if (player.isOp() || player.hasPermission(ADMIN_PERMISSION)) {
+            adminPlayers.add(player.getUniqueId());
+        } else {
+            adminPlayers.remove(player.getUniqueId());
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void disableAdvancementMessages() {
+        for (World world : Bukkit.getWorlds()) {
+            world.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
+        }
+    }
+
+    public boolean isAchievementEligible(Player player) {
+        return isRegisteredPlayer(player) && player.getGameMode() == GameMode.SURVIVAL;
+    }
+
+    public boolean isRegisteredPlayer(Player player) {
+        return player != null && player.isOnline() && registeredNames.containsKey(player.getUniqueId());
+    }
+
+    public String getPlayerKey(Player player) {
+        return player.getUniqueId().toString();
+    }
+
+    public String getTrackedPlayerName(Player player) {
+        return registeredNames.getOrDefault(player.getUniqueId(), player.getName());
+    }
+
+    /**
+     * Returns the custom display name when it differs from the profile name,
+     * otherwise null. Used for the name tag prefix.
+     */
+    public String getRegisteredDisplayName(Player player) {
+        String registeredName = registeredNames.get(player.getUniqueId());
+        return registeredName == null || registeredName.equals(player.getName()) ? null : registeredName;
+    }
+
+    public boolean isAdminPlayer(Player player) {
+        return player != null && isRegisteredPlayer(player) && adminPlayers.contains(player.getUniqueId());
+    }
+
+    public BackendApiClient getBackendApiClient() {
+        return backendApiClient;
+    }
+
+    public MemberDirectory getMemberDirectory() {
+        return memberDirectory;
+    }
+
+    public ServerSettingsService getServerSettingsService() {
+        return serverSettingsService;
+    }
+
+    public void syncServerStateSnapshotPublic() {
+        syncServerStateSnapshot();
+    }
+
+    public void refreshServerStateSnapshotBaseline() {
+        if (serverSettingsService == null) {
+            return;
+        }
+
+        lastServerStateSnapshot = serverSettingsService.snapshot();
+    }
+
+    private void announceExternalServerStateChanges(ServerStateSnapshot currentSnapshot) {
+        if (serverSettingsService == null) {
+            return;
+        }
+
+        ServerStateSnapshot previousSnapshot = lastServerStateSnapshot;
+        if (previousSnapshot == null) {
+            return;
+        }
+
+        if (!previousSnapshot.difficulty().equals(currentSnapshot.difficulty())) {
+            serverSettingsService.announceDifficultyChange(currentSnapshot.difficulty());
+        }
+
+        for (Map.Entry<String, Boolean> entry : currentSnapshot.booleanGamerules().entrySet()) {
+            Boolean previousValue = previousSnapshot.booleanGamerules().get(entry.getKey());
+            if (previousValue != null && previousValue.booleanValue() != entry.getValue().booleanValue()) {
+                serverSettingsService.announceGameruleChange(entry.getKey(), entry.getValue() ? "ON" : "OFF");
+            }
+        }
+
+        for (Map.Entry<String, Integer> entry : currentSnapshot.integerGamerules().entrySet()) {
+            Integer previousValue = previousSnapshot.integerGamerules().get(entry.getKey());
+            if (previousValue != null && previousValue.intValue() != entry.getValue().intValue()) {
+                serverSettingsService.announceGameruleChange(entry.getKey(), Integer.toString(entry.getValue()));
+            }
+        }
+    }
+
+    private Component replaceRegisteredNameInComponent(Component original, Player player, String registeredName) {
+        Component replacement = Component.text(registeredName, NamedTextColor.AQUA);
+        return original.replaceText(builder -> builder.matchLiteral(player.getName()).replacement(replacement));
+    }
+
+    private void initializeAchievements() {
+        Path databasePath = getDataFolder().toPath().resolve(getConfig().getString("achievementDatabase", "achievements.sqlite3"));
+        ZoneId zoneId = ZoneId.of(getConfig().getString("achievementTimezone", "Asia/Seoul"));
+
+        try {
+            achievementRepository = new AchievementRepository(databasePath);
+            achievementService = new AchievementService(this, achievementRepository, zoneId);
+            leaderboardService = new LeaderboardService(this, achievementRepository);
+            serverSettingsService = new ServerSettingsService(this);
+            lastServerStateSnapshot = serverSettingsService.snapshot();
+        } catch (SQLException exception) {
+            getLogger().warning("Failed to initialize achievement repository: " + exception.getMessage());
+        }
+    }
+
+    private void refreshRegisteredPlayerUtilities() {
+        for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+            if (isRegisteredPlayer(onlinePlayer)) {
+                ensureMenuItem(onlinePlayer);
+                continue;
+            }
+
+            if (leaderboardService != null) {
+                leaderboardService.clear(onlinePlayer);
+            }
+        }
+    }
+
+    private void grantRegisteredPlayerUtilities(Player player) {
+        ensureMenuItem(player);
+        if (leaderboardService != null) {
+            leaderboardService.refresh(player);
+        }
+    }
+
+    private void ensureMenuItem(Player player) {
+        if (!isRegisteredPlayer(player)) {
+            return;
+        }
+
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (slot == MENU_SLOT) {
+                continue;
+            }
+
+            if (isMenuItem(inventory.getItem(slot))) {
+                inventory.clear(slot);
+            }
+        }
+
+        if (!isMenuItem(inventory.getItem(MENU_SLOT))) {
+            ItemStack displaced = inventory.getItem(MENU_SLOT);
+            inventory.setItem(MENU_SLOT, createMenuItem());
+            if (displaced != null && !displaced.getType().isAir()) {
+                // Keep whatever occupied the menu slot instead of deleting it.
+                inventory.addItem(displaced).values()
+                    .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+            }
+        }
+    }
+
+    private ItemStack createMenuItem() {
+        ItemStack itemStack = new ItemStack(Material.NETHER_STAR);
+        ItemMeta itemMeta = itemStack.getItemMeta();
+        if (itemMeta == null) {
+            return itemStack;
+        }
+
+        itemMeta.displayName(Component.text("편들 메뉴", NamedTextColor.AQUA));
+        itemMeta.getPersistentDataContainer().set(menuItemKey, PersistentDataType.BYTE, (byte) 1);
+        itemStack.setItemMeta(itemMeta);
+        return itemStack;
+    }
+
+    private boolean isMenuItem(ItemStack itemStack) {
+        if (itemStack == null || itemStack.getType().isAir()) {
+            return false;
+        }
+
+        ItemMeta itemMeta = itemStack.getItemMeta();
+        if (itemMeta == null) {
+            return false;
+        }
+
+        Byte marker = itemMeta.getPersistentDataContainer().get(menuItemKey, PersistentDataType.BYTE);
+        return marker != null && marker == (byte) 1;
+    }
+
+    private boolean sanitizeContainerMenuItems(Inventory inventory) {
+        if (inventory == null || inventory instanceof PlayerInventory) {
+            return false;
+        }
+
+        boolean removed = false;
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (!isMenuItem(inventory.getItem(slot))) {
+                continue;
+            }
+
+            inventory.clear(slot);
+            removed = true;
+        }
+
+        return removed;
+    }
+}

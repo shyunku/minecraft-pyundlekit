@@ -1,0 +1,182 @@
+package dev.shyunku.pyundlekit.spawn;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.EnumSet;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.Consumer;
+import org.bukkit.Bukkit;
+import org.bukkit.HeightMap;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class InitialSpawnService {
+    private static final int MAX_ATTEMPTS = 96;
+    private static final Set<Material> UNSAFE_FLOOR = EnumSet.of(
+        Material.LAVA,
+        Material.MAGMA_BLOCK,
+        Material.CACTUS,
+        Material.CAMPFIRE,
+        Material.SOUL_CAMPFIRE,
+        Material.FIRE,
+        Material.SOUL_FIRE,
+        Material.SWEET_BERRY_BUSH,
+        Material.POWDER_SNOW
+    );
+    private static final Set<Material> UNSAFE_SPACE = EnumSet.of(
+        Material.LAVA,
+        Material.CACTUS,
+        Material.CAMPFIRE,
+        Material.SOUL_CAMPFIRE,
+        Material.FIRE,
+        Material.SOUL_FIRE,
+        Material.SWEET_BERRY_BUSH,
+        Material.POWDER_SNOW
+    );
+
+    private final JavaPlugin plugin;
+    private final File file;
+    private final YamlConfiguration configuration;
+    private final Random random = new Random();
+    private final int minDistance;
+    private final int maxDistance;
+
+    public InitialSpawnService(JavaPlugin plugin, int minDistance, int maxDistance) {
+        this.plugin = plugin;
+        this.minDistance = Math.max(0, minDistance);
+        this.maxDistance = Math.max(this.minDistance + 1, maxDistance);
+        plugin.getDataFolder().mkdirs();
+        this.file = new File(plugin.getDataFolder(), "spawn-points.yml");
+        this.configuration = YamlConfiguration.loadConfiguration(file);
+    }
+
+    public Location getAssignedSpawn(String playerKey) {
+        if (playerKey == null || playerKey.isBlank()) {
+            return null;
+        }
+
+        String basePath = "players." + playerKey;
+        String worldName = configuration.getString(basePath + ".world");
+        if (worldName == null || worldName.isBlank()) {
+            return null;
+        }
+
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            return null;
+        }
+
+        return new Location(
+            world,
+            configuration.getDouble(basePath + ".x"),
+            configuration.getDouble(basePath + ".y"),
+            configuration.getDouble(basePath + ".z"),
+            (float) configuration.getDouble(basePath + ".yaw"),
+            (float) configuration.getDouble(basePath + ".pitch")
+        );
+    }
+
+    /**
+     * Picks and stores a random safe spawn for the player if none is stored yet.
+     * Candidate chunks are loaded asynchronously one at a time, so a far-away,
+     * not-yet-generated area does not stall the main thread. The callback runs
+     * on the main thread.
+     */
+    public void assignInitialSpawnIfAbsent(String playerKey, Consumer<Location> callback) {
+        Location existing = getAssignedSpawn(playerKey);
+        if (existing != null) {
+            callback.accept(existing);
+            return;
+        }
+
+        World world = Bukkit.getWorlds().stream()
+            .filter(candidate -> candidate.getEnvironment() == World.Environment.NORMAL)
+            .findFirst()
+            .orElse(Bukkit.getWorlds().getFirst());
+        tryCandidate(playerKey, world, world.getSpawnLocation(), 0, callback);
+    }
+
+    private void tryCandidate(String playerKey, World world, Location worldSpawn, int attempt, Consumer<Location> callback) {
+        if (attempt >= MAX_ATTEMPTS) {
+            Location fallback = worldSpawn.clone().add(0.5D, 0D, 0.5D);
+            fallback.setPitch(0F);
+            save(playerKey, fallback);
+            callback.accept(fallback);
+            return;
+        }
+
+        double angle = random.nextDouble() * Math.PI * 2D;
+        double radius = minDistance + (random.nextDouble() * (maxDistance - minDistance));
+        int x = worldSpawn.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
+        int z = worldSpawn.getBlockZ() + (int) Math.round(Math.sin(angle) * radius);
+
+        world.getChunkAtAsync(x >> 4, z >> 4, true).thenAccept(chunk -> {
+            Block highestBlock = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            Location candidate = new Location(world, x + 0.5D, highestBlock.getY() + 1D, z + 0.5D);
+            candidate.setYaw(worldSpawn.getYaw());
+            candidate.setPitch(0F);
+            if (isSafe(candidate)) {
+                save(playerKey, candidate);
+                callback.accept(candidate);
+                return;
+            }
+
+            tryCandidate(playerKey, world, worldSpawn, attempt + 1, callback);
+        }).exceptionally(throwable -> {
+            plugin.getLogger().warning("Failed to load spawn candidate chunk: " + throwable.getMessage());
+            Bukkit.getScheduler().runTask(plugin, () -> tryCandidate(playerKey, world, worldSpawn, attempt + 1, callback));
+            return null;
+        });
+    }
+
+    private boolean isSafe(Location candidate) {
+        World world = candidate.getWorld();
+        if (world == null) {
+            return false;
+        }
+
+        if (candidate.getY() <= world.getMinHeight() + 1 || candidate.getY() >= world.getMaxHeight() - 2) {
+            return false;
+        }
+
+        Block floor = candidate.clone().subtract(0D, 1D, 0D).getBlock();
+        Block feet = candidate.getBlock();
+        Block head = candidate.clone().add(0D, 1D, 0D).getBlock();
+
+        if (!floor.getType().isSolid() || floor.isLiquid() || UNSAFE_FLOOR.contains(floor.getType())) {
+            return false;
+        }
+
+        if (!feet.isPassable() || feet.isLiquid() || UNSAFE_SPACE.contains(feet.getType())) {
+            return false;
+        }
+
+        if (!head.isPassable() || head.isLiquid() || UNSAFE_SPACE.contains(head.getType())) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void save(String playerKey, Location location) {
+        plugin.getDataFolder().mkdirs();
+        String basePath = "players." + playerKey;
+        configuration.set(basePath + ".world", location.getWorld() == null ? "world" : location.getWorld().getName());
+        configuration.set(basePath + ".x", location.getX());
+        configuration.set(basePath + ".y", location.getY());
+        configuration.set(basePath + ".z", location.getZ());
+        configuration.set(basePath + ".yaw", location.getYaw());
+        configuration.set(basePath + ".pitch", location.getPitch());
+
+        try {
+            configuration.save(file);
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Failed to save initial spawn points: " + exception.getMessage());
+        }
+    }
+}

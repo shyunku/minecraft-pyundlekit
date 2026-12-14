@@ -1,0 +1,14 @@
+# Optional admin backend (admin page). Leave disabled until it is deployed.
+backend:
+  enabled: false
+  baseUrl: "http://127.0.0.1:19135"
+
+kickReason: "관리자에 의해 퇴장되었습니다."
+
+# Per-player random first spawn, measured from the world spawn.
+spawn:
+  minDistance: 300
+  maxDistance: 5000
+
+achievementDatabase: "achievements.sqlite3"
+achievementTimezone: "Asia/Seoul"

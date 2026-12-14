@@ -1,0 +1,61 @@
+services:
+  minecraft:
+    image: itzg/minecraft-server:latest
+    container_name: pyundle-minecraft
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    env_file:
+      - .env
+    environment:
+      EULA: "TRUE"
+      TYPE: "PAPER"
+      VERSION: "${MC_VERSION}"
+      INIT_MEMORY: "${INIT_MEMORY}"
+      MAX_MEMORY: "${MAX_MEMORY}"
+      TZ: "${TZ}"
+      MOTD: "${MC_MOTD}"
+      DIFFICULTY: "${MC_DIFFICULTY}"
+      MODE: "${MC_MODE}"
+      PVP: "${MC_PVP}"
+      MAX_PLAYERS: "${MC_MAX_PLAYERS}"
+      ALLOW_FLIGHT: "${MC_ALLOW_FLIGHT}"
+      ENABLE_WHITELIST: "${MC_ENABLE_WHITELIST}"
+      PLUGINS: |-
+        https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot
+        https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
+    ports:
+      - "25565:25565/tcp"
+      - "19132:19132/udp"
+    volumes:
+      - ./docker/data:/data
+      - ./minecraft-assets/datapacks/pyundle-hide-advancements:/data/world/datapacks/pyundle-hide-advancements:ro
+  frontend:
+    build:
+      context: ./frontend
+    container_name: pyundle-frontend
+    restart: unless-stopped
+    ports:
+      - "19134:80"
+  backend:
+    build:
+      context: ./backend
+    container_name: pyundle-backend
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /app/data/pyundle.sqlite3
+      MINECRAFT_HOST: minecraft
+      MINECRAFT_PORT: 25565
+      MINECRAFT_DATA_PATH: /minecraft-data
+      ADMIN_ROOT_PASSWORD: "${ADMIN_ROOT_PASSWORD}"
+      ADMIN_JWT_SECRET: "${ADMIN_JWT_SECRET}"
+      NODE_OPTIONS: "--max-old-space-size=96"
+    ports:
+      - "19135:19135"
+    volumes:
+      - ./backend/data:/app/data
+      - ./docker/data:/minecraft-data
+      - ./plugin/src/main/java/dev/shyunku/pyundlekit/achievement:/achievement-source:ro
