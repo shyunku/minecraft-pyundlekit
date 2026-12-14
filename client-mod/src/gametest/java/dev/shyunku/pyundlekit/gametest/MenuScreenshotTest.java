@@ -35,6 +35,38 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("pyundle-menu-" + tab);
             }
+
+            // Every tab must fit at common window sizes and GUI scales (0 = auto).
+            List<String> problems = new ArrayList<>();
+            int[][] sizes = {{854, 480}, {1280, 720}, {1920, 1080}};
+            for (int[] size : sizes) {
+                context.getInput().resizeWindow(size[0], size[1]);
+                for (int scale : new int[] {2, 3, 4, 0}) {
+                    context.runOnClient(client -> {
+                        client.options.guiScale().set(scale);
+                        client.resizeGui();
+                    });
+                    for (String tab : TABS) {
+                        context.setScreen(() -> new PyundleMenuScreen(data, tab));
+                        context.waitTicks(2);
+                        String label = size[0] + "x" + size[1] + "-gui" + scale + "-" + tab;
+                        List<String> found = context.computeOnClient(client ->
+                            ((PyundleMenuScreen) client.gui.screen()).layoutProblems());
+                        found.forEach(problem -> problems.add(label + ": " + problem));
+                        if (tab.equals("home") || tab.equals("achievements") || tab.equals("admin")) {
+                            context.takeScreenshot("layout-" + label);
+                        }
+                    }
+                }
+            }
+            context.runOnClient(client -> {
+                client.options.guiScale().set(0);
+                client.resizeGui();
+            });
+            context.getInput().resizeWindow(1280, 720);
+            if (!problems.isEmpty()) {
+                throw new AssertionError("Menu layout problems:\n" + String.join("\n", problems));
+            }
             context.setScreen(() -> null);
         }
     }

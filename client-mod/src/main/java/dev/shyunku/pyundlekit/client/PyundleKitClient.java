@@ -29,6 +29,10 @@ public final class PyundleKitClient implements ClientModInitializer {
             context.client().execute(() -> handle(context.client(), payload.json())));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (Boolean.getBoolean("pyundlekit.test.skipHello")) {
+                // Test only: act like a client without the mod.
+                return;
+            }
             JsonObject hello = new JsonObject();
             hello.addProperty("t", "hello");
             hello.addProperty("v", modVersion());

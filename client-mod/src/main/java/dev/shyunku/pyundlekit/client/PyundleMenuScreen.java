@@ -40,8 +40,9 @@ public final class PyundleMenuScreen extends Screen {
     private static final int GREEN = 0xFF7EE08F;
     private static final int BAR_BG = 0x26FFFFFF;
     private static final int HEADER_H = 18;
-    private static final int TAB_W = 78;
-    private static final int TAB_H = 14;
+    private static final int MARGIN = 6;
+    private static final int MAX_W = 470;
+    private static final int MAX_H = 270;
 
     private record Tab(String id, String label, int color) {
     }
@@ -66,6 +67,12 @@ public final class PyundleMenuScreen extends Screen {
     private EditBox noticeBox;
     private String noticeDraft = "";
 
+    // layout, recomputed in init() from the current scaled GUI size
+    private int tabW = 78;
+    private int tabH = 14;
+    private double tabScroll;
+    private int initWidth = -1;
+    private int initHeight = -1;
     private int px;
     private int py;
     private int pw;
@@ -77,6 +84,22 @@ public final class PyundleMenuScreen extends Screen {
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
         }
+    }
+
+    /** For tests: anything drawn or placed outside the screen or the panel. */
+    public List<String> layoutProblems() {
+        List<String> problems = new ArrayList<>();
+        if (px < 0 || py < 0 || px + pw > width || py + ph > height) {
+            problems.add("panel " + px + "," + py + " " + pw + "x" + ph + " outside " + width + "x" + height);
+        }
+        for (var child : children()) {
+            if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget
+                && (widget.getX() < px || widget.getY() < py
+                    || widget.getX() + widget.getWidth() > px + pw || widget.getY() + widget.getHeight() > py + ph)) {
+                problems.add("widget '" + widget.getMessage().getString() + "' outside panel");
+            }
+        }
+        return problems;
     }
 
     public void update(MenuData data, String tab) {
@@ -95,10 +118,15 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(width - 16, 470);
-        ph = Math.min(height - 16, 270);
+        // Always fit inside the scaled screen, whatever the window size or GUI scale.
+        pw = Math.max(120, Math.min(width - MARGIN * 2, MAX_W));
+        ph = Math.max(80, Math.min(height - MARGIN * 2, MAX_H));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
+        tabW = pw >= 380 ? 78 : 60;
+        tabH = tabListHeight(14) <= ph - HEADER_H - 8 ? 14 : 12;
+        initWidth = width;
+        initHeight = height;
         noticeBox = null;
 
         int cx = contentX();
@@ -112,13 +140,14 @@ public final class PyundleMenuScreen extends Screen {
                 int x = cx;
                 y = cy + 86;
                 for (MenuData.OnlinePlayer player : others()) {
-                    if (x + 110 > cx + cw) {
+                    int buttonW = Math.min(110, cw);
+                    if (x + buttonW > cx + cw) {
                         x = cx;
                         y += 22;
                     }
-                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), 80) + "에게만"), button -> share(player.profile()))
-                        .bounds(x, y, 110, 18).build());
-                    x += 114;
+                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), buttonW - 30) + "에게만"), button -> share(player.profile()))
+                        .bounds(x, y, buttonW, 18).build());
+                    x += buttonW + 4;
                 }
             }
             case "admin" -> {
@@ -134,23 +163,25 @@ public final class PyundleMenuScreen extends Screen {
                     .bounds(cx + cw - 54, cy + 26, 54, 18).build());
 
                 int x = cx;
+                int diffW = Math.min(60, (cw - 12) / 4);
                 for (String difficulty : List.of("PEACEFUL", "EASY", "NORMAL", "HARD")) {
                     String label = difficultyLabel(difficulty) + (difficulty.equals(data.server().difficulty()) ? " ✔" : "");
                     addRenderableWidget(Button.builder(Component.literal(label), button -> admin("difficulty", "value", difficulty))
-                        .bounds(x, cy + 72, 60, 18).build());
-                    x += 64;
+                        .bounds(x, cy + 72, diffW, 18).build());
+                    x += diffW + 4;
                 }
 
                 x = cx;
                 int y = cy + 118;
                 for (MenuData.OnlinePlayer player : others()) {
-                    if (x + 110 > cx + cw) {
+                    int buttonW = Math.min(110, cw);
+                    if (x + buttonW > cx + cw) {
                         x = cx;
                         y += 22;
                     }
-                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), 70) + " 내보내기"), button -> admin("kick", "target", player.profile()))
-                        .bounds(x, y, 110, 18).build());
-                    x += 114;
+                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), buttonW - 50) + " 내보내기"), button -> admin("kick", "target", player.profile()))
+                        .bounds(x, y, buttonW, 18).build());
+                    x += buttonW + 4;
                 }
             }
             default -> {
@@ -162,28 +193,40 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        if (width != initWidth || height != initHeight) {
+            rebuildWidgets();
+        }
+
         // panel and header
         g.fill(px, py, px + pw, py + ph, PANEL_BG);
         g.outline(px, py, pw, ph, BORDER);
         g.text(font, "편들 메뉴", px + 8, py + 5, TEXT, false);
-        g.text(font, "Pyundle " + data.version(), px + 8 + font.width("편들 메뉴") + 6, py + 5, DIM, false);
+        if (pw >= 200) {
+            g.text(font, "Pyundle " + data.version(), px + 8 + font.width("편들 메뉴") + 6, py + 5, DIM, false);
+        }
         boolean closeHover = inside(mouseX, mouseY, px + pw - 16, py + 3, 12, 12);
         g.fill(px + pw - 16, py + 3, px + pw - 4, py + 15, closeHover ? 0x40FFFFFF : 0x1AFFFFFF);
         g.centeredText(font, "✕", px + pw - 10, py + 5, TEXT);
         g.horizontalLine(px, px + pw - 1, py + HEADER_H, CARD_BORDER);
 
-        // tabs
-        int ty = py + HEADER_H + 4;
+        // tabs (scroll when the panel is too short for all of them)
+        int tabTop = py + HEADER_H + 4;
+        int tabBottom = py + ph - 4;
+        clampTabScroll();
+        g.enableScissor(px, tabTop, px + tabW + 8, tabBottom);
+        int ty = tabTop - (int) tabScroll;
+        int textDy = (tabH - 8) / 2;
         for (Tab item : visibleTabs()) {
             boolean on = item.id().equals(tab);
-            boolean hover = inside(mouseX, mouseY, px + 4, ty, TAB_W, TAB_H);
+            boolean hover = inside(mouseX, mouseY, px + 4, ty, tabW, tabH) && mouseY >= tabTop && mouseY < tabBottom;
             if (on || hover) {
-                g.fill(px + 4, ty, px + 4 + TAB_W, ty + TAB_H, on ? TAB_ON : TAB_HOVER);
+                g.fill(px + 4, ty, px + 4 + tabW, ty + tabH, on ? TAB_ON : TAB_HOVER);
             }
-            g.fill(px + 8, ty + 4, px + 14, ty + 10, item.color());
-            g.text(font, item.label(), px + 18, ty + 3, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
-            ty += TAB_H + 2;
+            g.fill(px + 8, ty + textDy + 1, px + 14, ty + textDy + 7, item.color());
+            g.text(font, fit(item.label(), tabW - 16), px + 18, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
+            ty += tabH + 2;
         }
+        g.disableScissor();
 
         // content (scrollable)
         int cx = contentX();
@@ -225,9 +268,11 @@ public final class PyundleMenuScreen extends Screen {
         card(g, x, y, w, cardH);
         face(g, me.uuid(), x + 6, y + 6, 32);
         g.text(font, me.name(), x + 44, y + 7, TEXT, false);
-        g.text(font, me.profile(), x + 48 + font.width(me.name()), y + 7, DIM, false);
+        if (!me.profile().equals(me.name())) {
+            g.text(font, me.profile(), x + 48 + font.width(me.name()), y + 7, DIM, false);
+        }
         g.text(font, me.world() + " · 플레이 " + playtime(me.playtimeMinutes()), x + 44, y + 18, MUTED, false);
-        int barW = w - 44 - 70;
+        int barW = Math.max(20, w - 44 - 70);
         bar(g, x + 44, y + 30, barW, 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
         g.text(font, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
         String rank = me.rank() > 0 ? me.rank() + "위" : "-";
@@ -236,13 +281,20 @@ public final class PyundleMenuScreen extends Screen {
         g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
         y += cardH + 6;
 
-        int half = (w - 6) / 2;
         List<String> recent = new ArrayList<>();
         for (MenuData.Recent item : me.recent()) {
             recent.add(item.name() + " (+" + number(item.points()) + ")");
         }
-        int leftH = infoCard(g, x, y, half, "공지", data.notice().isBlank() ? List.of("공지가 없습니다.") : List.of(data.notice()));
-        int rightH = infoCard(g, x + half + 6, y, half, "최근 달성", recent.isEmpty() ? List.of("아직 없습니다.") : recent);
+        List<String> notice = data.notice().isBlank() ? List.of("공지가 없습니다.") : List.of(data.notice());
+        List<String> recentLines = recent.isEmpty() ? List.of("아직 없습니다.") : recent;
+        if (w < 260) {
+            // narrow: stack the two cards
+            y += infoCard(g, x, y, w, "공지", notice) + 6;
+            return y + infoCard(g, x, y, w, "최근 달성", recentLines);
+        }
+        int half = (w - 6) / 2;
+        int leftH = infoCard(g, x, y, half, "공지", notice);
+        int rightH = infoCard(g, x + half + 6, y, half, "최근 달성", recentLines);
         return y + Math.max(leftH, rightH);
     }
 
@@ -318,7 +370,7 @@ public final class PyundleMenuScreen extends Screen {
 
     private int drawStats(GuiGraphicsExtractor g, int x, int y, int w) {
         y = title(g, "통계", x, y);
-        int cols = 4;
+        int cols = w >= 300 ? 4 : w >= 200 ? 3 : 2;
         int gap = 4;
         int cardW = (w - gap * (cols - 1)) / cols;
         int cardH = 26;
@@ -359,13 +411,14 @@ public final class PyundleMenuScreen extends Screen {
         g.text(font, "현재 접속자", x, y, TEXT, false);
         g.text(font, data.online().size() + " / " + data.members() + "명", x + font.width("현재 접속자") + 6, y, MUTED, false);
         y += 14;
-        int half = (w - 6) / 2;
+        int perRow = w >= 280 ? 2 : 1;
+        int half = perRow == 2 ? (w - 6) / 2 : w;
         int cardH = 30;
         List<MenuData.OnlinePlayer> players = data.online();
         for (int i = 0; i < players.size(); i++) {
             MenuData.OnlinePlayer player = players.get(i);
-            int cx = x + (i % 2) * (half + 6);
-            int cy = y + (i / 2) * (cardH + 4);
+            int cx = x + (i % perRow) * (half + 6);
+            int cy = y + (i / perRow) * (cardH + 4);
             card(g, cx, cy, half, cardH);
             face(g, player.uuid(), cx + 5, cy + 5, 20);
             g.text(font, fit(player.name(), half - 110), cx + 30, cy + 5, TEXT, false);
@@ -376,7 +429,7 @@ public final class PyundleMenuScreen extends Screen {
             String rank = player.rank() > 0 ? player.rank() + "위" : "-";
             g.text(font, rank, scoreX - 4 - font.width(rank), cy + 5, GOLD, false);
         }
-        y += ((players.size() + 1) / 2) * (cardH + 4) + 4;
+        y += ((players.size() + perRow - 1) / perRow) * (cardH + 4) + 4;
 
         if (!data.offline().isEmpty()) {
             g.text(font, "오프라인", x, y, MUTED, false);
@@ -470,16 +523,17 @@ public final class PyundleMenuScreen extends Screen {
             return true;
         }
 
-        int ty = py + HEADER_H + 4;
+        int tabTop = py + HEADER_H + 4;
+        int ty = tabTop - (int) tabScroll;
         for (Tab item : visibleTabs()) {
-            if (inside(mx, my, px + 4, ty, TAB_W, TAB_H)) {
+            if (my >= tabTop && my < py + ph - 4 && inside(mx, my, px + 4, ty, tabW, tabH)) {
                 if (!item.id().equals(tab)) {
                     switchTab(item.id());
                     PyundleKitClient.requestMenu(item.id());
                 }
                 return true;
             }
-            ty += TAB_H + 2;
+            ty += tabH + 2;
         }
 
         if ("achievements".equals(tab)) {
@@ -501,6 +555,11 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < px + tabW + 8) {
+            tabScroll -= scrollY * 16;
+            clampTabScroll();
+            return true;
+        }
         scroll -= scrollY * 20;
         clampScroll();
         return true;
@@ -567,7 +626,7 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int contentX() {
-        return px + TAB_W + 12;
+        return px + tabW + 12;
     }
 
     private int contentY() {
@@ -575,11 +634,20 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int contentWidth() {
-        return pw - TAB_W - 20;
+        return pw - tabW - 20;
     }
 
     private int contentHeight() {
         return ph - HEADER_H - 10;
+    }
+
+    private int tabListHeight(int rowHeight) {
+        return visibleTabs().size() * (rowHeight + 2);
+    }
+
+    private void clampTabScroll() {
+        double max = Math.max(0, tabListHeight(tabH) - (ph - HEADER_H - 8));
+        tabScroll = Math.max(0, Math.min(tabScroll, max));
     }
 
     private void clampScroll() {

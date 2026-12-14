@@ -5,7 +5,8 @@
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
-      "dev.shyunku.pyundlekit.gametest.MenuScreenshotTest"
+      "dev.shyunku.pyundlekit.gametest.MenuScreenshotTest",
+      "dev.shyunku.pyundlekit.gametest.LiveServerTest"
     ]
   },
   "depends": {

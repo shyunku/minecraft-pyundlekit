@@ -378,7 +378,13 @@ public final class MenuChannel implements PluginMessageListener {
                     for (World world : Bukkit.getWorlds()) {
                         world.setDifficulty(difficulty);
                     }
-                    player.sendMessage(Component.text("난이도를 " + difficulty.name() + "로 바꿨습니다.", NamedTextColor.GREEN));
+                    String label = switch (difficulty) {
+                        case PEACEFUL -> "평화";
+                        case EASY -> "쉬움";
+                        case NORMAL -> "보통";
+                        case HARD -> "어려움";
+                    };
+                    player.sendMessage(Component.text("난이도를 " + label + "(으)로 바꿨습니다.", NamedTextColor.GREEN));
                 } catch (IllegalArgumentException ignored) {
                     return;
                 }
