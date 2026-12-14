@@ -67,6 +67,18 @@ public final class LeaderboardService {
 
             Scoreboard scoreboard = sidebars.computeIfAbsent(player.getUniqueId(), ignored -> Bukkit.getScoreboardManager().getNewScoreboard());
             syncRegisteredNameTags(scoreboard);
+            if (!plugin.getConfig().getBoolean("leaderboard.sidebar", false)) {
+                // Ranking is shown only in the client menu; keep the board for name tags only.
+                Objective old = scoreboard.getObjective(OBJECTIVE_ID);
+                if (old != null) {
+                    old.unregister();
+                }
+                scoreboard.clearSlot(DisplaySlot.SIDEBAR);
+                if (player.getScoreboard() != scoreboard) {
+                    player.setScoreboard(scoreboard);
+                }
+                return;
+            }
             Objective objective = scoreboard.getObjective(OBJECTIVE_ID);
             if (objective == null) {
                 objective = scoreboard.registerNewObjective(OBJECTIVE_ID, "dummy", title);

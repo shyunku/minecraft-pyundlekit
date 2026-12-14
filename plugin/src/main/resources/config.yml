@@ -13,6 +13,10 @@ spawn:
 achievementDatabase: "achievements.sqlite3"
 achievementTimezone: "Asia/Seoul"
 
+# In-game ranking sidebar. Off: ranking is shown only in the client menu.
+leaderboard:
+  sidebar: false
+
 # The Pyundle client mod (menu UI) is required to play.
 clientMod:
   required: true
