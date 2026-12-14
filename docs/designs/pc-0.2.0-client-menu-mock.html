@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>pc 0.2.0 편들 메뉴 (클라 모드) 시안</title>
+<title>pc 0.2.0 편들 메뉴 (클라 모드) 시안 2차</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -175,6 +175,7 @@
 <div class="game" id="game">
   <div class="dim"></div>
   <div class="crosshair"></div>
+  <div id="sidebar" data-cand="score" style="position:absolute;right:6px;top:200px;width:176px;font-size:12px;background:rgba(0,0,0,.35);color:#fff;font-size:13px;padding:6px 8px;text-shadow:1px 1px 0 #000"></div>
   <div id="menu"></div>
   <div class="hint" id="hint"></div>
   <div class="hotbar" id="hotbar"></div>
@@ -196,39 +197,23 @@
 
 <script>
 const OPTS = {
-  layout: { title: "메뉴 배치", list: [
-    { id: "form", name: "버튼 목록", desc: "베드락 폼처럼 버튼을 세로로 나열하고, 누르면 화면이 바뀜", old: true },
-    { id: "side", name: "왼쪽 탭", desc: "왼쪽 탭 + 오른쪽 내용. 탭 9개도 넉넉하고 한 번에 이동", rec: true },
-    { id: "top", name: "위쪽 탭", desc: "위쪽 탭 줄 + 넓은 내용 칸. 탭 9개면 글자가 빡빡함" },
+  achTile: { title: "업적 격자 칸 모양", list: [
+    { id: "emoji", name: "이모지 아이콘 칸", desc: "1차 시안 모양. 칸마다 이모지 하나만", old: true },
+    { id: "text", name: "글자 타일", desc: "아이콘 없이 이름·진행 바·점수만. 점수 등급별 왼쪽 색 띠", rec: true },
+    { id: "item", name: "아이템 그림 타일", desc: "이모지 대신 실제 마크 아이템 그림(곡괭이, 다이아 등) + 이름" },
   ]},
-  theme: { title: "색·테마", list: [
-    { id: "vanilla", name: "마크 기본 회색", desc: "바닐라 상자·제작대 창과 같은 회색 패널", old: true },
-    { id: "dark", name: "다크 반투명", desc: "어두운 반투명 패널. 뒤 화면이 살짝 비치고 글이 잘 읽힘", rec: true },
-    { id: "pyundle", name: "편들 초록", desc: "다크 패널에 초록 포인트 색" },
-  ]},
-  ach: { title: "내 업적 화면", list: [
-    { id: "text", name: "텍스트 목록", desc: "업적 이름과 조건만 줄글로 나열", old: true },
-    { id: "list", name: "목록 + 진행 바", desc: "아이콘, 이름, 진행 바(120/500), 점수. 분류 필터", rec: true },
-    { id: "grid", name: "아이콘 격자", desc: "아이콘만 촘촘히. 마우스 올리면 설명. 한눈에 많이 보임" },
-  ]},
-  stats: { title: "통계 화면", list: [
-    { id: "text", name: "텍스트 줄", desc: "항목: 값 형태로 나열", old: true },
-    { id: "cards", name: "숫자 카드", desc: "큰 숫자 카드 격자" },
-    { id: "chart", name: "카드 + 그래프", desc: "숫자 카드 + 최근 7일 플레이 시간 막대그래프", rec: true },
-  ]},
-  online: { title: "현재 접속자 화면", list: [
-    { id: "text", name: "이름 + 순위 줄", desc: "이름, 순위, 점수만 한 줄씩", old: true },
-    { id: "cards", name: "머리 카드", desc: "스킨 머리, 이름, 순위·점수, 차원, 체력. 좌표는 안 보임", rec: true },
-  ]},
-  open: { title: "메뉴 여는 방법", list: [
-    { id: "star", name: "네더스타 우클릭", desc: "9번 슬롯 네더스타를 우클릭", old: true },
-    { id: "both", name: "네더스타 + 단축키", desc: "네더스타 그대로 두고 M 키로도 열림 (키는 바꿀 수 있음)", rec: true },
-    { id: "key", name: "단축키만", desc: "네더스타 없앰. 9번 슬롯을 자유롭게 씀" },
+  score: { title: "보이는 점수", list: [
+    { id: "sum", name: "업적 + 활동 합계", desc: "지금 방식. 순위·점수가 업적 점수와 활동 점수(채굴·전투·이동 등)를 합친 값", old: true },
+    { id: "ach", name: "업적 점수만", desc: "화면엔 업적 점수만 보이고 순위도 그걸로 매김. 활동 점수는 안 보이게 기록만 남겨 둠", rec: true },
+    { id: "off", name: "활동 점수 폐지", desc: "업적 점수만 보이는 건 같고, 활동 점수는 아예 안 쌓음" },
   ]},
 };
 const S = {}; const C = {};
 for (const k in OPTS) S[k] = OPTS[k].list.find(o => o.rec).id;
-let tab = "home";
+/* confirmed in round 1 */
+Object.assign(S, { layout: "side", theme: "dark", ach: "grid", stats: "chart", online: "cards", open: "both" });
+const SC = (sum, ach) => S.score === "sum" ? sum : ach;
+let tab = "ach";
 
 const TABS = [
   ["home", "홈", "#6cc4ff"], ["ach", "내 업적", "#ffcf4d"], ["stats", "통계", "#7ee08f"],
@@ -252,9 +237,9 @@ const ACH = [
 ];
 
 const PLAYERS = [
-  ["션", "shyunku412", 1, 12340, "오버월드", 20, "#c0703a"],
-  ["아현", "Ahyun99", 2, 9810, "네더", 14, "#d8a8e0"],
-  ["넘버8", "NumberEight5720", 3, 7215, "오버월드", 18, "#5a8fd8"],
+  ["션", "shyunku412", 1, 12340, "오버월드", 20, "#c0703a", 8120],
+  ["아현", "Ahyun99", 2, 9810, "네더", 14, "#d8a8e0", 6950],
+  ["넘버8", "NumberEight5720", 3, 7215, "오버월드", 18, "#5a8fd8", 4300],
 ];
 
 const $ = s => document.querySelector(s);
@@ -269,7 +254,7 @@ function renderHotbar() {
   const hb = $("#hotbar"); let h = "";
   for (let i = 1; i <= 9; i++) {
     const star = i === 9 && S.open !== "key";
-    h += `<div class="slot${i === 1 ? " sel" : ""}${star ? " clk" : ""}" ${i === 9 ? 'data-cand="open"' : ""} ${star ? 'onclick="openMenu()"' : ""}>
+    h += `<div class="slot${i === 1 ? " sel" : ""}${star ? " clk" : ""}" ${star ? 'onclick="openMenu()"' : ""}>
       ${star ? '<div class="ico star"></div>' : i === 1 ? '<div class="ico" style="background:#8a6a45"></div>' : i === 2 ? '<div class="ico" style="background:#9aa;clip-path:polygon(10% 90%,90% 10%,100% 20%,20% 100%)"></div>' : ""}
       <span class="key">${i === 9 ? "" : ""}</span></div>`;
   }
@@ -280,7 +265,7 @@ function renderHotbar() {
 }
 
 function tabsHtml(kind) {
-  return `<div class="tabs ${kind} clk-zone new" data-cand="layout">` + TABS.map(([id, name, col]) =>
+  return `<div class="tabs ${kind} clk-zone new">` + TABS.map(([id, name, col]) =>
     `<div class="tab clk${tab === id ? " on" : ""}" onclick="setTab('${id}')"><span class="dot" style="background:${col}"></span>${name}</div>`
   ).join("") + "</div>";
 }
@@ -297,7 +282,7 @@ function contentHtml() {
           <div class="bar" style="margin-top:8px"><i style="width:17%"></i></div>
           <div class="muted" style="margin-top:4px">업적 48 / 286</div>
         </div>
-        <div style="text-align:right"><div class="gold" style="font-size:22px;font-weight:800">1위</div><div>${nf(12340)}점</div></div>
+        <div style="text-align:right"><div class="gold" style="font-size:22px;font-weight:800">1위</div><div>${nf(SC(12340, 8120))}점</div></div>
       </div>
       <div class="grid" style="grid-template-columns:1fr 1fr">
         <div class="card"><b>📢 공지</b><div class="muted" style="margin-top:6px">12/20(토) 21시 엔더 드래곤 같이 잡기</div></div>
@@ -334,9 +319,21 @@ function achHtml() {
   const head = `<h2>내 업적 <span class="muted">48 / 286 · 업적 점수 ${nf(8120)}점</span></h2>
     <div class="chips"><span class="chip on clk">전체</span><span class="chip clk">채광</span><span class="chip clk">전투</span><span class="chip clk">탐험</span><span class="chip clk">생활</span><span class="chip clk">죽음</span><span class="chip clk">달성만</span></div>`;
   if (S.ach === "text") return `<div data-cand="ach">${head}<pre class="txt">${ACH.map(a => `${a[3] >= a[4] ? "✔" : "·"} ${a[1]} - ${a[2]} (${a[5]}점)`).join("\n")}</pre></div>`;
-  if (S.ach === "grid") return `<div data-cand="ach" class="new">${head}<div class="grid" style="grid-template-columns:repeat(10,1fr)">${
-    ACH.concat(ACH).map(a => `<div class="card ${a[3] >= a[4] ? "" : "locked"}" title="${a[1]}: ${a[2]}" style="padding:8px;display:grid;place-items:center;font-size:22px">${a[0]}</div>`).join("")
-  }</div><div class="muted" style="margin-top:10px">아이콘에 마우스를 올리면 이름·조건·진행도가 뜸</div></div>`;
+  if (S.ach === "grid") {
+    const tier = pts => pts >= 3000 ? "#ffcf4d" : pts >= 1000 ? "#c08cff" : pts >= 300 ? "#6cc4ff" : pts >= 100 ? "#7ee08f" : "#9aa3ab";
+    const ITEM = ["#8a6a45", "#c8c8c8", "#5b3a2e", "#9aa", "#e8742a", "#b8a36a", "#f3f3f3", "#7fd", "#f2d16b", "#0b5560", "#e2b48c", "#ffcf4d"];
+    const tiles = ACH.concat(ACH.slice(0, 8)).map((a, idx) => {
+      const done = a[3] >= a[4]; const pct = Math.min(100, a[3] / a[4] * 100);
+      if (S.achTile === "emoji") return `<div class="card ${done ? "" : "locked"}" title="${a[1]}: ${a[2]}" style="padding:8px;display:grid;place-items:center;font-size:22px;height:62px">${a[0]}</div>`;
+      const icon = S.achTile === "item" ? `<div style="width:24px;height:24px;margin-bottom:6px;background:${ITEM[idx % ITEM.length]};box-shadow:inset -4px -4px 0 rgba(0,0,0,.25),inset 4px 4px 0 rgba(255,255,255,.2);image-rendering:pixelated"></div>` : "";
+      return `<div class="card ${done ? "" : "locked"}" title="${a[2]}" style="padding:8px 9px;height:${S.achTile === "item" ? 104 : 74}px;border-left:3px solid ${tier(a[5])};display:flex;flex-direction:column;justify-content:space-between">
+        ${icon}<div style="font-size:12.5px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${done ? "✔ " : ""}${a[1]}</div>
+        <div><div class="bar" style="height:4px"><i style="width:${pct}%"></i></div><div class="muted" style="font-size:11px;margin-top:3px;display:flex;justify-content:space-between"><span>${done ? "달성" : Math.floor(pct) + "%"}</span><span>${nf(a[5])}점</span></div></div></div>`;
+    }).join("");
+    const cols = S.achTile === "emoji" ? 10 : 5;
+    return `<div data-cand="achTile" class="new">${head}<div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${tiles}</div>
+      <div class="muted" style="margin-top:10px">칸에 마우스를 올리면 조건과 진행도(예: 312 / 500)가 뜸</div></div>`;
+  }
   return `<div data-cand="ach" class="new">${head}<div class="grid">${ACH.slice(0, 7).map(a => {
     const done = a[3] >= a[4]; const pct = Math.min(100, a[3] / a[4] * 100);
     return `<div class="card row ${done ? "" : ""}">
@@ -348,36 +345,43 @@ function achHtml() {
 }
 
 function statsHtml() {
-  const st = [["플레이 시간", "38시간 12분"], ["캔 블록", "18,402"], ["놓은 블록", "9,115"], ["처치한 몹", "1,203"], ["죽은 횟수", "27"], ["이동 거리", "184.2km"], ["낚은 물고기", "96"], ["현재 바이옴", "자작나무 숲"]];
-  if (S.stats === "text") return `<div data-cand="stats"><h2>통계</h2><pre class="txt">${st.map(s => `${s[0]}: ${s[1]}`).join("\n")}</pre></div>`;
+  const st = [...(S.score === "sum" ? [["활동 점수", "4,220"]] : []), ["플레이 시간", "38시간 12분"], ["캔 블록", "18,402"], ["놓은 블록", "9,115"], ["처치한 몹", "1,203"], ["죽은 횟수", "27"], ["이동 거리", "184.2km"], ["낚은 물고기", "96"], ["현재 바이옴", "자작나무 숲"]];
+  if (S.stats === "text") return `<div><h2>통계</h2><pre class="txt">${st.map(s => `${s[0]}: ${s[1]}`).join("\n")}</pre></div>`;
   const cards = `<div class="grid" style="grid-template-columns:repeat(4,1fr)">${st.map(s => `<div class="card"><div class="muted">${s[0]}</div><div style="font-size:19px;font-weight:700;margin-top:4px">${s[1]}</div></div>`).join("")}</div>`;
-  if (S.stats === "cards") return `<div data-cand="stats" class="new"><h2>통계</h2>${cards}</div>`;
+  if (S.stats === "cards") return `<div class="new"><h2>통계</h2>${cards}</div>`;
   const days = [["월", 2.1], ["화", 0.5], ["수", 3.4], ["목", 1.2], ["금", 4.8], ["토", 6.2], ["일", 3.0]];
   const bars = days.map((d, i) => `<g><rect x="${20 + i * 80}" y="${120 - d[1] * 16}" width="44" height="${d[1] * 16}" rx="3" fill="currentColor" opacity=".75"/><text x="${42 + i * 80}" y="138" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${d[0]}</text><text x="${42 + i * 80}" y="${114 - d[1] * 16}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".8">${d[1]}h</text></g>`).join("");
-  return `<div data-cand="stats" class="new"><h2>통계</h2>${cards}
+  return `<div class="new"><h2>통계</h2>${cards}
     <div class="card" style="margin-top:10px"><div class="muted">최근 7일 플레이 시간</div><svg viewBox="0 0 580 145" width="100%" height="145" class="green">${bars}</svg></div></div>`;
 }
 
 function onlineHtml() {
-  if (S.online === "text") return `<div data-cand="online"><h2>현재 접속자 <span class="muted">3 / 4명</span></h2><pre class="txt">${PLAYERS.map(p => `${p[2]}위. ${p[0]} (${p[1]}) ${nf(p[3])}점`).join("\n")}</pre></div>`;
-  return `<div data-cand="online" class="new"><h2>현재 접속자 <span class="muted">3 / 4명</span></h2><div class="grid" style="grid-template-columns:1fr 1fr">${PLAYERS.map(p => `
+  if (S.online === "text") return `<div><h2>현재 접속자 <span class="muted">3 / 4명</span></h2><pre class="txt">${PLAYERS.map(p => `${p[2]}위. ${p[0]} (${p[1]}) ${nf(p[3])}점`).join("\n")}</pre></div>`;
+  return `<div class="new"><h2>현재 접속자 <span class="muted">3 / 4명</span></h2><div class="grid" style="grid-template-columns:1fr 1fr">${PLAYERS.map(p => `
     <div class="card row"><div class="head" style="${headStyle(p[6])}"></div>
       <div style="flex:1"><b>${p[0]}</b> <span class="muted">${p[1]}</span><div class="muted" style="margin-top:3px">${p[4]} · ❤ ${p[5]}/20</div></div>
-      <div style="text-align:right"><div class="gold"><b>${p[2]}위</b></div><div class="muted">${nf(p[3])}점</div></div></div>`).join("")}
+      <div style="text-align:right"><div class="gold"><b>${p[2]}위</b></div><div class="muted">${nf(SC(p[3], p[7]))}점</div></div></div>`).join("")}
     <div class="card row locked"><div class="head" style="${headStyle("#777")}"></div><div><b>오프라인</b> <span class="muted">Niiiggggg</span><div class="muted">마지막 접속 2시간 전</div></div></div>
   </div></div>`;
 }
 
+function renderSidebar() {
+  const rows = PLAYERS.map(p => [p[2], p[0], SC(p[3], p[7])]).concat([[4, "Niiiggggg", SC(3100, 1900)]]);
+  const col = r => ["#ff5555", "#ffaa00", "#ffff55", "#fff", "#fff"][r - 1];
+  $("#sidebar").innerHTML = `<div style="text-align:center;color:#55ffff;font-weight:700;margin-bottom:4px">편들 랭킹 (상위 5명)</div>` +
+    rows.map(r => `<div style="display:flex;justify-content:space-between;color:${col(r[0])}"><span>${r[0]}위. ${r[1]}</span><span>${nf(r[2])}점</span></div>`).join("") +
+    `<div style="margin-top:4px;color:#55ff55;text-align:right">접속 3명</div>`;
+}
 function renderMenu() {
   const m = $("#menu");
   if (!menuOpen) { m.innerHTML = ""; $(".dim").style.display = "none"; return; }
   $(".dim").style.display = "";
-  const head = `<div class="menu-head"><span class="logo" data-cand="theme">편들 메뉴<small>Pyundle</small></span><span class="spacer"></span><span class="muted">${tab === "home" ? "" : ""}</span><span class="close clk" onclick="closeMenu()">✕</span></div>`;
+  const head = `<div class="menu-head"><span class="logo">편들 메뉴<small>Pyundle</small></span><span class="spacer"></span><span class="muted">${tab === "home" ? "" : ""}</span><span class="close clk" onclick="closeMenu()">✕</span></div>`;
   let body;
   if (S.layout === "form") {
     if (tab === "home") {
       body = `<div class="content"><div class="formlist">${TABS.filter(t => t[0] !== "home").map(([id, name]) => `<span class="btn clk" onclick="setTab('${id}')">${name}</span>`).join("")}</div></div>`;
-      body = `<div class="menu-body" data-cand="layout">${body}</div>`;
+      body = `<div class="menu-body">${body}</div>`;
     } else {
       body = `<div class="menu-body"><div class="content"><span class="btn clk" style="margin-bottom:12px" onclick="setTab('home')">← 뒤로</span>${contentHtml()}</div></div>`;
     }
@@ -418,10 +422,10 @@ function choose(k, id) {
   renderAll(k);
   if (!changed) { const t = document.querySelector(`textarea[data-c^="${k}:"]`); if (t) t.focus(); }
 }
-function renderAll(focusKey) { renderHotbar(); renderMenu(); renderNote(focusKey); if (tipKey) showTip(tipKey, tipX, tipY); }
+function renderAll(focusKey) { renderHotbar(); renderSidebar(); renderMenu(); renderNote(focusKey); if (tipKey) showTip(tipKey, tipX, tipY); }
 
 $("#copy").addEventListener("click", async () => {
-  const lines = ["[편들 메뉴 클라 모드 시안 결과]"];
+  const lines = ["[편들 메뉴 클라 모드 시안 2차 결과]"];
   for (const [k, item] of Object.entries(OPTS)) {
     let line = `- ${item.title}: ${optName(k, S[k])}`;
     const c = (C[k + ":" + S[k]] || "").trim();
