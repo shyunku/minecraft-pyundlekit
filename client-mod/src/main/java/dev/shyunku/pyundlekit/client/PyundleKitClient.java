@@ -19,6 +19,7 @@ public final class PyundleKitClient implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY =
         new KeyMapping.Category(Identifier.fromNamespaceAndPath("pyundlekit", "main"));
     private static KeyMapping openMenuKey;
+    private static int testOpenTicks = Boolean.getBoolean("pyundlekit.test.openMenuAfterJoin") ? 100 : 0;
 
     @Override
     public void onInitializeClient() {
@@ -46,6 +47,10 @@ public final class PyundleKitClient implements ClientModInitializer {
             CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (testOpenTicks > 0 && client.player != null && --testOpenTicks == 0) {
+                // Test only: open the menu once after joining, without any input.
+                requestMenu(null);
+            }
             while (openMenuKey.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
                     requestMenu(null);
