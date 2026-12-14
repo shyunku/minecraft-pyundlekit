@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>pc 0.2.0 편들 메뉴 탭 아이콘 + 설정 탭 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; gap: 12px; padding: 12px;
+    background: #15171a; color: #e8e8e8;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    overflow: hidden;
+  }
+
+  /* ---------- game client area: 1264x711 (1280x750 window), GUI scale 2 ---------- */
+  .game {
+    position: relative; flex: 0 0 1264px; width: 1264px; height: 711px; overflow: hidden;
+    background: linear-gradient(180deg, #3d5a7a 0%, #50708f 40%, #2f4a2a 40.2%, #263b22 70%, #3a2a1e 70.2%, #2a1f17 100%);
+  }
+  .game::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(4px); }
+  .hotbar { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); display: flex; }
+  .hotbar i { width: 40px; height: 40px; border: 2px solid #555; background: rgba(0,0,0,.35); }
+
+  /* panel: 470x270 GUI px -> 940x540 */
+  .panel {
+    position: absolute; left: 162px; top: 86px; width: 940px; height: 540px;
+    background: rgba(16,18,22,.92); outline: 2px solid rgba(255,255,255,.14);
+    font-size: 16px; line-height: 16px; color: #e9ecef;
+  }
+  .head { height: 36px; display: flex; align-items: center; padding: 0 16px; border-bottom: 2px solid rgba(255,255,255,.08); }
+  .head b { font-weight: 400; } .head .v { color: #5f676f; margin-left: 12px; }
+  .head .x { margin-left: auto; width: 24px; height: 24px; background: rgba(255,255,255,.1); display: grid; place-items: center; }
+  .tabs { position: absolute; left: 8px; top: 44px; width: 156px; bottom: 8px; padding-bottom: 4px; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 8px; color: #c9cfd6; cursor: pointer; }
+  .tab + .tab { margin-top: 4px; }
+  .tab.on { background: rgba(255,255,255,.18); color: #fff; }
+  .tab:not(.on):hover { background: rgba(255,255,255,.08); }
+  .sq { width: 12px; height: 12px; flex: 0 0 12px; }
+  .ico { image-rendering: pixelated; flex: 0 0 auto; display: block; }
+  .face { flex: 0 0 auto; background: #7d4ea6; position: relative; }
+  .face::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: #b9825a; }
+  .face::after { content: ""; position: absolute; left: 18%; right: 18%; top: 55%; height: 14%; background: linear-gradient(90deg, #fff 0 22%, transparent 22% 78%, #fff 78%); }
+  .cube { transform: perspective(60px) rotateX(18deg) rotateY(-22deg); box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+  .tabgap { position: absolute; left: 0; right: 0; bottom: 0; }
+
+  .content { position: absolute; left: 180px; top: 44px; right: 16px; bottom: 8px; overflow: hidden; }
+  .content h2 { font-size: 16px; font-weight: 400; margin: 4px 0 14px; color: #e9ecef; }
+  .card { background: rgba(255,255,255,.08); outline: 2px solid rgba(255,255,255,.08); padding: 12px; }
+  .muted { color: #9aa3ab; } .dim { color: #5f676f; } .gold { color: #f2c94c; }
+
+  /* settings */
+  .set { display: flex; flex-direction: column; gap: 6px; }
+  .sec { color: #9aa3ab; margin: 10px 0 2px; }
+  .srow { display: flex; align-items: center; min-height: 40px; padding: 4px 12px; background: rgba(255,255,255,.06); }
+  .srow .l { flex: 1; } .srow .l small { display: block; font-size: 13px; color: #6f777f; margin-top: 3px; }
+  .mcbtn { min-width: 72px; height: 32px; padding: 0 12px; display: grid; place-items: center; background: #6d6d6d; color: #fff;
+    box-shadow: inset 2px 2px 0 #9a9a9a, inset -2px -2px 0 #3c3c3c; outline: 2px solid #000; cursor: pointer; }
+  .mcbtn.on { background: #3c6e47; }
+  .seg { display: flex; gap: 4px; } .seg .mcbtn { min-width: 60px; }
+  .seg .mcbtn.on { background: #4a6fa0; }
+  .slider { width: 200px; height: 32px; position: relative; background: #2b2b2b; outline: 2px solid #000; }
+  .slider i { position: absolute; top: 0; bottom: 0; width: 16px; background: #8b8b8b; box-shadow: inset 2px 2px 0 #b4b4b4, inset -2px -2px 0 #444; }
+  .slider span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+
+  /* ---------- Shift markers ---------- */
+  body.shift .clk { outline: 2px dashed #4fc3f7; outline-offset: -2px; }
+  body.shift [data-cand] { outline: 2px dashed #ffb02e; outline-offset: 1px; }
+  body.shownew .new { box-shadow: 0 0 0 2px #39e07a, 0 0 12px rgba(57,224,122,.6) !important; }
+
+  /* ---------- tooltip ---------- */
+  .tip { position: fixed; z-index: 50; width: 300px; display: none; background: #1f2227; border: 1px solid #3a3f47; border-radius: 8px;
+    padding: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: 13px; color: #e8e8e8; }
+  .tip h4 { margin: 2px 4px 6px; font-size: 13px; color: #ffb02e; }
+  .tip .opt { padding: 7px 8px; border-radius: 5px; cursor: pointer; display: flex; gap: 8px; align-items: flex-start; }
+  .tip .opt:hover { background: #2a2f36; } .tip .opt.cur { background: #2d3a4a; }
+  .tip .opt div div { font-size: 12px; color: #a9b1ba; margin-top: 2px; }
+
+  /* ---------- side note ---------- */
+  .note { flex: 1 1 auto; min-width: 340px; max-width: 420px; height: calc(100vh - 24px); background: #1c1f24; border: 1px solid #2c3037;
+    border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; }
+  .note-top { padding: 12px 14px; border-bottom: 1px solid #2c3037; }
+  .note-top button { width: 100%; padding: 9px; border-radius: 6px; border: 0; background: #3b82f6; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; font-size: 12px; color: #9aa3ab; line-height: 1.5; }
+  .note-list { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .item { border: 1px solid #2f343c; border-radius: 8px; background: #20242a; padding: 10px; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .item .o { padding: 7px 8px; border-radius: 5px; cursor: pointer; font-size: 13px; display: flex; gap: 8px; }
+  .item .o > div { flex: 1; min-width: 0; }
+  .item .o:hover { background: #262b32; } .item .o.cur { background: #2d3a4a; }
+  .item .o .d { font-size: 12px; color: #a0a8b1; margin-top: 2px; }
+  .badge { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 8px; margin-left: 5px; vertical-align: 1px; }
+  .badge.old { background: #3a3f47; color: #cfd5db; } .badge.rec { background: #1f5130; color: #9ff0b3; }
+  .item textarea { width: 100%; margin-top: 6px; resize: none; overflow: hidden; min-height: 34px; background: #15181c; color: #e8e8e8;
+    border: 1px solid #3a3f47; border-radius: 5px; padding: 6px 8px; font: inherit; font-size: 12.5px; line-height: 1.45; }
+  .note-bottom { padding: 10px 14px; border-top: 1px solid #2c3037; font-size: 13px; }
+  .note-bottom label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .toast { position: fixed; right: 24px; bottom: 24px; background: #2563eb; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 13px; display: none; z-index: 60; }
+</style>
+</head>
+<body>
+
+<div class="game">
+  <div class="panel" id="panel"></div>
+  <div class="hotbar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보가 뜹니다. 파란 점선은 누를 수 있는 곳입니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const IMG = {"anvil": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAcUlEQVR42i2OsQ1EUQjDGCuNm5S5jvLtP8jpAw2So8SiwE7ee687hsLpHuxJCpIMvZcOhT18GxeJr9LppoQT/7qTGFTD4I9taRzJnHRQMYlPnXXM3PeYwPZJmGDQi6gkgfCiNA0jcdPSJsPb0Gp3IP0BMSFEiD54mEoAAAAASUVORK5CYII=", "bell": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAJ1BMVEUAAAD+/73/9o3/7E/+1jn1zCfTljK0ZSqDW0qcTxZfNSNAIRQzGQ49alwmAAAAAXRSTlMAQObYZgAAAFJJREFUeNpjQIAVq3avWr0ayNi158zuPXtAQuxpaQVguVJnk0wwI8XI2BPCUEJnlMAYSYJKmmBGmYsLWBeboqCQUgHIPGcXZ7MJIKGZQMCABQAAkUwWP9V0SPAAAAAASUVORK5CYII=", "book": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAIVBMVEUAAADW1ta3t7eZmZlbW1tlSxdUPhNSLhBEJQoxIQQWEAXuGgy6AAAAAXRSTlMAQObYZgAAAFNJREFUeNp1zzkOwCAMRNGJiZfx/Q8cEYyAgunel1wY15E86Wo82MedUaXTVKsYgd8xS3A/0IgXIMW12KQB6Y+4DUpjVJnMxCgbZ4lileIqmdevPwDZA8LCX6b6AAAAAElFTkSuQmCC", "campfire": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAM1BMVEUAAAD+/vv566vvzVbfohvCnWK4lF+fhE2YeEnJbAOWdEGRcUJ0WjaxPwBfSitMPSY2Kxv8xuXJAAAAAXRSTlMAQObYZgAAAGJJREFUeNp1j0sOgDAIBe1XsbzS+5/WQjSRGtlMZvI2bL+H1bEUIvh99gWUM8F5Su+iHmd5XEA5hkSQ20stFAJNDHMpe0WImBhapNd6duamsMBdhFszWDgO5qldVxqGu+/XF9Q9BR3Tq8mHAAAAAElFTkSuQmCC", "clock_00": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAJ1BMVEUAAAD797f99V///wD61krMzADpsRXclhOyZBFJaNg6U6x1KAIYFhaXvgRuAAAAAXRSTlMAQObYZgAAAGtJREFUeNpFykEOxDAIQ9GGcYmh3P+84walscTiP3H1qF1npBlwiG6e6XB+nXnfmVuo/mmReLo9Y0G4pB8i3o5swAvD8gCrylBVXPAYxjC46RqmQXMNU7BEpOwWcIoMkxRsUXW3iJTdm3b+AXJGBLvumfVeAAAAAElFTkSuQmCC", "command_block_front": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAABACAMAAAAkowekAAAAY1BMVEXHfk/Sz9rOy9bNytXFws3XtJ3orWSzsLnPpoufnafOj2bJj2uIrWTOeneRj5nChz7zYFy7bTqsaWfIVFJ3dIBihz6bbDKmYDDNOjZObDKGQ0FvSSukLiuiLiyCJSNUPCRANCAEA8JZAAAAqElEQVR42uWSsRLCIBBEiTHuBTSKRk9FDf//ld5BUlDR6Yxes7yt3uxg5CxbU2bHtkySl50zMVEXp5iSTWIKTbsOpI3x7IRXAHppHBttlJ/AEBx7I01skG+IwnJTiz3uOGCcskdskW+Ms0fogZtwWDxcGKDsFg9tRuXsQdqIqTIlD2H2PhlmD3ZFfnSPU2WPC3Z4VPY4/9AeL9T3uFb22P7RHhscv/s/3on9LrueJj60AAAAAElFTkSuQmCC", "comparator": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAJFBMVEUAAAC7wLekp6GVdUZoZ2p2XjhnUjFCNSI3KheFBARlAgJDBg24sxROAAAAAXRSTlMAQObYZgAAAEdJREFUeNpjQAOzYIzZMIY5EHMugDE2AIkMIGZOgDEKILIMwkUKYFkGsc5JzgkghqL0ysUFIAaLk/bmIgYIS7WJAcpSYcACAJlqDWxQjJyaAAAAAElFTkSuQmCC", "compass_16": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAJFBMVEUAAAAYFxdeXl6CgoKoqKjY2Nj///9kZGT/FBRPTU0vLy81NTVti5pMAAAAAXRSTlMAQObYZgAAAFdJREFUeNqNzzkSwDAIQ9GAgARz//vGFpOltLr/GoZjc8X90gwKfUgUNeZKVbqZ1yKKsAmjPsjrfMFaVoOAiMEB2eAeYe7QzD4zw2GmupoiRhB2E7f55w0LVwN71tkVpQAAAABJRU5ErkJggg==", "crafter_north": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAMFBMVEWPj4/CnWKhoaGvj1WfhE17e3uWdEFqamp+YjdgYGBUVFRnUCxHR0dQPR44ODg7KxLwV+dnAAAAh0lEQVR42i2PUQ4EMQhCqS1rl6H2/rfdjZn3gWBCoogAokE7EC/MbG+7yomU5KqCvZ9z6ps653lsMNe8u8rad64EyDnummOMdcckAK7Pn9X6YQDcp9TU2b04AiOCCZ2uVFIEKGaRfR/Q0jPMjgR6JAJllS2VXAiQQLx0UibJzGyRINnvX138ARJ0BfrPk+udAAAAAElFTkSuQmCC", "diamond": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAIVBMVEUAAAD////V//ah++hK7dks4NggxbUaqqcckZoRcnoUXlN/hNeyAAAAAXRSTlMAQObYZgAAAFxJREFUeNqNjzkOxDAMAyORS1n8/4MXyGEnQIpMN1Po2L7S3f3wiMi+O4mUbw4kKK8QGUl6OQmUyldIAhgrhABw1BWSrKqSxjnELEmqucW/I2Ae4kEC8jbxzvubfzBNAqq5tnU2AAAAAElFTkSuQmCC", "filled_map": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAM1BMVEUAAAD/8NHy4sLr17LUwJ26pX+IqUiUf11vizqHclFLVvZzYEEeihY9RskadhNhSjkVYBBwzQXYAAAAAXRSTlMAQObYZgAAAIZJREFUeNoFwQFygzAMADDFeEDX/z91V8iCXWk4ADeQTDAOEInt7d7Xf2v2xG/3T9t2c5XAaqAyCcZ8oK4VGRHCyMdd4oxo8brjxaNkiZbVWUXWHlWfEGRk2k7l6uMvmJPNU1M0YVOzjV7GaiK6hK0yD9Wk9jyG070a6YgK5tXdBgPwBuXzBWnNSipa51EmAAAAAElFTkSuQmCC", "firework_rocket": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAG1BMVEUAAAD09PSyzNHWKiq5KSmZKSmEGxttFxctFAkSwe/YAAAAAXRSTlMAQObYZgAAADdJREFUeNpjwA4coDSrOZQREl4AYbiEJkAYTGpQKUZXKIPFCcYQgkmJYlHTAWE0cUCFOBqQLAYAeUYFmwkIxpYAAAAASUVORK5CYII=", "golden_helmet": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAZUlEQVQ4y2NgGJ6gKVbsPzZMtOaXG0X/v3oXjoLvTBP+b6/H958ozX//l/0HARANMwAkTtAQkAEgxSCN6JphmCgDQBjZ7yBNINuJNgCmCR1TbABRYQCzhSwDYIZgUwQzhGEUYAAANYisw3NdQN0AAAAASUVORK5CYII=", "gold_block": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAG1BMVEX+/73//ZD/7E/+4Ej/2D71zCf5vSPTljLMjidMMDrkAAAAZ0lEQVR42gXBgUEDIAAEsRyi+w9s+Sb3FxlhzvU/x8jx8Xft2sspO8/FXmKe3M6Wyqa5jMqe0+1uyXhOcRFZxdyKTNh2IRPr5TrLc+BTXfGcrI+4eE7xqu3qVdmSufYz2WRbt5qYTL4NpDxhgpbEjAAAAABJRU5ErkJggg==", "gold_ingot": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAG1BMVEUAAAD//////eD99V/61krpsRXclhOyZBF1KALSidGuAAAAAXRSTlMAQObYZgAAAE5JREFUeNqVz0ESgDAMQlFMSOH+J3YmrVaX/bvHDpwk/SVSH2WnJeaKBhT5FpGGGI8iBw0xY6rGWAOvqVGkoUpuGoCqhyo357LVSfbBxRs/dgKAjgB7sgAAAABJRU5ErkJggg==", "knowledge_book": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAIVBMVEUAAADW1ta3t7eZmZlWrVZHjkc9ej1bW1sqWSobNhsWEAVfdlV6AAAAAXRSTlMAQObYZgAAAFRJREFUeNp1z0ESgCAMBMEIASf5/4Mt2QLlQG7TOa0dD9izN489XaJ0d5Ao+Ul0b58QFixpcJsFZYh3qKWaZb9eGVkqIZlJpkn0HSlZOWXmkszj6gfgEwOSYqaRHQAAAABJRU5ErkJggg==", "map": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAG1BMVEUAAAD/8NHy4sLr17LUwJ26pX+Uf12HclFzYEGV6tu7AAAAAXRSTlMAQObYZgAAAGRJREFUeNpNzVEOgDAIBFGYxcL9T2xcber88RIgYn3FbqVjuX4AMhEqSYY3QHDAVgb2KKkmokscm2hUOmfGT5Bwqvnf9PwDlHqg2PtJTkSrwIdRGlBJlaB8oadn5vJvJnbjuuMGYnsCwppIq0IAAAAASUVORK5CYII=", "name_tag": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAJFBMVEUAAADg7+/E1tbmx4ytvLzOrG2Nm59ahJl6cWJ6b2BqYVJcRBeILO9mAAAAAXRSTlMAQObYZgAAAFNJREFUeNp9yjECgDAIQ1HaAI1y//s6CFKXsr1P5HBjqP6dpYO7d7jncJHln01nvCENVQvxlQYuV4vNJM2iDRAWUiaIzQaQ6RogXYv8d2G6LmL3AxycAnlPsxQsAAAAAElFTkSuQmCC", "nether_star": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAHlBMVEUAAAD9/6ja4uLg4nfL1ta5ycnS0gCIpKRkkJBVa2uOynhjAAAAAXRSTlMAQObYZgAAAEpJREFUeNpjwA4aoDRHJZTRrj4BwmgVhTA6SkQqQSyOUhcR10qQCkXBZMHwCSARV9NwsL6ZJaKVENVTxaHap7tDGZyVDFAwAdliAFlNENjnSBVaAAAAAElFTkSuQmCC", "oak_door": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAT0lEQVR42mMYXCAzxPj//BZfgpigAchiePiYIDu/imQD6O8FuoQBVtzQPfU/VJ6wC+qSzGEYnU+8AdNKHEEYg0/bWAD6ceh6AWEAERjFAABL1AlkwhduNgAAAABJRU5ErkJggg==", "oak_sign": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAkUlEQVQ4y2NgGDTg0Nyk/yC8Y0o8GK/vD4VjmBhMHiQ2rcTxP4oBIInMEGMUjTBcl2QOl4PRGAbAFIIwuiaYOIiPLI/hBWy248LzW3wxvYDsRBCN7CWyvIDsbGRx2ngB5CRSMYoBiV5q/0nFBBNXSZTZfx9btf8W2hL/yUqdEwud/sd7aVNmAMgVA2cATDM+AwC9USwpSFnGbwAAAABJRU5ErkJggg==", "paper": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAFVBMVEUAAACurq7W1tbp6uv8/PLBwcGHh4cmBvGHAAAAAXRSTlMAQObYZgAAAEZJREFUeNqVjzkSgDAMA3U4+v+TGQJMHCrYTrtujB+Qr21xy6oyW64TZeULZm65bsRsuzwv8hgrQDNOgGU8gkU0EnSS7z8eqkoBXX1zFmAAAAAASUVORK5CYII=", "recovery_compass_16": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAKlBMVEX///8NDQ0QUlcLFhJeXl6CgoJHREQTjpkp3+sAVHkAZpT///+oqKghLiuQkjcQAAAAAXRSTlMAQObYZgAAAHJJREFUeNptzzkSw0AIRNFh6WZswf2vawbbVQr0iPpnrGc1bjPzSvg/lUMjVNW9vptqZttMieqN3hNOyVqVZe2132ZWJ+BXZqOWEHAbDlCWKB19DU7tUEHmlQmQUbK67O0HY/Yp3C2CvYd0aiWzh4znxz+EdgRoGGGzEwAAAABJRU5ErkJggg==", "redstone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAGFBMVEUAAAD/AACqDwFyAABcBwBBBQA0BgUtAAChZ6iRAAAAAXRSTlMAQObYZgAAAElJREFUeNpjwA9YHKAMZxWogKJqAZjhJGQYDhZQUlR1BQk5C5kKB6WDZIyETENAcqWKykGhIBH2IFPXMLC28tSwcgYwKC/HaiEAtf4MFvnbFVwAAAAASUVORK5CYII=", "repeater": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEUAAAC7wLekp6GVdUZoZ2p2XjhnUjFCNSI3KheFBARlAgJYAQFDBg0oAAD0MkgHAAAAAXRSTlMAQObYZgAAAD9JREFUeNpjwAVmwRhzYAwzGMMczoCoU3KIAKtT2q0AVic08y6YYb5zrZIDkGY0vysIpIGMCEGwBAOToAIOawG8BQrI0+PO0AAAAABJRU5ErkJggg==", "spyglass": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAKlBMVEUAAAD////04GNovb3ekjq9aigzkJCoX1igVhF+PzkeZWZVKSVTKwszFxLdsQeLAAAAAXRSTlMAQObYZgAAAFJJREFUeNp9yDsWwCAIBVHCR0F8+99uTpqAjdPdoUtqdnoN6cd5yNOOK68hos3fWf8IfliZy5NZzXZ5RjfljEyUtyMTVDZzdIf5phYiQEcA3XoBJtoCXYU3DgwAAAAASUVORK5CYII=", "totem_of_undying": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAHlBMVEUAAAD9++747qXq24TRp11B5n/Fh0IAu0agWyOFQA8RGs9sAAAAAXRSTlMAQObYZgAAAF1JREFUeNptzkkOwDAMAsDYEGr+/+FK6RJXKjfPATz+UyvtxsoWIyIT3kAmyAYxyZgN5hE5jwZigvKetAD5ni7QoERZV69dGQmw7PcxklQrrRWPLZTk8QV6dPFTeAJoLQLslSF6LQAAAABJRU5ErkJggg==", "writable_book": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAMFBMVEUAAABNGAc5EANdIhB1Mh5sLBm3t7eZmZnW1tZbW1t/f39sbGytra3e3t7KysoWEAWgZiSfAAAAAXRSTlMAQObYZgAAAG9JREFUeNptz0ECgzAIRFGYYNIKQ+5/26KNupHdf6xGXo8ZAuDuJIm2mT6wk2a3IDL3DCwBmgWDxBJttlnSaYdARXGKZ1TiKwW9hHQCow+R2T4lUTB6H9AlSM9KzCl/GT0deuYl8DMvWd9Hjpzvy39xWwSoIQxx3wAAAABJRU5ErkJggg=="};
+const BLOCKS = new Set(["command_block_front", "gold_block", "crafter_north", "anvil"]);
+
+/* option lists; icon: texture key, "face" for the player head, null for the color square */
+const OPTS = {
+  style: { title: "탭 아이콘 모양", list: [
+    { id: "square", name: "색 사각형", old: true, desc: "지금처럼 탭마다 색깔 사각형만" },
+    { id: "small", name: "아이템 아이콘 (작게)", rec: true, desc: "16px 아이콘을 12px로 줄여 그림. 탭 높이 그대로라 작은 창·큰 배율에서도 안 넘침" },
+    { id: "big", name: "아이템 아이콘 (원래 크기)", desc: "16px 그대로. 탭이 4px씩 높아져서 작은 창에선 탭 목록이 스크롤될 수 있음" },
+    { id: "both", name: "색 막대 + 아이콘 (작게)", desc: "왼쪽에 얇은 색 막대를 남기고 옆에 아이콘" },
+  ]},
+  settings: { title: "설정 탭", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "설정 탭 없음" },
+    { id: "last", name: "맨 아래에 추가", rec: true, desc: "관리자 탭 아래 맨 끝. 관리자가 아니면 서버 소개 아래" },
+    { id: "beforeAdmin", name: "관리자 위에 추가", desc: "서버 소개 바로 아래, 관리자 탭 위" },
+  ]},
+  i_home: { title: "홈 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "하늘색 사각형" },
+    { id: "oak_door", name: "참나무 문", rec: true, icon: "oak_door", desc: "집으로 들어가는 느낌" },
+    { id: "campfire", name: "모닥불", icon: "campfire", desc: "쉬는 곳 느낌" },
+    { id: "bell", name: "종", icon: "bell", desc: "마을 중심 느낌" },
+  ]},
+  i_ach: { title: "내 업적 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "노란 사각형" },
+    { id: "totem_of_undying", name: "불사의 토템", rec: true, icon: "totem_of_undying", desc: "트로피 대신. 네더의 별은 메뉴 여는 아이템이라 뺌" },
+    { id: "gold_ingot", name: "금 주괴", icon: "gold_ingot", desc: "보상 느낌" },
+    { id: "diamond", name: "다이아몬드", icon: "diamond", desc: "제일 익숙한 귀한 것" },
+    { id: "knowledge_book", name: "지식의 책", icon: "knowledge_book", desc: "업적(발전 과제) 느낌" },
+  ]},
+  i_stats: { title: "통계 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "초록 사각형" },
+    { id: "clock_00", name: "시계", rec: true, icon: "clock_00", desc: "플레이 시간 같은 기록 느낌" },
+    { id: "book", name: "책", icon: "book", desc: "기록 느낌. 업데이트 내역 책과 헷갈릴 수 있음" },
+    { id: "spyglass", name: "망원경", icon: "spyglass", desc: "살펴보기 느낌" },
+  ]},
+  i_online: { title: "현재 접속자 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "주황 사각형" },
+    { id: "face", name: "내 얼굴", rec: true, icon: "face", desc: "내 스킨 얼굴. 다른 탭 아이콘과 크기 같음" },
+    { id: "name_tag", name: "이름표", icon: "name_tag", desc: "사람 목록 느낌" },
+  ]},
+  i_coord: { title: "좌표 공유 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "보라 사각형" },
+    { id: "compass_16", name: "나침반", rec: true, icon: "compass_16", desc: "위치 느낌" },
+    { id: "recovery_compass_16", name: "회복 나침반", icon: "recovery_compass_16", desc: "색이 어두워 눈에 덜 띔" },
+    { id: "filled_map", name: "지도", icon: "filled_map", desc: "위치 느낌. 서버 소개 지도와 겹칠 수 있음" },
+  ]},
+  i_updates: { title: "업데이트 내역 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "회색 사각형" },
+    { id: "writable_book", name: "책과 깃펜", rec: true, icon: "writable_book", desc: "적어 둔 기록 느낌" },
+    { id: "firework_rocket", name: "폭죽 로켓", icon: "firework_rocket", desc: "새 소식 느낌" },
+  ]},
+  i_rules: { title: "이용 수칙 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "빨간 사각형" },
+    { id: "paper", name: "종이", rec: true, icon: "paper", desc: "규칙이 적힌 종이" },
+    { id: "oak_sign", name: "참나무 표지판", icon: "oak_sign", desc: "안내판 느낌" },
+  ]},
+  i_intro: { title: "서버 소개 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "하늘색 사각형" },
+    { id: "map", name: "빈 지도", rec: true, icon: "map", desc: "서버 안내도 느낌" },
+    { id: "bell", name: "종", icon: "bell", desc: "알림판 느낌" },
+    { id: "nether_star", name: "네더의 별", icon: "nether_star", desc: "편들 메뉴 아이템과 같음" },
+  ]},
+  i_admin: { title: "관리자 아이콘", list: [
+    { id: "sq", name: "색 사각형", old: true, icon: null, desc: "흰 사각형" },
+    { id: "command_block_front", name: "명령 블록", rec: true, icon: "command_block_front", desc: "관리자 느낌. 게임에선 입체 블록으로 그려짐" },
+    { id: "anvil", name: "모루", icon: "anvil", desc: "고치는 곳 느낌. 게임에선 입체로 그려짐" },
+  ]},
+  i_settings: { title: "설정 아이콘", list: [
+    { id: "none", name: "기능 없음", old: true, icon: null, desc: "설정 탭이 없을 때와 같음" },
+    { id: "comparator", name: "레드스톤 비교기", rec: true, icon: "comparator", desc: "톱니·조절 느낌" },
+    { id: "repeater", name: "레드스톤 반복기", icon: "repeater", desc: "비교기와 비슷, 더 단순" },
+    { id: "crafter_north", name: "제작기", icon: "crafter_north", desc: "톱니 무늬 블록. 게임에선 입체로 그려짐" },
+  ]},
+};
+
+const TABS = [
+  ["home", "홈", "#6cc4ff"], ["achievements", "내 업적", "#ffcf4d"], ["stats", "통계", "#7ee08f"],
+  ["online", "현재 접속자", "#ff9f6b"], ["coords", "좌표 공유", "#b58cff"], ["updates", "업데이트 내역", "#9aa3ab"],
+  ["rules", "이용 수칙", "#ff7b7b"], ["intro", "서버 소개", "#6cc4ff"], ["admin", "관리자", "#e0e0e0"],
+];
+const ICON_KEY = { home: "i_home", achievements: "i_ach", stats: "i_stats", online: "i_online", coords: "i_coord",
+  updates: "i_updates", rules: "i_rules", intro: "i_intro", admin: "i_admin", settings: "i_settings" };
+
+const S = {}; const C = {};
+for (const [k, item] of Object.entries(OPTS)) S[k] = (item.list.find(o => o.rec) || item.list[0]).id;
+S.style = "small"; S.settings = "last";
+let tab = "settings";
+
+const $ = s => document.querySelector(s);
+
+function iconHtml(key, px) {
+  if (key === "face") return `<span class="face" style="width:${px}px;height:${px}px"></span>`;
+  return `<img class="ico${BLOCKS.has(key) ? " cube" : ""}" src="${IMG[key]}" style="width:${px}px;height:${px}px">`;
+}
+function optIcon(k, o) {
+  if (!k.startsWith("i_") || !o.icon) return "";
+  return iconHtml(o.icon, 32);
+}
+
+function visibleTabs() {
+  const t = TABS.slice();
+  if (S.settings === "last") t.push(["settings", "설정", "#bbbbbb"]);
+  if (S.settings === "beforeAdmin") t.splice(8, 0, ["settings", "설정", "#bbbbbb"]);
+  return t;
+}
+
+function tabsHtml() {
+  const big = S.style === "big";
+  const h = big ? 36 : 28, px = big ? 32 : 24;
+  return visibleTabs().map(([id, name, col]) => {
+    const k = ICON_KEY[id]; const o = OPTS[k].list.find(x => x.id === S[k]);
+    let lead;
+    if (S.style === "square" || !o.icon) lead = `<span class="sq" style="background:${col}"></span>`;
+    else lead = (S.style === "both" ? `<span style="width:4px;height:${h - 8}px;background:${col};flex:0 0 4px"></span>` : "") + iconHtml(o.icon, px);
+    const isNew = id === "settings" || S.style !== "square";
+    return `<div class="tab clk${tab === id ? " on" : ""}" style="height:${h}px" onclick="setTab('${id}')">
+      <span data-cand="${k}" class="${isNew ? "new" : ""}" style="display:flex;align-items:center;gap:4px">${lead}</span><span class="${id === "settings" ? "new" : ""}">${name}</span></div>`;
+  }).join("") + `<div class="tabgap" data-cand="style" style="top:${visibleTabs().length * (h + 4) + 4}px"></div>`;
+}
+
+function contentHtml() {
+  if (tab === "settings") return `<div class="new"><h2>설정 <span class="dim" style="margin-left:8px">이 컴퓨터에만 저장됨</span></h2>
+    <div class="set">
+      <div class="srow"><div class="l">메뉴 열기 키<small>조작 설정의 '편들 메뉴 열기'와 같은 값</small></div><span class="mcbtn clk">M</span></div>
+      <div class="srow"><div class="l">네더의 별 우클릭으로 메뉴 열기</div><span class="mcbtn on clk">켬</span></div>
+      <div class="srow"><div class="l">메뉴 크기</div><div class="seg"><span class="mcbtn on clk">자동</span><span class="mcbtn clk">작게</span><span class="mcbtn clk">보통</span><span class="mcbtn clk">크게</span></div></div>
+      <div class="srow"><div class="l">메뉴 배경 투명도</div><div class="slider clk"><i style="left:150px"></i><span>85%</span></div></div>
+      <div class="sec">알림</div>
+      <div class="srow"><div class="l">업적 달성 알림</div><span class="mcbtn on clk">켬</span></div>
+      <div class="srow"><div class="l">좌표 공유 받을 때 알림</div><span class="mcbtn on clk">켬</span></div>
+      <div class="srow"><div class="l">접속·퇴장 알림</div><span class="mcbtn clk">끔</span></div>
+    </div></div>`;
+  return `<h2>${visibleTabs().find(t => t[0] === tab)[1]}</h2>
+    <div class="card" style="display:flex;gap:12px;align-items:center">
+      <span class="face" style="width:64px;height:64px"></span>
+      <div style="flex:1"><div>shyunku412</div><div class="muted" style="margin-top:6px">오버월드 · 플레이 2분</div>
+        <div style="height:6px;background:rgba(255,255,255,.15);margin-top:10px"><i style="display:block;width:4%;height:100%;background:#6cc4ff"></i></div></div>
+      <div style="text-align:right"><div class="gold">1위</div><div style="margin-top:6px">260점</div><div class="muted" style="margin-top:6px">업적 5 / 285</div></div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:12px">
+      <div class="card" style="flex:1"><div>공지</div><div class="muted" style="margin-top:8px">공지가 없습니다.</div></div>
+      <div class="card" style="flex:1"><div>최근 달성</div><div class="muted" style="margin-top:8px;line-height:22px">현실 부정 (+120)<br>죽어도 전역은 없어 (+10)<br>살살 때려주세요 (+30)</div></div>
+    </div>
+    <div class="dim" style="margin-top:14px">(다른 탭 내용은 지금과 같음. 왼쪽 탭 아이콘만 보면 됨)</div>`;
+}
+
+function renderPanel() {
+  if (!visibleTabs().some(t => t[0] === tab)) tab = "home";
+  $("#panel").innerHTML = `<div class="head"><b>편들 메뉴</b><span class="v">Pyundle 0.2</span><span class="x clk">✕</span></div>
+    <div class="tabs">${tabsHtml()}</div><div class="content">${contentHtml()}</div>`;
+}
+function setTab(t) { tab = t; renderPanel(); }
+
+/* ---------- side note ---------- */
+function renderNote(focusKey) {
+  const keys = Object.keys(OPTS).filter(k => !(k === "i_settings" && S.settings === "none"));
+  $("#noteList").innerHTML = keys.map(k => { const item = OPTS[k]; return `
+    <div class="item"><h3>${item.title}</h3>${item.list.map(o => `
+      <div class="o${S[k] === o.id ? " cur" : ""}" data-k="${k}" data-id="${o.id}">${optIcon(k, o)}
+        <div><div>${o.name}${o.old ? '<span class="badge old">기존</span>' : ""}${o.rec ? '<span class="badge rec">추천</span>' : ""}</div>
+        <div class="d">${o.desc}</div>
+        ${S[k] === o.id ? `<textarea data-c="${k}:${o.id}" placeholder="추가 의견 (선택)">${C[k + ":" + o.id] || ""}</textarea>` : ""}</div>
+      </div>`).join("")}</div>`; }).join("");
+  $("#noteList").querySelectorAll("textarea").forEach(t => { autosize(t); t.addEventListener("input", () => { C[t.dataset.c] = t.value; autosize(t); }); t.addEventListener("click", e => e.stopPropagation()); });
+  if (focusKey) { const t = $(`#noteList textarea[data-c^="${focusKey}:"]`); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+}
+function autosize(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+$("#noteList").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) choose(o.dataset.k, o.dataset.id); });
+function choose(k, id) { S[k] = id; renderAll(k); }
+function renderAll(focusKey) { renderPanel(); renderNote(focusKey); if (tipKey) showTip(tipKey, tipX, tipY); }
+
+$("#copy").addEventListener("click", async () => {
+  const lines = ["[편들 메뉴 탭 아이콘 + 설정 탭 시안 결과]"];
+  for (const [k, item] of Object.entries(OPTS)) {
+    if (k === "i_settings" && S.settings === "none") continue;
+    let line = `- ${item.title}: ${item.list.find(o => o.id === S[k]).name}`;
+    const c = (C[k + ":" + S[k]] || "").trim();
+    if (c) line += `\n  의견: ${c.replace(/\n/g, "\n  ")}`;
+    lines.push(line);
+  }
+  const text = lines.join("\n");
+  try { await navigator.clipboard.writeText(text); } catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  const t = $("#toast"); t.style.display = "block"; setTimeout(() => t.style.display = "none", 1400);
+});
+$("#showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+/* ---------- Shift + candidate tooltip ---------- */
+let shift = false, tipKey = null, tipX = 0, tipY = 0;
+const tip = $("#tip");
+addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } if (e.key === "Escape") hideTip(); });
+addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+addEventListener("blur", () => { shift = false; document.body.classList.remove("shift"); });
+document.addEventListener("mousemove", e => {
+  if (!shift || tip.contains(e.target)) return;
+  const area = e.target.closest("[data-cand]");
+  if (!area || tipKey === area.dataset.cand) return;
+  showTip(area.dataset.cand, e.clientX, e.clientY);
+});
+document.addEventListener("mousedown", e => { if (tipKey && !tip.contains(e.target)) hideTip(); });
+function showTip(k, x, y) {
+  tipKey = k; tipX = x; tipY = y;
+  const item = OPTS[k];
+  tip.innerHTML = `<h4>${item.title}</h4>` + item.list.map(o => `<div class="opt${S[k] === o.id ? " cur" : ""}" data-id="${o.id}">${optIcon(k, o)}<div><b>${o.name}</b>${o.old ? '<span class="badge old">기존</span>' : ""}${o.rec ? '<span class="badge rec">추천</span>' : ""}<div>${o.desc}</div></div></div>`).join("");
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(x - 12, innerWidth - w - 8)) + "px";
+  tip.style.top = Math.max(8, Math.min(y - 12, innerHeight - h - 8)) + "px";
+  tip.querySelectorAll(".opt").forEach(el => el.addEventListener("click", () => choose(k, el.dataset.id)));
+}
+function hideTip() { tipKey = null; tip.style.display = "none"; }
+
+renderAll();
+</script>
+</body>
+</html>
