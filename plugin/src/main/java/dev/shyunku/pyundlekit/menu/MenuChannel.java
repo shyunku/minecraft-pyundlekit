@@ -1,0 +1,477 @@
+package dev.shyunku.pyundlekit.menu;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.AppConstants;
+import dev.shyunku.pyundlekit.PyundleKitPlugin;
+import dev.shyunku.pyundlekit.UpdateNotes;
+import dev.shyunku.pyundlekit.achievement.AchievementDef;
+import dev.shyunku.pyundlekit.achievement.AchievementDefs;
+import dev.shyunku.pyundlekit.achievement.AchievementIcons;
+import dev.shyunku.pyundlekit.achievement.AchievementRepository;
+import dev.shyunku.pyundlekit.achievement.LeaderboardEntry;
+import dev.shyunku.pyundlekit.achievement.PlayerAchievementProfile;
+import dev.shyunku.pyundlekit.achievement.UnlockedAchievementEntry;
+import dev.shyunku.pyundlekit.achievement.VisibleAchievementEntry;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.messaging.PluginMessageListener;
+
+/**
+ * Talks to the Pyundle client mod over the "pyundle:main" plugin channel.
+ * Every message is a JSON object, framed like Minecraft's string codec
+ * (VarInt byte length followed by UTF-8 bytes).
+ */
+public final class MenuChannel implements PluginMessageListener {
+    public static final String CHANNEL = "pyundle:main";
+    private static final int MAX_INCOMING_BYTES = 32 * 1024;
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy.MM.dd");
+
+    private final PyundleKitPlugin plugin;
+    private final AchievementRepository repository;
+    private final ZoneId zoneId;
+    private final Gson gson = new Gson();
+    private final Map<UUID, String> modVersions = new ConcurrentHashMap<>();
+
+    public MenuChannel(PyundleKitPlugin plugin, AchievementRepository repository, ZoneId zoneId) {
+        this.plugin = plugin;
+        this.repository = repository;
+        this.zoneId = zoneId;
+    }
+
+    public void register() {
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, this);
+        Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
+    }
+
+    public boolean hasMod(Player player) {
+        return modVersions.containsKey(player.getUniqueId());
+    }
+
+    public void forget(Player player) {
+        modVersions.remove(player.getUniqueId());
+    }
+
+    /** Kicks the player if the client mod has not said hello within the grace period. */
+    public void scheduleModCheck(Player player) {
+        if (!plugin.getConfig().getBoolean("clientMod.required", true)) {
+            return;
+        }
+
+        long graceTicks = 20L * Math.max(3, plugin.getConfig().getInt("clientMod.graceSeconds", 10));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || hasMod(player)) {
+                return;
+            }
+
+            String message = plugin.getConfig().getString(
+                "clientMod.kickMessage",
+                "편들 서버는 전용 모드팩이 필요합니다.\n디스코드 공지의 모드팩을 설치하고 다시 접속해 주세요."
+            );
+            player.kick(Component.text(message, NamedTextColor.YELLOW));
+        }, graceTicks);
+    }
+
+    @Override
+    public void onPluginMessageReceived(String channel, Player player, byte[] message) {
+        if (!CHANNEL.equals(channel) || message.length > MAX_INCOMING_BYTES) {
+            return;
+        }
+
+        JsonObject payload;
+        try {
+            payload = gson.fromJson(decode(message), JsonObject.class);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Bad menu payload from " + player.getName() + ": " + exception.getMessage());
+            return;
+        }
+        if (payload == null || !payload.has("t")) {
+            return;
+        }
+
+        switch (payload.get("t").getAsString()) {
+            case "hello" -> {
+                String version = payload.has("v") ? payload.get("v").getAsString() : "?";
+                modVersions.put(player.getUniqueId(), version);
+                plugin.getLogger().info(player.getName() + " joined with client mod " + version);
+            }
+            case "open" -> sendMenu(player, payload.has("tab") ? payload.get("tab").getAsString() : null);
+            case "share" -> handleShare(player, payload);
+            case "admin" -> handleAdmin(player, payload);
+            default -> {
+            }
+        }
+    }
+
+    /** Opens (or refreshes) the menu on the client with a fresh snapshot. */
+    public void sendMenu(Player player, String tab) {
+        if (!hasMod(player)) {
+            player.sendMessage(Component.text("편들 메뉴는 전용 모드가 있어야 열립니다.", NamedTextColor.GRAY));
+            return;
+        }
+
+        try {
+            JsonObject snapshot = buildSnapshot(player);
+            snapshot.addProperty("t", "menu");
+            if (tab != null) {
+                snapshot.addProperty("tab", tab);
+            }
+            send(player, snapshot);
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to build menu for " + player.getName() + ": " + exception.getMessage());
+            player.sendMessage(Component.text("메뉴를 불러오지 못했습니다.", NamedTextColor.RED));
+        }
+    }
+
+    private void send(Player player, JsonObject payload) {
+        player.sendPluginMessage(plugin, CHANNEL, encode(gson.toJson(payload)));
+    }
+
+    private JsonObject buildSnapshot(Player player) throws SQLException {
+        String playerKey = plugin.getPlayerKey(player);
+        Map<String, LeaderboardEntry> board = new HashMap<>();
+        for (LeaderboardEntry entry : repository.getAllLeaderboardEntries()) {
+            board.put(entry.playerKey(), entry);
+        }
+
+        JsonObject root = new JsonObject();
+        root.addProperty("version", AppConstants.VERSION);
+        root.addProperty("admin", plugin.isAdminPlayer(player));
+        root.add("me", buildMe(player, playerKey, board.get(playerKey)));
+        root.addProperty("notice", plugin.getConfig().getString("menu.notice", ""));
+        root.add("achievements", buildAchievements(playerKey));
+        root.add("stats", buildStats(player, playerKey));
+        root.add("online", buildOnline(board));
+        root.add("updates", buildUpdates());
+        root.add("rules", stringArray(plugin.getConfig().getStringList("menu.rules")));
+        root.add("intro", stringArray(plugin.getConfig().getStringList("menu.intro")));
+        root.add("server", buildServer(player));
+        return root;
+    }
+
+    private JsonObject buildMe(Player player, String playerKey, LeaderboardEntry entry) throws SQLException {
+        JsonObject me = new JsonObject();
+        me.addProperty("name", plugin.getTrackedPlayerName(player));
+        me.addProperty("profile", player.getName());
+        me.addProperty("uuid", player.getUniqueId().toString());
+        me.addProperty("rank", entry == null ? 0 : entry.rank());
+        me.addProperty("score", entry == null ? 0 : entry.score());
+        me.addProperty("unlocked", repository.getUnlockedCount(playerKey));
+        me.addProperty("total", AchievementDefs.getUnlockableCount());
+        me.addProperty("playtimeMinutes", repository.getStat(playerKey, "playtime") / 60L);
+        me.addProperty("world", worldLabel(player.getWorld()));
+
+        JsonArray recent = new JsonArray();
+        for (UnlockedAchievementEntry unlocked : repository.getUnlockedAchievements(playerKey).stream().limit(3).toList()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("name", unlocked.achievementName());
+            item.addProperty("points", unlocked.awardedPoints());
+            recent.add(item);
+        }
+        me.add("recent", recent);
+        return me;
+    }
+
+    /**
+     * Every achievement as a tile. Unlocked ones show their name and points;
+     * locked ones that someone on the server already found show their name;
+     * the rest stay hidden ("???"), as on the original server.
+     */
+    private JsonArray buildAchievements(String playerKey) throws SQLException {
+        Map<String, UnlockedAchievementEntry> unlocked = new HashMap<>();
+        for (UnlockedAchievementEntry entry : repository.getUnlockedAchievements(playerKey)) {
+            unlocked.put(entry.achievementId(), entry);
+        }
+        Set<String> discovered = new HashSet<>();
+        for (VisibleAchievementEntry entry : repository.getVisibleLockedAchievements(playerKey)) {
+            discovered.add(entry.achievementId());
+        }
+
+        JsonArray array = new JsonArray();
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            if (AchievementDefs.ALL_ACHIEVEMENTS_ID.equals(definition.id())) {
+                continue;
+            }
+
+            JsonObject item = new JsonObject();
+            item.addProperty("icon", AchievementIcons.iconFor(definition));
+            UnlockedAchievementEntry entry = unlocked.get(definition.id());
+            if (entry != null) {
+                item.addProperty("state", 2);
+                item.addProperty("name", definition.name());
+                item.addProperty("points", entry.awardedPoints());
+                item.addProperty("first", entry.selfFirstUnlock());
+            } else if (discovered.contains(definition.id())) {
+                item.addProperty("state", 1);
+                item.addProperty("name", definition.name());
+                item.addProperty("points", definition.points());
+            } else {
+                // Hidden achievements show no icon so the tile gives nothing away.
+                item.remove("icon");
+                item.addProperty("state", 0);
+                item.addProperty("points", definition.points());
+            }
+            array.add(item);
+        }
+        return array;
+    }
+
+    private JsonObject buildStats(Player player, String playerKey) throws SQLException {
+        PlayerAchievementProfile profile = repository.loadProfile(playerKey);
+        long dragon = repository.getStat(playerKey, "dragon_kill");
+        long wither = repository.getStat(playerKey, "wither_kill");
+        long warden = repository.getStat(playerKey, "warden_kill");
+
+        JsonArray cards = new JsonArray();
+        addCard(cards, "플레이 시간", formatPlaytime(repository.getStat(playerKey, "playtime")));
+        addCard(cards, "참가일", profile == null || profile.firstJoinedAt() == null ? "-" : DATE_FORMAT.format(profile.firstJoinedAt().atZone(zoneId)));
+        addCard(cards, "연속 접속", (profile == null ? 0 : profile.consecutiveDays()) + "일");
+        addCard(cards, "죽은 횟수", number(repository.getStat(playerKey, "death_count")) + "회");
+        addCard(cards, "처치한 몹", number(repository.getStat(playerKey, "mob_kill")) + "마리");
+        addCard(cards, "보스 처치", number(dragon + wither + warden) + "마리");
+        addCard(cards, "캔 블록", number(repository.getStat(playerKey, "block_break")) + "개");
+        addCard(cards, "캔 다이아", number(repository.getStat(playerKey, "diamond_mine")) + "개");
+        addCard(cards, "이동 거리", formatDistance(repository.getStat(playerKey, "travel_distance")));
+        addCard(cards, "요리", number(repository.getStat(playerKey, "cook_count")) + "회");
+        addCard(cards, "주민 거래", number(repository.getStat(playerKey, "trade_count")) + "회");
+        addCard(cards, "현재 바이옴", biomeLabel(player.getLocation()));
+
+        JsonArray week = new JsonArray();
+        LocalDate today = LocalDate.now(zoneId);
+        for (int offset = 6; offset >= 0; offset--) {
+            LocalDate day = today.minusDays(offset);
+            JsonObject point = new JsonObject();
+            point.addProperty("day", day.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.KOREAN));
+            point.addProperty("minutes", repository.getStat(playerKey, "playtime_day:" + day) / 60L);
+            week.add(point);
+        }
+
+        JsonObject stats = new JsonObject();
+        stats.add("cards", cards);
+        stats.add("week", week);
+        return stats;
+    }
+
+    private JsonObject buildOnline(Map<String, LeaderboardEntry> board) {
+        JsonArray players = new JsonArray();
+        Set<UUID> onlineIds = new HashSet<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            onlineIds.add(online.getUniqueId());
+            LeaderboardEntry entry = board.get(plugin.getPlayerKey(online));
+            JsonObject item = new JsonObject();
+            item.addProperty("name", plugin.getTrackedPlayerName(online));
+            item.addProperty("profile", online.getName());
+            item.addProperty("uuid", online.getUniqueId().toString());
+            item.addProperty("rank", entry == null ? 0 : entry.rank());
+            item.addProperty("score", entry == null ? 0 : entry.score());
+            item.addProperty("world", worldLabel(online.getWorld()));
+            item.addProperty("health", Math.round(online.getHealth()));
+            var maxHealth = online.getAttribute(Attribute.MAX_HEALTH);
+            item.addProperty("maxHealth", maxHealth == null ? 20 : Math.round(maxHealth.getValue()));
+            players.add(item);
+        }
+
+        JsonArray offline = new JsonArray();
+        Bukkit.getWhitelistedPlayers().stream()
+            .filter(member -> !onlineIds.contains(member.getUniqueId()))
+            .forEach(member -> {
+                JsonObject item = new JsonObject();
+                String displayName = plugin.getMemberDirectory().getDisplayName(member.getUniqueId());
+                item.addProperty("name", displayName != null ? displayName : String.valueOf(member.getName()));
+                item.addProperty("profile", String.valueOf(member.getName()));
+                item.addProperty("lastSeen", member.getLastSeen());
+                offline.add(item);
+            });
+
+        JsonObject online = new JsonObject();
+        online.add("players", players);
+        online.add("offline", offline);
+        online.addProperty("members", Math.max(Bukkit.getWhitelistedPlayers().size(), players.size()));
+        return online;
+    }
+
+    private JsonArray buildUpdates() {
+        JsonArray array = new JsonArray();
+        for (UpdateNotes.VersionNote note : UpdateNotes.getNotes()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("version", note.version());
+            item.add("lines", stringArray(note.lines().stream().map(MenuChannel::stripLegacyColors).toList()));
+            array.add(item);
+        }
+        return array;
+    }
+
+    private JsonObject buildServer(Player player) {
+        Location location = player.getLocation();
+        JsonObject server = new JsonObject();
+        server.addProperty("x", location.getBlockX());
+        server.addProperty("y", location.getBlockY());
+        server.addProperty("z", location.getBlockZ());
+        server.addProperty("world", worldLabel(player.getWorld()));
+        server.addProperty("difficulty", player.getWorld().getDifficulty().name());
+        return server;
+    }
+
+    private void handleShare(Player player, JsonObject payload) {
+        Location location = player.getLocation();
+        Component text = Component.empty()
+            .append(Component.text(plugin.getTrackedPlayerName(player), NamedTextColor.AQUA))
+            .append(Component.text("님의 위치: ", NamedTextColor.WHITE))
+            .append(Component.text(
+                "X " + location.getBlockX() + " · Y " + location.getBlockY() + " · Z " + location.getBlockZ()
+                    + " (" + worldLabel(player.getWorld()) + ")",
+                NamedTextColor.GOLD
+            ));
+
+        String target = payload.has("target") ? payload.get("target").getAsString() : null;
+        if (target == null || target.isBlank()) {
+            Bukkit.getOnlinePlayers().forEach(online -> online.sendMessage(text));
+            return;
+        }
+
+        Player targetPlayer = Bukkit.getPlayerExact(target);
+        if (targetPlayer == null) {
+            player.sendMessage(Component.text("접속 중이 아닌 플레이어입니다: " + target, NamedTextColor.RED));
+            return;
+        }
+        targetPlayer.sendMessage(text);
+        player.sendMessage(Component.text(plugin.getTrackedPlayerName(targetPlayer) + "님에게 위치를 보냈습니다.", NamedTextColor.GRAY));
+    }
+
+    private void handleAdmin(Player player, JsonObject payload) {
+        if (!plugin.isAdminPlayer(player) || !payload.has("a")) {
+            return;
+        }
+
+        switch (payload.get("a").getAsString()) {
+            case "notice" -> {
+                String message = payload.has("message") ? payload.get("message").getAsString().trim() : "";
+                if (!message.isEmpty() && plugin.getServerSettingsService() != null) {
+                    plugin.getServerSettingsService().broadcastSystemNotice(message);
+                }
+            }
+            case "difficulty" -> {
+                String value = payload.has("value") ? payload.get("value").getAsString().toUpperCase(Locale.ROOT) : "";
+                try {
+                    Difficulty difficulty = Difficulty.valueOf(value);
+                    for (World world : Bukkit.getWorlds()) {
+                        world.setDifficulty(difficulty);
+                    }
+                    player.sendMessage(Component.text("난이도를 " + difficulty.name() + "로 바꿨습니다.", NamedTextColor.GREEN));
+                } catch (IllegalArgumentException ignored) {
+                    return;
+                }
+            }
+            case "kick" -> {
+                String target = payload.has("target") ? payload.get("target").getAsString() : "";
+                Player targetPlayer = Bukkit.getPlayerExact(target);
+                if (targetPlayer != null && !targetPlayer.equals(player)) {
+                    targetPlayer.kick(Component.text("관리자에 의해 퇴장되었습니다."));
+                }
+            }
+            default -> {
+                return;
+            }
+        }
+        sendMenu(player, "admin");
+    }
+
+    private static void addCard(JsonArray cards, String label, String value) {
+        JsonObject card = new JsonObject();
+        card.addProperty("label", label);
+        card.addProperty("value", value);
+        cards.add(card);
+    }
+
+    private static JsonArray stringArray(List<String> values) {
+        JsonArray array = new JsonArray();
+        values.forEach(array::add);
+        return array;
+    }
+
+    private static String worldLabel(World world) {
+        if (world == null) {
+            return "-";
+        }
+        return switch (world.getEnvironment()) {
+            case NETHER -> "네더";
+            case THE_END -> "엔드";
+            default -> "오버월드";
+        };
+    }
+
+    private static String biomeLabel(Location location) {
+        String key = location.getBlock().getBiome().getKey().getKey();
+        return key.replace('_', ' ');
+    }
+
+    private static String formatPlaytime(long seconds) {
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        return hours > 0 ? hours + "시간 " + minutes + "분" : minutes + "분";
+    }
+
+    private static String formatDistance(long blocks) {
+        return blocks >= 1000 ? String.format(Locale.ROOT, "%.1fkm", blocks / 1000D) : blocks + "m";
+    }
+
+    private static String number(long value) {
+        return String.format(Locale.ROOT, "%,d", value);
+    }
+
+    private static String stripLegacyColors(String text) {
+        return text.replaceAll("§.", "");
+    }
+
+    static String decode(byte[] bytes) {
+        int length = 0;
+        int shift = 0;
+        int index = 0;
+        while (true) {
+            byte current = bytes[index++];
+            length |= (current & 0x7F) << shift;
+            if ((current & 0x80) == 0) {
+                break;
+            }
+            shift += 7;
+            if (shift > 28) {
+                throw new IllegalArgumentException("VarInt too long");
+            }
+        }
+        return new String(bytes, index, length, StandardCharsets.UTF_8);
+    }
+
+    static byte[] encode(String text) {
+        byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(body.length + 5);
+        int value = body.length;
+        while ((value & ~0x7F) != 0) {
+            out.write((value & 0x7F) | 0x80);
+            value >>>= 7;
+        }
+        out.write(value);
+        out.write(body, 0, body.length);
+        return out.toByteArray();
+    }
+}

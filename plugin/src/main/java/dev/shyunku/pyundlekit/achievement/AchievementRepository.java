@@ -320,6 +320,21 @@ public final class AchievementRepository implements Closeable {
         return adjustedPlayers;
     }
 
+    public synchronized long getAchievementPoints(String playerKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT COALESCE(SUM(awarded_points), 0) AS points
+            FROM achievement_unlocks
+            WHERE player_key = ?
+            """)) {
+            statement.setString(1, playerKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getLong("points") : 0L;
+            }
+        }
+    }
+
+    // The leaderboard ranks by achievement points only. Activity points still
+    // accumulate in the "score" stat but are no longer shown or ranked.
     public synchronized List<LeaderboardEntry> getTopLeaderboardEntries(int limit) throws SQLException {
         List<LeaderboardEntry> entries = new ArrayList<>();
 
@@ -333,9 +348,12 @@ public final class AchievementRepository implements Closeable {
                         ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
                     ) AS ranking
                 FROM player_profiles
-                LEFT JOIN player_stats AS player_score
+                LEFT JOIN (
+                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    FROM achievement_unlocks
+                    GROUP BY player_key
+                ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
-                    AND player_score.stat_key = 'score'
             )
             SELECT ranking, player_key, player_name, score
             FROM ranked
@@ -372,9 +390,12 @@ public final class AchievementRepository implements Closeable {
                         ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.player_name ASC, player_profiles.first_joined_at ASC
                     ) AS ranking
                 FROM player_profiles
-                LEFT JOIN player_stats AS player_score
+                LEFT JOIN (
+                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    FROM achievement_unlocks
+                    GROUP BY player_key
+                ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
-                    AND player_score.stat_key = 'score'
             )
             SELECT ranking, player_key, player_name, score
             FROM ranked
@@ -406,9 +427,12 @@ public final class AchievementRepository implements Closeable {
                         ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
                     ) AS ranking
                 FROM player_profiles
-                LEFT JOIN player_stats AS player_score
+                LEFT JOIN (
+                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    FROM achievement_unlocks
+                    GROUP BY player_key
+                ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
-                    AND player_score.stat_key = 'score'
             )
             SELECT ranking, player_key, player_name, score
             FROM ranked

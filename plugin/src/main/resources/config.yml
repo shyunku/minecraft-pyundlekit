@@ -12,3 +12,21 @@ spawn:
 
 achievementDatabase: "achievements.sqlite3"
 achievementTimezone: "Asia/Seoul"
+
+# The Pyundle client mod (menu UI) is required to play.
+clientMod:
+  required: true
+  graceSeconds: 10
+  kickMessage: "편들 서버는 전용 모드팩이 필요합니다.\n디스코드 공지의 모드팩을 설치하고 다시 접속해 주세요."
+
+# Text shown in the client menu.
+menu:
+  notice: ""
+  rules:
+    - "남의 건물과 상자를 건드리지 않습니다."
+    - "렉을 일으킬 만한 대형 장치는 만들기 전에 관리자에게 말합니다."
+    - "버그를 악용하지 않고, 발견하면 제보합니다."
+  intro:
+    - "편들 서버는 HARD 난이도 야생 서버입니다."
+    - "사람마다 다른 곳에서 시작하고, 업적으로 점수를 모읍니다."
+    - "가까이 있는 사람과 음성 대화를 할 수 있습니다 (Simple Voice Chat)."

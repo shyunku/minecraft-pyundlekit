@@ -11,6 +11,7 @@ import dev.shyunku.pyundlekit.backend.BackendApiClient.OnlinePlayerPayload;
 import dev.shyunku.pyundlekit.backend.BackendApiClient.ServerActionResponse;
 import dev.shyunku.pyundlekit.backend.PlayerActionResponse;
 import dev.shyunku.pyundlekit.member.MemberDirectory;
+import dev.shyunku.pyundlekit.menu.MenuChannel;
 import dev.shyunku.pyundlekit.server.ServerSettingsService;
 import dev.shyunku.pyundlekit.server.ServerStateSnapshot;
 import dev.shyunku.pyundlekit.spawn.InitialSpawnService;
@@ -75,6 +76,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private AchievementService achievementService;
     private LeaderboardService leaderboardService;
     private InitialSpawnService initialSpawnService;
+    private MenuChannel menuChannel;
     private ServerSettingsService serverSettingsService;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
     private String kickReason;
@@ -143,6 +145,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
         // The vanilla whitelist already decided who may join; everyone here is a member.
         registerPlayer(player);
+        if (menuChannel != null) {
+            menuChannel.scheduleModCheck(player);
+        }
         announceRegisteredJoin(player, getTrackedPlayerName(player), firstJoin);
         notifyBackendPlayerEvent("join", player);
     }
@@ -161,6 +166,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         notifyBackendPlayerEvent("quit", player);
         registeredNames.remove(player.getUniqueId());
         adminPlayers.remove(player.getUniqueId());
+        if (menuChannel != null) {
+            menuChannel.forget(player);
+        }
         if (leaderboardService != null) {
             leaderboardService.clear(player);
         }
@@ -386,8 +394,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     }
 
     private void openMenu(Player player) {
-        // The in-game menu UI is not ported yet (pending the menu UI decision).
-        player.sendMessage(Component.text("편들 메뉴는 준비 중입니다.", NamedTextColor.GRAY));
+        if (menuChannel != null) {
+            menuChannel.sendMenu(player, "home");
+        }
     }
 
     private void announceRegisteredJoin(Player player, String playerName, boolean firstJoin) {
@@ -788,6 +797,8 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             leaderboardService = new LeaderboardService(this, achievementRepository);
             serverSettingsService = new ServerSettingsService(this);
             lastServerStateSnapshot = serverSettingsService.snapshot();
+            menuChannel = new MenuChannel(this, achievementRepository, zoneId);
+            menuChannel.register();
         } catch (SQLException exception) {
             getLogger().warning("Failed to initialize achievement repository: " + exception.getMessage());
         }

@@ -1473,6 +1473,8 @@ public final class AchievementService {
 
             ZonedDateTime current = now.atZone(activityZoneId);
             int hour = current.getHour();
+            // Per-day playtime for the client menu's 7-day chart.
+            incrementStat(player, session.playerKey, session.playerName, "playtime_day:" + current.toLocalDate(), 60L, now);
             recordTimeWindowPresence(player, session, now);
 
             if (isWeekend(current)) {
@@ -2151,11 +2153,7 @@ public final class AchievementService {
     }
 
     private void addGameplayScore(Player player, SessionState session, long points, Instant now) {
-        if (points <= 0) {
-            return;
-        }
-
-        incrementStat(player, session.playerKey, session.playerName, "score", points, now);
+        // Activity points were abolished in 0.2: only achievement points count now.
     }
 
     private long incrementStat(Player player, String playerKey, String playerName, String statKey, long delta, Instant now) {
@@ -2211,8 +2209,9 @@ public final class AchievementService {
 
             announceUnlock(player, unlockResult);
             notifyAchievementUpdate(unlockResult.definition().id());
-            long scoreValue = repository.addStat(playerKey, "score", unlockResult.awardedPoints(), now);
-            evaluateAchievements(player, playerKey, playerName, "score", scoreValue, now);
+            repository.addStat(playerKey, "score", unlockResult.awardedPoints(), now);
+            // Score achievements follow the visible score, which is achievement points only.
+            evaluateAchievements(player, playerKey, playerName, "score", repository.getAchievementPoints(playerKey), now);
 
             int unlockedCount = repository.getUnlockedCount(playerKey);
             if (unlockedCount >= AchievementDefs.getAllAchievementsRequiredCount()) {
@@ -2226,7 +2225,6 @@ public final class AchievementService {
 
     private void announceUnlock(Player player, AchievementUnlockResult result) {
         Component achievementName = Component.text(result.definition().name(), NamedTextColor.GREEN);
-        Component points = Component.text("(+" + result.awardedPoints() + "점)", NamedTextColor.GREEN);
 
         if (result.firstUnlock()) {
             Component playerName = Component.text(plugin.getTrackedPlayerName(player), NamedTextColor.GOLD);
@@ -2236,8 +2234,7 @@ public final class AchievementService {
                 .append(achievementName)
                 .append(Component.text(" 업적을 ", NamedTextColor.WHITE))
                 .append(Component.text("최초로 달성", NamedTextColor.AQUA))
-                .append(Component.text("했습니다! ", NamedTextColor.WHITE))
-                .append(points);
+                .append(Component.text("했습니다!", NamedTextColor.WHITE));
 
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
                 onlinePlayer.sendMessage(message);
@@ -2246,8 +2243,7 @@ public final class AchievementService {
             Component message = Component.empty()
                 .append(Component.text("[", NamedTextColor.WHITE))
                 .append(achievementName)
-                .append(Component.text("] 업적 달성 ", NamedTextColor.WHITE))
-                .append(points);
+                .append(Component.text("] 업적 달성", NamedTextColor.WHITE));
             player.sendMessage(message);
         }
 

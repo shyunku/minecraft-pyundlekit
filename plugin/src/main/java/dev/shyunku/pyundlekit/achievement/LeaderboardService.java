@@ -2,10 +2,9 @@ package dev.shyunku.pyundlekit.achievement;
 
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import java.sql.SQLException;
-import java.text.NumberFormat;
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,7 +35,6 @@ public final class LeaderboardService {
     private final PyundleKitPlugin plugin;
     private final AchievementRepository repository;
     private final Map<UUID, Scoreboard> sidebars = new ConcurrentHashMap<>();
-    private final NumberFormat numberFormat = NumberFormat.getNumberInstance(Locale.KOREA);
 
     public LeaderboardService(PyundleKitPlugin plugin, AchievementRepository repository) {
         this.plugin = plugin;
@@ -73,9 +71,11 @@ public final class LeaderboardService {
             if (objective == null) {
                 objective = scoreboard.registerNewObjective(OBJECTIVE_ID, "dummy", title);
                 objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+                objective.numberFormat(NumberFormat.blank());
             } else {
                 objective.displayName(title);
                 objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+                objective.numberFormat(NumberFormat.blank());
             }
 
             String viewerKey = plugin.getPlayerKey(player);
@@ -125,7 +125,7 @@ public final class LeaderboardService {
     }
 
     private Component formatTitle(int onlineCount, int totalCount) {
-        return Component.text("TOP5 ", NamedTextColor.WHITE)
+        return Component.text("편들 랭킹 ", NamedTextColor.WHITE)
             .append(Component.text("(", NamedTextColor.GRAY))
             .append(Component.text(Integer.toString(onlineCount), NamedTextColor.GREEN))
             .append(Component.text("/" + totalCount + ")", NamedTextColor.GRAY));
@@ -192,21 +192,18 @@ public final class LeaderboardService {
     private String formatTopRankLine(LeaderboardEntry entry, String viewerKey, boolean online) {
         ChatColor rankColor = online ? getRankColor(entry.rank()) : ChatColor.DARK_GRAY;
         ChatColor nameColor = online ? getRankColor(entry.rank()) : ChatColor.DARK_GRAY;
-        ChatColor scoreColor = online
-            ? (viewerKey.equals(entry.playerKey()) ? ChatColor.GREEN : getRankColor(entry.rank()))
-            : ChatColor.DARK_GRAY;
+        if (online && viewerKey.equals(entry.playerKey())) {
+            nameColor = ChatColor.GREEN;
+        }
+        // Scores are shown only inside the Pyundle menu, not in the sidebar.
         return rankColor.toString() + entry.rank() + "위. "
-            + nameColor + entry.playerName()
-            + ChatColor.DARK_GRAY + " "
-            + scoreColor + numberFormat.format(entry.score()) + "점";
+            + nameColor + entry.playerName();
     }
 
     private String formatSelfRankLine(LeaderboardEntry entry) {
         ChatColor rankColor = getRankColor(entry.rank());
-        return rankColor.toString() + entry.rank() + "위. "
-            + rankColor + entry.playerName()
-            + ChatColor.DARK_GRAY + " "
-            + ChatColor.GREEN + numberFormat.format(entry.score()) + "점";
+        return ChatColor.GRAY + "내 순위 "
+            + rankColor + entry.rank() + "위";
     }
 
     private ChatColor getRankColor(int rank) {

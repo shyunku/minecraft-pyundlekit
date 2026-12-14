@@ -1,0 +1,717 @@
+package dev.shyunku.pyundlekit.client;
+
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * The Pyundle menu: dark translucent panel with tabs on the left
+ * (layout confirmed in docs/designs/pc-0.2.0-client-menu-mock.html).
+ */
+public final class PyundleMenuScreen extends Screen {
+    private static final int PANEL_BG = 0xE6101216;
+    private static final int BORDER = 0x26FFFFFF;
+    private static final int CARD_BG = 0x14FFFFFF;
+    private static final int CARD_BORDER = 0x14FFFFFF;
+    private static final int TAB_ON = 0x2EFFFFFF;
+    private static final int TAB_HOVER = 0x14FFFFFF;
+    private static final int TEXT = 0xFFE9ECEF;
+    private static final int MUTED = 0xFF9AA3AB;
+    private static final int DIM = 0xFF5F676F;
+    private static final int ACCENT = 0xFF6CC4FF;
+    private static final int GOLD = 0xFFFFCF4D;
+    private static final int GREEN = 0xFF7EE08F;
+    private static final int BAR_BG = 0x26FFFFFF;
+    private static final int HEADER_H = 18;
+    private static final int TAB_W = 78;
+    private static final int TAB_H = 14;
+
+    private record Tab(String id, String label, int color) {
+    }
+
+    private static final List<Tab> TABS = List.of(
+        new Tab("home", "홈", 0xFF6CC4FF),
+        new Tab("achievements", "내 업적", 0xFFFFCF4D),
+        new Tab("stats", "통계", 0xFF7EE08F),
+        new Tab("online", "현재 접속자", 0xFFFF9F6B),
+        new Tab("coords", "좌표 공유", 0xFFB58CFF),
+        new Tab("updates", "업데이트 내역", 0xFF9AA3AB),
+        new Tab("rules", "이용 수칙", 0xFFFF7B7B),
+        new Tab("intro", "서버 소개", 0xFF6CC4FF),
+        new Tab("admin", "관리자", 0xFFE0E0E0)
+    );
+
+    private MenuData data;
+    private String tab = "home";
+    private int achievementFilter;
+    private double scroll;
+    private int contentHeight;
+    private EditBox noticeBox;
+    private String noticeDraft = "";
+
+    private int px;
+    private int py;
+    private int pw;
+    private int ph;
+
+    public PyundleMenuScreen(MenuData data, String tab) {
+        super(Component.literal("편들 메뉴"));
+        this.data = data;
+        if (tab != null && isTabVisible(tab)) {
+            this.tab = tab;
+        }
+    }
+
+    public void update(MenuData data, String tab) {
+        this.data = data;
+        if (tab != null && isTabVisible(tab)) {
+            switchTab(tab);
+        } else {
+            rebuildWidgets();
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    protected void init() {
+        pw = Math.min(width - 16, 470);
+        ph = Math.min(height - 16, 270);
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        noticeBox = null;
+
+        int cx = contentX();
+        int cy = contentY();
+        int cw = contentWidth();
+        switch (tab) {
+            case "coords" -> {
+                int y = cy + 46;
+                addRenderableWidget(Button.builder(Component.literal("모두에게 공유"), button -> share(null))
+                    .bounds(cx, y, 90, 18).build());
+                int x = cx;
+                y = cy + 86;
+                for (MenuData.OnlinePlayer player : others()) {
+                    if (x + 110 > cx + cw) {
+                        x = cx;
+                        y += 22;
+                    }
+                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), 80) + "에게만"), button -> share(player.profile()))
+                        .bounds(x, y, 110, 18).build());
+                    x += 114;
+                }
+            }
+            case "admin" -> {
+                if (!data.admin()) {
+                    break;
+                }
+                noticeBox = new EditBox(font, cx, cy + 26, cw - 60, 18, Component.literal("공지"));
+                noticeBox.setMaxLength(200);
+                noticeBox.setHint(Component.literal("모두에게 보낼 공지"));
+                noticeBox.setValue(noticeDraft);
+                addRenderableWidget(noticeBox);
+                addRenderableWidget(Button.builder(Component.literal("보내기"), button -> sendNotice())
+                    .bounds(cx + cw - 54, cy + 26, 54, 18).build());
+
+                int x = cx;
+                for (String difficulty : List.of("PEACEFUL", "EASY", "NORMAL", "HARD")) {
+                    String label = difficultyLabel(difficulty) + (difficulty.equals(data.server().difficulty()) ? " ✔" : "");
+                    addRenderableWidget(Button.builder(Component.literal(label), button -> admin("difficulty", "value", difficulty))
+                        .bounds(x, cy + 72, 60, 18).build());
+                    x += 64;
+                }
+
+                x = cx;
+                int y = cy + 118;
+                for (MenuData.OnlinePlayer player : others()) {
+                    if (x + 110 > cx + cw) {
+                        x = cx;
+                        y += 22;
+                    }
+                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), 70) + " 내보내기"), button -> admin("kick", "target", player.profile()))
+                        .bounds(x, y, 110, 18).build());
+                    x += 114;
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- render
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        // panel and header
+        g.fill(px, py, px + pw, py + ph, PANEL_BG);
+        g.outline(px, py, pw, ph, BORDER);
+        g.text(font, "편들 메뉴", px + 8, py + 5, TEXT, false);
+        g.text(font, "Pyundle " + data.version(), px + 8 + font.width("편들 메뉴") + 6, py + 5, DIM, false);
+        boolean closeHover = inside(mouseX, mouseY, px + pw - 16, py + 3, 12, 12);
+        g.fill(px + pw - 16, py + 3, px + pw - 4, py + 15, closeHover ? 0x40FFFFFF : 0x1AFFFFFF);
+        g.centeredText(font, "✕", px + pw - 10, py + 5, TEXT);
+        g.horizontalLine(px, px + pw - 1, py + HEADER_H, CARD_BORDER);
+
+        // tabs
+        int ty = py + HEADER_H + 4;
+        for (Tab item : visibleTabs()) {
+            boolean on = item.id().equals(tab);
+            boolean hover = inside(mouseX, mouseY, px + 4, ty, TAB_W, TAB_H);
+            if (on || hover) {
+                g.fill(px + 4, ty, px + 4 + TAB_W, ty + TAB_H, on ? TAB_ON : TAB_HOVER);
+            }
+            g.fill(px + 8, ty + 4, px + 14, ty + 10, item.color());
+            g.text(font, item.label(), px + 18, ty + 3, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
+            ty += TAB_H + 2;
+        }
+
+        // content (scrollable)
+        int cx = contentX();
+        int cy = contentY();
+        int cw = contentWidth();
+        int ch = contentHeight();
+        g.enableScissor(cx - 2, cy - 2, cx + cw + 2, cy + ch);
+        int top = cy - (int) scroll;
+        int bottom = switch (tab) {
+            case "achievements" -> drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
+            case "stats" -> drawStats(g, cx, top, cw);
+            case "online" -> drawOnline(g, cx, top, cw);
+            case "coords" -> drawCoords(g, cx, top, cw);
+            case "updates" -> drawUpdates(g, cx, top, cw);
+            case "rules" -> drawTextPage(g, cx, top, cw, "이용 수칙", data.rules(), true);
+            case "intro" -> drawTextPage(g, cx, top, cw, "서버 소개", data.intro(), false);
+            case "admin" -> drawAdmin(g, cx, top, cw);
+            default -> drawHome(g, cx, top, cw);
+        };
+        g.disableScissor();
+        // widgets (buttons, text box) go on top of the panel
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        contentHeight = bottom - top;
+        clampScroll();
+
+        if (contentHeight > ch) {
+            int trackH = ch;
+            int thumbH = Math.max(12, trackH * ch / contentHeight);
+            int thumbY = cy + (int) ((trackH - thumbH) * (scroll / (contentHeight - ch)));
+            g.fill(px + pw - 4, thumbY, px + pw - 2, thumbY + thumbH, 0x40FFFFFF);
+        }
+    }
+
+    private int drawHome(GuiGraphicsExtractor g, int x, int y, int w) {
+        MenuData.Me me = data.me();
+        y = title(g, "홈", x, y);
+
+        int cardH = 44;
+        card(g, x, y, w, cardH);
+        face(g, me.uuid(), x + 6, y + 6, 32);
+        g.text(font, me.name(), x + 44, y + 7, TEXT, false);
+        g.text(font, me.profile(), x + 48 + font.width(me.name()), y + 7, DIM, false);
+        g.text(font, me.world() + " · 플레이 " + playtime(me.playtimeMinutes()), x + 44, y + 18, MUTED, false);
+        int barW = w - 44 - 70;
+        bar(g, x + 44, y + 30, barW, 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
+        g.text(font, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
+        String rank = me.rank() > 0 ? me.rank() + "위" : "-";
+        g.text(font, rank, x + w - 8 - font.width(rank), y + 7, GOLD, false);
+        String score = number(me.score()) + "점";
+        g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
+        y += cardH + 6;
+
+        int half = (w - 6) / 2;
+        List<String> recent = new ArrayList<>();
+        for (MenuData.Recent item : me.recent()) {
+            recent.add(item.name() + " (+" + number(item.points()) + ")");
+        }
+        int leftH = infoCard(g, x, y, half, "공지", data.notice().isBlank() ? List.of("공지가 없습니다.") : List.of(data.notice()));
+        int rightH = infoCard(g, x + half + 6, y, half, "최근 달성", recent.isEmpty() ? List.of("아직 없습니다.") : recent);
+        return y + Math.max(leftH, rightH);
+    }
+
+    private int drawAchievements(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
+        MenuData.Me me = data.me();
+        g.text(font, "내 업적", x, y, TEXT, false);
+        g.text(font, me.unlocked() + " / " + me.total(), x + font.width("내 업적") + 6, y, MUTED, false);
+        y += 13;
+
+        String[] filters = {"전체", "달성", "미달성"};
+        int chipX = x;
+        for (int i = 0; i < filters.length; i++) {
+            int chipW = font.width(filters[i]) + 10;
+            g.fill(chipX, y, chipX + chipW, y + 12, i == achievementFilter ? 0x47FFFFFF : 0x1AFFFFFF);
+            g.text(font, filters[i], chipX + 5, y + 2, TEXT, false);
+            chipX += chipW + 4;
+        }
+        y += 17;
+
+        List<MenuData.Achievement> shown = new ArrayList<>();
+        for (MenuData.Achievement achievement : data.achievements()) {
+            boolean unlocked = achievement.state() == 2;
+            if (achievementFilter == 1 && !unlocked || achievementFilter == 2 && unlocked) {
+                continue;
+            }
+            shown.add(achievement);
+        }
+
+        int cols = Math.max(2, w / 100);
+        int gap = 4;
+        int tileW = (w - gap * (cols - 1)) / cols;
+        int tileH = 26;
+        MenuData.Achievement hovered = null;
+        for (int i = 0; i < shown.size(); i++) {
+            MenuData.Achievement achievement = shown.get(i);
+            int tx = x + (i % cols) * (tileW + gap);
+            int ty = y + (i / cols) * (tileH + gap);
+            if (ty + tileH < clipTop || ty > clipTop + clipH) {
+                continue;
+            }
+            boolean unlocked = achievement.state() == 2;
+            g.fill(tx, ty, tx + tileW, ty + tileH, unlocked ? 0x1FFFFFFF : 0x0DFFFFFF);
+            g.fill(tx, ty, tx + 2, ty + tileH, unlocked ? tierColor(achievement.points()) : 0x33FFFFFF);
+            icon(g, achievement, tx + 5, ty + 5);
+            if (!unlocked) {
+                // dim locked icons
+                g.fill(tx + 5, ty + 5, tx + 21, ty + 21, 0xB0181A1E);
+            }
+            int textX = tx + 25;
+            String name = achievement.state() == 0 ? "???" : achievement.name();
+            g.text(font, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : achievement.state() == 1 ? MUTED : DIM, false);
+            String status = unlocked ? (achievement.first() ? "최초!" : "달성") : "";
+            g.text(font, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
+            String points = number(achievement.points()) + "점";
+            g.text(font, points, tx + tileW - 4 - font.width(points), ty + 15, unlocked ? MUTED : DIM, false);
+            if (inside(mouseX, mouseY, tx, ty, tileW, tileH) && mouseY >= clipTop && mouseY < clipTop + clipH) {
+                hovered = achievement;
+            }
+        }
+        if (hovered != null) {
+            List<FormattedCharSequence> lines = new ArrayList<>();
+            lines.add(Component.literal(hovered.state() == 0 ? "숨겨진 업적" : hovered.name()).getVisualOrderText());
+            lines.add(Component.literal(switch (hovered.state()) {
+                case 2 -> number(hovered.points()) + "점 획득" + (hovered.first() ? " (서버 최초 달성, 2배)" : "");
+                case 1 -> "다른 사람이 먼저 달성함 · " + number(hovered.points()) + "점";
+                default -> "아직 아무도 달성하지 못함 · " + number(hovered.points()) + "점";
+            }).getVisualOrderText());
+            g.setTooltipForNextFrame(lines, mouseX, mouseY);
+        }
+        int rows = (shown.size() + cols - 1) / cols;
+        return y + rows * (tileH + gap);
+    }
+
+    private int drawStats(GuiGraphicsExtractor g, int x, int y, int w) {
+        y = title(g, "통계", x, y);
+        int cols = 4;
+        int gap = 4;
+        int cardW = (w - gap * (cols - 1)) / cols;
+        int cardH = 26;
+        List<MenuData.Card> cards = data.statCards();
+        for (int i = 0; i < cards.size(); i++) {
+            int cx = x + (i % cols) * (cardW + gap);
+            int cy = y + (i / cols) * (cardH + gap);
+            card(g, cx, cy, cardW, cardH);
+            g.text(font, cards.get(i).label(), cx + 5, cy + 4, MUTED, false);
+            g.text(font, fit(cards.get(i).value(), cardW - 10), cx + 5, cy + 15, TEXT, false);
+        }
+        y += ((cards.size() + cols - 1) / cols) * (cardH + gap) + 2;
+
+        int chartH = 70;
+        card(g, x, y, w, chartH);
+        g.text(font, "최근 7일 플레이 시간", x + 6, y + 5, MUTED, false);
+        long max = 60;
+        for (MenuData.DayPlay day : data.week()) {
+            max = Math.max(max, day.minutes());
+        }
+        int slot = (w - 12) / Math.max(1, data.week().size());
+        int baseY = y + chartH - 14;
+        int barMax = chartH - 34;
+        for (int i = 0; i < data.week().size(); i++) {
+            MenuData.DayPlay day = data.week().get(i);
+            int bx = x + 6 + i * slot + slot / 2;
+            int bh = (int) Math.round(barMax * (double) day.minutes() / max);
+            g.fill(bx - 7, baseY - bh, bx + 7, baseY, 0xCC7EE08F);
+            g.centeredText(font, day.day(), bx, baseY + 3, MUTED);
+            if (day.minutes() > 0) {
+                g.centeredText(font, hours(day.minutes()), bx, baseY - bh - 10, TEXT);
+            }
+        }
+        return y + chartH;
+    }
+
+    private int drawOnline(GuiGraphicsExtractor g, int x, int y, int w) {
+        g.text(font, "현재 접속자", x, y, TEXT, false);
+        g.text(font, data.online().size() + " / " + data.members() + "명", x + font.width("현재 접속자") + 6, y, MUTED, false);
+        y += 14;
+        int half = (w - 6) / 2;
+        int cardH = 30;
+        List<MenuData.OnlinePlayer> players = data.online();
+        for (int i = 0; i < players.size(); i++) {
+            MenuData.OnlinePlayer player = players.get(i);
+            int cx = x + (i % 2) * (half + 6);
+            int cy = y + (i / 2) * (cardH + 4);
+            card(g, cx, cy, half, cardH);
+            face(g, player.uuid(), cx + 5, cy + 5, 20);
+            g.text(font, fit(player.name(), half - 110), cx + 30, cy + 5, TEXT, false);
+            g.text(font, player.world() + " · ❤ " + player.health() + "/" + player.maxHealth(), cx + 30, cy + 17, MUTED, false);
+            String score = number(player.score()) + "점";
+            int scoreX = cx + half - 6 - font.width(score);
+            g.text(font, score, scoreX, cy + 5, TEXT, false);
+            String rank = player.rank() > 0 ? player.rank() + "위" : "-";
+            g.text(font, rank, scoreX - 4 - font.width(rank), cy + 5, GOLD, false);
+        }
+        y += ((players.size() + 1) / 2) * (cardH + 4) + 4;
+
+        if (!data.offline().isEmpty()) {
+            g.text(font, "오프라인", x, y, MUTED, false);
+            y += 12;
+            long now = System.currentTimeMillis();
+            for (MenuData.OfflinePlayer player : data.offline()) {
+                String seen = player.lastSeen() <= 0 ? "접속 기록 없음" : "마지막 접속 " + ago(now - player.lastSeen());
+                g.text(font, player.name(), x + 4, y, DIM, false);
+                g.text(font, seen, x + 4 + font.width(player.name()) + 6, y, DIM, false);
+                y += 11;
+            }
+        }
+        return y;
+    }
+
+    private int drawCoords(GuiGraphicsExtractor g, int x, int y, int w) {
+        y = title(g, "좌표 공유", x, y);
+        MenuData.Server server = data.server();
+        card(g, x, y, w, 26);
+        g.text(font, "지금 내 위치", x + 6, y + 4, MUTED, false);
+        g.text(font, "X " + number(server.x()) + " · Y " + server.y() + " · Z " + number(server.z()) + "  (" + server.world() + ")", x + 6, y + 15, TEXT, false);
+        g.text(font, "한 사람에게만 보내기", x, y + 60, MUTED, false);
+        if (others().isEmpty()) {
+            g.text(font, "지금 접속한 다른 사람이 없습니다.", x, y + 74, DIM, false);
+        }
+        return y + 80;
+    }
+
+    private int drawUpdates(GuiGraphicsExtractor g, int x, int y, int w) {
+        y = title(g, "업데이트 내역", x, y);
+        for (MenuData.Update update : data.updates()) {
+            List<FormattedCharSequence> lines = new ArrayList<>();
+            for (String line : update.lines()) {
+                lines.addAll(font.split(Component.literal("· " + line), w - 12));
+            }
+            int h = 18 + lines.size() * 11;
+            card(g, x, y, w, h);
+            g.text(font, update.version(), x + 6, y + 5, ACCENT, false);
+            int ly = y + 17;
+            for (FormattedCharSequence line : lines) {
+                g.text(font, line, x + 6, ly, TEXT, false);
+                ly += 11;
+            }
+            y += h + 4;
+        }
+        return y;
+    }
+
+    private int drawTextPage(GuiGraphicsExtractor g, int x, int y, int w, String heading, List<String> lines, boolean numbered) {
+        y = title(g, heading, x, y);
+        List<FormattedCharSequence> wrapped = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String prefix = numbered ? (i + 1) + ". " : "";
+            wrapped.addAll(font.split(Component.literal(prefix + lines.get(i)), w - 12));
+        }
+        int h = 10 + wrapped.size() * 12;
+        card(g, x, y, w, h);
+        int ly = y + 6;
+        for (FormattedCharSequence line : wrapped) {
+            g.text(font, line, x + 6, ly, TEXT, false);
+            ly += 12;
+        }
+        return y + h;
+    }
+
+    private int drawAdmin(GuiGraphicsExtractor g, int x, int y, int w) {
+        if (!data.admin()) {
+            return title(g, "관리자 전용입니다.", x, y);
+        }
+        y = title(g, "관리자", x, y);
+        g.text(font, "공지 보내기", x, y + 2, MUTED, false);
+        g.text(font, "난이도", x, y + 48, MUTED, false);
+        g.text(font, "내보내기", x, y + 94, MUTED, false);
+        if (others().isEmpty()) {
+            g.text(font, "지금 접속한 다른 사람이 없습니다.", x, y + 108, DIM, false);
+        }
+        return y + 140;
+    }
+
+    // ---------------------------------------------------------------- input
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
+        double mx = event.x();
+        double my = event.y();
+        if (inside(mx, my, px + pw - 16, py + 3, 12, 12)) {
+            onClose();
+            return true;
+        }
+
+        int ty = py + HEADER_H + 4;
+        for (Tab item : visibleTabs()) {
+            if (inside(mx, my, px + 4, ty, TAB_W, TAB_H)) {
+                if (!item.id().equals(tab)) {
+                    switchTab(item.id());
+                    PyundleKitClient.requestMenu(item.id());
+                }
+                return true;
+            }
+            ty += TAB_H + 2;
+        }
+
+        if ("achievements".equals(tab)) {
+            int chipX = contentX();
+            int chipY = contentY() - (int) scroll + 13;
+            String[] filters = {"전체", "달성", "미달성"};
+            for (int i = 0; i < filters.length; i++) {
+                int chipW = font.width(filters[i]) + 10;
+                if (inside(mx, my, chipX, chipY, chipW, 12)) {
+                    achievementFilter = i;
+                    scroll = 0;
+                    return true;
+                }
+                chipX += chipW + 4;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        scroll -= scrollY * 20;
+        clampScroll();
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!(getFocused() instanceof EditBox) && PyundleKitClient.isOpenMenuKey(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private void switchTab(String id) {
+        if (noticeBox != null) {
+            noticeDraft = noticeBox.getValue();
+        }
+        tab = id;
+        scroll = 0;
+        rebuildWidgets();
+    }
+
+    private void share(String target) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "share");
+        if (target != null) {
+            message.addProperty("target", target);
+        }
+        PyundleKitClient.send(message);
+        onClose();
+    }
+
+    private void sendNotice() {
+        if (noticeBox == null || noticeBox.getValue().isBlank()) {
+            return;
+        }
+        admin("notice", "message", noticeBox.getValue());
+        noticeDraft = "";
+    }
+
+    private void admin(String action, String key, String value) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "admin");
+        message.addProperty("a", action);
+        message.addProperty(key, value);
+        PyundleKitClient.send(message);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private List<Tab> visibleTabs() {
+        return TABS.stream().filter(item -> isTabVisible(item.id())).toList();
+    }
+
+    private boolean isTabVisible(String id) {
+        return !"admin".equals(id) || data.admin();
+    }
+
+    private List<MenuData.OnlinePlayer> others() {
+        return data.online().stream().filter(player -> !player.uuid().equals(data.me().uuid())).toList();
+    }
+
+    private int contentX() {
+        return px + TAB_W + 12;
+    }
+
+    private int contentY() {
+        return py + HEADER_H + 6;
+    }
+
+    private int contentWidth() {
+        return pw - TAB_W - 20;
+    }
+
+    private int contentHeight() {
+        return ph - HEADER_H - 10;
+    }
+
+    private void clampScroll() {
+        if ("coords".equals(tab) || "admin".equals(tab)) {
+            scroll = 0;
+            return;
+        }
+        double max = Math.max(0, contentHeight - contentHeight());
+        scroll = Math.max(0, Math.min(scroll, max));
+    }
+
+    private int title(GuiGraphicsExtractor g, String text, int x, int y) {
+        g.text(font, text, x, y, TEXT, false);
+        return y + 14;
+    }
+
+    private void card(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, CARD_BG);
+        g.outline(x, y, w, h, CARD_BORDER);
+    }
+
+    private int infoCard(GuiGraphicsExtractor g, int x, int y, int w, String heading, List<String> lines) {
+        List<FormattedCharSequence> wrapped = new ArrayList<>();
+        for (String line : lines) {
+            wrapped.addAll(font.split(Component.literal(line), w - 12));
+        }
+        int h = 20 + wrapped.size() * 11;
+        card(g, x, y, w, h);
+        g.text(font, heading, x + 6, y + 5, TEXT, false);
+        int ly = y + 17;
+        for (FormattedCharSequence line : wrapped) {
+            g.text(font, line, x + 6, ly, MUTED, false);
+            ly += 11;
+        }
+        return h;
+    }
+
+    private void bar(GuiGraphicsExtractor g, int x, int y, int w, int h, double ratio, int color) {
+        g.fill(x, y, x + w, y + h, BAR_BG);
+        g.fill(x, y, x + (int) Math.round(w * Math.max(0, Math.min(1, ratio))), y + h, color);
+    }
+
+    private void face(GuiGraphicsExtractor g, String uuid, int x, int y, int size) {
+        try {
+            PlayerInfo info = Minecraft.getInstance().getConnection() == null ? null
+                : Minecraft.getInstance().getConnection().getPlayerInfo(UUID.fromString(uuid));
+            if (info != null) {
+                PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, size);
+                return;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // fall through to the placeholder
+        }
+        g.fill(x, y, x + size, y + size, 0x33FFFFFF);
+    }
+
+    private void icon(GuiGraphicsExtractor g, MenuData.Achievement achievement, int x, int y) {
+        String icon = achievement.icon();
+        if (icon.startsWith("pyundle:")) {
+            Identifier texture = Identifier.fromNamespaceAndPath("pyundlekit",
+                "textures/gui/achievement/" + icon.substring("pyundle:".length()) + ".png");
+            g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
+            return;
+        }
+        if (!icon.isEmpty()) {
+            Identifier id = Identifier.tryParse(icon);
+            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            if (item != null) {
+                g.item(new ItemStack(item), x, y);
+                return;
+            }
+        }
+        g.fill(x + 2, y + 2, x + 14, y + 14, 0x22FFFFFF);
+        g.centeredText(font, "?", x + 8, y + 4, DIM);
+    }
+
+    private static int tierColor(int points) {
+        if (points >= 3000) {
+            return GOLD;
+        }
+        if (points >= 1000) {
+            return 0xFFC08CFF;
+        }
+        if (points >= 300) {
+            return ACCENT;
+        }
+        if (points >= 100) {
+            return GREEN;
+        }
+        return MUTED;
+    }
+
+    private String fit(String text, int width) {
+        if (font.width(text) <= width) {
+            return text;
+        }
+        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static String number(long value) {
+        return String.format(Locale.ROOT, "%,d", value);
+    }
+
+    private static String playtime(long minutes) {
+        return minutes >= 60 ? (minutes / 60) + "시간 " + (minutes % 60) + "분" : minutes + "분";
+    }
+
+    private static String hours(long minutes) {
+        return minutes >= 60 ? String.format(Locale.ROOT, "%.1fh", minutes / 60D) : minutes + "m";
+    }
+
+    private static String ago(long millis) {
+        long minutes = millis / 60000L;
+        if (minutes < 60) {
+            return minutes + "분 전";
+        }
+        if (minutes < 60 * 24) {
+            return (minutes / 60) + "시간 전";
+        }
+        return (minutes / (60 * 24)) + "일 전";
+    }
+
+    private static String difficultyLabel(String difficulty) {
+        return switch (difficulty) {
+            case "PEACEFUL" -> "평화";
+            case "EASY" -> "쉬움";
+            case "NORMAL" -> "보통";
+            default -> "어려움";
+        };
+    }
+}
