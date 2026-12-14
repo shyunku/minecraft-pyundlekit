@@ -53,6 +53,8 @@ public final class MenuChannel implements PluginMessageListener {
     private final ZoneId zoneId;
     private final Gson gson = new Gson();
     private final Map<UUID, String> modVersions = new ConcurrentHashMap<>();
+    /** Per-player client settings from the menu's settings tab (missing key = on). */
+    private final Map<UUID, Map<String, Boolean>> prefs = new ConcurrentHashMap<>();
 
     public MenuChannel(PyundleKitPlugin plugin, AchievementRepository repository, ZoneId zoneId) {
         this.plugin = plugin;
@@ -71,6 +73,23 @@ public final class MenuChannel implements PluginMessageListener {
 
     public void forget(Player player) {
         modVersions.remove(player.getUniqueId());
+        prefs.remove(player.getUniqueId());
+    }
+
+    /** Whether the player's client settings allow this (netherStar, achievement, share, joinQuit). */
+    public boolean wants(Player player, String key) {
+        Map<String, Boolean> values = prefs.get(player.getUniqueId());
+        return values == null || values.getOrDefault(key, true);
+    }
+
+    private void handlePrefs(Player player, JsonObject payload) {
+        Map<String, Boolean> values = new HashMap<>();
+        for (String key : List.of("netherStar", "achievement", "share", "joinQuit")) {
+            if (payload.has(key) && payload.get(key).isJsonPrimitive()) {
+                values.put(key, payload.get(key).getAsBoolean());
+            }
+        }
+        prefs.put(player.getUniqueId(), values);
     }
 
     /** Kicks the player if the client mod has not said hello within the grace period. */
@@ -119,6 +138,7 @@ public final class MenuChannel implements PluginMessageListener {
             case "open" -> sendMenu(player, payload.has("tab") ? payload.get("tab").getAsString() : null);
             case "share" -> handleShare(player, payload);
             case "admin" -> handleAdmin(player, payload);
+            case "prefs" -> handlePrefs(player, payload);
             default -> {
             }
         }
@@ -346,7 +366,9 @@ public final class MenuChannel implements PluginMessageListener {
 
         String target = payload.has("target") ? payload.get("target").getAsString() : null;
         if (target == null || target.isBlank()) {
-            Bukkit.getOnlinePlayers().forEach(online -> online.sendMessage(text));
+            Bukkit.getOnlinePlayers().stream()
+                .filter(online -> online.equals(player) || wants(online, "share"))
+                .forEach(online -> online.sendMessage(text));
             return;
         }
 

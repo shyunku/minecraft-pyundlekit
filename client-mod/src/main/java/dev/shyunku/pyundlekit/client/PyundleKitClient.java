@@ -20,6 +20,11 @@ public final class PyundleKitClient implements ClientModInitializer {
         new KeyMapping.Category(Identifier.fromNamespaceAndPath("pyundlekit", "main"));
     private static KeyMapping openMenuKey;
     private static int testOpenTicks = Boolean.getBoolean("pyundlekit.test.openMenuAfterJoin") ? 100 : 0;
+    // Test only: after opening, visit these tabs one by one (comma separated), 4 seconds each.
+    private static final String[] TEST_TOUR = System.getProperty("pyundlekit.test.tabTour", "").isBlank()
+        ? new String[0] : System.getProperty("pyundlekit.test.tabTour").split(",");
+    private static int testTourIndex;
+    private static int testTourTicks;
 
     @Override
     public void onInitializeClient() {
@@ -38,18 +43,25 @@ public final class PyundleKitClient implements ClientModInitializer {
             hello.addProperty("t", "hello");
             hello.addProperty("v", modVersion());
             send(hello);
+            ClientSettings.get().sendToServer();
         });
 
         openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.pyundlekit.open_menu",
             InputConstants.Type.KEYBOARD,
-            77, // GLFW_KEY_M
+            InputConstants.KEY_M,
             CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            fixOldDefaultKey(client);
             if (testOpenTicks > 0 && client.player != null && --testOpenTicks == 0) {
                 // Test only: open the menu once after joining, without any input.
                 requestMenu(null);
+                testTourTicks = 80;
+            }
+            if (testTourTicks > 0 && testTourIndex < TEST_TOUR.length && --testTourTicks == 0) {
+                requestMenu(TEST_TOUR[testTourIndex++].trim());
+                testTourTicks = 80;
             }
             while (openMenuKey.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
@@ -57,6 +69,28 @@ public final class PyundleKitClient implements ClientModInitializer {
                 }
             }
         });
+    }
+
+    /**
+     * 0.2.0 builds before this fix registered key code 77, which is End under SDL3, not M.
+     * Move a saved End binding to M once; a binding the player picks later is kept.
+     */
+    private static void fixOldDefaultKey(Minecraft client) {
+        ClientSettings settings = ClientSettings.get();
+        if (settings.menuKeyFixed || client.options == null) {
+            return;
+        }
+        if ("key.keyboard.end".equals(openMenuKey.saveString())) {
+            openMenuKey.setKey(openMenuKey.getDefaultKey());
+            KeyMapping.resetMapping();
+            client.options.save();
+        }
+        settings.menuKeyFixed = true;
+        settings.save();
+    }
+
+    public static KeyMapping openMenuKey() {
+        return openMenuKey;
     }
 
     public static boolean isOpenMenuKey(net.minecraft.client.input.KeyEvent event) {

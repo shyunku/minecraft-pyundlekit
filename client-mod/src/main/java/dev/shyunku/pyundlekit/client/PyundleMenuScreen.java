@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
@@ -26,7 +27,7 @@ import net.minecraft.util.FormattedCharSequence;
  * (layout confirmed in docs/designs/pc-0.2.0-client-menu-mock.html).
  */
 public final class PyundleMenuScreen extends Screen {
-    private static final int PANEL_BG = 0xE6101216;
+    private static final int PANEL_RGB = 0x101216;
     private static final int BORDER = 0x26FFFFFF;
     private static final int CARD_BG = 0x14FFFFFF;
     private static final int CARD_BORDER = 0x14FFFFFF;
@@ -41,23 +42,29 @@ public final class PyundleMenuScreen extends Screen {
     private static final int BAR_BG = 0x26FFFFFF;
     private static final int HEADER_H = 18;
     private static final int MARGIN = 6;
-    private static final int MAX_W = 470;
-    private static final int MAX_H = 270;
+    private static final int ICON = 12;
 
-    private record Tab(String id, String label, int color) {
+    /** Tab icons are vanilla items drawn at 12px (docs/designs/pc-0.2.0-menu-tab-icons-mock.html). */
+    private record Tab(String id, String label, ItemStack icon) {
     }
 
     private static final List<Tab> TABS = List.of(
-        new Tab("home", "홈", 0xFF6CC4FF),
-        new Tab("achievements", "내 업적", 0xFFFFCF4D),
-        new Tab("stats", "통계", 0xFF7EE08F),
-        new Tab("online", "현재 접속자", 0xFFFF9F6B),
-        new Tab("coords", "좌표 공유", 0xFFB58CFF),
-        new Tab("updates", "업데이트 내역", 0xFF9AA3AB),
-        new Tab("rules", "이용 수칙", 0xFFFF7B7B),
-        new Tab("intro", "서버 소개", 0xFF6CC4FF),
-        new Tab("admin", "관리자", 0xFFE0E0E0)
+        new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
+        new Tab("achievements", "내 업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
+        new Tab("stats", "통계", new ItemStack(Items.BOOK)),
+        new Tab("online", "현재 접속자", new ItemStack(Items.PLAYER_HEAD)),
+        new Tab("coords", "좌표 공유", new ItemStack(Items.COMPASS)),
+        new Tab("updates", "업데이트 내역", new ItemStack(Items.WRITABLE_BOOK)),
+        new Tab("rules", "이용 수칙", new ItemStack(Items.OAK_SIGN)),
+        new Tab("intro", "서버 소개", new ItemStack(Items.MAP)),
+        new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK)),
+        new Tab("settings", "설정", new ItemStack(Items.COMPARATOR))
     );
+
+    /** Settings-tab widgets scroll with the content: widget -> y at scroll 0. */
+    private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Integer> scrollingWidgets = new java.util.LinkedHashMap<>();
+    private final List<Object[]> settingsLabels = new ArrayList<>();
+    private int settingsBottom;
 
     private MenuData data;
     private String tab = "home";
@@ -118,9 +125,14 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        // Always fit inside the scaled screen, whatever the window size or GUI scale.
-        pw = Math.max(120, Math.min(width - MARGIN * 2, MAX_W));
-        ph = Math.max(80, Math.min(height - MARGIN * 2, MAX_H));
+        // Always fit inside the scaled screen, whatever the window size, GUI scale or menu size setting.
+        int[] max = switch (ClientSettings.get().menuSize) {
+            case "small" -> new int[] {380, 220};
+            case "large" -> new int[] {600, 340};
+            default -> new int[] {470, 270};
+        };
+        pw = Math.max(120, Math.min(width - MARGIN * 2, max[0]));
+        ph = Math.max(80, Math.min(height - MARGIN * 2, max[1]));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         tabW = pw >= 380 ? 78 : 60;
@@ -128,6 +140,8 @@ public final class PyundleMenuScreen extends Screen {
         initWidth = width;
         initHeight = height;
         noticeBox = null;
+        scrollingWidgets.clear();
+        settingsLabels.clear();
 
         int cx = contentX();
         int cy = contentY();
@@ -184,9 +198,105 @@ public final class PyundleMenuScreen extends Screen {
                     x += buttonW + 4;
                 }
             }
+            case "settings" -> initSettings(cx, cy, cw);
             default -> {
             }
         }
+    }
+
+    private void initSettings(int cx, int cy, int cw) {
+        ClientSettings settings = ClientSettings.get();
+        boolean narrow = cw < 260;
+        int rowH = narrow ? 34 : 22;
+        int y = cy + 14;
+
+        var key = PyundleKitClient.openMenuKey();
+        settingRow(cx, y, cw, narrow, "메뉴 열기 키", List.of(Button.builder(
+            key == null ? Component.literal("M") : key.getTranslatedKeyMessage(),
+            button -> minecraft.setScreenAndShow(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+            .bounds(0, 0, 60, 18).build()));
+        y += rowH;
+        settingRow(cx, y, cw, narrow, "네더의 별 우클릭으로 메뉴 열기", List.of(toggle(settings.netherStar, value -> settings.netherStar = value, true)));
+        y += rowH;
+
+        List<net.minecraft.client.gui.components.AbstractWidget> sizes = new ArrayList<>();
+        int sizeW = Math.max(24, Math.min(36, (cw - 12) / 4));
+        for (String[] size : new String[][] {{"auto", "자동"}, {"small", "작게"}, {"normal", "보통"}, {"large", "크게"}}) {
+            boolean current = size[0].equals(settings.menuSize);
+            sizes.add(Button.builder(Component.literal(current ? "✔" + size[1] : size[1]), button -> {
+                settings.menuSize = size[0];
+                settings.save();
+                rebuildWidgets();
+            }).bounds(0, 0, sizeW, 18).build());
+        }
+        settingRow(cx, y, cw, narrow, "메뉴 크기", sizes);
+        y += rowH;
+
+        var slider = new net.minecraft.client.gui.components.AbstractSliderButton(0, 0, Math.min(100, cw), 18,
+            Component.literal(settings.opacity + "%"), (settings.opacity - 30) / 70D) {
+            @Override
+            protected void updateMessage() {
+                setMessage(Component.literal(ClientSettings.get().opacity + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                ClientSettings.get().opacity = (int) Math.round(30 + value * 70);
+                ClientSettings.get().save();
+            }
+        };
+        settingRow(cx, y, cw, narrow, "메뉴 배경 투명도", List.of(slider));
+        y += rowH;
+
+        settingsLabels.add(new Object[] {"알림", cx, y + 4, MUTED});
+        y += 14;
+        settingRow(cx, y, cw, narrow, "업적 달성 알림", List.of(toggle(settings.achievementAlerts, value -> settings.achievementAlerts = value, true)));
+        y += rowH;
+        settingRow(cx, y, cw, narrow, "좌표 공유 받을 때 알림", List.of(toggle(settings.shareAlerts, value -> settings.shareAlerts = value, true)));
+        y += rowH;
+        settingRow(cx, y, cw, narrow, "접속·퇴장 알림", List.of(toggle(settings.joinQuitAlerts, value -> settings.joinQuitAlerts = value, true)));
+        y += rowH;
+        settingsBottom = y + 4;
+    }
+
+    /** One settings row: label on the left, controls on the right (or under the label when narrow). */
+    private void settingRow(int cx, int y, int cw, boolean narrow, String label,
+                            List<? extends net.minecraft.client.gui.components.AbstractWidget> controls) {
+        int controlsW = controls.stream().mapToInt(w -> w.getWidth() + 4).sum() - 4;
+        int x = cx + cw - controlsW;
+        int controlY = narrow ? y + 13 : y;
+        settingsLabels.add(new Object[] {label, cx, y + 5, TEXT});
+        for (var widget : controls) {
+            widget.setX(x);
+            widget.setY(controlY);
+            scrollingWidgets.put(widget, controlY);
+            addRenderableWidget(widget);
+            x += widget.getWidth() + 4;
+        }
+    }
+
+    private Button toggle(boolean on, java.util.function.Consumer<Boolean> setter, boolean tellServer) {
+        return Button.builder(Component.literal(on ? "켬" : "끔"), button -> {
+            setter.accept(!on);
+            ClientSettings.get().save();
+            if (tellServer) {
+                ClientSettings.get().sendToServer();
+            }
+            rebuildWidgets();
+        }).bounds(0, 0, 40, 18).build();
+    }
+
+    private int drawSettings(GuiGraphicsExtractor g, int x, int y, int w) {
+        title(g, "설정", x, y);
+        g.text(font, "이 컴퓨터에만 저장됨", x + font.width("설정") + 8, y, DIM, false);
+        int dy = y - contentY();
+        for (Object[] label : settingsLabels) {
+            int lx = (int) label[1];
+            int maxW = w - (lx - x);
+            String text = (String) label[0];
+            g.text(font, fit(text, label[3].equals(MUTED) ? maxW : Math.max(40, w - 150)), lx, (int) label[2] + dy, (int) label[3], false);
+        }
+        return settingsBottom + dy;
     }
 
     // ---------------------------------------------------------------- render
@@ -198,7 +308,8 @@ public final class PyundleMenuScreen extends Screen {
         }
 
         // panel and header
-        g.fill(px, py, px + pw, py + ph, PANEL_BG);
+        int alpha = (int) Math.round(255 * ClientSettings.get().opacity / 100D);
+        g.fill(px, py, px + pw, py + ph, (alpha << 24) | PANEL_RGB);
         g.outline(px, py, pw, ph, BORDER);
         g.text(font, "편들 메뉴", px + 8, py + 5, TEXT, false);
         if (pw >= 200) {
@@ -222,8 +333,13 @@ public final class PyundleMenuScreen extends Screen {
             if (on || hover) {
                 g.fill(px + 4, ty, px + 4 + tabW, ty + tabH, on ? TAB_ON : TAB_HOVER);
             }
-            g.fill(px + 8, ty + textDy + 1, px + 14, ty + textDy + 7, item.color());
-            g.text(font, fit(item.label(), tabW - 16), px + 18, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
+            int iconY = ty + (tabH - ICON) / 2;
+            g.pose().pushMatrix();
+            g.pose().translate(px + 7, iconY);
+            g.pose().scale(ICON / 16F, ICON / 16F);
+            g.fakeItem(item.icon(), 0, 0);
+            g.pose().popMatrix();
+            g.text(font, fit(item.label(), tabW - 22), px + 9 + ICON + 2, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
             ty += tabH + 2;
         }
         g.disableScissor();
@@ -244,10 +360,16 @@ public final class PyundleMenuScreen extends Screen {
             case "rules" -> drawTextPage(g, cx, top, cw, "이용 수칙", data.rules(), true);
             case "intro" -> drawTextPage(g, cx, top, cw, "서버 소개", data.intro(), false);
             case "admin" -> drawAdmin(g, cx, top, cw);
+            case "settings" -> drawSettings(g, cx, top, cw);
             default -> drawHome(g, cx, top, cw);
         };
         g.disableScissor();
-        // widgets (buttons, text box) go on top of the panel
+        // widgets (buttons, text box) go on top of the panel; settings widgets scroll and clip with the content
+        for (var entry : scrollingWidgets.entrySet()) {
+            int wy = entry.getValue() - (int) scroll;
+            entry.getKey().setY(wy);
+            entry.getKey().visible = wy >= cy - 2 && wy + entry.getKey().getHeight() <= cy + ch;
+        }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         contentHeight = bottom - top;
         clampScroll();

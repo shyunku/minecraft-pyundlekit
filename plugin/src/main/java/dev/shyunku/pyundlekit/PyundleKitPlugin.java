@@ -191,7 +191,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
         if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             event.setCancelled(true);
-            openMenu(player);
+            if (wantsAlert(player, "netherStar")) {
+                openMenu(player);
+            }
         }
     }
 
@@ -399,6 +401,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /** Client setting check from the menu's settings tab; true when unknown. */
+    public boolean wantsAlert(Player player, String key) {
+        return menuChannel == null || menuChannel.wants(player, key);
+    }
+
     private void announceRegisteredJoin(Player player, String playerName, boolean firstJoin) {
         Component coloredName = Component.text(playerName, NamedTextColor.AQUA);
         Component countMessage = createRegisteredCountSuffix(registeredNames.size());
@@ -412,7 +419,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             .append(countMessage);
 
         for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            if (onlinePlayer.getUniqueId().equals(player.getUniqueId())) {
+            if (onlinePlayer.getUniqueId().equals(player.getUniqueId()) || !wantsAlert(onlinePlayer, "joinQuit")) {
                 continue;
             }
 
@@ -438,7 +445,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             .append(createRegisteredCountSuffix(remainingRegisteredPlayers));
 
         for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            if (onlinePlayer.getUniqueId().equals(player.getUniqueId())) {
+            if (onlinePlayer.getUniqueId().equals(player.getUniqueId()) || !wantsAlert(onlinePlayer, "joinQuit")) {
                 continue;
             }
 

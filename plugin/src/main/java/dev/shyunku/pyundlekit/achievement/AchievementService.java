@@ -2237,7 +2237,9 @@ public final class AchievementService {
                 .append(Component.text("했습니다!", NamedTextColor.WHITE));
 
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                onlinePlayer.sendMessage(message);
+                if (onlinePlayer.equals(player) || plugin.wantsAlert(onlinePlayer, "achievement")) {
+                    onlinePlayer.sendMessage(message);
+                }
             }
         } else {
             Component message = Component.empty()
