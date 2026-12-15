@@ -72,7 +72,7 @@
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>관리자 페이지 시안입니다. 메뉴를 눌러 화면을 옮겨 다닐 수 있습니다(파란 점선). Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보를 고를 수 있습니다. 데이터는 예시입니다.</p>
+    <p>관리자 페이지 시안 2차입니다. 1차에서 고른 건 그대로 넣었습니다. 메뉴와 해·달 버튼은 눌러 볼 수 있고(파란 점선), Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보를 고를 수 있습니다. 데이터는 예시입니다.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -82,40 +82,25 @@
 <script>
 {
 const OPTS = {
-  nav: { title: "메뉴 배치", list: [
-    { id: "old", name: "위쪽 탭 (멤버 / 서버·월드 / 관리 / 일반)", desc: "지금 코드 그대로의 메뉴 4개", old: true },
-    { id: "side", name: "왼쪽 메뉴 5개", desc: "대시보드 / 멤버 / 업적 / 관리 / 백업. PC에서 한눈에 보기 좋음", rec: true },
-    { id: "top", name: "위쪽 탭 5개", desc: "메뉴 5개를 위쪽 탭으로. 폰에서 더 편함" }
+  addForm: { title: "멤버 추가 칸 (닉네임 + 표시 이름)", list: [
+    { id: "none", name: "기능 없음", desc: "닉네임만 넣고 추가", old: true },
+    { id: "row", name: "한 줄에 칸 2개", desc: "마크 닉네임, 표시 이름 칸을 나란히 두고 둘 다 적어야 추가 버튼이 눌림", rec: true },
+    { id: "popup", name: "추가 버튼 → 작은 창", desc: "목록 위엔 버튼만, 누르면 칸 2개가 있는 창이 뜸" }
   ]},
-  home: { title: "첫 화면", list: [
-    { id: "none", name: "기능 없음 (멤버 목록이 첫 화면)", desc: "지금처럼 들어가면 멤버 목록", old: true },
-    { id: "full", name: "대시보드: 숫자 + 접속자 + 최근 로그", desc: "접속자·TPS·메모리·최근 백업 숫자, 지금 접속자, 최근 로그 몇 줄", rec: true },
-    { id: "cards", name: "대시보드: 숫자만", desc: "숫자 카드 4개만 크게" }
-  ]},
-  member: { title: "멤버 추가 방식", list: [
-    { id: "code", name: "인증 코드 발급", desc: "이름 넣으면 6자리 코드 발급, 들어와서 코드 입력 (베드락 시절 방식)", old: true },
-    { id: "wl", name: "이름 넣으면 바로 화이트리스트", desc: "마크 닉네임 넣고 추가 누르면 바로 들어올 수 있음", rec: true }
-  ]},
-  cmd: { title: "명령 실행", list: [
-    { id: "auto", name: "자동완성 콘솔", desc: "지금 있는 것. Tab 자동완성, 인자 힌트", old: true, rec: true },
-    { id: "plain", name: "입력창만", desc: "명령 쳐서 실행만. 단순함" }
-  ]},
-  backup: { title: "백업 화면", list: [
-    { id: "none", name: "기능 없음", desc: "백업은 지금처럼 매시간 자동, 페이지엔 안 보임", old: true },
-    { id: "list", name: "목록만", desc: "언제 백업됐는지, 크기, 원격 백업 여부" },
-    { id: "now", name: "목록 + 지금 백업 버튼", desc: "중요한 작업 전에 버튼 하나로 백업", rec: true }
-  ]},
-  theme: { title: "색 테마 (화면 전체)", list: [
-    { id: "light", name: "밝은 테마", desc: "지금 코드의 밝은 화면", old: true, rec: true },
-    { id: "dark", name: "어두운 테마", desc: "밤에 보기 편함" }
+  themeBtn: { title: "테마 전환 버튼", list: [
+    { id: "none", name: "기능 없음", desc: "밝은 테마 고정", old: true },
+    { id: "icon", name: "위쪽 줄 해·달 아이콘", desc: "로그아웃 옆 아이콘 하나로 밝게/어둡게 전환, 고른 건 기억", rec: true },
+    { id: "auto", name: "아이콘 + 기기 설정 따라가기", desc: "처음엔 PC·폰 설정(다크 모드)을 따르고, 누르면 바꿈" }
   ]}
 };
-const pick = { nav: "side", home: "full", member: "wl", cmd: "auto", backup: "now", theme: "light" };
+const pick = { nav: "side", home: "full", member: "wl", cmd: "auto", backup: "now", addForm: "row", themeBtn: "icon" };
+let dark = false;
+let popup = false;
 const notes = {};
 let page = "dash";
 const PAGES_NEW = [["dash","대시보드","▦"],["members","멤버","☺"],["ach","업적","★"],["manage","관리","⌘"],["backup","백업","⛁"]];
 const PAGES_OLD = [["members","멤버"],["manage","서버·월드"],["manage2","관리"],["ach","일반"]];
-const PLAYERS = [["션쿠",true,"3324, 81, 3594","20 / 20",12450,312],["감자",true,"-812, 64, 1201","14 / 18",9820,240],["두부",false,"1530, 70, -220","-",7310,201],["콩떡",false,"220, 63, 4410","-",2150,77]];
+const PLAYERS = [["션쿠",true,"3324, 81, 3594","20 / 20",12450,312,"shyunku412"],["감자",true,"-812, 64, 1201","14 / 18",9820,240,"Gamja_12"],["두부",false,"1530, 70, -220","-",7310,201,"tofu_kr"],["콩떡",false,"220, 63, 4410","-",2150,77,"beanCake"]];
 
 function pages() {
   let list = pick.nav === "old" ? PAGES_OLD : PAGES_NEW;
@@ -146,14 +131,15 @@ function dash() {
     </div></div>`;
 }
 function members() {
-  const add = pick.member === "wl"
-    ? `<div class="card new cand" data-k="member" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" placeholder="마크 닉네임" style="flex:1"><button class="btn p">화이트리스트에 추가</button></div>`
-    : `<div class="card cand" data-k="member" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" placeholder="플레이어 이름" style="flex:1"><button class="btn p">+ 신규 (인증 코드 발급)</button></div>`;
+  let add;
+  if (pick.addForm === "none") add = `<div class="card cand" data-k="addForm" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" placeholder="마크 닉네임" style="flex:1"><button class="btn p">화이트리스트에 추가</button></div>`;
+  else if (pick.addForm === "row") add = `<div class="card new cand" data-k="addForm" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" id="nick" placeholder="마크 닉네임 (예: Gamja_12)" style="flex:1"><input class="in" id="disp" placeholder="표시 이름 (예: 감자)" style="flex:1"><button class="btn p" id="addBtn" disabled style="opacity:.45">화이트리스트에 추가</button></div>`;
+  else add = `<div class="cand new" data-k="addForm" style="display:flex;justify-content:flex-end;margin-bottom:14px"><button class="btn p" id="openPop">+ 멤버 추가</button></div>`;
   return `<h1>멤버 <span class="muted">4명 · 접속 2명</span></h1>${add}
     <div class="card">${PLAYERS.map(p => `<div class="row"><span class="dot ${p[1] ? "" : "off"}"></span><div class="face"></div><b style="width:90px">${p[0]}</b>
-      <span class="muted" style="width:150px">${p[2]}</span><span class="muted" style="width:80px">❤ ${p[3]}</span>
+      <span class="muted" style="width:110px">${p[6]}</span><span class="muted" style="width:150px">${p[2]}</span><span class="muted" style="width:80px">❤ ${p[3]}</span>
       <span class="muted">${p[1] ? "접속 중" : "마지막 접속 2시간 전"}</span>
-      <span style="margin-left:auto;display:flex;gap:6px">${p[0] === "션쿠" ? '<span class="tag">관리자</span>' : ""}<button class="btn">상세</button>${pick.member === "wl" ? '<button class="btn d">화이트리스트 삭제</button>' : '<button class="btn d">등록 해제</button>'}</span></div>`).join("")}</div>`;
+      <span style="margin-left:auto;display:flex;gap:6px">${p[0] === "션쿠" ? '<span class="tag">관리자</span>' : ""}<button class="btn">상세</button>${pick.member === "wl" ? '<button class="btn d">화이트리스트 삭제</button>' : ""}</span></div>`).join("")}</div>`;
 }
 function ach() {
   return `<h1>업적</h1><div class="grid" style="grid-template-columns:1fr 1.3fr">
@@ -183,18 +169,29 @@ function backup() {
 }
 function render() {
   const app = document.getElementById("app");
-  app.classList.toggle("dark", pick.theme === "dark");
+  app.classList.toggle("dark", dark);
   const list = pages();
   if (!list.some(p => p[0] === page)) page = list[0][0];
   const view = { dash, members, ach, manage, manage2: manage, backup }[page]();
-  const logo = `<div class="logo cand" data-k="theme"><i></i>편들 관리자</div>`;
-  const right = `<div class="r"><span><span class="dot"></span> 서버 켜짐 · 2명</span><span>메모리 여유 2.4 GB</span><button class="btn">로그아웃</button></div>`;
+  const logo = `<div class="logo"><i></i>편들 관리자</div>`;
+  const tbtn = pick.themeBtn === "none" ? "" : `<button class="btn new cand act" data-k="themeBtn" id="themeBtn" title="밝게/어둡게">${dark ? "☀" : "☾"}${pick.themeBtn === "auto" ? ' <span class="muted" style="font-size:11px">기기 설정</span>' : ""}</button>`;
+  const right = `<div class="r"><span><span class="dot"></span> 서버 켜짐 · 2명</span><span>메모리 여유 2.4 GB</span>${tbtn}<button class="btn">로그아웃</button></div>`;
   if (pick.nav === "side") {
     app.innerHTML = `<div class="top">${logo}${right}</div><div class="body"><nav class="side cand act" data-k="nav">${list.map(p => `<b class="${p[0] === page ? "on" : ""}" data-p="${p[0]}"><span>${p[2]}</span>${p[1]}</b>`).join("")}</nav><div class="main">${view}</div></div>`;
   } else {
     app.innerHTML = `<div class="top">${logo}<div class="toptabs cand act" data-k="nav">${list.map(p => `<b class="${p[0] === page ? "on" : ""}" data-p="${p[0]}">${p[1]}</b>`).join("")}</div>${right}</div><div class="body"><div class="main">${view}</div></div>`;
   }
   app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { page = b.dataset.p; render(); });
+  const tb = document.getElementById("themeBtn"); if (tb) tb.onclick = () => { dark = !dark; render(); };
+  const nick = document.getElementById("nick"), disp = document.getElementById("disp"), ab = document.getElementById("addBtn");
+  if (nick && disp && ab) { const upd = () => { const ok = /^[A-Za-z0-9_]{3,16}$/.test(nick.value.trim()) && disp.value.trim().length > 0; ab.disabled = !ok; ab.style.opacity = ok ? 1 : .45; }; nick.oninput = upd; disp.oninput = upd; }
+  const op = document.getElementById("openPop"); if (op) op.onclick = () => { popup = true; render(); };
+  if (popup && page === "members" && pick.addForm === "popup") {
+    const m = document.createElement("div");
+    m.style.cssText = "position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:5";
+    m.innerHTML = `<div class="card" style="width:380px"><h3 style="color:var(--ink);font-size:16px">멤버 추가</h3><div style="display:grid;gap:8px"><input class="in" placeholder="마크 닉네임 (예: Gamja_12)"><input class="in" placeholder="표시 이름 (예: 감자)"><div class="muted">둘 다 적어야 추가됩니다.</div><div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn" id="cl">취소</button><button class="btn p" disabled style="opacity:.45">추가</button></div></div></div>`;
+    app.appendChild(m); m.querySelector("#cl").onclick = () => { popup = false; render(); };
+  }
   bindCands();
   renderNote();
 }
@@ -222,10 +219,7 @@ function renderNote() {
 }
 function choose(k, id) {
   pick[k] = id;
-  if (k === "home" && id !== "none") page = "dash";
-  if (k === "member") page = "members";
-  if (k === "cmd") page = "manage";
-  if (k === "backup" && id !== "none") page = "backup";
+  if (k === "addForm") { page = "members"; popup = id === "popup"; }
   render();
 }
 const ctip = document.getElementById("ctip");
@@ -248,7 +242,7 @@ function bindCands() {
 document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
 document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
 document.getElementById("copy").onclick = () => {
-  const out = ["[관리자 페이지 시안 결과]"];
+  const out = ["[관리자 페이지 시안 결과 2차]"];
   for (const [k, g] of Object.entries(OPTS)) {
     const o = g.list.find(x => x.id === pick[k]);
     out.push(`- ${g.title}: ${o.name}`);
