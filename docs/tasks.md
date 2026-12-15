@@ -19,6 +19,6 @@
 | 16 | docs/spec | 26.12.14 23:20 | 🔴 TODO |  |  | 기획서 갱신 | 지금까지 확정된 서버킷·클라 모드·운영 내용을 기획서에 반영한다. |
 | [14](tasks/0014.md) | web/admin | 26.12.15 23:39 | 🟣 VFY |  |  | 관리자 페이지 포팅 | 서버 관리 페이지(대시보드, 멤버·화이트리스트, 업적·랭킹, 관리, 백업)를 실서버에 올려 mc-pyundle-admin.shyunku.com에서 쓴다. 확인할 것: 서버에서 `sudo pyundle-admin-passwd`로 비밀번호 설정 후 로그인 |
 | 13 | deployment/modpack-guide | 26.12.15 23:07 | 🟣 VFY |  | #11 | 모드팩 배포 안내 | 설치기·mrpack을 GitHub Releases(v0.2.0-beta)에 올리고 공지(docs/modpack.md)로 설치 방법을 안내한다. 확인할 것: 디스코드 공지 올리기 |
-| 12 | deployment/voice-chat | 26.12.15 23:07 | 🟣 VFY |  | #11 | 음성 채팅 설치 | 서버·모드팩에 Simple Voice Chat을 넣고 UDP 24454를 열어 음성이 되는지 확인한다. 확인할 것: 실서버에서 두 명 이상 음성 대화 |
+| 12 | deployment/voice-chat | 26.12.15 23:32 | 🟢 DONE | 26.12.15 23:32 | #11 | 음성 채팅 설치 | 서버·모드팩에 Simple Voice Chat을 넣고 UDP 24454를 열어 음성이 되는지 확인한다. 확인할 것: 실서버에서 두 명 이상 음성 대화 |
 | [11](tasks/0011.md) | deployment/rollout | 26.12.15 20:16 | 🟡 WIP |  | #7, #10 | 프로덕션 반영 | 사용자 OK 후 플러그인·데이터팩·모드팩을 프로덕션 서버에 반영한다. |
 | 10 | plugin/achievement | 26.12.15 20:02 | 🟣 VFY |  |  | 업적 개선 반영 | 사용자 검토 결과(docs/designs/achievements-review.html)대로 새 업적 155개 추가, 13개 삭제, 이름·수치·판정 수정을 반영하고 docs/achievement.md에 정리한다. 직접 설치한 블록은 채굴·벌목·파괴 집계에서 빠진다. 보이스 업적은 Simple Voice Chat이 있을 때만 집계된다. 확인할 것: 인게임 달성·메뉴 표시 |
