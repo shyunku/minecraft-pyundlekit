@@ -2,7 +2,7 @@
 # scripts/modpack/build.py embeds this script, the mod lock and the client mod jar
 # into one setup .bat file. Running the .bat again updates the mods and keeps user settings.
 #
-# Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running-launcher check)
+# Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running launcher and game checks)
 # and PYUNDLE_GAME_DIR (game folder).
 
 $ErrorActionPreference = 'Stop'
@@ -85,7 +85,7 @@ function Set-ServerList($path) {
 }
 
 # ---- launcher profile ----
-function Set-LauncherProfile($file, $versionId, $gameDir) {
+function Set-LauncherProfile($file, $versionId, $gameDir, $profileName) {
     $raw = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
     $json = $raw | ConvertFrom-Json
     if (-not $json.profiles) { Fail "$file 안에 프로필 목록이 없어. 런처를 한 번 켰다 끄고 다시 실행해 줘." }
@@ -97,7 +97,7 @@ function Set-LauncherProfile($file, $versionId, $gameDir) {
         icon          = $Lock.profile.icon
         lastUsed      = $now
         lastVersionId = $versionId
-        name          = $Lock.profile.name
+        name          = $profileName
         type          = 'custom'
     }
     if ($existing -and $existing.Value.javaArgs) { $profile.javaArgs = $existing.Value.javaArgs }
@@ -106,6 +106,40 @@ function Set-LauncherProfile($file, $versionId, $gameDir) {
     $json.profiles | Add-Member -NotePropertyName $Lock.profile.id -NotePropertyValue ([pscustomobject]$profile)
     Copy-Item $file "$file.pyundle-bak" -Force
     Write-Utf8NoBom $file ($json | ConvertTo-Json -Depth 32)
+}
+
+# ---- settings import from the normal .minecraft folder ----
+function Wait-GameClosed {
+    # The game writes options.txt when it quits, so it has to be closed before we copy.
+    if ($env:PYUNDLE_MC_DIR) { return }
+    while ($true) {
+        $game = Get-CimInstance Win32_Process -Filter "Name='javaw.exe' OR Name='java.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -match 'minecraft' }
+        if (-not $game) { return }
+        Say ''
+        Say '  마인크래프트 게임이 켜져 있어. 게임을 끄고 엔터 눌러 줘.'
+        [void](Read-Host '  ')
+    }
+}
+function Import-GameOptions($source, $target) {
+    if (-not (Test-Path $target)) {
+        if (-not (Test-Path $source)) {
+            Write-Utf8NoBom $target "lang:ko_kr`r`n"
+            return '새로 만듦 (한국어)'
+        }
+        Wait-GameClosed
+        Copy-Item $source $target
+        return '기존 마크 설정 가져옴'
+    }
+    if (-not (Test-Path $source)) { return '그대로 둠' }
+    Say ''
+    $answer = Read-Host '  기존 마크 설정(소리/그래픽/키) 가져올까요? [y/N]'
+    if ($answer -notmatch '^\s*[yY]') { return '그대로 둠' }
+    Wait-GameClosed
+    $backup = "$target.pyundle-bak-$((Get-Date).ToString('yyyyMMdd-HHmmss'))"
+    Copy-Item $target $backup
+    Copy-Item $source $target -Force
+    return "기존 마크 설정 가져옴 (전에 쓰던 건 $(Split-Path $backup -Leaf)에 백업)"
 }
 
 try {
@@ -132,6 +166,7 @@ try {
 
     Say '  [1/4] Fabric 설치 중...'
     $versionId = "fabric-loader-$($Lock.fabricLoader)-$($Lock.minecraft)"
+    $profileName = "$($Lock.profile.name) (fabric-$($Lock.fabricLoader)-$($Lock.minecraft))"
     $versionDir = Join-Path $mc "versions\$versionId"
     New-Item -ItemType Directory -Force $versionDir | Out-Null
     $profileJson = Get-Download "https://meta.fabricmc.net/v2/versions/loader/$($Lock.minecraft)/$($Lock.fabricLoader)/profile/json" 'Fabric'
@@ -174,16 +209,17 @@ try {
     Say '  [3/4] 서버 목록이랑 기본 설정...'
     $serverResult = Set-ServerList (Join-Path $game 'servers.dat')
     Say "        서버 목록: $serverResult"
-    $options = Join-Path $game 'options.txt'
-    if (-not (Test-Path $options)) { Write-Utf8NoBom $options "lang:ko_kr`r`n" }
+    $optionsResult = Import-GameOptions (Join-Path $mc 'options.txt') (Join-Path $game 'options.txt')
+    Say "        게임 설정: $optionsResult"
 
     Say '  [4/4] 런처에 프로필 추가...'
-    foreach ($file in $profileFiles) { Set-LauncherProfile $file $versionId $game }
+    foreach ($file in $profileFiles) { Set-LauncherProfile $file $versionId $game $profileName }
 
     Say ''
     Say '  설치 끝!'
-    Say "  런처 켜고 플레이 버튼 옆 목록에서 '$($Lock.profile.name)' 고른 다음 플레이 누르면 됨."
+    Say "  런처 켜고 플레이 버튼 옆 목록에서 '$profileName' 고른 다음 플레이 누르면 됨."
     Say "  게임 켜지면 멀티플레이에 '$($Lock.server.name)' 있음. M 키 = 편들 메뉴."
+    Say '  설치기는 처음 한 번만 실행하면 됨. 새 PC에 설치하거나 업데이트가 나오면 다시 실행해 줘.'
     Say ''
     exit 0
 }
