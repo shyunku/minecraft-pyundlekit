@@ -16,6 +16,15 @@
   .add-c { color:var(--add); } .del-c { color:var(--del); } .mod-c { color:var(--mod); }
   #copy { margin-left:auto; background:var(--gold); color:#222; border:0; border-radius:6px; padding:7px 14px; font-weight:700; cursor:pointer; }
   #picked { color:var(--muted); font-size:13px; }
+  .prog { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:10px -20px -12px; padding:6px 20px 8px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .prog .main { display:flex; align-items:center; gap:8px; flex:1 1 320px; }
+  .prog .bar { position:relative; flex:1; height:8px; background:#262a31; border-radius:4px; overflow:hidden; }
+  .prog .bar i { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:4px; transition:width .2s; }
+  .prog .main b { color:var(--text); white-space:nowrap; }
+  .prog .mini { display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  .prog .mini .bar { width:60px; flex:none; height:5px; }
+  .prog .mini.add .bar i { background:var(--add); } .prog .mini.del .bar i { background:var(--del); } .prog .mini.mod .bar i { background:var(--mod); }
+  .prog .mini.flt .bar i { background:#c9cfd6; }
   .filters { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
   .chip { cursor:pointer; padding:2px 9px; border-radius:6px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:12px; }
   .chip.on { background:#2b313a; color:var(--text); border-color:#4a525d; }
@@ -61,6 +70,7 @@
   <h1>편들 업적 검토 <span style="color:var(--muted);font-weight:400;font-size:13px">— 고르거나 이름을 적으면 바로 기록되고, "결과 복사"엔 고른 것·이름 바꾼 것만 짧게 담김 (선택은 이 브라우저에 저장)</span></h1>
   <div class="sum" id="sum"></div>
   <div class="filters" id="filters"></div>
+  <div class="prog" id="prog"></div>
 </header>
 <main>
   <section id="sec-add"><h2 class="add-c">① 추가 후보</h2><p class="hint">구현 난이도 배지: <span class="badge b0">바로 가능</span> Paper 이벤트로 바로 · <span class="badge b1">약간 작업</span> 상태 추적·조합 필요 · <span class="badge b2">새 시스템</span> 갈증 등 아직 없는 시스템 필요 · <span class="badge bh">숨김</span> 달성 전 ???로 숨김</p><div id="add"></div></section>
@@ -154,13 +164,34 @@ function renderSum() {
      <span class="pill">손 안 댐<b>${D.keep.length}</b></span>
      <span id="picked">고른 것 ${picked}개</span><button id="copy">결과 복사</button>`;
   document.getElementById("copy").onclick = copy;
+  renderProgress();
+}
+
+// Progress over the cards that need a decision (add/delete/modify); kept achievements are not counted.
+function renderProgress() {
+  const count = (kinds, cat) => {
+    let done = 0, all = 0;
+    kinds.forEach(k => D[k].forEach((item, i) => {
+      if (cat && item.cat !== cat) return;
+      all++;
+      if ((state[k + ":" + i] || {}).pick) done++;
+    }));
+    return [done, all];
+  };
+  const pct = (d, a) => a ? Math.round(d * 100 / a) : 0;
+  const mini = (cls, label, [d, a]) => a ? `<span class="mini ${cls}">${label} <span class="bar"><i style="width:${pct(d, a)}%"></i></span> ${d}/${a}</span>` : "";
+  const [d, a] = count(["add", "del", "mod"]);
+  let html = `<span class="main">검토 진행 <span class="bar"><i style="width:${pct(d, a)}%"></i></span><b>${d} / ${a} · ${pct(d, a)}%</b></span>`
+    + mini("add", "추가", count(["add"])) + mini("del", "삭제", count(["del"])) + mini("mod", "수정", count(["mod"]));
+  if (filter !== "전체") html += mini("flt", `'${esc(filter)}'`, count(["add", "del", "mod"], filter));
+  document.getElementById("prog").innerHTML = html;
 }
 
 function renderFilters() {
   const cats = ["전체", ...new Set([...D.add, ...D.del, ...D.mod].map(x => x.cat))];
   const f = document.getElementById("filters");
   f.innerHTML = cats.map(c => `<button class="chip${c === filter ? " on" : ""}">${c}</button>`).join("");
-  f.querySelectorAll(".chip").forEach(b => b.onclick = () => { filter = b.textContent; renderFilters(); applyFilter(); });
+  f.querySelectorAll(".chip").forEach(b => b.onclick = () => { filter = b.textContent; renderFilters(); applyFilter(); renderProgress(); });
 }
 function applyFilter() {
   document.querySelectorAll("[data-cat]").forEach(el => el.classList.toggle("hide", filter !== "전체" && el.dataset.cat !== filter));
