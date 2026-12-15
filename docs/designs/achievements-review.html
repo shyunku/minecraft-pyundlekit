@@ -55,6 +55,10 @@
   .rn input { flex:1; min-width:0; background:#121418; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 6px; font:inherit; font-size:13px; }
   .rn input:not(:placeholder-shown) { border-color:var(--gold); }
   td .rn { margin:0; }
+  .rn.closed { display:none; }
+  .rnbtn { cursor:pointer; margin-left:auto; padding:3px 10px; border-radius:5px; border:1px dashed var(--line); background:transparent; color:var(--muted); font-size:12px; }
+  .rnbtn.on { border-style:solid; border-color:var(--gold); color:var(--gold); background:#2a2618; }
+  td .rnbtn { margin:0 0 4px; }
   details { margin-top:26px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
   summary { cursor:pointer; font-weight:700; }
   table { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
@@ -91,7 +95,17 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&l
 const num = n => Number(n).toLocaleString("ko-KR");
 // The name each card would end up with if left as is (recommended name for modify candidates).
 const baseName = (kind, item) => kind === "add" ? item.name : kind === "mod" ? (item.newName || item.cur.name) : kind === "keep" ? item.name : item.cur.name;
-const renameBox = key => `<label class="rn">이름<input data-rn="${esc(key)}" placeholder="바꿀 이름 (선택, 비우면 그대로)" value="${esc((state[key] || {}).name || "")}"></label>`;
+const renameBtn = key => `<button class="rnbtn${((state[key] || {}).name) ? " on" : ""}" data-rnt="${esc(key)}">이름 변경 제안</button>`;
+const renameBox = key => `<label class="rn${((state[key] || {}).name) ? "" : " closed"}" data-rnb="${esc(key)}">이름<input data-rn="${esc(key)}" placeholder="바꿀 이름 (선택, 비우면 그대로)" value="${esc((state[key] || {}).name || "")}"></label>`;
+// Toggle opens/closes the name box; a written name keeps the button lit.
+document.addEventListener("click", e => {
+  const k = e.target.dataset && e.target.dataset.rnt;
+  if (!k) return;
+  const box = document.querySelector(`[data-rnb="${CSS.escape(k)}"]`);
+  const open = box.classList.toggle("closed") === false;
+  e.target.classList.toggle("on", open || !!(state[k] || {}).name);
+  if (open) box.querySelector("input").focus();
+});
 document.addEventListener("input", e => {
   const k = e.target.dataset && e.target.dataset.rn;
   if (!k) return;
@@ -99,6 +113,8 @@ document.addEventListener("input", e => {
   cur.name = e.target.value;
   if (!cur.name) delete cur.name;
   state[k] = cur; save();
+  const b = document.querySelector(`[data-rnt="${CSS.escape(k)}"]`);
+  if (b) b.classList.add("on");
 });
 
 function card(kind, idx, item) {
@@ -120,7 +136,7 @@ function card(kind, idx, item) {
       <div class="problem">문제: ${esc(item.problem)}</div>
       <div class="rec">추천: ${item.newName ? "이름 → <b>" + esc(item.newName) + "</b> · " : ""}${esc(item.rec)}</div>`;
   }
-  el.innerHTML = body + `<div class="opts">${OPTS[kind].map(o => `<button class="opt${s.pick === o ? " on" : ""}">${o}</button>`).join("")}</div>${renameBox(key)}<textarea placeholder="의견(선택)">${esc(s.note || "")}</textarea>`;
+  el.innerHTML = body + `<div class="opts">${OPTS[kind].map(o => `<button class="opt${s.pick === o ? " on" : ""}">${o}</button>`).join("")}${renameBtn(key)}</div>${renameBox(key)}<textarea placeholder="의견(선택)">${esc(s.note || "")}</textarea>`;
   const ta = el.querySelector("textarea");
   const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
   const paint = () => {
@@ -228,8 +244,8 @@ function copy() {
 renderSum(); renderFilters();
 renderList("add", D.add); renderList("del", D.del); renderList("mod", D.mod);
 document.querySelector("#keepBox summary").textContent = `손 안 댈 업적 ${D.keep.length}개 (펼쳐 보기)`;
-document.getElementById("keep").innerHTML = "<tr><th>이름</th><th>ID</th><th>설명</th><th>기준</th><th>점수</th><th>바꿀 이름</th></tr>" +
-  D.keep.map(k => `<tr><td>${esc(k.name)}</td><td class="id">${esc(k.id)}</td><td>${esc(k.desc || "")}</td><td>${num(k.th)}</td><td>${num(k.pts)}</td><td>${renameBox("keep:" + k.id).replace("이름<input", "<input")}</td></tr>`).join("");
+document.getElementById("keep").innerHTML = "<tr><th>이름</th><th>ID</th><th>설명</th><th>기준</th><th>점수</th><th></th></tr>" +
+  D.keep.map(k => `<tr><td>${esc(k.name)}</td><td class="id">${esc(k.id)}</td><td>${esc(k.desc || "")}</td><td>${num(k.th)}</td><td>${num(k.pts)}</td><td>${renameBtn("keep:" + k.id)}${renameBox("keep:" + k.id).replace("이름<input", "<input")}</td></tr>`).join("");
 </script>
 </body>
 </html>
