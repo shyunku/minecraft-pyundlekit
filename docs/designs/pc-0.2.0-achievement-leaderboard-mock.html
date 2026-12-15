@@ -27,6 +27,9 @@
   .lb-row .ex { color: #9aa3ab; font-size: 14px; }
   .lb-row .pt { width: 110px; text-align: right; }
   .top3-1 .rk { color: #ffcf4d; } .top3-2 .rk { color: #d8dde3; } .top3-3 .rk { color: #d39a5c; }
+  .lbbtn { background: rgba(255,255,255,.12); color: #e9ecef; border: 2px solid rgba(255,255,255,.12); padding: 2px 10px; font: inherit; font-size: 15px; cursor: pointer; margin-right: 8px; }
+  .lbbtn:hover { background: rgba(255,255,255,.22); }
+  .chip { padding: 2px 10px; background: rgba(255,255,255,.08); font-size: 15px; } .chip.on { background: rgba(255,255,255,.25); }
   .muted { color: #9aa3ab; } .gold { color: #ffcf4d; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
@@ -61,14 +64,14 @@
 <div class="game">
   <div class="panel">
     <div class="hd">편들 메뉴<span>Pyundle 0.2</span></div>
-    <div class="tabs cand" data-k="place" id="tabs"></div>
+    <div class="tabs" id="tabs"></div>
     <div class="content" id="content"></div>
   </div>
 </div>
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보가 뜹니다. 고르면 바로 바뀌고, 고른 옵션 칸에 의견을 적을 수 있습니다.</p>
+    <p>확정안입니다. 업적 탭 오른쪽 위 "랭킹 ▸"을 누르면 랭킹 페이지로, "◂ 업적"을 누르면 돌아갑니다. 정할 것은 없습니다.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -81,66 +84,43 @@ const PLAYERS = [
   ["마당쇠", 12050, 11, "첫 삽질"], ["춘향", 9120, 6, "요리사"], ["몽룡", 3400, 4, "낚시꾼"], ["향단", 800, 2, "입문자"]
 ];
 const ME = "조영훈";
-const OPTS = {
-  place: { title: "업적 랭킹 넣을 곳", list: [
-    { id: "old", name: "기존", old: true, desc: "랭킹 화면 없음 (홈에 내 순위·점수, 접속자 카드에 순위·점수만)" },
-    { id: "tab", name: "새 탭 '업적 랭킹'", rec: true, desc: "내 업적 바로 아래에 탭 추가, 전체 멤버 순위표" },
-    { id: "ach", name: "내 업적 탭 위쪽", desc: "업적 타일 위에 랭킹 TOP 5 + 내 순위 줄" },
-    { id: "home", name: "홈 탭 카드", desc: "홈에 랭킹 TOP 5 카드 (공지 옆)" },
-  ]},
-  row: { title: "랭킹 한 줄에 보일 것", list: [
-    { id: "basic", name: "순위 · 얼굴 · 이름 · 점수", desc: "가장 단순" },
-    { id: "count", name: "+ 달성 업적 개수", rec: true, desc: "점수 옆에 '업적 14개'" },
-    { id: "recent", name: "+ 개수 + 최근 달성", desc: "이름 옆에 최근에 깬 업적 이름" },
-  ]},
-  tie: { title: "점수 같을 때 순위", list: [
-    { id: "old", name: "기존", old: true, desc: "먼저 가입한 사람이 앞 (3위, 4위로 나뉨)" },
-    { id: "shared", name: "공동 순위", rec: true, desc: "둘 다 3위, 다음 사람은 5위" },
-    { id: "count", name: "달성 개수 많은 사람이 앞", desc: "그래도 같으면 공동 순위" },
-  ]},
-};
-const pick = { place: "tab", row: "count", tie: "shared" };
-const notes = {};
+// Confirmed: "랭킹 ▸" button on the achievements title row opens the ranking page; no TOP 5 above the tiles.
+const OPTS = {};
+const pick = { top: "none", btn: "rank" };
+const BTN_FIXED = true;
+let page = "ach";
 function ranked() {
-  const list = PLAYERS.map(p => ({ name: p[0], score: p[1], count: p[2], recent: p[3] }));
-  if (pick.tie === "count") list.sort((a, b) => b.score - a.score || b.count - a.count);
-  else list.sort((a, b) => b.score - a.score);
+  const list = PLAYERS.map(p => ({ name: p[0], score: p[1], count: p[2] }));
+  list.sort((a, b) => b.score - a.score || b.count - a.count);
   list.forEach((p, i) => {
     const prev = list[i - 1];
-    const same = prev && prev.score === p.score && (pick.tie === "shared" || (pick.tie === "count" && prev.count === p.count));
-    p.rank = pick.tie === "old" ? i + 1 : same ? prev.rank : i + 1;
+    p.rank = prev && prev.score === p.score && prev.count === p.count ? prev.rank : i + 1;
   });
   return list;
 }
 function row(p) {
-  const ex = pick.row === "basic" ? "" : `<span class="ex">업적 ${p.count}개</span>`;
-  const rc = pick.row === "recent" ? `<span class="ex" style="margin-left:8px">최근: ${p.recent}</span>` : "";
-  return `<div class="lb-row ${p.name === ME ? "me" : ""} top3-${p.rank}"><span class="rk">${p.rank}위</span><span class="face"></span><span class="nm">${p.name}${rc}</span>${ex}<span class="pt">${p.score.toLocaleString()}점</span></div>`;
+  return `<div class="lb-row ${p.name === ME ? "me" : ""} top3-${p.rank}"><span class="rk">${p.rank}위</span><span class="face"></span><span class="nm">${p.name}</span><span class="ex">업적 ${p.count}개</span><span class="pt">${p.score.toLocaleString()}점</span></div>`;
 }
-const TABS = [["홈","#d97a2b"],["내 업적","#3fa05a"],["통계","#8a5a2a"],["현재 접속자","#5a3a2a"],["좌표 공유","#b04040"],["서버 소개","#a06a3a"],["관리자","#7a5a3a"],["설정","#8a3030"]];
+const TABS = [["홈","#d97a2b"],["업적","#3fa05a"],["통계","#8a5a2a"],["현재 접속자","#5a3a2a"],["좌표 공유","#b04040"],["서버 소개","#a06a3a"],["관리자","#7a5a3a"],["설정","#8a3030"]];
+const BTN = { rank: "랭킹 ▸", full: "업적 랭킹 보기 ▸", mine: "🏆 2위 ▸" };
 function render() {
   const list = ranked();
-  const tabs = [...TABS];
-  let active = pick.place === "tab" ? "업적 랭킹" : pick.place === "home" ? "홈" : "내 업적";
-  if (pick.place === "old") active = "홈";
-  if (pick.place === "tab") tabs.splice(2, 0, ["업적 랭킹", "#e0b030"]);
-  document.getElementById("tabs").innerHTML = tabs.map(([n, c]) => `<div class="tab ${n === active ? "on" : ""} ${n === "업적 랭킹" ? "new" : ""}"><i style="background:${c}"></i>${n}</div>`).join("");
+  document.getElementById("tabs").innerHTML = TABS.map(([n, c]) => `<div class="tab ${n === "업적" ? "on" : ""}"><i style="background:${c}"></i>${n}</div>`).join("");
   const c = document.getElementById("content");
   const meRow = list.find(p => p.name === ME);
-  if (pick.place === "tab") {
-    c.innerHTML = `<div class="title">업적 랭킹 <small>멤버 ${list.length}명 · 점수는 메뉴에서만 보입니다</small></div>
-      <div class="card new cand" data-k="row" style="padding:4px 0">${list.map(row).join("")}</div>`;
-  } else if (pick.place === "ach") {
-    c.innerHTML = `<div class="title">내 업적 <small>14 / 285</small></div>
-      <div class="card new cand" data-k="row" style="padding:4px 0">${list.slice(0, 5).map(row).join("")}${list.indexOf(meRow) >= 5 ? row(meRow) : ""}</div>
-      <div class="tiles"><div class="tile">다이아 발견!<div class="gold">최초 달성</div><span class="pt">200점</span></div><div class="tile">철분 보충<div style="color:#7ee08f">3등</div><span class="pt">20점</span></div><div class="tile">첫 삽질<div style="color:#7ee08f">7등</div><span class="pt">10점</span></div></div>`;
+  const btn = pick.btn === "old" ? "" : `<button class="lbbtn new" id="go">${BTN[pick.btn]}</button>`;
+  if (page === "lb" && pick.btn !== "old") {
+    c.innerHTML = `<div class="title"><button class="lbbtn" id="back">◂ 업적</button>업적 랭킹 <small>멤버 ${list.length}명 · 점수 같으면 달성 개수 많은 사람이 앞</small></div>
+      <div class="card new" style="padding:4px 0">${list.map(row).join("")}</div>`;
+    document.getElementById("back").onclick = () => { page = "ach"; render(); };
   } else {
-    const top = pick.place === "home" ? `<div class="card new cand" data-k="row" style="padding:4px 0"><div class="muted" style="padding:4px 10px">업적 랭킹 TOP 5</div>${list.slice(0, 5).map(row).join("")}</div>` : "";
-    c.innerHTML = `<div class="title">홈</div>
-      <div class="card" style="display:flex;gap:12px;align-items:center"><span class="face" style="width:56px;height:56px;background:#8a6a3a;display:inline-block"></span>
-        <div style="flex:1;font-size:16px">${ME}<div class="muted">오버월드 · 플레이 42시간 15분</div></div>
-        <div style="text-align:right;font-size:16px"><div class="gold">${meRow.rank}위</div>${meRow.score.toLocaleString()}점</div></div>
-      <div class="grid2"><div class="card" style="font-size:16px">공지<div class="muted">공지가 없습니다.</div></div><div class="card" style="font-size:16px">최근 달성<div class="muted">다이아 발견! (+200)<br>철 장인 (+80)</div></div></div>${top}`;
+    const top = pick.top === "top5" ? `<div class="card new cand" data-k="top" style="padding:4px 0">${list.slice(0, 5).map(row).join("")}${list.indexOf(meRow) >= 5 ? row(meRow) : ""}</div>` : "";
+    c.innerHTML = `<div class="title" style="align-items:center">업적 <small>14 / 285</small><span style="flex:1"></span>${btn}</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px"><span class="chip on">전체</span><span class="chip">달성</span><span class="chip">미달성</span></div>
+      ${top}
+      <div class="tiles"><div class="tile">다이아 발견!<div class="gold">최초 달성</div><span class="pt">200점</span></div><div class="tile">철분 보충<div style="color:#7ee08f">3등</div><span class="pt">20점</span></div><div class="tile">첫 삽질<div style="color:#7ee08f">7등</div><span class="pt">10점</span></div>
+      <div class="tile">입문자<div style="color:#7ee08f">5등</div><span class="pt">30점</span></div><div class="tile" style="color:#5f676f">???</div><div class="tile" style="color:#5f676f">???</div></div>`;
+    const go = document.getElementById("go"); if (go) go.onclick = () => { page = "lb"; render(); };
   }
   bindCands();
   renderNote();
@@ -185,7 +165,7 @@ function bindCands() {
 document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
 document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
 document.getElementById("copy").onclick = () => {
-  const out = ["[업적 랭킹 시안 결과]"];
+  const out = ["[업적 랭킹 시안 결과 2차]"];
   for (const [k, g] of Object.entries(OPTS)) {
     const o = g.list.find(x => x.id === pick[k]);
     out.push(`- ${g.title}: ${o.name}`);
