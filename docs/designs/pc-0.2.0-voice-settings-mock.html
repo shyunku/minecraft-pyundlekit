@@ -64,7 +64,7 @@
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>2차 시안입니다. 내용은 안 3(자주 쓰는 것만 직접 + 나머지는 보이스챗 설정창 버튼)으로 정해졌고, 따로 빼는 방식만 고르면 됩니다. 왼쪽 탭·버튼을 눌러 이동해 보세요. Shift를 누른 채 점선 영역에 마우스를 올려도 고를 수 있습니다. 보이스챗 모드가 없으면 음성 탭(또는 버튼)은 숨겨집니다.</p>
+    <p>2차 시안입니다. 내용은 안 3(자주 쓰는 것만 직접 + 나머지는 상세 설정 버튼으로 보이스챗 설정창)으로 정해졌고, 따로 빼는 방식만 고르면 됩니다. 왼쪽 탭·버튼을 눌러 이동해 보세요. Shift를 누른 채 점선 영역에 마우스를 올려도 고를 수 있습니다. 보이스챗 모드가 없으면 음성 탭(또는 버튼)은 숨겨집니다.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -105,7 +105,7 @@ function voiceRows() {
     ${st.mode === "ptt" ? `<div class="row"><span class="lb">말하기 키</span><button class="btn">Caps Lock</button></div>` : ""}
     <div class="row"><span class="lb">다른 사람 목소리 크기</span><div class="slider" style="--p:50%">100%</div></div>
     <div class="sec">나머지</div>
-    <div class="row"><span class="lb">마이크·스피커 장치, 마이크 테스트, 감도, 잡음 제거</span><button class="btn">보이스챗 설정 열기</button></div>
+    <div class="row"><span class="lb">마이크·스피커 장치, 마이크 테스트, 감도, 잡음 제거</span><button class="btn">상세 설정</button></div>
     <div class="row"><span class="lb">사람별 볼륨, 그룹 대화방</span><button class="btn">보이스챗 화면 열기</button></div>`;
 }
 function settingsRows() {
