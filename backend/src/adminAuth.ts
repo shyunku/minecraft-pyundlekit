@@ -58,12 +58,17 @@ function getJwtSecret() {
 }
 
 function getCookieOptions(maxAgeSeconds: number) {
-  return [
+  const options = [
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAgeSeconds}`
   ];
+  // Set COOKIE_SECURE=true when the page is served over HTTPS.
+  if (process.env.COOKIE_SECURE === "true") {
+    options.push("Secure");
+  }
+  return options;
 }
 
 export function isAdminAuthConfigured() {

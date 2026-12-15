@@ -1,6 +1,10 @@
 # Serves the admin page with automatic HTTPS and proxies the API to the local backend.
 mc-pyundle-admin.shyunku.com {
 	encode gzip
+	# Plugin endpoints have no login and are for the local plugin only.
+	handle /api/plugin/* {
+		respond 404
+	}
 	handle /api/* {
 		reverse_proxy 127.0.0.1:19135 {
 			flush_interval -1

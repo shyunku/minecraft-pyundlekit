@@ -62,6 +62,14 @@ import {
 } from "./serverState.js";
 import { initializeServerLogWatcher, listServerLogs } from "./serverLogRepository.js";
 import { readSystemStatus } from "./systemStatus.js";
+import { isRconConfigured, runRconCommand, stripColorCodes } from "./rcon.js";
+import {
+  getRosterEntry,
+  isValidPlayerName,
+  listRoster,
+  listRosterAchievements,
+  readPlayerStats
+} from "./rosterRepository.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 19135);
@@ -72,6 +80,30 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
+// Caddy on the same host is the only proxy; trust it for the client address.
+app.set("trust proxy", "loopback");
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 10;
+const loginFailures = new Map<string, { count: number; since: number }>();
+
+function loginBlocked(ip: string) {
+  const entry = loginFailures.get(ip);
+  if (!entry || Date.now() - entry.since > LOGIN_WINDOW_MS) {
+    loginFailures.delete(ip);
+    return false;
+  }
+  return entry.count >= LOGIN_MAX_FAILURES;
+}
+
+function recordLoginFailure(ip: string) {
+  const entry = loginFailures.get(ip);
+  if (!entry || Date.now() - entry.since > LOGIN_WINDOW_MS) {
+    loginFailures.set(ip, { count: 1, since: Date.now() });
+  } else {
+    entry.count += 1;
+  }
+}
 
 app.get("/health", (_request, response) => {
   response.json({
@@ -112,7 +144,16 @@ app.post("/api/auth/login", (request, response) => {
     return;
   }
 
+  const clientIp = request.ip ?? "unknown";
+  if (loginBlocked(clientIp)) {
+    response.status(429).json({
+      message: "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해주세요."
+    });
+    return;
+  }
+
   if (!authenticateAdminPassword(password)) {
+    recordLoginFailure(clientIp);
     response.status(401).json({
       message: "비밀번호가 올바르지 않습니다."
     });
@@ -133,12 +174,122 @@ app.post("/api/auth/logout", (_request, response) => {
 });
 
 app.use("/api", (request, response, next) => {
-  if (request.path.startsWith("/auth/") || request.path.startsWith("/plugin/")) {
+  if (request.path.startsWith("/plugin/")) {
+    // Plugin endpoints have no login; only the plugin on this host may call them directly,
+    // never through the public reverse proxy.
+    if (request.headers["x-forwarded-for"] !== undefined) {
+      response.status(404).end();
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (request.path.startsWith("/auth/")) {
     next();
     return;
   }
 
   requireAdminSession(request, response, next);
+});
+
+// --- Whitelist-based roster (Java UUID keyed) ---
+
+app.get("/api/roster", (_request, response) => {
+  response.json({ items: listRoster() });
+});
+
+app.get("/api/roster/:uuid", (request, response) => {
+  const entry = getRosterEntry(request.params.uuid);
+  if (!entry) {
+    response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
+    return;
+  }
+  response.json({ ...entry, stats: readPlayerStats(entry.uuid) });
+});
+
+app.get("/api/roster/:uuid/achievements", (request, response) => {
+  const entry = getRosterEntry(request.params.uuid);
+  if (!entry) {
+    response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
+    return;
+  }
+  response.json({ player: entry, ...listRosterAchievements(entry.uuid) });
+});
+
+app.get("/api/ranking", (_request, response) => {
+  const items = listRoster()
+    .filter((entry) => entry.whitelisted || entry.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .map((entry, index) => ({ rank: index + 1, ...entry }));
+  response.json({ items });
+});
+
+async function sendRcon(response: express.Response, command: string) {
+  if (!isRconConfigured()) {
+    response.status(503).json({ message: "RCON이 설정되지 않았습니다." });
+    return null;
+  }
+  try {
+    return stripColorCodes(await runRconCommand(command));
+  } catch (error) {
+    response.status(502).json({ message: error instanceof Error ? error.message : "RCON 오류" });
+    return null;
+  }
+}
+
+app.post("/api/whitelist", async (request, response) => {
+  const name = typeof request.body?.name === "string" ? request.body.name.trim() : "";
+  if (!isValidPlayerName(name)) {
+    response.status(400).json({ message: "마크 닉네임은 영문·숫자·_ 3~16자입니다." });
+    return;
+  }
+  const output = await sendRcon(response, `whitelist add ${name}`);
+  if (output !== null) {
+    response.json({ ok: true, output });
+  }
+});
+
+app.delete("/api/whitelist/:name", async (request, response) => {
+  const name = request.params.name.trim();
+  if (!isValidPlayerName(name)) {
+    response.status(400).json({ message: "마크 닉네임은 영문·숫자·_ 3~16자입니다." });
+    return;
+  }
+  const output = await sendRcon(response, `whitelist remove ${name}`);
+  if (output !== null) {
+    response.json({ ok: true, output });
+  }
+});
+
+app.put("/api/roster/:uuid/display-name", async (request, response) => {
+  const entry = getRosterEntry(request.params.uuid);
+  if (!entry) {
+    response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
+    return;
+  }
+  const raw = typeof request.body?.displayName === "string" ? request.body.displayName.trim() : "";
+  // Empty resets to the Minecraft name. Control characters would break the console command.
+  if (raw.length > 16 || /[\u0000-\u001f\u007f\u00a7]/.test(raw) || raw.toLowerCase() === "reset") {
+    response.status(400).json({ message: "표시 이름은 16자 이하, 줄바꿈·색 코드 없이 적어주세요." });
+    return;
+  }
+  const output = await sendRcon(response, `pyundle name ${entry.name} ${raw.length === 0 ? "reset" : raw}`);
+  if (output !== null) {
+    response.json({ ok: true, output });
+  }
+});
+
+app.post("/api/roster/:uuid/operator", async (request, response) => {
+  const entry = getRosterEntry(request.params.uuid);
+  if (!entry || typeof request.body?.operator !== "boolean") {
+    response.status(400).json({ message: "operator(true/false)가 필요합니다." });
+    return;
+  }
+  const output = await sendRcon(response, `${request.body.operator ? "op" : "deop"} ${entry.name}`);
+  if (output !== null) {
+    response.json({ ok: true, output });
+  }
 });
 
 app.get("/api/members/summary", async (_request, response) => {
@@ -238,7 +389,7 @@ app.get("/api/server/logs", (request, response) => {
   );
 });
 
-app.post("/api/server/commands", (request, response) => {
+app.post("/api/server/commands", async (request, response) => {
   const command = typeof request.body?.command === "string"
     ? request.body.command.trim()
     : "";
@@ -247,6 +398,14 @@ app.post("/api/server/commands", (request, response) => {
     response.status(400).json({
       message: "command is required"
     });
+    return;
+  }
+
+  if (isRconConfigured()) {
+    const output = await sendRcon(response, command);
+    if (output !== null) {
+      response.json({ ok: true, output });
+    }
     return;
   }
 
