@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>보이스챗 설정 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .main { flex: none; width: 1290px; overflow: auto; padding-right: 10px; }
+  h2 { font-size: 17px; margin: 20px 0 8px; }
+  h2 small { color: #9aa3ab; font-weight: 400; font-size: 13px; margin-left: 8px; }
+  table.cmp { border-collapse: collapse; width: 1264px; font-size: 13px; }
+  .cmp th, .cmp td { border: 1px solid #2a2e35; padding: 5px 8px; text-align: left; vertical-align: top; }
+  .cmp th { background: #1b1e23; color: #c9cfd6; }
+  .cmp td.k { white-space: nowrap; font-weight: 600; }
+  .ok { color: #7ee08f; } .mid { color: #ffcf4d; } .no { color: #ff8a8a; }
+  .frame { position: relative; margin-bottom: 6px; width: 1264px; }
+  .frame.picked { outline: 3px solid #ffcf4d; outline-offset: 3px; }
+  /* game client 1264x711 (1280x750 window, GUI scale 2): 1 GUI px = 2 css px */
+  .game { position: relative; width: 1264px; height: 711px; overflow: hidden; background: linear-gradient(#41536b 0 45%, #3d4f33 45% 100%); }
+  .panel { position: absolute; left: 162px; top: 96px; width: 940px; height: 540px; background: rgba(16,18,22,.92); border: 2px solid rgba(255,255,255,.15); }
+  .hd { height: 36px; border-bottom: 2px solid rgba(255,255,255,.08); padding: 8px 16px; font-size: 16px; }
+  .hd span { color: #5f676f; margin-left: 10px; }
+  .tabs { position: absolute; left: 8px; top: 44px; width: 156px; }
+  .tab { height: 28px; padding: 4px 8px; font-size: 16px; color: #c9cfd6; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+  .tab i { width: 18px; height: 18px; display: inline-block; border-radius: 3px; flex: none; }
+  .tab.on { background: rgba(255,255,255,.18); color: #fff; }
+  .content { position: absolute; left: 180px; top: 48px; right: 16px; bottom: 12px; overflow: hidden; }
+  .title { font-size: 16px; margin-bottom: 4px; }
+  .sec { color: #9aa3ab; font-size: 15px; margin: 10px 0 2px; }
+  .row { display: flex; align-items: center; height: 38px; font-size: 16px; gap: 8px; }
+  .row .lb { flex: 1; }
+  .sub { color: #9aa3ab; font-size: 13px; margin-left: 8px; }
+  .btn { background: rgba(255,255,255,.12); color: #e9ecef; border: 2px solid rgba(255,255,255,.14); padding: 3px 12px; font: inherit; font-size: 15px; min-width: 80px; text-align: center; }
+  .btn.on { background: rgba(126,224,143,.25); border-color: rgba(126,224,143,.5); }
+  .slider { width: 220px; height: 26px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.14); position: relative; font-size: 14px; text-align: center; line-height: 22px; }
+  .slider::before { content: ""; position: absolute; left: var(--p); top: -2px; width: 10px; height: 26px; background: #c9cfd6; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; background: #7ee08f; }
+  /* Simple Voice Chat's own settings screen: 248x219 GUI px vanilla panel, rows of 20 px buttons */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .svc { position: absolute; left: 384px; top: 136px; width: 496px; height: 438px; background: #c6c6c6; border: 2px solid #fff; border-right-color: #555; border-bottom-color: #555; box-shadow: 0 0 0 2px #000; color: #404040; }
+  .svc .t { text-align: center; font-size: 16px; margin-top: 10px; height: 28px; }
+  .svc .r { position: absolute; left: 20px; width: 456px; height: 40px; display: flex; gap: 2px; }
+  .mcb { flex: 1; height: 40px; background: linear-gradient(#8b8b8b, #6f6f6f); border: 2px solid #000; box-shadow: inset 2px 2px #aaa, inset -2px -2px #555; color: #fff; text-shadow: 2px 2px #3f3f3f; display: flex; align-items: center; justify-content: center; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  .mcb.sl { background: #000; box-shadow: none; border-color: #a0a0a0; position: relative; }
+  .mcb.sl::before { content: ""; position: absolute; left: var(--p); top: 0; width: 14px; height: 36px; background: linear-gradient(#8b8b8b, #6f6f6f); box-shadow: inset 2px 2px #aaa, inset -2px -2px #555; }
+  .mcb.sl span { position: relative; }
+  .mcb.sq { flex: none; width: 40px; }
+  .callout { position: absolute; background: #ffcf4d; color: #222; font-size: 13px; padding: 4px 8px; border-radius: 4px; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shownew .new { box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 280px; max-width: 360px; display: none; font-size: 13px; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="main">
+  <h2 style="margin-top:0">보이스챗에서 바꿀 수 있는 항목 <small>Simple Voice Chat 2.6.28 (Fabric 26.3) 코드 기준</small></h2>
+  <table class="cmp">
+    <tr><th>항목</th><th>설명</th><th>안 1 (버튼)</th><th>안 2 (직접): 우리 메뉴에 넣을 수 있나</th><th>업데이트 때 깨질 위험</th></tr>
+    <tbody id="rows"></tbody>
+  </table>
+  <p style="color:#9aa3ab;font-size:12px;width:1264px">공개 API: 보이스챗이 다른 모드용으로 약속한 기능(상태 읽기, 설정값 읽기). 내부 접근: 보이스챗 안쪽 클래스를 직접 부르는 것이라 보이스챗 버전이 바뀌면 그 항목만 안 될 수 있음. 내부 접근이 실패하면 그 줄만 숨기고 "보이스챗 설정 열기" 버튼으로 넘김.</p>
+  <div id="frames"></div>
+</div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>왼쪽은 위에서부터 항목 비교표, 안별 실제 크기 화면입니다(스크롤). 고른 안의 화면에 노란 테두리가 생깁니다. Shift를 누른 채 점선 영역에 마우스를 올려도 고를 수 있습니다. 보이스챗 모드가 없으면 보이스챗 부분은 모두 숨겨집니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+// [item, description, plan 1, [ok|mid|no, plan 2 feasibility], risk]
+const ROWS = [
+  ["연결 상태", "보이스챗 서버에 연결됐는지, 지금 말하는 중인지", "우리 메뉴에 표시", ["ok", "공개 API로 가능"], "낮음"],
+  ["마이크 음소거", "내 마이크 끄기 (V 화면의 마이크 버튼)", "우리 메뉴 토글 (안 1에도 넣음)", ["mid", "켜짐/꺼짐 읽기는 공개 API, 바꾸기는 내부 접근"], "중간"],
+  ["보이스챗 소리 끄기", "다른 사람 목소리 전부 안 들리게 (V 화면)", "우리 메뉴 토글 (안 1에도 넣음)", ["mid", "읽기는 공개 API, 바꾸기는 내부 접근"], "중간"],
+  ["말하기 방식", "눌러서 말하기 / 음성 활성화(말하면 자동으로 켜짐)", "보이스챗 설정창", ["mid", "읽기는 공개 API, 바꾸기는 내부 접근"], "중간"],
+  ["눌러서 말하기 키", "말할 때 누르는 키 (기본값 없음, 처음 설정에서 고름)", "보이스챗 설정창", ["ok", "마인크래프트 키 설정 기능으로 가능"], "낮음"],
+  ["음성 채팅 볼륨", "다른 사람 목소리 크기", "보이스챗 설정창", ["mid", "읽기는 공개 API, 바꾸기는 내부 접근"], "중간"],
+  ["마이크 증폭 · 자동", "내 목소리 크기 키우기, 자동 조절 켜기/끄기", "보이스챗 설정창", ["mid", "내부 접근"], "중간"],
+  ["잡음 제거", "마이크 잡음 줄이기 켜기/끄기", "보이스챗 설정창", ["mid", "내부 접근"], "중간"],
+  ["음성 입력 감도", "음성 활성화일 때 어느 크기부터 마이크가 켜질지 (자동/수동)", "보이스챗 설정창", ["mid", "내부 접근"], "중간"],
+  ["마이크 테스트", "내 목소리를 내가 들어 보며 확인", "보이스챗 설정창", ["no", "보이스챗 오디오 처리에 붙어 있어 우리가 따로 못 만듦"], "-"],
+  ["3D 오디오", "목소리가 방향·거리에 따라 들리는 정도", "보이스챗 설정창", ["mid", "내부 접근"], "중간"],
+  ["마이크 · 스피커 장치 선택", "어떤 마이크·헤드셋을 쓸지", "보이스챗 설정창", ["no", "장치 목록이 보이스챗 내부에만 있음. 버튼으로 보이스챗 선택창을 여는 건 가능"], "높음"],
+  ["플레이어별 볼륨", "특정 사람 목소리만 크게/작게", "보이스챗 화면 (버튼)", ["no", "버튼으로 보이스챗 화면을 여는 건 가능"], "중간"],
+  ["그룹", "따로 대화방 만들기·참가", "보이스챗 화면 (버튼)", ["no", "버튼으로 보이스챗 그룹 화면을 여는 건 가능"], "중간"],
+  ["보이스챗 설정창 열기", "위 설정창 자체를 여는 버튼", "버튼 하나", ["mid", "내부 접근 (화면 이름 하나라 실패하면 버튼만 숨김)"], "낮음~중간"]
+];
+const OPTS = {
+  kind: { title: "보이스챗 설정을 메뉴에 넣는 방식", list: [
+    { id: "none", name: "기능 없음", desc: "지금처럼 게임 안에서 V를 눌러 보이스챗 자체 화면으로 설정", old: true },
+    { id: "a1", name: "안 1: 버튼 + 끄기 토글", desc: "설정 탭에 연결 상태, 마이크·소리 끄기, '보이스챗 설정 열기' 버튼. 나머지는 보이스챗 원래 설정창. 작업 약 0.5일", rec: true },
+    { id: "a3", name: "안 3: 자주 쓰는 것만 직접 + 버튼", desc: "안 1에 말하기 방식·키·목소리 볼륨을 우리 화면에 추가. 장치·테스트 등은 버튼. 작업 약 1일" },
+    { id: "a2", name: "안 2: 최대한 직접", desc: "가능한 항목을 전부 우리 화면에. 장치 선택·마이크 테스트·그룹은 그래도 버튼. 작업 약 2~3일, 보이스챗 업데이트 때 손볼 곳 많음" }
+  ]}
+};
+const pick = { kind: "a1" };
+const notes = {};
+const TABS = [["홈","#d97a2b"],["업적","#3fa05a"],["통계","#8a5a2a"],["현재 접속자","#5a3a2a"],["좌표 공유","#b04040"],["서버 소개","#a06a3a"],["관리자","#7a5a3a"],["설정","#8a3030"]];
+
+function shell(inner, extra = "") {
+  return `<div class="game"><div class="panel"><div class="hd">편들 메뉴<span>Pyundle 0.2</span></div>
+    <div class="tabs">${TABS.map(([n, c]) => `<div class="tab ${n === "설정" ? "on" : ""}"><i style="background:${c}"></i>${n}</div>`).join("")}</div>
+    <div class="content"><div class="title">설정</div>${inner}</div></div>${extra}</div>`;
+}
+const BASE_TOP = `<div class="row"><span class="lb">메뉴 열기 키</span><button class="btn">M</button></div>
+  <div class="row"><span class="lb">네더의 별 우클릭으로 메뉴 열기</span><button class="btn on">켜짐</button></div>`;
+const ALERTS = `<div class="sec">알림</div>
+  <div class="row"><span class="lb">업적 달성 · 좌표 공유 · 접속·퇴장 알림</span><button class="btn on">켜짐</button><button class="btn on">켜짐</button><button class="btn on">켜짐</button></div>`;
+const STATUS = `<div class="row"><span class="lb">상태</span><span><span class="dot"></span>연결됨<span class="sub">말하기 키: Caps Lock</span></span></div>`;
+const TOGGLES = `<div class="row"><span class="lb">마이크</span><button class="btn on">켜짐</button></div>
+  <div class="row"><span class="lb">다른 사람 목소리</span><button class="btn on">켜짐</button></div>`;
+const OPEN = `<div class="row"><span class="lb">마이크 장치 · 테스트 · 감도 등 나머지</span><button class="btn">보이스챗 설정 열기</button></div>`;
+
+function frameA1() {
+  return shell(`${BASE_TOP}${ALERTS}<div class="cand new" data-k="kind"><div class="sec">보이스챗</div>${STATUS}${TOGGLES}${OPEN}</div>`);
+}
+function frameA1Open() {
+  const r = (top, html) => `<div class="r" style="top:${top}px">${html}</div>`;
+  const svc = `<div class="dim"></div><div class="svc">
+    <div class="t">음성 채팅 설정</div>
+    ${r(40, `<div class="mcb sl" style="--p:50%"><span>음성 채팅 볼륨: 100%</span></div>`)}
+    ${r(82, `<div class="mcb sl" style="--p:30%"><span>마이크 증폭: 0 dB</span></div><div class="mcb" style="flex:none;width:158px">Gain: Auto</div>`)}
+    ${r(124, `<div class="mcb">잡음 제거: 꺼짐</div>`)}
+    ${r(166, `<div class="mcb sl" style="--p:40%"><span>음성 입력 감도: -50 dB</span></div><div class="mcb sq">A</div><div class="mcb sq">🎤</div>`)}
+    ${r(208, `<div class="mcb">눌러서 말하기: Caps Lock</div><div class="mcb sq">🎤</div>`)}
+    ${r(250, `<div class="mcb">인증 형식: 눌러서 말하기</div>`)}
+    ${r(292, `<div class="mcb">3D 오디오: 일반</div>`)}
+    ${r(334, `<div class="mcb">마이크 선택</div><div class="mcb">스피커 선택</div>`)}
+    ${r(376, `<div class="mcb">뒤로</div>`)}
+  </div><div class="callout" style="left:900px;top:150px">"보이스챗 설정 열기"를 누르면 뜨는<br>보이스챗 원래 설정창 (모양 그대로)<br>"인증 형식", "Gain"은 보이스챗 번역 원문</div>`;
+  return shell(`${BASE_TOP}${ALERTS}<div class="sec">보이스챗</div>${STATUS}${TOGGLES}${OPEN}`, svc);
+}
+function frameA3() {
+  return shell(`${BASE_TOP}<div class="cand new" data-k="kind"><div class="sec">보이스챗</div>${STATUS}${TOGGLES}
+    <div class="row"><span class="lb">말하기 방식</span><button class="btn on">누르고 말하기</button><button class="btn">말하면 자동</button></div>
+    <div class="row"><span class="lb">말하기 키</span><button class="btn">Caps Lock</button></div>
+    <div class="row"><span class="lb">다른 사람 목소리 크기</span><div class="slider" style="--p:50%">100%</div></div>
+    ${OPEN}</div>`);
+}
+function frameA2() {
+  return shell(`<div class="cand new" data-k="kind"><div class="sec" style="margin-top:0">보이스챗</div>${STATUS}
+    <div class="row"><span class="lb">마이크 · 다른 사람 목소리</span><button class="btn on">켜짐</button><button class="btn on">켜짐</button></div>
+    <div class="row"><span class="lb">말하기 방식</span><button class="btn on">누르고 말하기</button><button class="btn">말하면 자동</button></div>
+    <div class="row"><span class="lb">말하기 키</span><button class="btn">Caps Lock</button></div>
+    <div class="row"><span class="lb">다른 사람 목소리 크기</span><div class="slider" style="--p:50%">100%</div></div>
+    <div class="row"><span class="lb">내 마이크 크게 (자동 조절)</span><div class="slider" style="--p:30%">0 dB</div><button class="btn on">자동</button></div>
+    <div class="row"><span class="lb">잡음 제거 · 3D 오디오</span><button class="btn">꺼짐</button><button class="btn on">일반</button></div>
+    <div class="row"><span class="lb">말하면 켜지는 감도</span><div class="slider" style="--p:40%">-50 dB</div><button class="btn on">자동</button></div>
+    <div class="row"><span class="lb">마이크·스피커 장치, 마이크 테스트, 그룹</span><button class="btn">보이스챗 설정 열기</button></div></div>
+    <div class="sec">메뉴 · 알림 (아래로 스크롤)</div>`);
+}
+function render() {
+  document.getElementById("rows").innerHTML = ROWS.map(([k, d, a1, [c, a2], risk]) =>
+    `<tr><td class="k">${k}</td><td>${d}</td><td>${a1}</td><td class="${c}">${a2}</td><td>${risk}</td></tr>`).join("");
+  const F = [
+    ["a1", "안 1: 버튼 + 끄기 토글", "설정 탭 (알림 아래 '보이스챗' 묶음)", frameA1()],
+    ["a1", "안 1: '보이스챗 설정 열기'를 눌렀을 때", "보이스챗 원래 설정창이 우리 메뉴 위에 뜸, '뒤로'면 우리 메뉴로 돌아옴", frameA1Open()],
+    ["a3", "안 3: 자주 쓰는 것만 직접 + 버튼", "말하기 방식·키·목소리 크기만 우리 화면, 나머지는 버튼", frameA3()],
+    ["a2", "안 2: 최대한 직접", "내부 접근 항목 전부 우리 디자인. 화면이 길어져 설정 탭이 스크롤됨", frameA2()]
+  ];
+  document.getElementById("frames").innerHTML = F.map(([id, t, s, html]) =>
+    `<h2>${t}<small>${s}</small></h2><div class="frame ${pick.kind === id ? "picked" : ""}">${html}</div>`).join("");
+  bindCands();
+  renderNote();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { pick[k] = o.id; render(); const n = document.querySelector(".orow.sel textarea"); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+function bindCands() {
+  document.querySelectorAll(".cand").forEach(el => el.onmousemove = e => {
+    if (!shift || ctip.contains(e.target)) return;
+    const k = el.dataset.k;
+    if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+    ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+      `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+    ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { pick[k] = o.dataset.id; ctip.style.display = "none"; render(); });
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 370) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 260) + "px";
+  });
+}
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[보이스챗 설정 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+};
+render();
+</script>
+</body>
+</html>
