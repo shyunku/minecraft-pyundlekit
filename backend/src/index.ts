@@ -17,6 +17,7 @@ import {
   getMemberStatisticsOverview,
   listAchievementRecords
 } from "./achievementRepository.js";
+import { mcAssetsPath } from "./achievementIcons.js";
 import { deleteBackup, isDeletableBackup, listBackups, startBackup } from "./backups.js";
 import { closeDatabase } from "./db.js";
 import { getInitialSpawnLocation } from "./initialSpawnRepository.js";
@@ -67,6 +68,8 @@ app.use(cors({
 }));
 
 app.use(express.json());
+// Achievement icon textures. On the server Caddy serves /mc itself; this is for local runs.
+app.use("/mc", express.static(mcAssetsPath, { fallthrough: false, maxAge: "7d" }));
 // Caddy on the same host is the only proxy; trust it for the client address.
 app.set("trust proxy", "loopback");
 
@@ -379,7 +382,7 @@ app.delete("/api/backups/:kind/:file", async (request, response) => {
     return;
   }
   try {
-    const result = await deleteBackup(kind, file);
+    const result = await deleteBackup(kind, file, request.query.remote !== "0");
     response.status(result.deleted ? 200 : 409).json(result);
   } catch {
     response.status(500).json({ message: "백업을 지우지 못했습니다." });

@@ -395,7 +395,17 @@ export default function App() {
             setBackupStarting(true);
             void runAction(startBackup, "백업을 시작했습니다. 1~2분 걸립니다.").finally(() => setBackupStarting(false));
           }}
-          onDelete={(item) => runAction(() => deleteBackup(item.kind, item.file), "백업을 지웠습니다.")}
+          onDelete={async (item, includeRemote) => {
+            try {
+              const result = await deleteBackup(item.kind, item.file, includeRemote);
+              (result.remote === "failed" ? toast.warning : toast.success)(result.message);
+              await refresh();
+              return true;
+            } catch (error) {
+              handleError(error);
+              return false;
+            }
+          }}
         />
       );
       break;

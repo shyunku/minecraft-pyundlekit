@@ -106,6 +106,7 @@ export type AchievementListItem = {
   clearRate: number;
   order: number;
   clearers: Array<{ memberId: string | null; playerName: string }>;
+  icon: string | null;
 };
 
 export type AchievementOverview = {

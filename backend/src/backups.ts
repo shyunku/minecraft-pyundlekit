@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 
 // World backups are root-owned. The backend may only run three fixed commands through sudo
 // (see deploy/admin/pyundle-admin.sudoers): list archives, start a forced backup and delete
-// one local archive. Off-site copies are never deleted from here.
+// one archive (locally and, if asked, its Google Drive copy, which goes to the Drive trash).
 
 const run = promisify(execFile);
 const LIST_COMMAND = "/usr/local/bin/mc-backup-list";
@@ -70,16 +70,27 @@ export function isDeletableBackup(kind: string, file: string): kind is "hourly" 
   return (kind === "hourly" || kind === "daily") && FILE_PATTERN[kind].test(file);
 }
 
-export async function deleteBackup(kind: "hourly" | "daily", file: string) {
+const REMOTE_MESSAGE = {
+  trashed: "구글 드라이브 사본은 휴지통으로 옮겼습니다.",
+  missing: "구글 드라이브에는 사본이 없었습니다.",
+  skipped: "구글 드라이브 사본은 그대로 뒀습니다.",
+  failed: "구글 드라이브 사본은 지우지 못했습니다. 드라이브에서 직접 지워 주세요."
+} as const;
+
+export async function deleteBackup(kind: "hourly" | "daily", file: string, includeRemote: boolean) {
   if (await isBackupRunning()) {
-    return { deleted: false, message: "백업 중에는 지울 수 없습니다." };
+    return { deleted: false, remote: "skipped" as const, message: "백업 중에는 지울 수 없습니다." };
   }
   if (process.env.BACKUP_LIST_FILE) {
     const listing = await readFile(process.env.BACKUP_LIST_FILE, "utf8");
     const kept = listing.split("\n").filter((line) => !line.startsWith(`${kind}\t${file}\t`));
     await writeFile(process.env.BACKUP_LIST_FILE, kept.join("\n"));
-    return { deleted: true, message: "백업을 지웠습니다." };
+    const remote = includeRemote ? ("trashed" as const) : ("skipped" as const);
+    return { deleted: true, remote, message: `백업을 지웠습니다. ${REMOTE_MESSAGE[remote]}` };
   }
-  await run("sudo", ["-n", DELETE_COMMAND, kind, file], { timeout: 10_000 });
-  return { deleted: true, message: "백업을 지웠습니다." };
+  const args = ["-n", DELETE_COMMAND, kind, file, ...(includeRemote ? [] : ["--keep-remote"])];
+  const { stdout } = await run("sudo", args, { timeout: 60_000 });
+  const match = /remote=(trashed|missing|skipped|failed)/.exec(stdout);
+  const remote = (match?.[1] ?? "failed") as keyof typeof REMOTE_MESSAGE;
+  return { deleted: true, remote, message: `백업을 지웠습니다. ${REMOTE_MESSAGE[remote]}` };
 }

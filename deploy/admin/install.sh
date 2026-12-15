@@ -1,12 +1,14 @@
 #!/bin/bash
 # Installs or updates the admin page on the Minecraft host. Run as root from the
 # staging folder that holds this script, the files next to it and the built files:
-#   pyundle-admin.mjs, frontend/ (built page) and AchievementDefs.java.
+#   pyundle-admin.mjs, frontend/ (built page), AchievementDefs.java, AchievementIcons.java
+#   and pyundle-icons/ (the client mod's own achievement textures).
 # Safe to run again. It never prints secrets.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "run as root"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
+MC_VERSION=26.3
 
 echo "== packages"
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q nodejs caddy >/dev/null
@@ -21,6 +23,7 @@ install -d -m 700 -o root -g root /etc/pyundle-admin
 echo "== app files"
 install -m 644 pyundle-admin.mjs /opt/pyundle-admin/pyundle-admin.mjs
 install -m 644 AchievementDefs.java /opt/pyundle-admin/AchievementDefs.java
+install -m 644 AchievementIcons.java /opt/pyundle-admin/AchievementIcons.java
 cp -r frontend "/opt/pyundle-admin/frontend.$STAMP"
 chmod -R u=rwX,go=rX "/opt/pyundle-admin/frontend.$STAMP"
 if [ -d /opt/pyundle-admin/frontend ]; then
@@ -56,6 +59,16 @@ if [ ! -f "$ENV" ]; then
 else
   echo "   kept existing"
 fi
+for line in "ACHIEVEMENT_ICONS_PATH=/opt/pyundle-admin/AchievementIcons.java" "MC_ASSETS_PATH=/opt/pyundle-admin/mc"; do
+  grep -q "^${line%%=*}=" "$ENV" || echo "$line" >> "$ENV"
+done
+
+echo "== achievement icons (vanilla textures from the official $MC_VERSION client, kept out of git)"
+install -m 755 -o root -g root mc-extract-icons /usr/local/bin/mc-extract-icons
+/usr/local/bin/mc-extract-icons "$MC_VERSION" /opt/pyundle-admin/mc
+install -d -m 755 /opt/pyundle-admin/mc/pyundle
+install -m 644 pyundle-icons/*.png /opt/pyundle-admin/mc/pyundle/
+chmod -R u=rwX,go=rX /opt/pyundle-admin/mc
 
 echo "== backup helpers and sudoers"
 install -m 755 -o root -g root mc-backup-list /usr/local/bin/mc-backup-list

@@ -1,11 +1,20 @@
 #!/bin/bash
-# Deletes one local world backup for the admin page: mc-backup-delete <hourly|daily> <file>.
-# Only plain backup file names in the two backup folders are accepted; the off-site
-# (Google Drive) copies are not touched. Allowed through /etc/sudoers.d/pyundle-admin.
+# Deletes one world backup for the admin page:
+#   mc-backup-delete <hourly|daily> <file> [--keep-remote]
+# Removes the local archive and, unless --keep-remote is given, the copy with the same
+# name in the fixed off-site folder from /etc/mc-offsite.conf. Google Drive moves it to
+# its trash (rclone's default), so it can be restored there for 30 days.
+# Only plain backup file names are accepted. Allowed through /etc/sudoers.d/pyundle-admin.
+# Prints "local=deleted remote=<trashed|missing|skipped|failed>" and never the remote path.
 set -euo pipefail
-[ "$#" -eq 2 ] || { echo "usage: mc-backup-delete <hourly|daily> <file>" >&2; exit 2; }
+[ "$#" -eq 2 ] || [ "$#" -eq 3 ] || { echo "usage: mc-backup-delete <hourly|daily> <file> [--keep-remote]" >&2; exit 2; }
 kind=$1
 file=$2
+keep_remote=0
+if [ "$#" -eq 3 ]; then
+  [ "$3" = "--keep-remote" ] || { echo "bad option" >&2; exit 2; }
+  keep_remote=1
+fi
 case "$kind" in
   hourly) [[ "$file" =~ ^world-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}\.tar\.gz$ ]] || { echo "bad file name" >&2; exit 2; } ;;
   daily) [[ "$file" =~ ^world-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$ ]] || { echo "bad file name" >&2; exit 2; } ;;
@@ -14,4 +23,26 @@ esac
 path="/opt/minecraft/backups/$kind/$file"
 [ -f "$path" ] && [ ! -L "$path" ] || { echo "not found" >&2; exit 3; }
 rm -f -- "$path"
-echo "deleted $kind/$file"
+
+remote_state=skipped
+REMOTE=""
+if [ "$keep_remote" -eq 0 ] && [ -r /etc/mc-offsite.conf ]; then
+  . /etc/mc-offsite.conf
+fi
+if [ "$keep_remote" -eq 0 ] && [ -n "$REMOTE" ]; then
+  RC=(rclone --config /root/.config/rclone/rclone.conf)
+  if found=$("${RC[@]}" lsf "$REMOTE/$kind/" --files-only --include "/$file" 2>/dev/null); then
+    if [ "$found" = "$file" ]; then
+      if "${RC[@]}" deletefile "$REMOTE/$kind/$file" >/dev/null 2>&1; then
+        remote_state=trashed
+      else
+        remote_state=failed
+      fi
+    else
+      remote_state=missing
+    fi
+  else
+    remote_state=failed
+  fi
+fi
+echo "local=deleted remote=$remote_state"

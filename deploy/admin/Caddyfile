@@ -11,6 +11,12 @@ mc-pyundle-admin.shyunku.com {
 	handle /api/plugin/* {
 		respond 404
 	}
+	# Achievement icon textures (see mc-extract-icons).
+	handle /mc/* {
+		root * /opt/pyundle-admin
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
 	handle /api/* {
 		reverse_proxy 127.0.0.1:19135 {
 			flush_interval -1

@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-function resolveApiBaseUrl() {
+export function resolveApiBaseUrl() {
   if (typeof window === "undefined") {
     return "http://backend:19135";
   }
@@ -245,9 +245,9 @@ export async function startBackup() {
   return requestJson<{ started: boolean; message: string }>("/api/backups", jsonInit("POST"));
 }
 
-export async function deleteBackup(kind: string, file: string) {
-  return requestJson<{ deleted: boolean; message: string }>(
-    `/api/backups/${encodeURIComponent(kind)}/${encodeURIComponent(file)}`,
+export async function deleteBackup(kind: string, file: string, includeRemote: boolean) {
+  return requestJson<{ deleted: boolean; remote: string; message: string }>(
+    `/api/backups/${encodeURIComponent(kind)}/${encodeURIComponent(file)}?remote=${includeRemote ? 1 : 0}`,
     jsonInit("DELETE")
   );
 }

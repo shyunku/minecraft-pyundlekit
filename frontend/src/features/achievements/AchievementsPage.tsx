@@ -4,6 +4,7 @@ import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import type { AchievementOverview, RankingItem } from "../../types";
 import { PageTitle } from "../layout/AppShell";
+import { resolveApiBaseUrl } from "../../api";
 import { memberLabel } from "../members/formatters";
 
 export function AchievementsPage({
@@ -69,8 +70,9 @@ export function AchievementsPage({
                 className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-left transition hover:border-primary/50 hover:bg-accent/40"
                 title={item.description}
               >
-                <span className="flex items-start justify-between gap-2">
-                  <b className="min-w-0 truncate text-sm">{item.name}</b>
+                <span className="flex items-center gap-2.5">
+                  <AchievementIcon url={item.icon} />
+                  <b className="min-w-0 flex-1 truncate text-sm">{item.name}</b>
                   <span className="shrink-0 text-xs font-semibold text-muted-foreground">{item.points}점</span>
                 </span>
                 <span className="h-1.5 overflow-hidden rounded bg-border">
@@ -98,5 +100,27 @@ export function AchievementsPage({
         </Card>
       </div>
     </div>
+  );
+}
+
+// Item textures are 16px pixel art; animated ones are vertical strips, so only the top frame shows.
+function AchievementIcon({ url }: { url: string | null }) {
+  if (!url) {
+    return <span className="h-7 w-7 shrink-0 rounded-md bg-muted" />;
+  }
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/70">
+      <span
+        aria-hidden
+        className="h-6 w-6"
+        style={{
+          backgroundImage: `url(${resolveApiBaseUrl()}${url})`,
+          backgroundSize: "100% auto",
+          backgroundPosition: "top",
+          backgroundRepeat: "no-repeat",
+          imageRendering: "pixelated"
+        }}
+      />
+    </span>
   );
 }

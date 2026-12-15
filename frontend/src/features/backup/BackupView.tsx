@@ -17,10 +17,11 @@ export function BackupView({
   data: BackupList | null;
   starting: boolean;
   onStart: () => void;
-  onDelete: (item: BackupItem) => Promise<boolean>;
+  onDelete: (item: BackupItem, includeRemote: boolean) => Promise<boolean>;
 }) {
   const [pending, setPending] = useState<BackupItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [includeRemote, setIncludeRemote] = useState(true);
 
   useEffect(() => {
     if (!pending) {
@@ -37,7 +38,7 @@ export function BackupView({
     }
     setDeleting(true);
     try {
-      if (await onDelete(pending)) {
+      if (await onDelete(pending, includeRemote)) {
         setPending(null);
       }
     } finally {
@@ -76,7 +77,10 @@ export function BackupView({
                 size="sm"
                 className="ml-auto shrink-0 text-destructive sm:ml-0"
                 disabled={data.running}
-                onClick={() => setPending(item)}
+                onClick={() => {
+                  setIncludeRemote(true);
+                  setPending(item);
+                }}
               >
                 <Trash2 className="mr-1 h-3.5 w-3.5" />
                 삭제
@@ -85,8 +89,8 @@ export function BackupView({
           </div>
         ))}
         <p className="mt-3 text-sm text-muted-foreground">
-          매시간 자동 백업(사람이 있었을 때만), 최근 24개 + 하루 1개씩 7일 보관. 백업할 때마다 원격(구글 드라이브)에도 올라갑니다. 복원은
-          서버를 멈춰야 해서 SSH로만 합니다.
+          매시간 자동 백업(사람이 있었을 때만), 최근 24개 + 하루 1개씩 7일 보관. 백업할 때마다 원격(구글 드라이브)에도 올라가고 드라이브엔
+          매시간 것은 7일, 하루 것은 180일 남습니다. 복원은 서버를 멈춰야 해서 SSH로만 합니다.
         </p>
       </Card>
 
@@ -103,8 +107,20 @@ export function BackupView({
               <span className="font-mono text-xs">{pending.file}</span>
             </p>
             <p className="mt-3 text-sm">
-              서버에 있는 이 파일은 되돌릴 수 없게 지워집니다. 구글 드라이브에 올라간 사본은 지우지 않고 그대로 남습니다.
+              {includeRemote
+                ? "서버 백업과 구글 드라이브 사본을 같이 지웁니다. 서버 파일은 되돌릴 수 없고, 드라이브 사본은 드라이브 휴지통으로 가서 30일 안에는 되살릴 수 있습니다."
+                : "서버 백업만 지웁니다(되돌릴 수 없음). 구글 드라이브 사본은 그대로 남습니다."}
             </p>
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={includeRemote}
+                disabled={deleting}
+                onChange={(event) => setIncludeRemote(event.target.checked)}
+              />
+              구글 드라이브 사본도 같이 지우기
+            </label>
             <div className="mt-5 flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={deleting} onClick={() => setPending(null)}>
                 취소
