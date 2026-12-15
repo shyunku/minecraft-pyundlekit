@@ -1,0 +1,77 @@
+{
+  "packVersion": "0.2.0",
+  "minecraft": "26.3",
+  "fabricLoader": "0.20.1",
+  "gameDirName": ".minecraft-pyundle",
+  "profile": {
+    "id": "pyundle",
+    "name": "편들 서버",
+    "icon": "Grass"
+  },
+  "server": {
+    "name": "편들 서버",
+    "address": "mc-pyundle.shyunku.com"
+  },
+  "client": {
+    "path": "client-mod/build/libs/pyundlekit-client-0.2.0.jar",
+    "filename": "pyundlekit-client-0.2.0.jar",
+    "pattern": "pyundlekit-client-*.jar"
+  },
+  "mods": [
+    {
+      "slug": "fabric-api",
+      "name": "Fabric API",
+      "version": "0.169.4+26.3",
+      "filename": "fabric-api-0.169.4+26.3.jar",
+      "pattern": "fabric-api-*.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/wlxCP3za/fabric-api-0.169.4%2B26.3.jar",
+      "sha1": "6f5c7266d20018659523cdc4e7a58a1474dcac74",
+      "sha512": "a6ac1670aedadd2abd16c50f96f9df762c4ad91755beadebac0e7f7b4fe000ddcb36b166825e10ba1b4049ec2547facc15320d03c7d8303768a7f2cf3af83f6f",
+      "size": 1831392
+    },
+    {
+      "slug": "simple-voice-chat",
+      "name": "Simple Voice Chat",
+      "version": "fabric-2.6.28+26.3",
+      "filename": "voicechat-fabric-2.6.28+26.3.jar",
+      "pattern": "voicechat-fabric-*.jar",
+      "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/6mgv79ZZ/voicechat-fabric-2.6.28%2B26.3.jar",
+      "sha1": "e61125ab74c9e7fc9b00ed7e585508710516e623",
+      "sha512": "51393686a3bb7a7f8c1aaec6d6a43add22e46e7c5ebe660e35b2e91bf4fc2c861f60106a9e64791aeacf54cf724cc9727e4b86b9e9f40568bfa5465ab0e72770",
+      "size": 5611486
+    },
+    {
+      "slug": "sodium",
+      "name": "Sodium",
+      "version": "mc26.3-0.9.4-fabric",
+      "filename": "sodium-fabric-0.9.4+mc26.3.jar",
+      "pattern": "sodium-fabric-*.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+      "sha1": "861d8a780378d6b4ee7aa0ec4b15a41ae8ef9d72",
+      "sha512": "d606baea4b347afd1b210e0d27a465946e0ca0a78af61dd25b620c54637e68bdb5bd2075ad9d58b14f859e7ed837babffd746ee3b51fe4e02c00aa09650d0c3b",
+      "size": 1918734
+    },
+    {
+      "slug": "lithium",
+      "name": "Lithium",
+      "version": "mc26.3-0.26.6-fabric",
+      "filename": "lithium-fabric-0.26.6+mc26.3.jar",
+      "pattern": "lithium-fabric-*.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+      "sha1": "c76412bbfb645652ca53e5d44c9419b431f18cd0",
+      "sha512": "4c607a6088867b424d3b1ada329dc073090c617f85ca4eb8311bf415e57a499d4c0b02d6fbe3a54cadbe57b36cca6e16871371982dc4316bf37075fa95558403",
+      "size": 924614
+    },
+    {
+      "slug": "ferrite-core",
+      "name": "FerriteCore",
+      "version": "9.0.0-fabric",
+      "filename": "ferritecore-9.0.0-fabric.jar",
+      "pattern": "ferritecore-*-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha1": "eac76ff0f3753422c61b2c44487d0d195d88d4bc",
+      "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584",
+      "size": 72677
+    }
+  ]
+}

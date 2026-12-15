@@ -1,0 +1,197 @@
+# Pyundle server one-click installer (Windows, official Minecraft Launcher).
+# scripts/modpack/build.py embeds this script, the mod lock and the client mod jar
+# into one setup .bat file. Running the .bat again updates the mods and keeps user settings.
+#
+# Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running-launcher check)
+# and PYUNDLE_GAME_DIR (game folder).
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Lock = '__LOCK_JSON__' | ConvertFrom-Json
+$Self = [IO.File]::ReadAllText($env:PYUNDLE_SELF, [Text.Encoding]::UTF8)
+
+function Say($text) { Write-Host $text }
+function Fail($text) { throw [Exception]::new($text) }
+
+function Get-Sha512([byte[]]$bytes) {
+    $sha = [Security.Cryptography.SHA512]::Create()
+    try { return (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '') } finally { $sha.Dispose() }
+}
+
+function Write-Utf8NoBom($path, $text) {
+    [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
+}
+
+function Get-Download($url, $what) {
+    $client = New-Object Net.WebClient
+    $client.Headers.Add('User-Agent', 'pyundle-setup')
+    try { return $client.DownloadData($url) }
+    catch { Fail "$what 다운로드 실패. 인터넷 연결을 확인하고 다시 실행해 줘. ($($_.Exception.InnerException.Message))" }
+    finally { $client.Dispose() }
+}
+
+# ---- NBT helpers for servers.dat (uncompressed NBT) ----
+function New-NbtString([string]$value) {
+    $b = [Text.Encoding]::UTF8.GetBytes($value)
+    return , [byte[]](@([byte](($b.Length -shr 8) -band 0xFF), [byte]($b.Length -band 0xFF)) + $b)
+}
+function New-ServerEntry {
+    $entry = New-Object Collections.Generic.List[byte]
+    $entry.Add(8); $entry.AddRange([byte[]](New-NbtString 'ip')); $entry.AddRange([byte[]](New-NbtString $Lock.server.address))
+    $entry.Add(8); $entry.AddRange([byte[]](New-NbtString 'name')); $entry.AddRange([byte[]](New-NbtString $Lock.server.name))
+    $entry.Add(0)
+    return , $entry.ToArray()
+}
+function Set-ServerList($path) {
+    $entry = [byte[]](New-ServerEntry)
+    # root compound "" -> list "servers" of compounds
+    $prefix = [byte[]](@(10, 0, 0, 9) + (New-NbtString 'servers') + @(10))
+    if (-not (Test-Path $path)) {
+        $bytes = New-Object Collections.Generic.List[byte]
+        $bytes.AddRange($prefix); $bytes.AddRange([byte[]](0, 0, 0, 1)); $bytes.AddRange($entry); $bytes.Add(0)
+        [IO.File]::WriteAllBytes($path, $bytes.ToArray())
+        return '추가함'
+    }
+    $old = [IO.File]::ReadAllBytes($path)
+    if ([Text.Encoding]::UTF8.GetString($old).Contains($Lock.server.address)) { return '이미 있음' }
+    $empty = [byte[]](@(10, 0, 0, 9) + (New-NbtString 'servers') + @(0, 0, 0, 0, 0))
+    $isList = $old.Length -gt $prefix.Length + 4
+    for ($i = 0; $isList -and $i -lt $prefix.Length; $i++) { if ($old[$i] -ne $prefix[$i]) { $isList = $false } }
+    if (-not $isList) {
+        $isEmpty = $old.Length -ge $empty.Length
+        for ($i = 0; $isEmpty -and $i -lt $empty.Length; $i++) { if ($old[$i] -ne $empty[$i]) { $isEmpty = $false } }
+        if (-not $isEmpty) { return '건너뜀 (서버 목록 형식이 달라서 직접 추가해 줘)' }
+        $rest = $old[$empty.Length..($old.Length - 1)]
+        $bytes = New-Object Collections.Generic.List[byte]
+        $bytes.AddRange($prefix); $bytes.AddRange([byte[]](0, 0, 0, 1)); $bytes.AddRange($entry); $bytes.AddRange([byte[]]$rest)
+        Copy-Item $path "$path.pyundle-bak" -Force
+        [IO.File]::WriteAllBytes($path, $bytes.ToArray())
+        return '추가함'
+    }
+    $at = $prefix.Length
+    $count = ([int]$old[$at] -shl 24) -bor ([int]$old[$at + 1] -shl 16) -bor ([int]$old[$at + 2] -shl 8) -bor [int]$old[$at + 3]
+    $count++
+    $bytes = New-Object Collections.Generic.List[byte]
+    $bytes.AddRange([byte[]]$old[0..($at - 1)])
+    $bytes.AddRange([byte[]]@((($count -shr 24) -band 0xFF), (($count -shr 16) -band 0xFF), (($count -shr 8) -band 0xFF), ($count -band 0xFF)))
+    $bytes.AddRange($entry)
+    $bytes.AddRange([byte[]]$old[($at + 4)..($old.Length - 1)])
+    Copy-Item $path "$path.pyundle-bak" -Force
+    [IO.File]::WriteAllBytes($path, $bytes.ToArray())
+    return '추가함'
+}
+
+# ---- launcher profile ----
+function Set-LauncherProfile($file, $versionId, $gameDir) {
+    $raw = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
+    $json = $raw | ConvertFrom-Json
+    if (-not $json.profiles) { Fail "$file 안에 프로필 목록이 없어. 런처를 한 번 켰다 끄고 다시 실행해 줘." }
+    $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    $existing = $json.profiles.PSObject.Properties[$Lock.profile.id]
+    $profile = [ordered]@{
+        created       = if ($existing -and $existing.Value.created) { $existing.Value.created } else { $now }
+        gameDir       = $gameDir
+        icon          = $Lock.profile.icon
+        lastUsed      = $now
+        lastVersionId = $versionId
+        name          = $Lock.profile.name
+        type          = 'custom'
+    }
+    if ($existing -and $existing.Value.javaArgs) { $profile.javaArgs = $existing.Value.javaArgs }
+    if ($existing -and $existing.Value.javaDir) { $profile.javaDir = $existing.Value.javaDir }
+    if ($existing) { $json.profiles.PSObject.Properties.Remove($Lock.profile.id) }
+    $json.profiles | Add-Member -NotePropertyName $Lock.profile.id -NotePropertyValue ([pscustomobject]$profile)
+    Copy-Item $file "$file.pyundle-bak" -Force
+    Write-Utf8NoBom $file ($json | ConvertTo-Json -Depth 32)
+}
+
+try {
+    Say ''
+    Say "  $($Lock.profile.name) 설치기 (모드팩 $($Lock.packVersion))"
+    Say '  ----------------------------------------'
+
+    $mc = if ($env:PYUNDLE_MC_DIR) { $env:PYUNDLE_MC_DIR } else { Join-Path $env:APPDATA '.minecraft' }
+    $game = if ($env:PYUNDLE_GAME_DIR) { $env:PYUNDLE_GAME_DIR } else { Join-Path $env:APPDATA $Lock.gameDirName }
+    $profileFiles = @('launcher_profiles.json', 'launcher_profiles_microsoft_store.json') |
+        ForEach-Object { Join-Path $mc $_ } | Where-Object { Test-Path $_ }
+    if (-not $profileFiles) {
+        Fail '마인크래프트 공식 런처 설정을 못 찾았어. 공식 런처를 깔고 한 번 실행해서 로그인한 다음 다시 실행해 줘.'
+    }
+
+    # The launcher rewrites its profile file when it closes, so it must be closed first.
+    while (-not $env:PYUNDLE_MC_DIR) {
+        $running = Get-Process -Name 'MinecraftLauncher', 'Minecraft' -ErrorAction SilentlyContinue
+        if (-not $running) { break }
+        Say ''
+        Say '  마인크래프트 런처가 켜져 있어. 런처(게임 포함)를 완전히 끄고 엔터 눌러 줘.'
+        [void](Read-Host '  ')
+    }
+
+    Say '  [1/4] Fabric 설치 중...'
+    $versionId = "fabric-loader-$($Lock.fabricLoader)-$($Lock.minecraft)"
+    $versionDir = Join-Path $mc "versions\$versionId"
+    New-Item -ItemType Directory -Force $versionDir | Out-Null
+    $profileJson = Get-Download "https://meta.fabricmc.net/v2/versions/loader/$($Lock.minecraft)/$($Lock.fabricLoader)/profile/json" 'Fabric'
+    [IO.File]::WriteAllBytes((Join-Path $versionDir "$versionId.json"), $profileJson)
+    $dummyJar = Join-Path $versionDir "$versionId.jar"
+    if (-not (Test-Path $dummyJar)) {
+        # An empty zip, as the Fabric installer writes it.
+        [IO.File]::WriteAllBytes($dummyJar, [byte[]](0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    }
+
+    Say '  [2/4] 모드 받는 중...'
+    $mods = Join-Path $game 'mods'
+    New-Item -ItemType Directory -Force $mods | Out-Null
+    $managed = Join-Path $mods '.pyundle-managed.txt'
+    $old = @()
+    if (Test-Path $managed) { $old = Get-Content $managed -Encoding UTF8 }
+    $staged = @{}
+    foreach ($mod in $Lock.mods) {
+        Say "        $($mod.name) $($mod.version)"
+        $bytes = Get-Download $mod.url $mod.name
+        if ((Get-Sha512 $bytes) -ne $mod.sha512) { Fail "$($mod.name) 파일이 깨져서 받아졌어. 다시 실행해 줘." }
+        $staged[$mod.filename] = $bytes
+    }
+    $begin = $Self.IndexOf('#JAR' + '-BEGIN')
+    $end = $Self.IndexOf('#JAR' + '-END')
+    $b64 = ($Self.Substring($begin + 10, $end - $begin - 10) -replace '[^A-Za-z0-9+/=]', '')
+    $clientJar = [Convert]::FromBase64String($b64)
+    if ((Get-Sha512 $clientJar) -ne $Lock.client.sha512) { Fail '설치기 파일이 깨졌어. 설치기를 다시 받아 줘.' }
+    $staged[$Lock.client.filename] = $clientJar
+
+    # Remove the files this installer put there before, and older copies of the same mods.
+    $patterns = @($Lock.mods | ForEach-Object { $_.pattern }) + @($Lock.client.pattern)
+    Get-ChildItem $mods -File -Filter '*.jar' | Where-Object {
+        $name = $_.Name
+        ($old -contains $name) -or ($patterns | Where-Object { $name -like $_ })
+    } | Remove-Item -Force
+    foreach ($name in $staged.Keys) { [IO.File]::WriteAllBytes((Join-Path $mods $name), $staged[$name]) }
+    Write-Utf8NoBom $managed (($staged.Keys | Sort-Object) -join "`r`n")
+
+    Say '  [3/4] 서버 목록이랑 기본 설정...'
+    $serverResult = Set-ServerList (Join-Path $game 'servers.dat')
+    Say "        서버 목록: $serverResult"
+    $options = Join-Path $game 'options.txt'
+    if (-not (Test-Path $options)) { Write-Utf8NoBom $options "lang:ko_kr`r`n" }
+
+    Say '  [4/4] 런처에 프로필 추가...'
+    foreach ($file in $profileFiles) { Set-LauncherProfile $file $versionId $game }
+
+    Say ''
+    Say '  설치 끝!'
+    Say "  런처 켜고 플레이 버튼 옆 목록에서 '$($Lock.profile.name)' 고른 다음 플레이 누르면 됨."
+    Say "  게임 켜지면 멀티플레이에 '$($Lock.server.name)' 있음. M 키 = 편들 메뉴."
+    Say ''
+    exit 0
+}
+catch {
+    Say ''
+    Say '  설치 실패:'
+    Say "  $($_.Exception.Message)"
+    Say ''
+    Say '  계속 안 되면 이 창 캡처해서 보내 줘.'
+    exit 1
+}
