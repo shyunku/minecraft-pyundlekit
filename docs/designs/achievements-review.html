@@ -42,6 +42,10 @@
   .opt.on { background:#3a4250; border-color:#6b7585; font-weight:700; }
   textarea { display:none; width:100%; margin-top:6px; background:#121418; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:6px; font:inherit; font-size:13px; resize:none; overflow:hidden; min-height:34px; }
   textarea.show { display:block; }
+  .rn { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; color:var(--muted); }
+  .rn input { flex:1; min-width:0; background:#121418; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 6px; font:inherit; font-size:13px; }
+  .rn input:not(:placeholder-shown) { border-color:var(--gold); }
+  td .rn { margin:0; }
   details { margin-top:26px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
   summary { cursor:pointer; font-weight:700; }
   table { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
@@ -54,7 +58,7 @@
 </head>
 <body>
 <header>
-  <h1>편들 업적 검토 <span style="color:var(--muted);font-weight:400;font-size:13px">— 고르면 바로 기록되고, "결과 복사"엔 고른 것만 짧게 담김 (선택은 이 브라우저에 저장)</span></h1>
+  <h1>편들 업적 검토 <span style="color:var(--muted);font-weight:400;font-size:13px">— 고르거나 이름을 적으면 바로 기록되고, "결과 복사"엔 고른 것·이름 바꾼 것만 짧게 담김 (선택은 이 브라우저에 저장)</span></h1>
   <div class="sum" id="sum"></div>
   <div class="filters" id="filters"></div>
 </header>
@@ -75,6 +79,17 @@ const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); renderSum
 let filter = "전체";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 const num = n => Number(n).toLocaleString("ko-KR");
+// The name each card would end up with if left as is (recommended name for modify candidates).
+const baseName = (kind, item) => kind === "add" ? item.name : kind === "mod" ? (item.newName || item.cur.name) : kind === "keep" ? item.name : item.cur.name;
+const renameBox = key => `<label class="rn">이름<input data-rn="${esc(key)}" placeholder="바꿀 이름 (선택, 비우면 그대로)" value="${esc((state[key] || {}).name || "")}"></label>`;
+document.addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.rn;
+  if (!k) return;
+  const cur = state[k] || {};
+  cur.name = e.target.value;
+  if (!cur.name) delete cur.name;
+  state[k] = cur; save();
+});
 
 function card(kind, idx, item) {
   const key = kind + ":" + idx;
@@ -95,7 +110,7 @@ function card(kind, idx, item) {
       <div class="problem">문제: ${esc(item.problem)}</div>
       <div class="rec">추천: ${item.newName ? "이름 → <b>" + esc(item.newName) + "</b> · " : ""}${esc(item.rec)}</div>`;
   }
-  el.innerHTML = body + `<div class="opts">${OPTS[kind].map(o => `<button class="opt${s.pick === o ? " on" : ""}">${o}</button>`).join("")}</div><textarea placeholder="의견(선택)">${esc(s.note || "")}</textarea>`;
+  el.innerHTML = body + `<div class="opts">${OPTS[kind].map(o => `<button class="opt${s.pick === o ? " on" : ""}">${o}</button>`).join("")}</div>${renameBox(key)}<textarea placeholder="의견(선택)">${esc(s.note || "")}</textarea>`;
   const ta = el.querySelector("textarea");
   const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
   const paint = () => {
@@ -131,7 +146,7 @@ function renderList(kind, list) {
 }
 
 function renderSum() {
-  const picked = Object.values(state).filter(v => v.pick).length;
+  const picked = Object.values(state).filter(v => v.pick || (v.name && v.name.trim())).length;
   document.getElementById("sum").innerHTML =
     `<span class="pill add-c">추가 후보<b>${D.add.length}</b></span>
      <span class="pill del-c">삭제 후보<b>${D.del.length}</b></span>
@@ -160,15 +175,19 @@ function copy() {
   const part = (kind, title, label) => {
     const lines = [];
     D[kind].forEach((item, i) => {
-      const s = state[kind + ":" + i];
-      if (!s || !s.pick) return;
-      lines.push(`- ${s.pick}: ${label(item)}${s.note && s.note.trim() ? "\n  의견: " + s.note.trim().replace(/\n/g, "\n  ") : ""}`);
+      const s = state[kind === "keep" ? "keep:" + item.id : kind + ":" + i];
+      const rename = s && s.name && s.name.trim();
+      if (!s || (!s.pick && !rename)) return;
+      lines.push(`- ${s.pick || "이름만"}: ${label(item)}`
+        + (rename ? `\n  이름: ${baseName(kind, item)} → ${rename}` : "")
+        + (s.note && s.note.trim() ? "\n  의견: " + s.note.trim().replace(/\n/g, "\n  ") : ""));
     });
     if (lines.length) out.push("", title, ...lines);
   };
   part("add", "■ 추가", x => `${x.name} (${x.id})`);
   part("del", "■ 삭제 후보", x => `${x.cur.name} (${x.id})`);
   part("mod", "■ 수정 후보", x => `${x.cur.name} (${x.id}) — ${x.newName ? "→ " + x.newName + ", " : ""}${x.rec}`);
+  part("keep", "■ 손 안 대는 업적 이름 변경", x => `${x.name} (${x.id})`);
   if (out.length === 1) out.push("(고른 것 없음)");
   navigator.clipboard.writeText(out.join("\n")).then(() => {
     const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200);
@@ -178,8 +197,8 @@ function copy() {
 renderSum(); renderFilters();
 renderList("add", D.add); renderList("del", D.del); renderList("mod", D.mod);
 document.querySelector("#keepBox summary").textContent = `손 안 댈 업적 ${D.keep.length}개 (펼쳐 보기)`;
-document.getElementById("keep").innerHTML = "<tr><th>이름</th><th>ID</th><th>설명</th><th>기준</th><th>점수</th></tr>" +
-  D.keep.map(k => `<tr><td>${esc(k.name)}</td><td class="id">${esc(k.id)}</td><td>${esc(k.desc || "")}</td><td>${num(k.th)}</td><td>${num(k.pts)}</td></tr>`).join("");
+document.getElementById("keep").innerHTML = "<tr><th>이름</th><th>ID</th><th>설명</th><th>기준</th><th>점수</th><th>바꿀 이름</th></tr>" +
+  D.keep.map(k => `<tr><td>${esc(k.name)}</td><td class="id">${esc(k.id)}</td><td>${esc(k.desc || "")}</td><td>${num(k.th)}</td><td>${num(k.pts)}</td><td>${renameBox("keep:" + k.id).replace("이름<input", "<input")}</td></tr>`).join("");
 </script>
 </body>
 </html>
