@@ -1,0 +1,25 @@
+#!/bin/bash
+# Sets the admin page password. Only an scrypt hash is stored in /etc/pyundle-admin/env.
+# Usage: sudo pyundle-admin-passwd
+set -euo pipefail
+ENV=/etc/pyundle-admin/env
+[ "$(id -u)" -eq 0 ] || { echo "sudo로 실행해 주세요: sudo pyundle-admin-passwd"; exit 1; }
+read -r -s -p "새 관리자 비밀번호: " PW1; echo
+read -r -s -p "한 번 더: " PW2; echo
+[ "$PW1" = "$PW2" ] || { echo "두 번 입력한 비밀번호가 다릅니다."; exit 1; }
+[ "${#PW1}" -ge 8 ] || { echo "8자 이상으로 정해 주세요."; exit 1; }
+HASH=$(printf '%s' "$PW1" | node -e '
+const { scryptSync, randomBytes } = require("node:crypto");
+let input = ""; process.stdin.on("data", (c) => (input += c)).on("end", () => {
+  const N = 16384, r = 8, p = 1, salt = randomBytes(16);
+  const hash = scryptSync(input, salt, 32, { N, r, p });
+  process.stdout.write(`scrypt$${N}$${r}$${p}$${salt.toString("base64")}$${hash.toString("base64")}`);
+});')
+unset PW1 PW2
+TMP=$(mktemp)
+grep -v '^ADMIN_PASSWORD_HASH=' "$ENV" > "$TMP" || true
+printf 'ADMIN_PASSWORD_HASH=%s\n' "$HASH" >> "$TMP"
+install -m 600 -o root -g root "$TMP" "$ENV"
+shred -u "$TMP" 2>/dev/null || unlink "$TMP"
+systemctl restart pyundle-admin
+echo "비밀번호를 바꿨습니다."

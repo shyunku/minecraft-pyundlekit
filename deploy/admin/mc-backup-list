@@ -1,0 +1,7 @@
+#!/bin/bash
+# Lists world backups as "<kind>\t<file>\t<size bytes>\t<mtime epoch>" for the admin page.
+# Read-only; allowed for the pyundle-admin user through /etc/sudoers.d/pyundle-admin.
+set -euo pipefail
+for kind in hourly daily; do
+  find "/opt/minecraft/backups/$kind" -maxdepth 1 -name 'world-*.tar.gz' -printf "$kind\t%f\t%s\t%T@\n" 2>/dev/null || true
+done

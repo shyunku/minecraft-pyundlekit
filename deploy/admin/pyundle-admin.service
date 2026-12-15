@@ -1,20 +1,24 @@
-# Admin backend for the Pyundle server. Runs as the minecraft user so it can read the
-# plugin database and server logs, and listens on localhost only (Caddy proxies to it).
+# Admin backend for the Pyundle server. Runs as its own system user, listens on
+# localhost only (Caddy proxies to it) and reads the Minecraft files, which are world-readable.
 [Unit]
 Description=Pyundle admin backend
 After=network-online.target minecraft.service
 Wants=network-online.target
 
 [Service]
-User=minecraft
-Group=minecraft
-WorkingDirectory=/opt/pyundle-admin/backend
-EnvironmentFile=/etc/pyundle-admin.env
-ExecStart=/usr/bin/node dist/index.js
+User=pyundle-admin
+Group=pyundle-admin
+WorkingDirectory=/opt/pyundle-admin
+EnvironmentFile=/etc/pyundle-admin/env
+ExecStart=/usr/bin/node /opt/pyundle-admin/pyundle-admin.mjs
 Restart=on-failure
 RestartSec=5
 MemoryMax=256M
-NoNewPrivileges=true
+# sudo is used for the two backup commands in /etc/sudoers.d/pyundle-admin,
+# so NoNewPrivileges stays off; /usr, /boot and /etc stay read-only.
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

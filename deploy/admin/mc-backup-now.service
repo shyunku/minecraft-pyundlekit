@@ -1,0 +1,6 @@
+[Unit]
+Description=Minecraft world backup started from the admin page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mc-backup --force

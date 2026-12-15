@@ -1,0 +1,2 @@
+# The admin page may list backups and start one forced backup, nothing else.
+pyundle-admin ALL=(root) NOPASSWD: /usr/local/bin/mc-backup-list, /usr/bin/systemctl start --no-block mc-backup-now.service
