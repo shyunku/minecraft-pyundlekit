@@ -3,6 +3,9 @@ package dev.shyunku.pyundlekit;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.achievement.AchievementListener;
+import dev.shyunku.pyundlekit.achievement.ExtraAchievements;
+import dev.shyunku.pyundlekit.achievement.PlacedBlocks;
+import dev.shyunku.pyundlekit.achievement.VoiceChatAchievements;
 import dev.shyunku.pyundlekit.achievement.AchievementRepository;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import dev.shyunku.pyundlekit.achievement.LeaderboardService;
@@ -100,7 +103,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         initializeAchievements();
         getServer().getPluginManager().registerEvents(this, this);
         if (achievementService != null) {
-            getServer().getPluginManager().registerEvents(new AchievementListener(this, achievementService), this);
+            PlacedBlocks placedBlocks = new PlacedBlocks(this);
+            getServer().getPluginManager().registerEvents(placedBlocks, this);
+            getServer().getPluginManager().registerEvents(new AchievementListener(this, achievementService, placedBlocks), this);
+            ExtraAchievements extraAchievements = new ExtraAchievements(this, achievementService, placedBlocks);
+            getServer().getPluginManager().registerEvents(extraAchievements, this);
+            Bukkit.getScheduler().runTaskTimer(this, extraAchievements::tick, 20L, 20L);
+            VoiceChatAchievements.tryRegister(this, achievementService);
             Bukkit.getScheduler().runTaskTimer(this, achievementService::tickMinute, 20L * 60L, 20L * 60L);
             Bukkit.getScheduler().runTaskTimer(this, achievementService::tickLight, 1L, 1L);
         }

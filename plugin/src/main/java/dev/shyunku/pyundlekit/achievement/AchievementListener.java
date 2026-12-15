@@ -62,21 +62,27 @@ import org.bukkit.Statistic;
 public final class AchievementListener implements Listener {
     private final PyundleKitPlugin plugin;
     private final AchievementService achievementService;
+    private final PlacedBlocks placedBlocks;
 
-    public AchievementListener(PyundleKitPlugin plugin, AchievementService achievementService) {
+    public AchievementListener(PyundleKitPlugin plugin, AchievementService achievementService, PlacedBlocks placedBlocks) {
         this.plugin = plugin;
         this.achievementService = achievementService;
+        this.placedBlocks = placedBlocks;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        boolean placedByPlayer = placedBlocks.isPlaced(event.getBlock());
+        if (placedByPlayer) {
+            placedBlocks.clear(event.getBlock());
+        }
         if (!plugin.isAchievementEligible(event.getPlayer())) {
             return;
         }
 
         boolean harvestedCrop = achievementService.isHarvestableCrop(event.getBlock());
         boolean nearLava = achievementService.isNearLava(event.getBlock(), 3);
-        achievementService.recordBlockBreak(event.getPlayer(), event.getBlock(), harvestedCrop, nearLava);
+        achievementService.recordBlockBreak(event.getPlayer(), event.getBlock(), harvestedCrop, nearLava, placedByPlayer);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

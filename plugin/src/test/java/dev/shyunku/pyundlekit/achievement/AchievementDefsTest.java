@@ -1,0 +1,80 @@
+package dev.shyunku.pyundlekit.achievement;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Checks the round-1 review result landed in the definitions. */
+class AchievementDefsTest {
+    @Test
+    void removedAchievementsAreGone() {
+        for (String id : List.of("inventory_open_1000", "score_1000", "score_10000", "score_100000", "phoenix",
+            "iron_3", "gold_3", "lapis_1", "death_1", "weekend_6h", "block_break_1", "first_night")) {
+            assertFalse(AchievementDefs.DEFS.containsKey(id), id);
+        }
+    }
+
+    @Test
+    void skippedCandidatesWereNotAdded() {
+        for (String id : List.of("night_survivor_hard", "axolotl", "place_1000", "place_10000", "place_50000",
+            "pig_ride", "nether_bed_twice", "lag_death", "anniversary", "season_xmas", "thirst_first")) {
+            assertFalse(AchievementDefs.DEFS.containsKey(id), id);
+        }
+    }
+
+    @Test
+    void renamesAndBalance() {
+        assertEquals("사냥 입문", AchievementDefs.DEFS.get("mob_kill_2").name());
+        assertEquals("셰프", AchievementDefs.DEFS.get("cook_3").name());
+        assertEquals("하루종일", AchievementDefs.DEFS.get("cruise_24h").name());
+        assertEquals("집에 보내줘", AchievementDefs.DEFS.get("spawn_death").name());
+        assertEquals("전방주시하세요", AchievementDefs.DEFS.get("open_inventory_death").name());
+        assertEquals("당직근무", AchievementDefs.DEFS.get("playtime_2").name());
+        assertEquals("전역이다!", AchievementDefs.DEFS.get("all_achievements").name());
+        assertEquals(2500, AchievementDefs.DEFS.get("trade_count_6").points());
+        assertEquals(30, AchievementDefs.DEFS.get("wither_4").threshold());
+        assertEquals(12000, AchievementDefs.DEFS.get("wither_4").points());
+        assertEquals(500, AchievementDefs.DEFS.get("no_sleep").points());
+        assertEquals(5, AchievementDefs.DEFS.get("murder_witness").threshold());
+        assertEquals(3, AchievementDefs.DEFS.get("greeter").threshold());
+        assertEquals(400, AchievementDefs.DEFS.get("pvp_5").threshold());
+        assertEquals(10000, AchievementDefs.DEFS.get("diamond_8").threshold());
+        assertTrue(AchievementDefs.DEFS.get("look_down_5min").hidden());
+        assertTrue(AchievementDefs.DEFS.get("look_up_5min").hidden());
+    }
+
+    @Test
+    void newAchievementsUseTheOwnerNames() {
+        // 286 before the review, 12 removed, 155 added.
+        assertEquals(286 - 12 + 155, AchievementDefs.DEFS.size());
+        assertEquals("무겁네요..", AchievementDefs.DEFS.get("heavy_core").name());
+        assertEquals("쉿, 정숙하세요", AchievementDefs.DEFS.get("ancient_city").name());
+        assertEquals("THE END", AchievementDefs.DEFS.get("stronghold").name());
+        assertEquals("잘 들려?", AchievementDefs.DEFS.get("voice_first").name());
+        assertEquals("아 뜨거", AchievementDefs.DEFS.get("lava_escape").name());
+        assertEquals(1, AchievementDefs.DEFS.get("lava_escape").threshold());
+        assertTrue(AchievementDefs.DEFS.get("chicken_kill_by_egg").hidden());
+        assertFalse(AchievementDefs.DEFS.get("trial_first").hidden());
+    }
+
+    @Test
+    void sharedStatsStepUp() {
+        assertEquals(List.of(1L, 100L, 1000L), AchievementDefs.getByStatKey("fish_catch").stream()
+            .map(AchievementDef::threshold).sorted().toList());
+        assertEquals(List.of(30L, 50L), AchievementDefs.getByStatKey("unique_biomes").stream()
+            .map(AchievementDef::threshold).sorted().toList());
+    }
+
+    @Test
+    void everyAchievementHasAnIcon() {
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            if (!AchievementDefs.ALL_ACHIEVEMENTS_ID.equals(definition.id())) {
+                assertFalse(AchievementIcons.iconFor(definition).equals("minecraft:book") && definition.statKey().contains("_"),
+                    "fallback icon for " + definition.id());
+            }
+        }
+    }
+}

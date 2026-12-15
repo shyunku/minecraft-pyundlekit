@@ -2,6 +2,9 @@
 
 > 이 문서는 `AchievementDefs.java`의 업적 ID 기준으로 정리합니다.
 > 업적 이름은 코드에서 직접 수정될 수 있으므로 여기에 포함하지 않습니다.
+> 채굴·벌목·블록 파괴 업적은 플레이어가 직접 설치한 블록을 세지 않습니다.
+> PvP 업적은 같은 상대를 5분 안에 다시 처치하면 세지 않습니다.
+> 보이스 업적(`voice_*`)은 서버에 Simple Voice Chat이 있을 때만 집계합니다.
 
 ## 범례
 
@@ -18,7 +21,6 @@
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `block_break_1` | `block_break` | 1 | 10 | 블록을 1개 파괴하면 달성. |
 | `block_break_2` | `block_break` | 100 | 50 | 블록을 100개 파괴하면 달성. |
 | `block_break_3` | `block_break` | 1,000 | 150 | 블록을 1,000개 파괴하면 달성. |
 | `block_break_4` | `block_break` | 3,000 | 500 | 블록을 3,000개 파괴하면 달성. |
@@ -56,7 +58,6 @@
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `lapis_1` | `lapis_mine` | 1 | 15 | 청금석 광석을 1개 채굴하면 달성. |
 | `lapis_2` | `lapis_mine` | 500 | 120 | 청금석 광석을 500개 채굴하면 달성. |
 | `lapis_3` | `lapis_mine` | 3,000 | 600 | 청금석 광석을 3,000개 채굴하면 달성. |
 | `lapis_4` | `lapis_mine` | 20,000 | 2,500 | 청금석 광석을 20,000개 채굴하면 달성. |
@@ -67,7 +68,6 @@
 |----|------|-----------|--------|------|
 | `iron_1` | `iron_mine` | 1 | 20 | 철 광석을 1개 채굴하면 달성. |
 | `iron_2` | `iron_mine` | 50 | 80 | 철 광석을 50개 채굴하면 달성. |
-| `iron_3` | `iron_mine` | 100 | 150 | 철 광석을 100개 채굴하면 달성. |
 | `iron_4` | `iron_mine` | 500 | 500 | 철 광석을 500개 채굴하면 달성. |
 | `iron_5` | `iron_mine` | 1,000 | 1,000 | 철 광석을 1,000개 채굴하면 달성. |
 | `iron_6` | `iron_mine` | 3,000 | 2,500 | 철 광석을 3,000개 채굴하면 달성. |
@@ -79,7 +79,6 @@
 |----|------|-----------|--------|------|
 | `gold_1` | `gold_mine` | 1 | 20 | 금 광석을 1개 채굴하면 달성. |
 | `gold_2` | `gold_mine` | 50 | 80 | 금 광석을 50개 채굴하면 달성. |
-| `gold_3` | `gold_mine` | 100 | 150 | 금 광석을 100개 채굴하면 달성. |
 | `gold_4` | `gold_mine` | 500 | 500 | 금 광석을 500개 채굴하면 달성. |
 | `gold_5` | `gold_mine` | 1,000 | 1,000 | 금 광석을 1,000개 채굴하면 달성. |
 | `gold_6` | `gold_mine` | 3,000 | 2,500 | 금 광석을 3,000개 채굴하면 달성. |
@@ -96,7 +95,7 @@
 | `diamond_5` | `diamond_mine` | 500 | 2,500 | 다이아몬드 광석을 500개 채굴하면 달성. |
 | `diamond_6` | `diamond_mine` | 1,000 | 5,000 | 다이아몬드 광석을 1,000개 채굴하면 달성. |
 | `diamond_7` | `diamond_mine` | 3,000 | 12,000 | 다이아몬드 광석을 3,000개 채굴하면 달성. |
-| `diamond_8` | `diamond_mine` | 10,000 | 20,000 | 다이아몬드 광석을 10,000개 채굴하면 달성. |
+| `diamond_8` | `diamond_mine` | 10,000 | 20,000 | 자연 생성 다이아몬드 광석을 10,000개 채굴하면 달성. |
 
 ## 에메랄드
 
@@ -181,7 +180,7 @@
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
 | `bed_first` | `bed_sleep` | 1 | 15 | 침대 수면을 처음 완료하면 달성. |
-| `no_sleep` | `no_sleep_count` | 20 | 200 | [게임 시간] 침대를 사용하지 않고 밤을 20번 넘기면 달성. |
+| `no_sleep` | `no_sleep_count` | 20 | 500 | [게임 시간] 침대를 사용하지 않고 밤을 20번 넘기면 달성. |
 | `die_in_bed` | `die_in_bed` | 1 | 60 | 침대 2블록 이내에서 사망하면 달성. |
 | `milk_drink` | `milk_drink` | 50 | 50 | 우유를 50번 마시면 달성. |
 | `bread_eat` | `bread_eat` | 100 | 80 | 빵을 100번 먹으면 달성. |
@@ -239,7 +238,7 @@
 | `wither_1` | `wither_kill` | 1 | 1,200 | 위더를 1마리 처치하면 달성. |
 | `wither_2` | `wither_kill` | 5 | 3,000 | 위더를 5마리 처치하면 달성. |
 | `wither_3` | `wither_kill` | 20 | 8,000 | 위더를 20마리 처치하면 달성. |
-| `wither_4` | `wither_kill` | 50 | 18,000 | 위더를 50마리 처치하면 달성. |
+| `wither_4` | `wither_kill` | 30 | 12,000 | 위더를 30마리 처치하면 달성. |
 
 ## 활 처치
 
@@ -279,7 +278,6 @@
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `death_1` | `death_count` | 1 | 10 | 누적 1번 사망하면 달성. |
 | `death_2` | `death_count` | 20 | 50 | 누적 20번 사망하면 달성. |
 | `death_3` | `death_count` | 50 | 100 | 누적 50번 사망하면 달성. |
 | `death_4` | `death_count` | 100 | 250 | 누적 100번 사망하면 달성. |
@@ -376,31 +374,28 @@
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `cruise_24h` | `cruise_24h` | 1 | 3,000 | [현실 시간] 로그아웃 없이 24시간 연속 접속하면 달성. |
+| `cruise_24h` | `cruise_24h` | 1 | 3,000 | [현실 시간] 한 번 접속한 동안 활동 시간이 24시간이 되면 달성. 1분 이하 잠수는 활동으로 치고, 1분 넘는 잠수는 뺀다. |
 | `consecutive_days_7` | `consecutive_days` | 7 | 1,000 | [현실 시간] 7일 연속으로 서버에 접속하면 달성. |
 | `consecutive_days_30` | `consecutive_days` | 30 | 5,000 | [현실 시간] 30일 연속으로 서버에 접속하면 달성. |
-| `weekend_6h` | `weekend_6h` | 1 | 400 | [현실 시간] 같은 주말(토~일) 동안 6시간 이상 플레이하면 달성. |
 
 ## 참신/재밌는 업적
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
 | `noob_death` | `noob_death` | 1 | 40 | [현실 시간] 누적 플레이타임 3분 이내에 사망하면 달성. |
-| `phoenix` | `phoenix_count` | 20 | 200 | 빈사 상태에서 적을 처치하거나 극적으로 생존한 경험이 20번이면 달성. |
 | `coward` | `coward_count` | 5 | 80 | [현실 시간] 피해를 입은 직후 5초 이내에 로그아웃한 적이 5번 이상이면 달성. |
-| `murder_witness` | `murder_witness` | 10 | 200 | 다른 플레이어가 사망한 장면을 20블록 이내에서 10번 목격하면 달성. |
+| `murder_witness` | `murder_witness` | 5 | 200 | 다른 플레이어가 사망한 장면을 20블록 이내에서 5번 목격하면 달성. |
 | `beggar_death` | `beggar_death` | 1 | 40 | 인벤토리가 완전히 비어 있는 상태로 사망하면 달성. |
 | `lv30_death` | `lv30_death` | 1 | 100 | 경험치 레벨 30 이상인 상태로 사망하면 달성. |
 | `beast_heart` | `beast_heart` | 1 | 200 | 빈사 상태(체력 매우 낮음)에서 몹을 처치하면 달성. |
-| `spawn_death` | `spawn_death` | 1 | 60 | 스폰 지점 10블록 이내에서 사망하면 달성. |
+| `spawn_death` | `spawn_death` | 1 | 60 | 자기 리스폰 지점(침대·리스폰 정박기·개인 스폰) 10블록 이내에서 사망하면 달성. |
 | `full_inv_drop` | `full_inv_drop` | 1 | 40 | 인벤토리가 꽉 찬 상태에서 아이템을 버리면 달성. |
 | `night_worker` | `night_play` | 180,000 | 1,000 | [게임 시간] 야간(게임 내 밤 시간) 누적 플레이타임 50시간을 달성하면 달성. |
-| `afk_5min` | `afk_5min` | 1 | 60 | [현실 시간] 5분 이상 아무 행동도 하지 않으면 달성. |
+| `afk_5min` | `afk_5min` | 1 | 60 | [현실 시간] 30분 이상 아무 행동도 하지 않으면 달성. |
 | `buddy_30h` | `buddy_time_max` | 108,000 | 1,000 | [현실 시간] 특정 플레이어와 같이 접속해 있는 시간이 30시간 이상이면 달성. |
-| `greeter` | `greeter_count` | 5 | 300 | 신규 등록 플레이어 입장 시 20블록 이내에 있었던 횟수가 5번이면 달성. |
+| `greeter` | `greeter_count` | 3 | 300 | 신규 플레이어가 처음 들어온 날 20블록 이내에서 만난 신규 플레이어가 3명이면 달성. 같은 신규 플레이어는 1번만 집계. |
 | `lava_diamond` | `lava_diamond` | 1 | 200 | 용암 3블록 이내에서 다이아몬드 광석을 채굴하면 달성. |
 | `bare_hand_kill` | `bare_hand_kill` | 100 | 400 | 맨손으로 몹을 100마리 처치하면 달성. |
-| `first_night` | `first_night` | 1 | 200 | [현실 시간] 누적 플레이타임 20분을 사망 없이 달성하면 달성. |
 | `lonely_death` | `lonely_death` | 1 | 60 | 주변 20블록 이내에 다른 플레이어가 없는 상태로 사망하면 달성. |
 | `dark_child` | `dark_child` | 1 | 100 | [현실 시간] 빛이 거의 없는 어두운 곳(밝기 3 이하)에서 5분 연속으로 있으면 달성. |
 | `superman` | `superman` | 1 | 150 | 엘리트라를 착용하고 처음으로 비행을 시작하면 달성. |
@@ -466,10 +461,9 @@
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `look_up_5min` | `look_up_5min` | 1 | 60 | [현실 시간] 하늘만 보는 각도로 5분 연속 시선을 유지하면 달성. |
-| `look_down_5min` | `look_down_5min` | 1 | 60 | [현실 시간] 땅만 보는 각도로 5분 연속 시선을 유지하면 달성. |
+| `look_up_5min` | `look_up_5min` | 1 | 60 | (숨김) [현실 시간] 하늘만 보는 각도로 30초 연속 시선을 유지하면 달성. |
+| `look_down_5min` | `look_down_5min` | 1 | 60 | (숨김) [현실 시간] 땅만 보는 각도로 30초 연속 시선을 유지하면 달성. |
 | `swap_hotbar` | `swap_hotbar` | 1 | 150 | [현실 시간] 1초 이내에 핫바 9칸을 모두 거치면 달성. |
-| `inventory_open_1000` | `inventory_open` | 1,000 | 150 | 플레이어 인벤토리를 1,000번 열면 달성. |
 | `place_break_same` | `place_break_same` | 1 | 150 | 같은 좌표에 블록을 놓고 부수는 행동을 10회 연속 반복하면 달성. |
 | `afk_stare_player` | `afk_stare_player` | 1 | 320 | [현실 시간] 다른 플레이어를 3분 연속 시야에 유지하면 달성. |
 | `login_logout_fast` | `login_logout_fast` | 1 | 60 | [현실 시간] 1분 이내에 접속을 3번 반복하면 달성. |
@@ -485,15 +479,12 @@
 | `trade_count_3` | `trade_count` | 15 | 200 | 주민 또는 행상인과 거래를 15회 달성하면 달성. |
 | `trade_count_4` | `trade_count` | 50 | 600 | 주민 또는 행상인과 거래를 50회 달성하면 달성. |
 | `trade_count_5` | `trade_count` | 100 | 1,500 | 주민 또는 행상인과 거래를 100회 달성하면 달성. |
-| `trade_count_6` | `trade_count` | 500 | 8,000 | 주민 또는 행상인과 거래를 500회 달성하면 달성. |
+| `trade_count_6` | `trade_count` | 500 | 2,500 | 주민 또는 행상인과 거래를 500회 달성하면 달성. |
 
 ## 서버 기록
 
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
-| `score_1000` | `score` | 1,000 | 50 | 누적 점수 1,000점을 달성. |
-| `score_10000` | `score` | 10,000 | 300 | 누적 점수 10,000점을 달성. |
-| `score_100000` | `score` | 100,000 | 2,000 | 누적 점수 100,000점을 달성. |
 | `comeback_3d` | `comeback_3d` | 1 | 80 | [현실 시간] 마지막 접속으로부터 3일 이상 7일 미만 지난 후 복귀하면 달성. |
 | `comeback_7d` | `comeback_7d` | 1 | 150 | [현실 시간] 마지막 접속으로부터 7일 이상 14일 미만 지난 후 복귀하면 달성. |
 | `comeback_14d` | `comeback_14d` | 1 | 200 | [현실 시간] 마지막 접속으로부터 14일 이상 지난 후 복귀하면 달성. |
@@ -504,10 +495,10 @@
 
 ## 통계
 
-- **총 업적 수**: 286개 (all_achievements 제외 시 285개)
-- **전역 조건**: 285개 중 75% = 214개 이상 달성 시
-- **업적 점수 합계**: 337,150점 (all_achievements 30,000점 포함)
-- **일반 업적 점수 합계**: 307,150점 (all_achievements 제외)
+- **총 업적 수**: 429개 (all_achievements 제외 시 428개)
+- **전역 조건**: 428개 중 75% = 321개 이상 달성 시
+- **업적 점수 합계**: 419,255점 (all_achievements 30,000점 포함)
+- **일반 업적 점수 합계**: 389,255점 (all_achievements 제외)
 - **점수 달성 가능 범위**: ~100,000점 (활발한 플레이어) ~ ~307,000점 (전 업적 달성) + 게임플레이 점수
 - **활동량별 예상 점수대(대략)**:
   - 가볍게 체험하는 플레이어: `2,000 ~ 10,000점`
@@ -515,3 +506,165 @@
   - 활발하게 생존/탐험/전투를 병행하는 플레이어: `40,000 ~ 100,000점`
   - 장기 플레이 고인물: `100,000 ~ 200,000점`
   - 전 업적 수집형 플레이어: `307,000점+게임플레이 점수`
+
+## 0.2 검토 추가 업적
+
+숨김 업적은 달성하기 전까지 이름과 조건이 `???`로 보입니다.
+
+| ID | stat | threshold | points | 비고 |
+|----|------|-----------|--------|------|
+| `trial_first` | `trial_first` | 1 | 300 | 시련의 회랑(Trial Chambers) 금고(Vault)를 처음 연다 |
+| `ominous_vault` | `ominous_vault` | 1 | 800 | 불길한 금고(Ominous Vault)를 연다 |
+| `heavy_core` | `heavy_core` | 1 | 1,200 | 무거운 코어(Heavy Core)를 얻는다 |
+| `mace_smash` | `mace_smash` | 1 | 600 | 철퇴(Mace) 낙하 공격으로 몹을 한 방에 처치한다 |
+| `wind_charge_jump` | `wind_charge_jump` | 1 | 150 | 돌풍구(Wind Charge)로 자기 몸을 날려 10블록 이상 올라간다 |
+| `ancient_city` | `ancient_city` | 1 | 300 | 고대 도시 구조물 안에 들어간다 |
+| `stronghold` | `stronghold` | 1 | 300 | 요새 안에 들어간다 |
+| `woodland_mansion` | `woodland_mansion` | 1 | 500 | 삼림 대저택에 들어간다 |
+| `ocean_monument` | `ocean_monument` | 1 | 300 | 바다 유적 안에 들어간다 |
+| `bastion` | `bastion` | 1 | 300 | 피글린 보루 잔해에 들어간다 |
+| `end_city` | `end_city` | 1 | 400 | 엔드 시티에 들어간다 |
+| `elytra_find` | `elytra_find` | 1 | 500 | 겉날개를 처음 손에 넣는다 |
+| `elytra_10k` | `elytra_distance` | 10,000 | 1,500 | 겉날개로 누적 10,000블록 난다 |
+| `pale_garden` | `pale_garden` | 1 | 150 | 창백한 정원(Pale Garden) 바이옴에 간다 |
+| `creaking_heart` | `creaking_heart` | 1 | 250 | 삐걱이 심장(Creaking Heart)을 부숴 삐걱이(Creaking)를 없앤다 |
+| `biome_badlands` | `biome_badlands` | 1 | 80 | 악지 바이옴에 간다 |
+| `biome_ice_spikes` | `biome_ice_spikes` | 1 | 150 | 역고드름 바이옴에 간다 |
+| `biome_collector` | `unique_biomes` | 30 | 1,500 | 서로 다른 바이옴 30곳을 밟는다 |
+| `biome_collector_2` | `unique_biomes` | 50 | 4,000 | 서로 다른 바이옴 50곳을 밟는다 |
+| `far_lands` | `far_lands` | 1 | 800 | 원점에서 10만 블록 떨어진 곳에 간다 |
+| `archaeology` | `archaeology` | 1 | 200 | 수상한 모래/자갈을 솔질해 유물을 얻는다 |
+| `sherd_5` | `unique_sherds` | 5 | 500 | 서로 다른 도자기 조각 5종을 모은다 |
+| `sniffer` | `sniffer` | 1 | 400 | 스니퍼 알(Sniffer Egg)을 부화시킨다 |
+| `mount_camel` | `mount_camel` | 1 | 150 | 낙타에 두 명이 같이 탄다 |
+| `happy_ghast` | `happy_ghast` | 1 | 400 | 행복한 가스트(Happy Ghast)에 하네스를 달고 탄다 |
+| `dried_ghast` | `dried_ghast` | 1 | 250 | 말라붙은 가스트(Dried Ghast)를 물에 넣어 살려낸다 |
+| `nether_roof` | `nether_roof` | 1 | 300 | (숨김) 네더 천장(y 128) 위에 올라간다 |
+| `lost_compass` | `lost_compass` | 1 | 300 | 회복 나침반을 만든다 |
+| `breeze_kill` | `breeze_kill` | 10 | 300 | 브리즈(Breeze)를 10마리 처치한다 |
+| `bogged_kill` | `bogged_kill` | 20 | 200 | 보그드(Bogged)를 20마리 처치한다 |
+| `creaking_escape` | `creaking_escape` | 1 | 400 | (숨김) 삐걱이(Creaking)에게 맞지 않고 삐걱이 심장(Creaking Heart)을 부순다 |
+| `piglin_brute` | `piglin_brute` | 1 | 300 | 피글린 야수를 처치한다 |
+| `raid_win` | `raid_win` | 1 | 800 | 습격을 막아낸다 |
+| `raid_win_5` | `raid_win` | 5 | 2,500 | 습격을 5번 막아낸다 |
+| `ravager` | `ravager` | 1 | 300 | 파괴수를 처치한다 |
+| `evoker_fang` | `evoker_fang` | 1 | 300 | 소환사를 처치한다 |
+| `shulker_kill` | `shulker_kill` | 20 | 500 | 셜커를 20마리 처치한다 |
+| `levitation_fall` | `levitation_fall` | 1 | 150 | (숨김) 셜커 공중부양으로 떠올랐다가 떨어져 죽는다 |
+| `phantom_kill` | `phantom_kill` | 30 | 250 | 팬텀을 30마리 처치한다 |
+| `drowned_trident` | `drowned_trident` | 1 | 400 | 드라운드를 잡아 삼지창을 얻는다 |
+| `witch_kill` | `witch_kill` | 20 | 200 | 마녀를 20마리 처치한다 |
+| `slime_kill` | `slime_kill` | 100 | 150 | 슬라임을 100마리 처치한다 |
+| `blaze_kill` | `blaze_kill` | 30 | 300 | 블레이즈를 30마리 처치한다 |
+| `wither_skeleton_skull` | `wither_skull_drop` | 3 | 600 | 위더 스켈레톤 머리 3개를 모은다 |
+| `spider_jockey` | `spider_jockey` | 1 | 300 | (숨김) 거미 기수(거미 위 스켈레톤)를 둘 다 처치한다 |
+| `chicken_jockey` | `chicken_jockey` | 1 | 300 | (숨김) 닭 기수(닭 위 아기 좀비)를 처치한다 |
+| `one_hp_win` | `one_hp_win` | 1 | 1,500 | (숨김) 체력 1 이하로 보스(위더/드래곤/워든/엘더 가디언)를 잡는다 |
+| `creeper_bow` | `creeper_bow_kill` | 50 | 300 | 크리퍼를 활로만 50마리 처치한다 |
+| `wolf_armor` | `wolf_armor` | 1 | 150 | 늑대에게 늑대 갑옷을 입힌다 |
+| `warden_escape` | `warden_escape` | 1 | 500 | (숨김) 워든에게 쫓긴 뒤 맞지 않고 30블록 도망친다 |
+| `dragon_egg` | `dragon_egg` | 1 | 1,000 | 드래곤 알을 손에 넣는다 |
+| `kill_with_pet` | `pet_assist_kill` | 100 | 300 | 길들인 늑대와 같이 몹 100마리를 잡는다 |
+| `snow_golem_army` | `snow_golem_build` | 10 | 150 | 눈 골렘 10마리를 만든다 |
+| `iron_golem_build` | `iron_golem_build` | 1 | 150 | 철 골렘을 직접 만든다 |
+| `deepslate_diamond` | `deepslate_diamond_mine` | 100 | 800 | 심층암 다이아몬드 광석만 100개 캔다 |
+| `nether_gold` | `nether_gold_mine` | 500 | 300 | 네더 금 광석 500개를 캔다 |
+| `quartz` | `quartz_mine` | 1,000 | 500 | 네더 석영 광석 1,000개를 캔다 |
+| `amethyst` | `amethyst_mine` | 50 | 200 | 자수정 송이를 50개 캔다 |
+| `fortune_jackpot` | `fortune_jackpot` | 1 | 500 | (숨김) 행운 III 곡괭이로 다이아 광석 하나에서 다이아 4개를 얻는다 |
+| `branch_mine` | `deep_block_break` | 5,000 | 1,000 | y -50 아래에서 블록 5,000개를 부순다 |
+| `netherite_tool` | `netherite_tool` | 1 | 800 | 네더라이트 곡괭이를 만든다 |
+| `pickaxe_break` | `pickaxe_break` | 10 | 150 | 곡괭이를 10개 부러뜨린다 |
+| `bedrock_touch` | `bedrock_touch` | 1 | 80 | (숨김) 기반암 바로 위 블록을 캔다 |
+| `gravel_flint` | `gravel_flint` | 50 | 150 | 자갈을 캐서 부싯돌을 50개 얻는다 |
+| `copper_age` | `copper_age` | 1 | 200 | 구리 블록을 완전히 녹슬게 한 다음 밀랍칠한다 |
+| `copper_golem` | `copper_golem` | 1 | 200 | 구리 골렘(Copper Golem)을 만든다 |
+| `fish_1` | `fish_catch` | 1 | 20 | 물고기를 처음 낚는다 |
+| `fish_100` | `fish_catch` | 100 | 300 | 100번 낚는다 |
+| `fish_1000` | `fish_catch` | 1,000 | 2,500 | 1,000번 낚는다 |
+| `fish_treasure` | `fish_treasure` | 1 | 300 | 낚시로 보물(인챈트 책, 이름표 등)을 낚는다 |
+| `fish_junk` | `fish_junk` | 50 | 100 | (숨김) 낚시로 쓰레기를 50번 낚는다 |
+| `brew_1` | `brew_count` | 1 | 50 | 물약을 처음 만든다 |
+| `brew_100` | `brew_count` | 100 | 500 | 물약을 100개 만든다 |
+| `brew_strong` | `brew_strong` | 1 | 200 | 힘 II 물약을 마신다 |
+| `cake` | `cake` | 1 | 150 | 케이크를 만들어 한 판 다 먹는다 |
+| `suspicious_stew` | `suspicious_stew` | 1 | 80 | (숨김) 수상한 스튜를 먹는다 |
+| `honey` | `honey_bottle` | 50 | 200 | 꿀병 50개를 모은다 |
+| `bee_sting` | `bee_sting` | 10 | 60 | (숨김) 벌에게 10번 쏘인다 |
+| `breed_10_types` | `unique_breeds` | 10 | 600 | 서로 다른 동물 10종을 교배한다 |
+| `blue_axolotl` | `blue_axolotl` | 1 | 2,000 | (숨김) 파란 아홀로틀을 태어나게 한다 |
+| `parrot_dance` | `parrot_dance` | 1 | 150 | (숨김) 주크박스 옆에서 앵무새를 춤추게 한다 |
+| `horse_stats` | `horse_stats` | 1 | 400 | 속도 13 이상인 말을 길들인다 |
+| `armadillo` | `armadillo_scute` | 20 | 200 | 아르마딜로 인갑(Armadillo Scute)을 20개 모은다 |
+| `pumpkin_farm` | `pumpkin_harvest` | 500 | 200 | 호박을 500개 수확한다 |
+| `vegetarian` | `vegetarian_streak` | 200 | 500 | (숨김) 고기를 먹지 않고 음식을 200번 먹는다 |
+| `carnivore` | `carnivore_streak` | 200 | 300 | (숨김) 고기만 연속 200번 먹는다 |
+| `pufferfish` | `pufferfish` | 1 | 80 | (숨김) 복어를 날로 먹는다 |
+| `sheep_rainbow` | `sheep_rainbow` | 1 | 800 | 16가지 색 양을 모두 가진 목장(반경 32블록)을 만든다 |
+| `crafter` | `crafter_craft` | 100 | 400 | 제작기(Crafter)로 아이템을 100개 만든다 |
+| `piston_100` | `piston_place` | 50 | 100 | 피스톤을 50개 설치한다 |
+| `beacon` | `beacon` | 1 | 800 | 신호기를 켠다 |
+| `beacon_max` | `beacon_max` | 1 | 3,000 | 4단 피라미드 신호기를 켠다 |
+| `conduit` | `conduit` | 1 | 800 | 전달체를 활성화한다 |
+| `note_block` | `note_block_play` | 100 | 60 | (숨김) 소리 블록을 100번 친다 |
+| `jukebox` | `unique_discs` | 5 | 300 | 서로 다른 음반 5장을 주크박스에 넣는다 |
+| `sign_writer` | `sign_write` | 20 | 80 | 표지판에 글을 20개 쓴다 |
+| `map_wall` | `map_frame` | 16 | 300 | 지도를 액자에 16개 건다 |
+| `tnt_minecart` | `tnt_minecart` | 1 | 150 | (숨김) TNT 광산 수레로 블록을 터뜨린다 |
+| `glass_house` | `glass_place` | 500 | 150 | 유리를 500개 설치한다 |
+| `give_item` | `give_item` | 50 | 200 | 다른 플레이어에게 아이템을 던져 줘서 주워 가게 한다 50회 |
+| `give_diamond` | `give_diamond` | 1 | 300 | 다른 플레이어에게 다이아몬드를 준다 |
+| `first_meet` | `first_meet` | 1 | 300 | 랜덤 스폰 후 다른 플레이어와 처음으로 10블록 안에서 만난다 |
+| `meet_all` | `meet_all` | 1 | 1,500 | 등록된 멤버 전원과 한 번씩 10블록 안에서 만난다 |
+| `same_bed_area` | `same_bed_area` | 1 | 300 | 다른 플레이어 침대 8블록 안에 내 침대를 둔다 |
+| `co_boss` | `co_boss` | 1 | 1,000 | 두 명 이상이 같이 싸워 보스를 잡는다 |
+| `carry_friend` | `carry_distance` | 1,000 | 300 | 다른 플레이어를 보트/낙타에 태우고 1,000블록 간다 |
+| `revive` | `revive` | 1 | 400 | 체력 3 이하 플레이어 옆(5블록)에서 같이 버텨 30초 뒤 둘 다 살아 있다 |
+| `barter_piglin` | `barter_piglin` | 100 | 300 | 피글린에게 금괴를 100번 준다 |
+| `wandering_trader` | `wandering_trade` | 10 | 200 | 떠돌이 상인과 10번 거래한다 |
+| `librarian` | `librarian` | 1 | 400 | 수선 책을 파는 사서와 거래한다 |
+| `hero_village` | `hero_village` | 1 | 500 | 마을의 영웅 효과를 받는다 |
+| `spawn_alone_day1` | `spawn_alone_day1` | 1 | 800 | 랜덤 스폰 후 다른 사람 안 만나고 게임 3일을 버틴다 |
+| `find_home` | `find_home` | 1 | 400 | 랜덤 스폰 지점에서 원점(0,0) 100블록 안까지 걸어온다 |
+| `half_heart_escape` | `half_heart_escape` | 1 | 300 | 체력 1 이하로 떨어졌다가 1분 동안 살아남는다 |
+| `starving_survive` | `starving_survive` | 1 | 200 | 허기 0인 상태로 30초를 버티고 살아남는다 |
+| `lava_escape` | `lava_escape` | 1 | 300 | 용암에 빠졌다가 살아 나온다 10번 |
+| `water_bucket_clutch` | `water_bucket_clutch` | 1 | 600 | (숨김) 20블록 이상 떨어지다가 물을 부어 피해 없이 착지한다 |
+| `totem_chain` | `totem_chain` | 1 | 800 | (숨김) 1분 안에 토템이 두 번 터진다 |
+| `naked_night` | `naked_night` | 1 | 400 | (숨김) 갑옷 없이 게임 밤 하나를 야외에서 넘긴다 |
+| `first_death_items` | `first_death_items` | 1 | 150 | 죽은 뒤 5분 안에 떨어진 아이템을 되찾는다 |
+| `nether_lost` | `nether_lost` | 1 | 400 | (숨김) 네더 포탈 없이 네더에서 30분 버틴다 |
+| `voice_first` | `voice_first` | 1 | 20 | 보이스챗으로 처음 말한다 |
+| `voice_near` | `voice_near_seconds` | 3,600 | 500 | 다른 플레이어 근처에서 보이스로 누적 1시간 말한다 |
+| `voice_scream_death` | `voice_scream_death` | 1 | 200 | (숨김) 죽기 직전 3초 안에 보이스로 말한다 |
+| `voice_silent` | `voice_silent` | 1 | 150 | (숨김) 근처에 사람이 있는데 1시간 동안 한 마디도 안 한다 |
+| `voice_group` | `voice_group` | 1 | 200 | 보이스 그룹에 3명 이상 모인다 |
+| `chicken_kill_by_egg` | `chicken_kill_by_egg` | 1 | 150 | (숨김) 내가 던진 달걀에서 나온 닭을 내가 잡는다 |
+| `drown_in_cauldron` | `drown_in_cauldron` | 1 | 200 | (숨김) 가마솥 물 안에서 익사한다 |
+| `killed_by_bee_swarm` | `killed_by_bee_swarm` | 1 | 120 | (숨김) 벌에게 죽는다 |
+| `killed_by_pufferfish` | `killed_by_pufferfish` | 1 | 150 | (숨김) 복어 독으로 죽는다 |
+| `killed_by_llama` | `killed_by_llama` | 1 | 200 | (숨김) 라마 침에 맞아 죽는다 |
+| `killed_by_goat` | `killed_by_goat` | 1 | 200 | (숨김) 염소에게 밀려 떨어져 죽는다 |
+| `killed_by_dripstone` | `killed_by_dripstone` | 1 | 200 | (숨김) 떨어지는 종유석에 맞아 죽는다 |
+| `killed_by_sweet_berry` | `killed_by_sweet_berry` | 1 | 150 | (숨김) 달콤한 열매 덤불에 찔려 죽는다 |
+| `killed_by_snowman` | `killed_by_snowman` | 1 | 200 | (숨김) 눈 골렘 눈덩이에 밀려 떨어져 죽는다 |
+| `kill_with_fish` | `kill_with_fish` | 1 | 100 | (숨김) 생선을 들고 몹을 처치한다 |
+| `rename_pig_dinnerbone` | `rename_pig_dinnerbone` | 1 | 100 | (숨김) 돼지 이름을 Dinnerbone으로 짓는다 |
+| `jeb_sheep` | `jeb_sheep` | 1 | 100 | (숨김) 양 이름을 jeb_로 짓는다 |
+| `sleep_on_flowers` | `sleep_on_flowers` | 1 | 80 | (숨김) 꽃 위에 놓은 침대에서 잔다 |
+| `anvil_rename_shame` | `anvil_rename_shame` | 1 | 60 | (숨김) 아이템 이름에 'ㅋㅋㅋ'를 넣는다 |
+| `boat_on_land` | `boat_land_distance` | 100 | 150 | (숨김) 땅 위에서 보트로 100블록 간다 |
+| `eat_cake_alone` | `eat_cake_alone` | 1 | 100 | (숨김) 주변에 아무도 없을 때 케이크를 다 먹는다 |
+| `afk_fall_in_hole` | `afk_fall_in_hole` | 1 | 150 | (숨김) 5분 넘게 가만히 있다가 몹에게 죽는다 |
+| `ender_pearl_void` | `ender_pearl_void` | 1 | 200 | (숨김) 엔더 진주를 던졌다가 공허로 떨어져 죽는다 |
+| `killed_by_own_wolf` | `killed_by_own_wolf` | 1 | 100 | (숨김) 내가 길들인 늑대에게 맞는다 |
+| `trident_lightning` | `trident_lightning` | 1 | 300 | (숨김) 집전 삼지창으로 번개를 부른다 |
+| `kill_dragon_with_bed` | `kill_dragon_with_bed` | 1 | 1,500 | (숨김) 드래곤 마무리 일격을 침대 폭발로 낸다 |
+| `powder_snow` | `powder_snow` | 1 | 120 | (숨김) 가루눈에 빠져 얼어 죽는다 |
+| `piglin_angry_gold` | `piglin_angry_gold` | 1 | 100 | (숨김) 금 갑옷 없이 네더에서 피글린한테 죽는다 |
+| `days_30` | `unique_days` | 30 | 1,000 | 서로 다른 날짜에 30일 접속한다(연속 아님) |
+| `days_100` | `unique_days` | 100 | 4,000 | 서로 다른 날짜에 100일 접속한다 |
+| `days_365` | `unique_days` | 365 | 15,000 | 서로 다른 날짜에 365일 접속한다 |
+| `playtime_100h` | `playtime` | 360,000 | 2,000 | 누적 플레이 100시간 |
+| `playtime_500h` | `playtime` | 1,800,000 | 8,000 | 누적 플레이 500시간 |
+| `home_base_100d` | `home_base_100d` | 1 | 1,500 | 같은 리스폰 지점을 100일 유지한다 |

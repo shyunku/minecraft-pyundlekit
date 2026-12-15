@@ -599,6 +599,58 @@ public final class AchievementRepository implements Closeable {
         }
     }
 
+    /**
+     * Moves unlocks of achievements that no longer exist into achievement_unlocks_retired,
+     * so they leave the list, the scores and the ranking but the records are kept.
+     */
+    public synchronized int retireRemovedAchievements(java.util.Collection<String> knownIds) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS achievement_unlocks_retired (
+                    player_key TEXT NOT NULL,
+                    achievement_id TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    stat_value INTEGER NOT NULL,
+                    awarded_points INTEGER NOT NULL,
+                    first_unlock INTEGER NOT NULL DEFAULT 0,
+                    unlocked_at TEXT NOT NULL,
+                    retired_at TEXT NOT NULL,
+                    PRIMARY KEY (player_key, achievement_id)
+                )
+                """);
+        }
+
+        List<String> removedIds = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement("SELECT DISTINCT achievement_id FROM achievement_unlocks");
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                String achievementId = resultSet.getString(1);
+                if (!knownIds.contains(achievementId)) {
+                    removedIds.add(achievementId);
+                }
+            }
+        }
+
+        int moved = 0;
+        String retiredAt = Instant.now().toString();
+        for (String achievementId : removedIds) {
+            try (PreparedStatement copy = connection.prepareStatement("""
+                INSERT OR REPLACE INTO achievement_unlocks_retired
+                    (player_key, achievement_id, player_name, stat_value, awarded_points, first_unlock, unlocked_at, retired_at)
+                SELECT player_key, achievement_id, player_name, stat_value, awarded_points, first_unlock, unlocked_at, ?
+                FROM achievement_unlocks WHERE achievement_id = ?
+                """);
+                 PreparedStatement delete = connection.prepareStatement("DELETE FROM achievement_unlocks WHERE achievement_id = ?")) {
+                copy.setString(1, retiredAt);
+                copy.setString(2, achievementId);
+                copy.executeUpdate();
+                delete.setString(1, achievementId);
+                moved += delete.executeUpdate();
+            }
+        }
+        return moved;
+    }
+
     private void initializeSchema() throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.execute("""

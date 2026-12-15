@@ -58,6 +58,11 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 public final class AchievementService {
     private static final Duration TRAVEL_SCORE_ACTIVITY_WINDOW = Duration.ofSeconds(30L);
     private static final long TRAVEL_SCORE_BLOCKS_PER_POINT = 80L;
+    private static final Duration PVP_REPEAT_WINDOW = Duration.ofMinutes(5L);
+    private static final Duration AFK_ACHIEVEMENT_TIME = Duration.ofMinutes(30L);
+    /** Idle gaps up to this long still count as active time for "하루종일". */
+    private static final Duration ACTIVE_IDLE_GRACE = Duration.ofMinutes(1L);
+    private static final int LOOK_TICKS = 20 * 30;
     private static final Set<Material> COAL_ORES = Set.of(Material.COAL_ORE, Material.DEEPSLATE_COAL_ORE);
     private static final Set<Material> COPPER_ORES = Set.of(Material.COPPER_ORE, Material.DEEPSLATE_COPPER_ORE);
     private static final Set<Material> REDSTONE_ORES = Set.of(Material.REDSTONE_ORE, Material.DEEPSLATE_REDSTONE_ORE);
@@ -133,6 +138,7 @@ public final class AchievementService {
     private final ZoneId activityZoneId;
     private final Map<UUID, SessionState> sessions = new ConcurrentHashMap<>();
     private final Map<String, Deque<Instant>> recentJoinTimes = new ConcurrentHashMap<>();
+    private final Map<String, Instant> recentPvpVictims = new ConcurrentHashMap<>();
 
     public AchievementService(PyundleKitPlugin plugin, AchievementRepository repository, ZoneId activityZoneId) {
         this.plugin = plugin;
@@ -146,6 +152,15 @@ public final class AchievementService {
             }
         } catch (SQLException exception) {
             plugin.getLogger().warning("Failed to apply block break score rebalance v3: " + exception.getMessage());
+        }
+
+        try {
+            int retired = repository.retireRemovedAchievements(AchievementDefs.DEFS.keySet());
+            if (retired > 0) {
+                plugin.getLogger().info("Retired " + retired + " unlocks of removed achievements.");
+            }
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to retire removed achievements: " + exception.getMessage());
         }
     }
 
@@ -204,9 +219,6 @@ public final class AchievementService {
                 }
             }
 
-            if (firstJoin) {
-                scheduleGreeterCheck(player);
-            }
         } catch (SQLException exception) {
             plugin.getLogger().warning("Failed to initialize achievement profile: " + exception.getMessage());
         }
@@ -246,6 +258,11 @@ public final class AchievementService {
     }
 
     public void recordBlockBreak(Player player, Block block, boolean harvestedCrop, boolean nearLava) {
+        recordBlockBreak(player, block, harvestedCrop, nearLava, false);
+    }
+
+    /** placedByPlayer: the block was put there by a player, so it does not count as mined, chopped or broken. */
+    public void recordBlockBreak(Player player, Block block, boolean harvestedCrop, boolean nearLava, boolean placedByPlayer) {
         SessionState session = sessions.get(player.getUniqueId());
         if (session == null) {
             return;
@@ -254,39 +271,40 @@ public final class AchievementService {
         Instant now = Instant.now();
         markActivity(session, now);
         Material material = block.getType();
-        long blockBreakValue = incrementStat(player, session.playerKey, session.playerName, "block_break", 1L, now);
+        boolean natural = !placedByPlayer;
+        long blockBreakValue = natural ? incrementStat(player, session.playerKey, session.playerName, "block_break", 1L, now) : 0L;
 
-        if (COAL_ORES.contains(material)) {
+        if (natural && COAL_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "coal_mine", 1L, now);
         }
-        if (COPPER_ORES.contains(material)) {
+        if (natural && COPPER_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "copper_mine", 1L, now);
         }
-        if (REDSTONE_ORES.contains(material)) {
+        if (natural && REDSTONE_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "redstone_mine", 1L, now);
         }
-        if (LAPIS_ORES.contains(material)) {
+        if (natural && LAPIS_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "lapis_mine", 1L, now);
         }
-        if (IRON_ORES.contains(material)) {
+        if (natural && IRON_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "iron_mine", 1L, now);
         }
-        if (GOLD_ORES.contains(material)) {
+        if (natural && GOLD_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "gold_mine", 1L, now);
         }
-        if (DIAMOND_ORES.contains(material)) {
+        if (natural && DIAMOND_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "diamond_mine", 1L, now);
             if (nearLava) {
                 setStatMax(player, session.playerKey, session.playerName, "lava_diamond", 1L, now);
             }
         }
-        if (EMERALD_ORES.contains(material)) {
+        if (natural && EMERALD_ORES.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "emerald_mine", 1L, now);
         }
-        if (material == Material.ANCIENT_DEBRIS) {
+        if (natural && material == Material.ANCIENT_DEBRIS) {
             incrementStat(player, session.playerKey, session.playerName, "netherite_mine", 1L, now);
         }
-        if (LOG_BLOCKS.contains(material)) {
+        if (natural && LOG_BLOCKS.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "wood_chop", 1L, now);
         }
         if (harvestedCrop) {
@@ -302,7 +320,7 @@ public final class AchievementService {
         trackPlaceBreakPattern(player, session, block, false, now);
 
         awardBlockBreakScore(player, session, material, harvestedCrop, now);
-        if (blockBreakValue % 2L == 0L) {
+        if (natural && blockBreakValue % 2L == 0L) {
             addGameplayScore(player, session, 1L, now);
         }
     }
@@ -409,6 +427,12 @@ public final class AchievementService {
 
         Instant now = Instant.now();
         markActivity(session, now);
+        String repeatKey = session.playerKey + ">" + plugin.getPlayerKey(victim);
+        Instant previousKill = recentPvpVictims.put(repeatKey, now);
+        if (previousKill != null && Duration.between(previousKill, now).compareTo(PVP_REPEAT_WINDOW) < 0) {
+            // Same victim again within 5 minutes: kill-trading between friends earns nothing.
+            return;
+        }
         incrementStat(player, session.playerKey, session.playerName, "pvp_kill", 1L, now);
 
         session.recentPvpKillTimes.addLast(now);
@@ -496,7 +520,7 @@ public final class AchievementService {
         if (player.getLevel() >= 30) {
             setStatMax(player, session.playerKey, session.playerName, "lv30_death", 1L, now);
         }
-        if (nearSpawn) {
+        if (isNearOwnRespawnPoint(player)) {
             setStatMax(player, session.playerKey, session.playerName, "spawn_death", 1L, now);
         }
         if (lonely) {
@@ -811,10 +835,8 @@ public final class AchievementService {
 
         Instant now = Instant.now();
         markActivity(session, now);
-        session.inventoryOpen = true;
-        if (inventoryType == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-            incrementStat(player, session.playerKey, session.playerName, "inventory_open", 1L, now);
-        }
+        session.inventoryOpen = inventoryType != org.bukkit.event.inventory.InventoryType.CRAFTING
+            && inventoryType != org.bukkit.event.inventory.InventoryType.PLAYER;
     }
 
     public void recordInventoryClose(Player player) {
@@ -1468,7 +1490,11 @@ public final class AchievementService {
             }
 
             incrementStat(player, session.playerKey, session.playerName, "playtime", 60L, now);
-            if (Duration.between(session.lastActivityAt, now).toMinutes() >= 5L) {
+            Duration idle = Duration.between(session.lastActivityAt, now);
+            if (idle.compareTo(ACTIVE_IDLE_GRACE) <= 0) {
+                session.activeSeconds += 60L;
+            }
+            if (idle.compareTo(AFK_ACHIEVEMENT_TIME) >= 0) {
                 setStatMax(player, session.playerKey, session.playerName, "afk_5min", 1L, now);
             }
 
@@ -1478,22 +1504,7 @@ public final class AchievementService {
             incrementStat(player, session.playerKey, session.playerName, "playtime_day:" + current.toLocalDate(), 60L, now);
             recordTimeWindowPresence(player, session, now);
 
-            if (isWeekend(current)) {
-                LocalDate saturday = current.getDayOfWeek() == java.time.DayOfWeek.SUNDAY
-                    ? current.toLocalDate().minusDays(1)
-                    : current.toLocalDate();
-                String weekendKey = "wknd:" + saturday.toString();
-                try {
-                    long accumulated = repository.addStat(session.playerKey, weekendKey, 60L, now);
-                    if (accumulated >= 6L * 3600L) {
-                        setStatMax(player, session.playerKey, session.playerName, "weekend_6h", 1L, now);
-                    }
-                } catch (SQLException exception) {
-                    plugin.getLogger().warning("Failed to track weekend play: " + exception.getMessage());
-                }
-            }
-
-            if (Duration.between(session.sessionStartedAt, now).toHours() >= 24L) {
+            if (session.activeSeconds >= 24L * 3600L) {
                 setStatMax(player, session.playerKey, session.playerName, "cruise_24h", 1L, now);
             }
 
@@ -1540,7 +1551,7 @@ public final class AchievementService {
 
             if (player.getLocation().getPitch() <= -80.0F) {
                 session.lookUpTicks++;
-                if (session.lookUpTicks >= 20 * 60 * 5) {
+                if (session.lookUpTicks >= LOOK_TICKS) {
                     setStatMax(player, session.playerKey, session.playerName, "look_up_5min", 1L, now);
                 }
             } else {
@@ -1549,7 +1560,7 @@ public final class AchievementService {
 
             if (player.getLocation().getPitch() >= 80.0F) {
                 session.lookDownTicks++;
-                if (session.lookDownTicks >= 20 * 60 * 5) {
+                if (session.lookDownTicks >= LOOK_TICKS) {
                     setStatMax(player, session.playerKey, session.playerName, "look_down_5min", 1L, now);
                 }
             } else {
@@ -1592,6 +1603,143 @@ public final class AchievementService {
                 session.starePlayerTicks = 0;
             }
         }
+    }
+
+    // ---- API for ExtraAchievements (0.2 review additions) ----
+
+    /** True while the player has an achievement session (eligible and joined). */
+    public boolean isTracked(Player player) {
+        return sessions.containsKey(player.getUniqueId());
+    }
+
+    public void addStat(Player player, String statKey, long delta) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session != null && delta > 0L) {
+            Instant now = Instant.now();
+            markActivity(session, now);
+            incrementStat(player, session.playerKey, session.playerName, statKey, delta, now);
+        }
+    }
+
+    /** Raises the stat to value (never lowers it). */
+    public void raiseStat(Player player, String statKey, long value) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session != null) {
+            setStatMax(player, session.playerKey, session.playerName, statKey, value, Instant.now());
+        }
+    }
+
+    /** One-off achievements: sets the stat to 1. */
+    public void markStat(Player player, String statKey) {
+        raiseStat(player, statKey, 1L);
+    }
+
+    /** Overwrites a stat without unlocking anything (for streak counters that reset). */
+    public void putStat(Player player, String statKey, long value) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        try {
+            long current = repository.getStat(session.playerKey, statKey);
+            repository.addStat(session.playerKey, statKey, value - current, Instant.now());
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to put stat " + statKey + ": " + exception.getMessage());
+        }
+    }
+
+    public long getStat(Player player, String statKey) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return 0L;
+        }
+        try {
+            return repository.getStat(session.playerKey, statKey);
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to read stat " + statKey + ": " + exception.getMessage());
+            return 0L;
+        }
+    }
+
+    /**
+     * Counts a member of a set once: the first time (marker key "set:&lt;set&gt;:&lt;member&gt;") it raises
+     * counterKey by one. Returns true when the member was new.
+     */
+    public boolean addToSet(Player player, String set, String member, String counterKey) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return false;
+        }
+        String markerKey = "set:" + set + ":" + member;
+        try {
+            if (repository.hasStat(session.playerKey, markerKey)) {
+                return false;
+            }
+            Instant now = Instant.now();
+            repository.setStatMax(session.playerKey, markerKey, 1L, now);
+            incrementStat(player, session.playerKey, session.playerName, counterKey, 1L, now);
+            return true;
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to update set " + set + ": " + exception.getMessage());
+            return false;
+        }
+    }
+
+    public int countStatsByPrefix(Player player, String prefix) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return 0;
+        }
+        try {
+            return repository.countStatsByPrefix(session.playerKey, prefix);
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Failed to count stats " + prefix + ": " + exception.getMessage());
+            return 0;
+        }
+    }
+
+    public boolean hasSetMember(Player player, String set, String member) {
+        SessionState session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return false;
+        }
+        try {
+            return repository.hasStat(session.playerKey, "set:" + set + ":" + member);
+        } catch (SQLException exception) {
+            return false;
+        }
+    }
+
+    public Instant getLastActivity(Player player) {
+        SessionState session = sessions.get(player.getUniqueId());
+        return session == null ? null : session.lastActivityAt;
+    }
+
+    public Instant getFirstJoinedAt(Player player) {
+        SessionState session = sessions.get(player.getUniqueId());
+        return session == null ? null : session.firstJoinedAt;
+    }
+
+    public String getSessionPlayerKey(Player player) {
+        SessionState session = sessions.get(player.getUniqueId());
+        return session == null ? null : session.playerKey;
+    }
+
+    public ZoneId getActivityZoneId() {
+        return activityZoneId;
+    }
+
+    /** Greeter: meeting a member on the day they first joined. Counted once per new member. */
+    public void recordGreet(Player greeter, Player newcomer) {
+        SessionState newcomerSession = sessions.get(newcomer.getUniqueId());
+        if (newcomerSession == null || newcomerSession.firstJoinedAt == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now(activityZoneId);
+        if (!newcomerSession.firstJoinedAt.atZone(activityZoneId).toLocalDate().equals(today)) {
+            return;
+        }
+        addToSet(greeter, "greeted", newcomerSession.playerKey, "greeter_count");
     }
 
     public void shutdown() {
@@ -1639,9 +1787,6 @@ public final class AchievementService {
         int consecutiveDays = calculateConsecutiveDays(profile.lastSeenDate(), today, profile.consecutiveDays());
         repository.updateJoinState(profile.playerKey(), playerName, now, today, consecutiveDays);
         setStatMax(player, profile.playerKey(), playerName, "consecutive_days", consecutiveDays, now);
-        if (profile.lastDeathAt() != null && Duration.between(profile.lastDeathAt(), now).toSeconds() <= 60L) {
-            incrementStat(player, profile.playerKey(), playerName, "phoenix_count", 1L, now);
-        }
     }
 
     private void recordTimeWindowPresence(Player player, SessionState session, Instant now) {
@@ -1747,10 +1892,6 @@ public final class AchievementService {
     private void evaluateTimeBasedMilestones(Player player, SessionState session, Instant now) {
         try {
             long playtime = repository.getStat(session.playerKey, "playtime");
-            if (playtime >= 1200L && repository.getStat(session.playerKey, "death_count") == 0L) {
-                setStatMax(player, session.playerKey, session.playerName, "first_night", 1L, now);
-            }
-
             long playtimeAtDeath = repository.getStat(session.playerKey, "playtime_at_death");
             if (playtime - playtimeAtDeath >= 604800L) {
                 setStatMax(player, session.playerKey, session.playerName, "no_death_week", 1L, now);
@@ -1758,33 +1899,6 @@ public final class AchievementService {
         } catch (SQLException exception) {
             plugin.getLogger().warning("Failed to evaluate time-based milestones: " + exception.getMessage());
         }
-    }
-
-    private void scheduleGreeterCheck(Player player) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline() || !plugin.isRegisteredPlayer(player)) {
-                return;
-            }
-
-            for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                if (onlinePlayer.getUniqueId().equals(player.getUniqueId()) || !plugin.isAchievementEligible(onlinePlayer)) {
-                    continue;
-                }
-                if (!onlinePlayer.getWorld().getUID().equals(player.getWorld().getUID())) {
-                    continue;
-                }
-                if (onlinePlayer.getLocation().distance(player.getLocation()) > 20.0D) {
-                    continue;
-                }
-
-                SessionState greeterSession = sessions.get(onlinePlayer.getUniqueId());
-                if (greeterSession == null) {
-                    continue;
-                }
-
-                incrementStat(onlinePlayer, greeterSession.playerKey, greeterSession.playerName, "greeter_count", 1L, Instant.now());
-            }
-        }, 20L * 5L);
     }
 
     private void updateBuddyTimes(java.util.List<Player> eligiblePlayers, Instant now) {
@@ -2211,8 +2325,6 @@ public final class AchievementService {
             announceUnlock(player, unlockResult);
             notifyAchievementUpdate(unlockResult.definition().id());
             repository.addStat(playerKey, "score", unlockResult.awardedPoints(), now);
-            // Score achievements follow the visible score, which is achievement points only.
-            evaluateAchievements(player, playerKey, playerName, "score", repository.getAchievementPoints(playerKey), now);
 
             int unlockedCount = repository.getUnlockedCount(playerKey);
             if (unlockedCount >= AchievementDefs.getAllAchievementsRequiredCount()) {
@@ -2330,6 +2442,15 @@ public final class AchievementService {
             || player.getLastDamageCause().getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.VOID);
     }
 
+    private boolean isNearOwnRespawnPoint(Player player) {
+        Location respawn = player.getPotentialRespawnLocation();
+        Location location = player.getLocation();
+        return respawn != null
+            && respawn.getWorld() != null
+            && respawn.getWorld().equals(location.getWorld())
+            && respawn.distanceSquared(location) <= 10.0D * 10.0D;
+    }
+
     private boolean isInventoryOpenDeath(SessionState session) {
         return session.inventoryOpen;
     }
@@ -2378,13 +2499,6 @@ public final class AchievementService {
                 plugin.getLogger().warning("Failed to notify achievement update: " + exception.getMessage());
             }
         });
-    }
-
-    private boolean isWeekend(ZonedDateTime dateTime) {
-        return switch (dateTime.getDayOfWeek()) {
-            case SATURDAY, SUNDAY -> true;
-            default -> false;
-        };
     }
 
     public boolean isHarvestableCrop(Block block) {
@@ -2552,6 +2666,7 @@ public final class AchievementService {
         private int lastYawSign;
         private int lowLightTicks;
         private int lookUpTicks;
+        private long activeSeconds;
         private int lookDownTicks;
         private int standRainTicks;
         private int stareAtWallTicks;

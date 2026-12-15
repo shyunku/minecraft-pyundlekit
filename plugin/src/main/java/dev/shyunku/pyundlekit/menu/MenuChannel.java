@@ -250,7 +250,7 @@ public final class MenuChannel implements PluginMessageListener {
                 if (entry.firstPlayerName() != null) {
                     item.addProperty("firstBy", entry.firstPlayerName());
                 }
-            } else if (discovered.contains(definition.id())) {
+            } else if (discovered.contains(definition.id()) && !definition.hidden()) {
                 item.addProperty("state", 1);
                 item.addProperty("name", definition.name());
                 item.addProperty("points", definition.points());

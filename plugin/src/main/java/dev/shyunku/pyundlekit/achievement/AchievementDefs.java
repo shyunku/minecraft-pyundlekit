@@ -37,7 +37,6 @@ public final class AchievementDefs {
     private static Map<String, AchievementDef> createDefinitions() {
         Map<String, AchievementDef> defs = new LinkedHashMap<>();
 
-        add(defs, "block_break_1", "첫 삽질", "block_break", 1, 10);
         add(defs, "block_break_2", "초급 광부", "block_break", 100, 50);
         add(defs, "block_break_3", "광부", "block_break", 1000, 150);
         add(defs, "block_break_4", "전문 광부", "block_break", 3000, 500);
@@ -59,14 +58,12 @@ public final class AchievementDefs {
         add(defs, "redstone_3", "회로 설계사", "redstone_mine", 3000, 600);
         add(defs, "redstone_4", "전기공학부 교수", "redstone_mine", 20000, 2500);
 
-        add(defs, "lapis_1", "공군의 색", "lapis_mine", 1, 15);
-        add(defs, "lapis_2", "청 금석이좋아 일병", "lapis_mine", 500, 120);
+        add(defs, "lapis_2", "청금석 수집가", "lapis_mine", 500, 120);
         add(defs, "lapis_3", "파란 피가 흐른다", "lapis_mine", 3000, 600);
         add(defs, "lapis_4", "청금석의 신", "lapis_mine", 20000, 2500);
 
         add(defs, "iron_1", "철분 보충", "iron_mine", 1, 20);
         add(defs, "iron_2", "철이 철철", "iron_mine", 50, 80);
-        add(defs, "iron_3", "총, 균 그리고 쇠", "iron_mine", 100, 150);
         add(defs, "iron_4", "고철덩이", "iron_mine", 500, 500);
         add(defs, "iron_5", "철의 왕", "iron_mine", 1000, 1000);
         add(defs, "iron_6", "제철소장", "iron_mine", 3000, 2500);
@@ -74,7 +71,6 @@ public final class AchievementDefs {
 
         add(defs, "gold_1", "비트코인보다 금!", "gold_mine", 1, 20);
         add(defs, "gold_2", "금반지", "gold_mine", 50, 80);
-        add(defs, "gold_3", "금괴단지", "gold_mine", 100, 150);
         add(defs, "gold_4", "황 금 인 간", "gold_mine", 500, 500);
         add(defs, "gold_5", "금에 미친자", "gold_mine", 1000, 1000);
         add(defs, "gold_6", "금 시장 흔들기", "gold_mine", 3000, 2500);
@@ -123,11 +119,11 @@ public final class AchievementDefs {
         add(defs, "grindstone_use", "무효야 무효", "grindstone_use", 20, 120);
 
         add(defs, "mob_kill_1", "피 묻은 손", "mob_kill", 1, 10);
-        add(defs, "mob_kill_2", "신병", "mob_kill", 50, 80);
-        add(defs, "mob_kill_3", "일병", "mob_kill", 200, 300);
-        add(defs, "mob_kill_4", "상병", "mob_kill", 500, 800);
-        add(defs, "mob_kill_5", "병장", "mob_kill", 1500, 2500);
-        add(defs, "mob_kill_6", "전문하사 할래?", "mob_kill", 4000, 6000);
+        add(defs, "mob_kill_2", "사냥 입문", "mob_kill", 50, 80);
+        add(defs, "mob_kill_3", "몹 사냥꾼", "mob_kill", 200, 300);
+        add(defs, "mob_kill_4", "베테랑 사냥꾼", "mob_kill", 500, 800);
+        add(defs, "mob_kill_5", "몬스터 헌터", "mob_kill", 1500, 2500);
+        add(defs, "mob_kill_6", "학살 기계", "mob_kill", 4000, 6000);
         add(defs, "mob_kill_7", "에이스", "mob_kill", 10000, 15000);
         add(defs, "kill_chicken", "치킨런", "chicken_kill", 100, 80);
         add(defs, "kill_cow", "도축업자", "cow_kill", 100, 80);
@@ -142,7 +138,6 @@ public final class AchievementDefs {
         add(defs, "dragon_3", "드래곤의 천적", "dragon_kill", 5, 5000);
         add(defs, "dragon_4", "드래곤 슬레이어", "dragon_kill", 10, 12000);
 
-        add(defs, "death_1", "죽어도 전역은 없어", "death_count", 1, 10);
         add(defs, "death_2", "죽고 또 죽고", "death_count", 20, 50);
         add(defs, "death_3", "인생 100회차", "death_count", 50, 100);
         add(defs, "death_4", "난 죽음을 선택하겠다", "death_count", 100, 250);
@@ -185,9 +180,9 @@ public final class AchievementDefs {
 
         add(defs, "playtime_1", "입문자", "playtime", 3600, 30);
         add(defs, "playtime_2", "당직근무", "playtime", 3600 * 12L, 150);
-        add(defs, "playtime_3", "그래도 국방시계는 간다", "playtime", 3600 * 24L * 3L, 1000);
+        add(defs, "playtime_3", "그래도 시간은 간다", "playtime", 3600 * 24L * 3L, 1000);
         add(defs, "playtime_4", "폐인", "playtime", 3600 * 24L * 14L, 5000);
-        add(defs, "night_owl", "야간근무", "night_owl_count", 10, 250);
+        add(defs, "night_owl", "올빼미", "night_owl_count", 10, 250);
         add(defs, "night_owl_2", "잠 좀 자세요", "night_owl_count", 20, 500);
         add(defs, "early_bird", "일찍 일어나는 새", "early_bird_count", 10, 250);
 
@@ -205,10 +200,10 @@ public final class AchievementDefs {
         add(defs, "farm_5", "농업의 신", "farm_harvest", 20000, 5000);
 
         add(defs, "cook_1", "생애 첫 요리", "cook_count", 1, 20);
-        add(defs, "cook_2", "작통 요리사", "cook_count", 60, 150);
-        add(defs, "cook_3", "작통 셰프", "cook_count", 300, 800);
-        add(defs, "bed_first", "동이불이 푹신해", "bed_sleep", 1, 15);
-        add(defs, "no_sleep", "불면증", "no_sleep_count", 20, 200);
+        add(defs, "cook_2", "동네 요리사", "cook_count", 60, 150);
+        add(defs, "cook_3", "셰프", "cook_count", 300, 800);
+        add(defs, "bed_first", "이불이 푹신해", "bed_sleep", 1, 15);
+        add(defs, "no_sleep", "불면증", "no_sleep_count", 20, 500);
         add(defs, "die_in_bed", "이불 밖은 위험해", "die_in_bed", 1, 60);
         add(defs, "milk_drink", "키가 쑥쑥", "milk_drink", 50, 50);
         add(defs, "bread_eat", "빵돌이", "bread_eat", 100, 80);
@@ -229,7 +224,7 @@ public final class AchievementDefs {
         add(defs, "wither_1", "위더 사냥꾼", "wither_kill", 1, 1200);
         add(defs, "wither_2", "위더 학살자", "wither_kill", 5, 3000);
         add(defs, "wither_3", "위더 농장주", "wither_kill", 20, 8000);
-        add(defs, "wither_4", "위더의 천적", "wither_kill", 50, 18000);
+        add(defs, "wither_4", "위더의 천적", "wither_kill", 30, 12000);
 
         add(defs, "bow_1", "스나이퍼", "bow_kill", 50, 300);
         add(defs, "bow_2", "전설의 스나이퍼", "bow_kill", 500, 2500);
@@ -262,27 +257,24 @@ public final class AchievementDefs {
         add(defs, "biome_cherry", "벚꽃 구경", "biome_cherry", 1, 80);
         add(defs, "biome_deep_ocean", "심해와의 조우", "biome_deep_ocean", 1, 150);
 
-        add(defs, "cruise_24h", "짱 근무", "cruise_24h", 1, 3000);
+        add(defs, "cruise_24h", "하루종일", "cruise_24h", 1, 3000);
         add(defs, "consecutive_days_7", "7일 연속으로", "consecutive_days", 7, 1000);
         add(defs, "consecutive_days_30", "30일 연속으로", "consecutive_days", 30, 5000);
-        add(defs, "weekend_6h", "주말 외출 제한", "weekend_6h", 1, 400);
 
         add(defs, "noob_death", "뉴비", "noob_death", 1, 40);
-        add(defs, "phoenix", "불사조", "phoenix_count", 20, 200);
         add(defs, "coward", "겁쟁이", "coward_count", 5, 80);
-        add(defs, "murder_witness", "살인 목격자", "murder_witness", 10, 200);
+        add(defs, "murder_witness", "살인 목격자", "murder_witness", 5, 200);
         add(defs, "beggar_death", "거지", "beggar_death", 1, 40);
         add(defs, "lv30_death", "덧없는 인생", "lv30_death", 1, 100);
         add(defs, "beast_heart", "야수의 심장", "beast_heart", 1, 200);
-        add(defs, "spawn_death", "집에 가고 싶다", "spawn_death", 1, 60);
+        add(defs, "spawn_death", "집에 보내줘", "spawn_death", 1, 60);
         add(defs, "full_inv_drop", "오버플로우", "full_inv_drop", 1, 40);
         add(defs, "night_worker", "다크테마", "night_play", 3600 * 50L, 1000);
         add(defs, "afk_5min", "식물인간", "afk_5min", 1, 60);
-        add(defs, "buddy_30h", "전우야", "buddy_time_max", 3600 * 30L, 1000);
-        add(defs, "greeter", "생활관장", "greeter_count", 5, 300);
+        add(defs, "buddy_30h", "단짝", "buddy_time_max", 3600 * 30L, 1000);
+        add(defs, "greeter", "마중 나온 이웃", "greeter_count", 3, 300);
         add(defs, "lava_diamond", "안전불감증", "lava_diamond", 1, 200);
         add(defs, "bare_hand_kill", "무형검", "bare_hand_kill", 100, 400);
-        add(defs, "first_night", "첫날밤", "first_night", 1, 200);
         add(defs, "lonely_death", "고독사", "lonely_death", 1, 60);
         add(defs, "dark_child", "어둠의 자식", "dark_child", 1, 100);
         add(defs, "superman", "슈퍼맨", "superman", 1, 150);
@@ -328,10 +320,9 @@ public final class AchievementDefs {
         add(defs, "same_message", "공허한 외침", "same_message", 1, 60);
         add(defs, "stare_at_wall", "면벽자", "stare_at_wall", 1, 150);
         add(defs, "kill_own_pet", "반인륜적 행위", "kill_own_pet", 1, 320);
-        add(defs, "look_up_5min", "목 디스크", "look_up_5min", 1, 60);
-        add(defs, "look_down_5min", "거북목", "look_down_5min", 1, 60);
+        add(defs, "look_up_5min", "목 디스크", "look_up_5min", 1, 60, true);
+        add(defs, "look_down_5min", "거북목", "look_down_5min", 1, 60, true);
         add(defs, "swap_hotbar", "재빠른 손", "swap_hotbar", 1, 150);
-        add(defs, "inventory_open_1000", "인벤토리 중독", "inventory_open", 1000, 150);
         add(defs, "place_break_same", "강박증", "place_break_same", 1, 150);
         add(defs, "afk_stare_player", "스토커", "afk_stare_player", 1, 320);
         add(defs, "login_logout_fast", "접속 불량", "login_logout_fast", 1, 60);
@@ -343,15 +334,188 @@ public final class AchievementDefs {
         add(defs, "trade_count_3", "장돌뱅이", "trade_count", 15, 200);
         add(defs, "trade_count_4", "시장에 활기가", "trade_count", 50, 600);
         add(defs, "trade_count_5", "경제가 살아난다", "trade_count", 100, 1500);
-        add(defs, "trade_count_6", "시장 그 자체", "trade_count", 500, 8000);
+        add(defs, "trade_count_6", "시장 그 자체", "trade_count", 500, 2500);
 
-        add(defs, "score_1000", "1000점 달성!", "score", 1000, 50);
-        add(defs, "score_10000", "10000점 달성!", "score", 10000, 300);
-        add(defs, "score_100000", "10만점 달성!", "score", 100000, 2000);
-        add(defs, "comeback_3d", "외출 복귀", "comeback_3d", 1, 80);
-        add(defs, "comeback_7d", "휴가 복귀", "comeback_7d", 1, 150);
+        add(defs, "comeback_3d", "잠깐 다녀왔어", "comeback_3d", 1, 80);
+        add(defs, "comeback_7d", "일주일 만의 귀환", "comeback_7d", 1, 150);
         add(defs, "comeback_14d", "2주면 강산이 변한다", "comeback_14d", 1, 200);
         add(defs, "no_death_week", "무사고 7일", "no_death_week", 1, 5000);
+        // ---- 0.2 review additions (docs/designs/achievements-review.html, round 1)
+        // 야생/탐험
+        add(defs, "trial_first", "시련은 셀프", "trial_first", 1L, 300);
+        add(defs, "ominous_vault", "불길한 예감은 틀리지 않아", "ominous_vault", 1L, 800);
+        add(defs, "heavy_core", "무겁네요..", "heavy_core", 1L, 1200);
+        add(defs, "mace_smash", "묵직한 한 방", "mace_smash", 1L, 600);
+        add(defs, "wind_charge_jump", "바람따라 구름따라", "wind_charge_jump", 1L, 150);
+        add(defs, "ancient_city", "쉿, 정숙하세요", "ancient_city", 1L, 300);
+        add(defs, "stronghold", "THE END", "stronghold", 1L, 300);
+        add(defs, "woodland_mansion", "대저택 발견!", "woodland_mansion", 1L, 500);
+        add(defs, "ocean_monument", "해저 피라미드", "ocean_monument", 1L, 300);
+        add(defs, "bastion", "돼지 소굴 무단침입", "bastion", 1L, 300);
+        add(defs, "end_city", "외곽 신도시", "end_city", 1L, 400);
+        add(defs, "elytra_find", "인생 첫 날개", "elytra_find", 1L, 500);
+        add(defs, "elytra_10k", "I can fly!", "elytra_distance", 10000L, 1500);
+        add(defs, "pale_garden", "창백한 정원", "pale_garden", 1L, 150);
+        add(defs, "creaking_heart", "심장추적자", "creaking_heart", 1L, 250);
+        add(defs, "biome_badlands", "그랜드 캐니언", "biome_badlands", 1L, 80);
+        add(defs, "biome_ice_spikes", "얼음 가시밭", "biome_ice_spikes", 1L, 150);
+        add(defs, "biome_collector", "바이옴 도감", "unique_biomes", 30L, 1500);
+        add(defs, "biome_collector_2", "진정한 탐험가", "unique_biomes", 50L, 4000);
+        add(defs, "far_lands", "너무 멀리 왔어", "far_lands", 1L, 800);
+        add(defs, "archaeology", "인디아나 존스", "archaeology", 1L, 200);
+        add(defs, "sherd_5", "도자기 덕후", "unique_sherds", 5L, 500);
+        add(defs, "sniffer", "냄새 맡는 공룡", "sniffer", 1L, 400);
+        add(defs, "mount_camel", "낙타가 무겁다는데요?", "mount_camel", 1L, 150);
+        add(defs, "happy_ghast", "가스트 택시", "happy_ghast", 1L, 400);
+        add(defs, "dried_ghast", "가스트 키우기", "dried_ghast", 1L, 250);
+        add(defs, "nether_roof", "버그 아니고 스끼린데", "nether_roof", 1L, 300, true);
+        add(defs, "lost_compass", "길 잃은 나침반", "lost_compass", 1L, 300);
+
+        // 전투
+        add(defs, "breeze_kill", "바람 잘 날 없다", "breeze_kill", 10L, 300);
+        add(defs, "bogged_kill", "늪지 해골 퇴치", "bogged_kill", 20L, 200);
+        add(defs, "creaking_escape", "얼음땡 고수", "creaking_escape", 1L, 400, true);
+        add(defs, "piglin_brute", "형님 등판", "piglin_brute", 1L, 300);
+        add(defs, "raid_win", "마을 지킴이", "raid_win", 1L, 800);
+        add(defs, "raid_win_5", "용병 회사", "raid_win", 5L, 2500);
+        add(defs, "ravager", "파괴수 처치!", "ravager", 1L, 300);
+        add(defs, "evoker_fang", "럴커 잡기", "evoker_fang", 1L, 300);
+        add(defs, "shulker_kill", "셜커상자 털이", "shulker_kill", 20L, 500);
+        add(defs, "levitation_fall", "최후의 공중부양", "levitation_fall", 1L, 150, true);
+        add(defs, "phantom_kill", "잠 좀 자라니까", "phantom_kill", 30L, 250);
+        add(defs, "drowned_trident", "포세이돈의 선물", "drowned_trident", 1L, 400);
+        add(defs, "witch_kill", "마녀사냥", "witch_kill", 20L, 200);
+        add(defs, "slime_kill", "말랑말랑", "slime_kill", 100L, 150);
+        add(defs, "blaze_kill", "불 끄러 왔습니다", "blaze_kill", 30L, 300);
+        add(defs, "wither_skeleton_skull", "해골 수집가", "wither_skull_drop", 3L, 600);
+        add(defs, "spider_jockey", "거미 기수 격파", "spider_jockey", 1L, 300, true);
+        add(defs, "chicken_jockey", "치킨 너겟 기수", "chicken_jockey", 1L, 300, true);
+        add(defs, "one_hp_win", "체력 반 칸의 기적", "one_hp_win", 1L, 1500, true);
+        add(defs, "creeper_bow", "은밀하게 위대하게", "creeper_bow_kill", 50L, 300);
+        add(defs, "wolf_armor", "댕댕이 무장", "wolf_armor", 1L, 150);
+        add(defs, "warden_escape", "숨 참고 도망", "warden_escape", 1L, 500, true);
+        add(defs, "dragon_egg", "알 도둑", "dragon_egg", 1L, 1000);
+        add(defs, "kill_with_pet", "합동 작전", "pet_assist_kill", 100L, 300);
+        add(defs, "snow_golem_army", "눈사람 경비대", "snow_golem_build", 10L, 150);
+        add(defs, "iron_golem_build", "철거반장 소환", "iron_golem_build", 1L, 150);
+
+        // 채굴/광물
+        add(defs, "deepslate_diamond", "심층 다이아", "deepslate_diamond_mine", 100L, 800);
+        add(defs, "nether_gold", "네더 금광", "nether_gold_mine", 500L, 300);
+        add(defs, "quartz", "석영 수집가", "quartz_mine", 1000L, 500);
+        add(defs, "amethyst", "자수정 동굴", "amethyst_mine", 50L, 200);
+        add(defs, "fortune_jackpot", "로또 당첨", "fortune_jackpot", 1L, 500, true);
+        add(defs, "branch_mine", "두더지", "deep_block_break", 5000L, 1000);
+        add(defs, "netherite_tool", "광부의 끝판왕", "netherite_tool", 1L, 800);
+        add(defs, "pickaxe_break", "곡괭이 장례식", "pickaxe_break", 10L, 150);
+        add(defs, "bedrock_touch", "더는 못 파", "bedrock_touch", 1L, 80, true);
+        add(defs, "gravel_flint", "부싯돌 운빨", "gravel_flint", 50L, 150);
+        add(defs, "copper_age", "구리 시대", "copper_age", 1L, 200);
+        add(defs, "copper_golem", "구리 친구", "copper_golem", 1L, 200);
+
+        // 농사/요리/동물
+        add(defs, "fish_1", "낚시꾼", "fish_catch", 1L, 20);
+        add(defs, "fish_100", "강태공", "fish_catch", 100L, 300);
+        add(defs, "fish_1000", "바다의 왕", "fish_catch", 1000L, 2500);
+        add(defs, "fish_treasure", "월척... 아니 보물", "fish_treasure", 1L, 300);
+        add(defs, "fish_junk", "환경미화원", "fish_junk", 50L, 100, true);
+        add(defs, "brew_1", "연금술 입문", "brew_count", 1L, 50);
+        add(defs, "brew_100", "약사", "brew_count", 100L, 500);
+        add(defs, "brew_strong", "도핑 검사 불합격", "brew_strong", 1L, 200);
+        add(defs, "cake", "생일 축하해", "cake", 1L, 150);
+        add(defs, "suspicious_stew", "스튜 맛이 이상해", "suspicious_stew", 1L, 80, true);
+        add(defs, "honey", "꿀 빠는 직업", "honey_bottle", 50L, 200);
+        add(defs, "bee_sting", "벌집 건들면 이렇게 돼", "bee_sting", 10L, 60, true);
+        add(defs, "breed_10_types", "동물 박사", "unique_breeds", 10L, 600);
+        add(defs, "blue_axolotl", "0.08%의 기적", "blue_axolotl", 1L, 2000, true);
+        add(defs, "parrot_dance", "흥 많은 앵무새", "parrot_dance", 1L, 150, true);
+        add(defs, "horse_stats", "명마 길들이기", "horse_stats", 1L, 400);
+        add(defs, "armadillo", "갑옷 공급망", "armadillo_scute", 20L, 200);
+        add(defs, "pumpkin_farm", "핼러윈 준비", "pumpkin_harvest", 500L, 200);
+        add(defs, "vegetarian", "채식주의자", "vegetarian_streak", 200L, 500, true);
+        add(defs, "carnivore", "육식주의자", "carnivore_streak", 200L, 300, true);
+        add(defs, "pufferfish", "복어 회 뜨기", "pufferfish", 1L, 80, true);
+        add(defs, "sheep_rainbow", "무지개 목장", "sheep_rainbow", 1L, 800);
+
+        // 건축/레드스톤
+        add(defs, "crafter", "공장 자동화", "crafter_craft", 100L, 400);
+        add(defs, "piston_100", "뭘 만들려고..", "piston_place", 50L, 100);
+        add(defs, "beacon", "등대지기", "beacon", 1L, 800);
+        add(defs, "beacon_max", "피라미드 완성", "beacon_max", 1L, 3000);
+        add(defs, "conduit", "바닷속 등불", "conduit", 1L, 800);
+        add(defs, "note_block", "작곡가", "note_block_play", 100L, 60, true);
+        add(defs, "jukebox", "DJ", "unique_discs", 5L, 300);
+        add(defs, "sign_writer", "간판장이", "sign_write", 20L, 80);
+        add(defs, "map_wall", "지도 박물관", "map_frame", 16L, 300);
+        add(defs, "tnt_minecart", "철도 테러범", "tnt_minecart", 1L, 150, true);
+        add(defs, "glass_house", "유리멘탈", "glass_place", 500L, 150);
+
+        // 거래/협동
+        add(defs, "give_item", "나눔의 미학", "give_item", 50L, 200);
+        add(defs, "give_diamond", "다이아 기부천사", "give_diamond", 1L, 300);
+        add(defs, "first_meet", "드디어 사람을 만났다", "first_meet", 1L, 300);
+        add(defs, "meet_all", "인싸", "meet_all", 1L, 1500);
+        add(defs, "same_bed_area", "한 지붕 두 가족", "same_bed_area", 1L, 300);
+        add(defs, "co_boss", "보스 레이드", "co_boss", 1L, 1000);
+        add(defs, "carry_friend", "택시 기사", "carry_distance", 1000L, 300);
+        add(defs, "revive", "제가 길을 열겠습니다", "revive", 1L, 400);
+        add(defs, "barter_piglin", "암시장", "barter_piglin", 100L, 300);
+        add(defs, "wandering_trader", "보부상 단골", "wandering_trade", 10L, 200);
+        add(defs, "librarian", "사서 섭외 완료", "librarian", 1L, 400);
+        add(defs, "hero_village", "마을의 영웅", "hero_village", 1L, 500);
+
+        // 생존 위기
+        add(defs, "spawn_alone_day1", "무인도 생존기", "spawn_alone_day1", 1L, 800);
+        add(defs, "find_home", "내 고향", "find_home", 1L, 400);
+        add(defs, "half_heart_escape", "간당간당", "half_heart_escape", 1L, 300);
+        add(defs, "starving_survive", "참을 수 있는 굶주림", "starving_survive", 1L, 200);
+        add(defs, "lava_escape", "아 뜨거", "lava_escape", 1L, 300);
+        add(defs, "water_bucket_clutch", "물 양동이 클러치", "water_bucket_clutch", 1L, 600, true);
+        add(defs, "totem_chain", "목숨이 여러 개", "totem_chain", 1L, 800, true);
+        add(defs, "naked_night", "알몸 캠핑", "naked_night", 1L, 400, true);
+        add(defs, "first_death_items", "유품 회수", "first_death_items", 1L, 150);
+        add(defs, "nether_lost", "네더 미아", "nether_lost", 1L, 400, true);
+
+        // 보이스챗
+        add(defs, "voice_first", "잘 들려?", "voice_first", 1L, 20);
+        add(defs, "voice_near", "수다쟁이", "voice_near_seconds", 3600L, 500);
+        add(defs, "voice_scream_death", "비명횡사", "voice_scream_death", 1L, 200, true);
+        add(defs, "voice_silent", "묵언수행", "voice_silent", 1L, 150, true);
+        add(defs, "voice_group", "회의 중", "voice_group", 1L, 200);
+
+        // 숨김/웃긴
+        add(defs, "chicken_kill_by_egg", "닭이 먼저냐 달걀이 먼저냐", "chicken_kill_by_egg", 1L, 150, true);
+        add(defs, "drown_in_cauldron", "가마솥 다이빙", "drown_in_cauldron", 1L, 200, true);
+        add(defs, "killed_by_bee_swarm", "꿀벌 대참사", "killed_by_bee_swarm", 1L, 120, true);
+        add(defs, "killed_by_pufferfish", "복어 독", "killed_by_pufferfish", 1L, 150, true);
+        add(defs, "killed_by_llama", "침 맞고 사망", "killed_by_llama", 1L, 200, true);
+        add(defs, "killed_by_goat", "산양 들이받기", "killed_by_goat", 1L, 200, true);
+        add(defs, "killed_by_dripstone", "종유석 낙하", "killed_by_dripstone", 1L, 200, true);
+        add(defs, "killed_by_sweet_berry", "너무 따가워", "killed_by_sweet_berry", 1L, 150, true);
+        add(defs, "killed_by_snowman", "누가 밀었는가", "killed_by_snowman", 1L, 200, true);
+        add(defs, "kill_with_fish", "생선으로 뺨때리기", "kill_with_fish", 1L, 100, true);
+        add(defs, "rename_pig_dinnerbone", "리버스 돼지", "rename_pig_dinnerbone", 1L, 100, true);
+        add(defs, "jeb_sheep", "빛나는 양", "jeb_sheep", 1L, 100, true);
+        add(defs, "sleep_on_flowers", "꽃밭에서 잠들다", "sleep_on_flowers", 1L, 80, true);
+        add(defs, "anvil_rename_shame", "ㅋㅋㅋ", "anvil_rename_shame", 1L, 60, true);
+        add(defs, "boat_on_land", "육지 항해", "boat_land_distance", 100L, 150, true);
+        add(defs, "eat_cake_alone", "혼자 먹는 생일 케이크", "eat_cake_alone", 1L, 100, true);
+        add(defs, "afk_fall_in_hole", "자리 비움 사고", "afk_fall_in_hole", 1L, 150, true);
+        add(defs, "ender_pearl_void", "죽음으로의 텔레포트", "ender_pearl_void", 1L, 200, true);
+        add(defs, "killed_by_own_wolf", "나는 너를 믿었는데", "killed_by_own_wolf", 1L, 100, true);
+        add(defs, "trident_lightning", "라이트닝 체인", "trident_lightning", 1L, 300, true);
+        add(defs, "kill_dragon_with_bed", "침대 막타", "kill_dragon_with_bed", 1L, 1500, true);
+        add(defs, "powder_snow", "눈사람 체험", "powder_snow", 1L, 120, true);
+        add(defs, "piglin_angry_gold", "금 갑옷이 필요해", "piglin_angry_gold", 1L, 100, true);
+
+        // 장기 플레이
+        add(defs, "days_30", "한 달 출석", "unique_days", 30L, 1000);
+        add(defs, "days_100", "100일 출석", "unique_days", 100L, 4000);
+        add(defs, "days_365", "1년 개근", "unique_days", 365L, 15000);
+        add(defs, "playtime_100h", "100시간 돌파", "playtime", 360000L, 2000);
+        add(defs, "playtime_500h", "편들 주민등록", "playtime", 1800000L, 8000);
+        add(defs, "home_base_100d", "터줏대감", "home_base_100d", 1L, 1500);
+
         add(defs, ALL_ACHIEVEMENTS_ID, "전역이다!", "all_achievements", 1, 30000);
 
         return Map.copyOf(defs);
@@ -365,6 +529,20 @@ public final class AchievementDefs {
         long threshold,
         int points
     ) {
-        defs.put(id, new AchievementDef(id, name, statKey, threshold, points));
+        add(defs, id, name, statKey, threshold, points, false);
+    }
+
+    private static void add(
+        Map<String, AchievementDef> defs,
+        String id,
+        String name,
+        String statKey,
+        long threshold,
+        int points,
+        boolean hidden
+    ) {
+        if (defs.put(id, new AchievementDef(id, name, statKey, threshold, points, hidden)) != null) {
+            throw new IllegalStateException("Duplicate achievement id: " + id);
+        }
     }
 }
