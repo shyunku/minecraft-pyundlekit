@@ -48,13 +48,12 @@ public final class PyundleMenuScreen extends Screen {
     private record Tab(String id, String label, ItemStack icon) {
     }
 
-    // 0.4.0 order (confirmed): home, friends, voice, coords, trade, achievements, stats, intro, settings, admin.
+    // 0.4.0 order (confirmed): home, friends, coords, trade, achievements, stats, intro, settings, admin.
+    // Voice settings moved into a settings sub tab.
     // The online tab is gone: the header shows how many are on and the friends tab holds the rest.
     private static final List<Tab> TABS = List.of(
         new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
         new Tab("friends", "친구", new ItemStack(Items.PLAYER_HEAD)),
-        // shown only when Simple Voice Chat is installed (docs/designs/pc-0.2.0-voice-settings-mock.html)
-        new Tab("voice", "음성", new ItemStack(Items.NOTE_BLOCK)),
         new Tab("coords", "좌표", new ItemStack(Items.COMPASS)),
         new Tab("trade", "거래", new ItemStack(Items.EMERALD)),
         new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
@@ -104,6 +103,12 @@ public final class PyundleMenuScreen extends Screen {
     public PyundleMenuScreen(MenuData data, String tab) {
         super(Component.literal("편들 메뉴"));
         this.data = data;
+        if ("voice".equals(tab)) {
+            settingsSub = "voice";
+        } else if (tab != null && tab.startsWith("settings:")) {
+            settingsSub = tab.substring("settings:".length());
+            tab = "settings";
+        }
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
@@ -119,6 +124,33 @@ public final class PyundleMenuScreen extends Screen {
         reopenTab = tab;
         reopenScroll = scroll;
         onClose();
+    }
+
+    public MenuData data() {
+        return data;
+    }
+
+    /** Tests: open a dialog (post, buy:<id>, send:<id>, ...) as if its button was pressed. */
+    public void testOpenDialog(String which) {
+        if ("post".equals(which)) {
+            openPost();
+            return;
+        }
+        openDialog(which);
+    }
+
+    /** Tests: in the post dialog, put inventory slots up and add a wanted item. */
+    public void testFillPost(List<Integer> slots, String wantId, int wantCount) {
+        postSlots.clear();
+        postSlots.addAll(slots);
+        postWant.clear();
+        postWant.add(new String[] {wantId, String.valueOf(wantCount)});
+    }
+
+    /** Tests: the trade tab view (market, mine, inbox). */
+    public void testTradeView(String view) {
+        tradeView = view;
+        rebuildWidgets();
     }
 
     /** The tab the next M should open, or null for the usual home. */
@@ -152,6 +184,12 @@ public final class PyundleMenuScreen extends Screen {
 
     public void update(MenuData data, String tab) {
         this.data = data;
+        if ("voice".equals(tab)) {
+            settingsSub = "voice";
+        } else if (tab != null && tab.startsWith("settings:")) {
+            settingsSub = tab.substring("settings:".length());
+            tab = "settings";
+        }
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             switchTab(tab);
@@ -225,8 +263,13 @@ public final class PyundleMenuScreen extends Screen {
                     x += buttonW + 4;
                 }
             }
-            case "settings" -> initSettings(cx, cy, cw);
-            case "voice" -> initVoice(cx, cy, cw);
+            case "settings" -> {
+                if ("voice".equals(settingsSub) && isVoiceAvailable()) {
+                    initVoice(cx, cy + SUB_H, cw);
+                } else {
+                    initSettings(cx, cy + SUB_H, cw);
+                }
+            }
             default -> {
             }
         }
@@ -237,6 +280,32 @@ public final class PyundleMenuScreen extends Screen {
         boolean narrow = cw < 260;
         int rowH = narrow ? 34 : 22;
         int y = cy + 14;
+
+        if ("hud".equals(settingsSub)) {
+            settingsLabels.add(new Object[] {"끄면 나한테만 안 보임", cx, y + 4, MUTED});
+            y += 14;
+            settingRow(cx, y, cw, narrow, "나침반 띠 (화면 위 가운데)", List.of(toggle(settings.compassStrip, value -> settings.compassStrip = value, false)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "화면 속 친구 이름·거리 (1,000칸 안)", List.of(toggle(settings.friendMarkers, value -> settings.friendMarkers = value, false)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "길 안내 깃발", List.of(toggle(settings.navFlag, value -> settings.navFlag = value, false)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "조준 메뉴 (Shift를 누른 채 바라보기)", List.of(toggle(settings.aimMenu, value -> settings.aimMenu = value, false)));
+            y += rowH;
+            settingsLabels.add(new Object[] {"끌 수 없음: 갈증 표시, 맞으면 메뉴 닫힘", cx, y + 4, DIM});
+            settingsBottom = y + 18;
+            return;
+        }
+        if ("alerts".equals(settingsSub)) {
+            settingRow(cx, y, cw, narrow, "업적 달성 알림", List.of(toggle(settings.achievementAlerts, value -> settings.achievementAlerts = value, true)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "좌표 받을 때 알림", List.of(toggle(settings.shareAlerts, value -> settings.shareAlerts = value, true)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "접속·퇴장 알림", List.of(toggle(settings.joinQuitAlerts, value -> settings.joinQuitAlerts = value, true)));
+            y += rowH;
+            settingsBottom = y + 4;
+            return;
+        }
 
         var key = PyundleKitClient.openMenuKey();
         settingRow(cx, y, cw, narrow, "메뉴 열기 키", List.of(Button.builder(
@@ -276,14 +345,6 @@ public final class PyundleMenuScreen extends Screen {
         settingRow(cx, y, cw, narrow, "메뉴 배경 투명도", List.of(slider));
         y += rowH;
 
-        settingsLabels.add(new Object[] {"알림", cx, y + 4, MUTED});
-        y += 14;
-        settingRow(cx, y, cw, narrow, "업적 달성 알림", List.of(toggle(settings.achievementAlerts, value -> settings.achievementAlerts = value, true)));
-        y += rowH;
-        settingRow(cx, y, cw, narrow, "좌표 공유 받을 때 알림", List.of(toggle(settings.shareAlerts, value -> settings.shareAlerts = value, true)));
-        y += rowH;
-        settingRow(cx, y, cw, narrow, "접속·퇴장 알림", List.of(toggle(settings.joinQuitAlerts, value -> settings.joinQuitAlerts = value, true)));
-        y += rowH;
         settingsBottom = y + 4;
     }
 
@@ -389,8 +450,8 @@ public final class PyundleMenuScreen extends Screen {
         }).bounds(0, 0, 40, 18).build();
     }
 
-    private int drawVoice(GuiGraphicsExtractor g, int x, int y, int w) {
-        int bottom = drawSettingRows(g, "음성", null, x, y, w);
+    private int drawVoice(GuiGraphicsExtractor g, int x, int y, int w, String heading) {
+        int bottom = drawSettingRows(g, heading, null, x, y, w);
         if (voiceStatus != null) {
             int dy = y - contentY();
             boolean on = "연결됨".equals(voiceStatus);
@@ -428,7 +489,41 @@ public final class PyundleMenuScreen extends Screen {
         }).bounds(0, 0, 40, 18).build();
     }
 
-    private int drawSettings(GuiGraphicsExtractor g, int x, int y, int w) {
+    private static final int SUB_H = 16;
+    private String settingsSub = "general";
+
+    private boolean isVoiceAvailable() {
+        return VoiceChatBridge.available() || Boolean.getBoolean("pyundlekit.test.voiceTab");
+    }
+
+    /** Settings with sub tabs: general, screen (HUD), alerts and voice (when voice chat is installed). */
+    private int drawSettings(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        List<String[]> subs = new ArrayList<>(List.of(new String[] {"general", "일반"}, new String[] {"hud", "화면 표시"},
+            new String[] {"alerts", "알림"}));
+        if (isVoiceAvailable()) {
+            subs.add(new String[] {"voice", "음성"});
+        }
+        int sx = x;
+        int sy = y + 13;
+        for (String[] sub : subs) {
+            int sw = font.width(sub[1]) + 12;
+            boolean on = sub[0].equals(settingsSub);
+            boolean hover = inside(mouseX, mouseY, sx, sy, sw, 13) && dialog == null;
+            g.text(font, sub[1], sx + 6, sy + 2, on ? TEXT : hover ? 0xFFC9CFD6 : MUTED, false);
+            if (on) {
+                g.fill(sx, sy + 12, sx + sw, sy + 13, ACCENT);
+            }
+            hits.add(new Hit(sx, sy, sw, 13, event -> {
+                settingsSub = sub[0];
+                scroll = 0;
+                rebuildWidgets();
+            }));
+            sx += sw + 2;
+        }
+        g.fill(x, sy + 13, x + w, sy + 14, 0x1AFFFFFF);
+        if ("voice".equals(settingsSub) && isVoiceAvailable()) {
+            return drawVoice(g, x, y, w, "설정");
+        }
         return drawSettingRows(g, "설정", "이 컴퓨터에만 저장됨", x, y, w);
     }
 
@@ -512,8 +607,7 @@ public final class PyundleMenuScreen extends Screen {
             case "friends" -> drawFriends(g, cx, top, cw, mouseX, mouseY);
             case "intro" -> drawIntroPage(g, cx, top, cw);
             case "admin" -> drawAdmin(g, cx, top, cw);
-            case "settings" -> drawSettings(g, cx, top, cw);
-            case "voice" -> drawVoice(g, cx, top, cw);
+            case "settings" -> drawSettings(g, cx, top, cw, mouseX, mouseY);
             default -> drawHome(g, cx, top, cw);
         };
         g.disableScissor();
@@ -862,6 +956,7 @@ public final class PyundleMenuScreen extends Screen {
         nameBox = new EditBox(font, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
         nameBox.setMaxLength(24);
         nameBox.setHint(Component.literal("이름 (비우면 새 좌표 N)"));
+        nameBox.visible = dialog == null;
         addRenderableWidget(nameBox);
         scrollingWidgets.put(nameBox, cy + 30);
     }
@@ -874,6 +969,7 @@ public final class PyundleMenuScreen extends Screen {
             searchBox.setHint(Component.literal("물건 이름 검색"));
             searchBox.setValue(searchDraft);
             searchBox.setResponder(value -> searchDraft = value);
+            searchBox.visible = dialog == null;
             addRenderableWidget(searchBox);
             scrollingWidgets.put(searchBox, cy + 32);
         }
@@ -883,7 +979,9 @@ public final class PyundleMenuScreen extends Screen {
             wantBox.setHint(Component.literal("원하는 물건 이름"));
             wantBox.setValue(wantQuery);
             wantBox.setResponder(value -> wantQuery = value);
-            addRenderableWidget(wantBox);
+            // drawn after the dialog background (see drawDialog), so not a renderable
+            addWidget(wantBox);
+            setFocused(wantBox);
         }
     }
 
@@ -1068,9 +1166,9 @@ public final class PyundleMenuScreen extends Screen {
         int left;
         if (friend) {
             left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
-                person.hide() ? "내 위치 숨김" : "내 위치 보임", true, person.hide() ? DIM : 0,
+                person.hide() ? "위치 숨김" : "위치 보임", true, person.hide() ? DIM : 0,
                 (Runnable) () -> sendAction("hide", null, "target", person.uuid(), null, !person.hide()),
-                "친구 끊기", true, 0, (Runnable) () -> dialog = "unfriend:" + person.uuid());
+                "끊기", true, 0, (Runnable) () -> openDialog("unfriend:" + person.uuid()));
         } else {
             left = switch (person.req()) {
                 case "in" -> buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
@@ -1160,8 +1258,8 @@ public final class PyundleMenuScreen extends Screen {
             int left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
                 guiding ? "안내 끄기" : "길 안내", true, guiding ? RED : 0,
                 (Runnable) () -> sendAction("wp", "nav", "id", guiding ? 0L : point.id(), "coords"),
-                "보내기", !social.friends().isEmpty(), 0, (Runnable) () -> dialog = "send:" + point.id(),
-                "지우기", true, 0, (Runnable) () -> dialog = "wpdel:" + point.id());
+                "보내기", !social.friends().isEmpty(), 0, (Runnable) () -> openDialog("send:" + point.id()),
+                "지우기", true, 0, (Runnable) () -> openDialog("wpdel:" + point.id()));
             int nameW = Math.max(40, Math.min(110, left - x - 140));
             g.text(font, fit(point.name(), nameW), x + 6, y + 6, TEXT, false);
             int end = coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
@@ -1298,10 +1396,10 @@ public final class PyundleMenuScreen extends Screen {
         } else if (offer.mine()) {
             buttonsRight(g, right, y + 5, mouseX, mouseY,
                 "수정", true, 0, (Runnable) () -> openEdit(offer),
-                "삭제", true, 0, (Runnable) () -> dialog = "delete:" + offer.id());
+                "삭제", true, 0, (Runnable) () -> openDialog("delete:" + offer.id()));
         } else {
             boolean can = have;
-            buttonsRight(g, right, y + 5, mouseX, mouseY, "거래하기", can, can ? GREEN : 0, (Runnable) () -> dialog = "buy:" + offer.id());
+            buttonsRight(g, right, y + 5, mouseX, mouseY, "거래하기", can, can ? GREEN : 0, (Runnable) () -> openDialog("buy:" + offer.id()));
         }
         return y + h;
     }
@@ -1408,12 +1506,14 @@ public final class PyundleMenuScreen extends Screen {
         rebuildWidgets();
     }
 
+    private void openDialog(String which) {
+        dialog = which;
+        rebuildWidgets();
+    }
+
     private void closeDialog() {
-        boolean hadBox = wantBox != null;
         dialog = null;
-        if (hadBox) {
-            rebuildWidgets();
-        }
+        rebuildWidgets();
     }
 
     private void drawDialog(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1461,7 +1561,12 @@ public final class PyundleMenuScreen extends Screen {
                 confirmButtons(g, box, mouseX, mouseY, "친구 끊기", RED, () -> friendAction("remove", arg));
             }
             case "send" -> drawSendDialog(g, Long.parseLong(arg), mouseX, mouseY);
-            case "post", "edit" -> drawPostDialog(g, kind.equals("edit") ? Long.parseLong(arg) : 0L, mouseX, mouseY);
+            case "post", "edit" -> {
+                drawPostDialog(g, kind.equals("edit") ? Long.parseLong(arg) : 0L, mouseX, mouseY);
+                if (wantBox != null) {
+                    wantBox.extractRenderState(g, mouseX, mouseY, 0F);
+                }
+            }
             default -> dialog = null;
         }
     }
@@ -1558,7 +1663,7 @@ public final class PyundleMenuScreen extends Screen {
             dialogHits.add(new Hit(sx, sy, 18, 18, event -> postSlots.remove(Integer.valueOf(slot))));
             used++;
         }
-        g.text(font, "내 인벤토리 (눌러서 올리기)", bx + 70, by + 20, DIM, false);
+        g.text(font, "인벤토리", bx + 70, by + 20, DIM, false);
         if (inventory != null) {
             for (int slot = 0; slot < 36; slot++) {
                 int col = slot % 9;
@@ -1601,8 +1706,7 @@ public final class PyundleMenuScreen extends Screen {
                 wheelHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, wheelDelta > 0 ? 1 : -1)));
             }
         }
-        g.text(font, fit("누르면 +1, Shift +16, 우클릭 -1, 휠", 134), wx + 60, by + 33, DIM, false);
-        g.text(font, fit("0개가 되면 빠짐", 134), wx + 60, by + 44, DIM, false);
+        g.text(font, fit("원하는 칸: 누르면 +1, Shift +16, 우클릭 -1, 휠. 0개면 빠짐", box[2] - 16), bx + 8, by + box[3] - 34, DIM, false);
         // search results under the search box (placed in initTrade at wx, by + 92)
         String query = wantQuery.trim().toLowerCase(Locale.ROOT);
         if (!query.isEmpty() && postWant.size() < 9) {
@@ -1882,13 +1986,13 @@ public final class PyundleMenuScreen extends Screen {
         if ("online".equals(id)) {
             return "friends";
         }
+        if ("voice".equals(id)) {
+            return "settings";
+        }
         return "rules".equals(id) || "updates".equals(id) ? "intro" : id;
     }
 
     private boolean isTabVisible(String id) {
-        if ("voice".equals(id)) {
-            return VoiceChatBridge.available();
-        }
         return !"admin".equals(id) || data.admin();
     }
 

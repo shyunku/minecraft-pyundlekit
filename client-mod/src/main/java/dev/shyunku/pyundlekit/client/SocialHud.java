@@ -38,6 +38,10 @@ public final class SocialHud {
     }
 
     private static List<Person> people = List.of();
+    private static List<Person> drawn = List.of();
+    /** Last two pushed positions per player, to glide between pushes: uuid -> {x0,y0,z0,x1,y1,z1,t1}. */
+    private static final java.util.Map<String, double[]> track = new java.util.HashMap<>();
+    private static final double PUSH_MILLIS = 500;
     private static Nav nav;
     private static int myRep;
 
@@ -47,6 +51,12 @@ public final class SocialHud {
     private static String aimDone;
     private static int aimDoneTicks;
     private static Person aimPerson;
+    private static String lockUuid;
+
+    /** The aim menu row under the crosshair, or null (tests). */
+    public static String aimSelected() {
+        return aimSelected;
+    }
 
     private SocialHud() {
     }
@@ -67,6 +77,10 @@ public final class SocialHud {
         });
     }
 
+    public static List<Person> people() {
+        return people;
+    }
+
     public static void clear() {
         people = List.of();
         nav = null;
@@ -83,6 +97,16 @@ public final class SocialHud {
                     pos ? item.get("x").getAsDouble() + 0.5 : 0, pos ? item.get("y").getAsDouble() : 0, pos ? item.get("z").getAsDouble() + 0.5 : 0));
             }
         }
+        long now = System.currentTimeMillis();
+        for (Person person : list) {
+            if (!person.hasPos()) {
+                track.remove(person.uuid());
+                continue;
+            }
+            double[] last = track.get(person.uuid());
+            double[] cur = last == null ? new double[] {person.x(), person.y(), person.z()} : currentTrack(last, now);
+            track.put(person.uuid(), new double[] {cur[0], cur[1], cur[2], person.x(), person.y(), person.z(), now});
+        }
         people = list;
         myRep = message.has("rep") ? message.get("rep").getAsInt() : 0;
         if (message.has("nav")) {
@@ -91,6 +115,46 @@ public final class SocialHud {
         } else {
             nav = null;
         }
+    }
+
+    /** Where a tracked player is drawn now: glide from the previous push to the latest over one push interval. */
+    private static double[] currentTrack(double[] t, long now) {
+        if (t == null) {
+            return null;
+        }
+        double k = Math.max(0, Math.min(1, (now - t[6]) / PUSH_MILLIS));
+        return new double[] {t[0] + (t[3] - t[0]) * k, t[1] + (t[4] - t[1]) * k, t[2] + (t[5] - t[2]) * k};
+    }
+
+    /**
+     * Positions to draw this frame. A player my client tracks (roughly 100 blocks) uses the entity,
+     * interpolated each frame; anyone further glides between the server's pushes.
+     */
+    private static List<Person> live(Minecraft client, float partial) {
+        List<Person> out = new ArrayList<>(people.size());
+        long now = System.currentTimeMillis();
+        for (Person person : people) {
+            if (!person.hasPos()) {
+                out.add(person);
+                continue;
+            }
+            Player entity = null;
+            for (Player other : client.level.players()) {
+                if (other.getUUID().toString().equals(person.uuid())) {
+                    entity = other;
+                }
+            }
+            double[] at;
+            if (entity != null) {
+                Vec3 pos = entity.getPosition(partial);
+                at = new double[] {pos.x, pos.y, pos.z};
+            } else {
+                double[] t = track.get(person.uuid());
+                at = t == null ? new double[] {person.x(), person.y(), person.z()} : currentTrack(t, now);
+            }
+            out.add(new Person(person.uuid(), person.name(), person.rel(), person.rep(), person.req(), person.hide(), true, at[0], at[1], at[2]));
+        }
+        return out;
     }
 
     private static String str(JsonObject object, String key) {
@@ -171,6 +235,7 @@ public final class SocialHud {
         }
         float partial = delta.getGameTimeDeltaPartialTick(true);
         Vec3 eye = client.player.getEyePosition(partial);
+        drawn = live(client, partial);
         markers(g, client, eye);
         aimMenu(g, client, partial);
         if (stripVisible()) {
@@ -217,8 +282,8 @@ public final class SocialHud {
     /** Name + distance over friends within 1000 blocks, and a flag over the guided waypoint. */
     private static void markers(GuiGraphicsExtractor g, Minecraft client, Vec3 eye) {
         Font font = client.font;
-        for (Person person : people) {
-            if (!person.friend() || !person.hasPos()) {
+        for (Person person : drawn) {
+            if (!person.friend() || !person.hasPos() || !ClientSettings.get().friendMarkers) {
                 continue;
             }
             Vec3 at = new Vec3(person.x(), person.y() + 2.3, person.z());
@@ -239,7 +304,7 @@ public final class SocialHud {
             g.fill(p[0] - 2, p[1] - 1, p[0] + 3, p[1] + 4, 0xFF000000);
             g.fill(p[0] - 1, p[1], p[0] + 2, p[1] + 3, color);
         }
-        if (nav != null) {
+        if (nav != null && ClientSettings.get().navFlag) {
             Vec3 at = new Vec3(nav.x(), nav.y() + 1.5, nav.z());
             int[] p = toScreen(client, g, at);
             if (p != null) {
@@ -317,7 +382,7 @@ public final class SocialHud {
         List<Person> inside = new ArrayList<>();
         List<double[]> outside = new ArrayList<>();
         List<Person> outsidePeople = new ArrayList<>();
-        for (Person person : people) {
+        for (Person person : drawn) {
             if (!person.friend() || !person.hasPos()) {
                 continue;
             }
@@ -371,7 +436,7 @@ public final class SocialHud {
             String n = String.valueOf(count);
             g.text(font, n, side > 0 ? ex + 7 : ex - 2 - font.width(n), top + 4, 0xFFFFFFFF, true);
         }
-        if (nav != null) {
+        if (nav != null && ClientSettings.get().navFlag) {
             double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
             int x = (int) Math.round(center + Math.max(-SPAN, Math.min(SPAN, rel)) * k);
             flag(g, x - 1, top + 3, NAV_COLOR);
@@ -407,10 +472,25 @@ public final class SocialHud {
     private static void aimMenu(GuiGraphicsExtractor g, Minecraft client, float partial) {
         aimPerson = null;
         aimSelected = null;
-        if (client.gui.screen() != null || !client.player.isShiftKeyDown() || combatTicks > 0) {
+        if (client.gui.screen() != null || !client.player.isShiftKeyDown() || combatTicks > 0 || !ClientSettings.get().aimMenu) {
+            lockUuid = null;
             return;
         }
-        if (!(client.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof Player target)) {
+        // The menu opens on the player under the crosshair and stays while Shift is held,
+        // so the crosshair can move onto its rows.
+        Player target = null;
+        if (client.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player aimed) {
+            target = aimed;
+            lockUuid = aimed.getUUID().toString();
+        } else if (lockUuid != null) {
+            for (Player other : client.level.players()) {
+                if (other.getUUID().toString().equals(lockUuid) && other.distanceTo(client.player) < 16) {
+                    target = other;
+                }
+            }
+        }
+        if (target == null) {
+            lockUuid = null;
             return;
         }
         Person person = null;

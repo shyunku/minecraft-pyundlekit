@@ -24,6 +24,9 @@ public final class ClientSettings {
     public boolean joinQuitAlerts = true;
     /** 0.4.0 compass strip at the top of the screen. */
     public boolean compassStrip = true;
+    public boolean friendMarkers = true;
+    public boolean navFlag = true;
+    public boolean aimMenu = true;
     /** Set once the old End default of the menu key has been moved to M. */
     public boolean menuKeyFixed;
 

@@ -37,6 +37,7 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         ThirstHud.register();
         SocialHud.register();
+        TestBot.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);
             SocialHud.clear();
@@ -63,6 +64,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             ThirstHud.tick(client);
+            TestBot.tick(client);
             if (testOpenTicks > 0 && client.player != null && client.player.isDeadOrDying()) {
                 // Test only: a test player that died stays on the death screen; respawn it.
                 client.player.respawn();

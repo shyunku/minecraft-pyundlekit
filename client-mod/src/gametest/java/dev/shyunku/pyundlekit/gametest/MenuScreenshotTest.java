@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
     private static final List<String> TABS = List.of(
-        "home", "achievements", "stats", "online", "coords", "intro", "admin", "voice", "settings"
+        "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats", "intro",
+        "settings", "settings:hud", "settings:alerts", "settings:voice", "admin"
     );
 
     private static final String[] ICONS = {
@@ -35,9 +36,20 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             MenuData data = syntheticData(selfUuid);
 
             for (String tab : TABS) {
-                context.setScreen(() -> new PyundleMenuScreen(data, tab));
+                String id = tab.startsWith("trade:") ? "trade" : tab;
+                context.setScreen(() -> new PyundleMenuScreen(data, id));
+                if (tab.startsWith("trade:")) {
+                    context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testTradeView(tab.substring(6)));
+                }
                 context.waitTicks(3);
-                context.takeScreenshot("pyundle-menu-" + tab);
+                context.takeScreenshot("pyundle-menu-" + tab.replace(':', '-'));
+            }
+            // dialogs over the trade tab
+            for (String which : List.of("post", "buy:11")) {
+                context.setScreen(() -> new PyundleMenuScreen(data, "trade"));
+                context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testOpenDialog(which));
+                context.waitTicks(3);
+                context.takeScreenshot("pyundle-menu-dialog-" + which.replace(':', '-'));
             }
 
             // Every tab must fit at common window sizes and GUI scales (0 = auto).
@@ -51,9 +63,12 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                         client.resizeGui();
                     });
                     for (String tab : TABS) {
+                        if (tab.startsWith("trade:")) {
+                            continue;
+                        }
                         context.setScreen(() -> new PyundleMenuScreen(data, tab));
                         context.waitTicks(2);
-                        String label = size[0] + "x" + size[1] + "-gui" + scale + "-" + tab;
+                        String label = size[0] + "x" + size[1] + "-gui" + scale + "-" + tab.replace(':', '-');
                         List<String> found = context.computeOnClient(client ->
                             ((PyundleMenuScreen) client.gui.screen()).layoutProblems());
                         found.forEach(problem -> problems.add(label + ": " + problem));
@@ -92,7 +107,10 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             int order = state == 2 ? (first ? 1 : 2 + i % 9) : 0;
             long at = state == 2 ? System.currentTimeMillis() - i * 86400_000L : 0L;
             int tier = state == 0 ? 0 : index % 4 == 1 ? 1 + i % 7 : 0;
-            achievements.add(new MenuData.Achievement(state, names[index], points[index], first, icon, order, at, first ? "" : "돌쇠", tier));
+            boolean hidden = i % 11 == 10;
+            long goal = !hidden && state != 2 && index % 3 == 0 ? (index + 1) * 500L : 0L;
+            achievements.add(new MenuData.Achievement(state, names[index], points[index], first, hidden && state != 2 ? "" : ICONS[index],
+                order, at, first ? "" : "돌쇠", hidden ? 0 : index % 4 == 1 ? 1 + i % 7 : 0, hidden, goal * (i % 5) / 5, goal));
         }
 
         List<MenuData.Card> cards = List.of(
@@ -151,7 +169,49 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             ),
             List.of("남의 건물과 상자를 건드리지 않습니다.", "렉을 일으킬 만한 대형 장치는 만들기 전에 관리자에게 말합니다.", "버그를 악용하지 않고, 발견하면 제보합니다."),
             List.of("편들 서버는 HARD 난이도 야생 서버입니다.", "사람마다 다른 곳에서 시작하고, 업적으로 점수를 모읍니다.", "가까이 있는 사람과 음성 대화를 할 수 있습니다 (Simple Voice Chat)."),
-            new MenuData.Server(1234, 72, -2210, "오버월드", "HARD")
+            new MenuData.Server(1234, 72, -2210, "오버월드", "HARD"),
+            social(now),
+            market(now)
         );
+    }
+
+    private static MenuData.ItemView item(String id, int n) {
+        return new MenuData.ItemView("minecraft:" + id, n, "", false, "", 0L);
+    }
+
+    private static MenuData.Social social(long now) {
+        List<MenuData.Person> friends = List.of(
+            new MenuData.Person("00000000-0000-0000-0000-000000000001", "돌쇠", 12, now - 5 * 86400_000L, true, "오버월드", 0, 0, false, ""),
+            new MenuData.Person("00000000-0000-0000-0000-000000000003", "길동", 1234, now - 3 * 86400_000L, true, "네더", 0, now + 4 * 86400_000L, true, ""),
+            new MenuData.Person("00000000-0000-0000-0000-000000000004", "춘향", -3, now - 86400_000L, false, "", now - 3 * 3600_000L, 0, false, "")
+        );
+        List<MenuData.Person> met = List.of(
+            new MenuData.Person("00000000-0000-0000-0000-000000000002", "마당쇠", 4, now - 3600_000L, true, "오버월드", 0, 0, false, "in"),
+            new MenuData.Person("00000000-0000-0000-0000-000000000005", "몽룡", 0, now - 7200_000L, false, "", now - 86400_000L, 0, false, "out"),
+            new MenuData.Person("00000000-0000-0000-0000-000000000006", "방자", -999, now - 2 * 86400_000L, false, "", now - 2 * 86400_000L, 0, false, "denied"),
+            new MenuData.Person("00000000-0000-0000-0000-000000000007", "향단", 7, now - 4 * 86400_000L, true, "오버월드", 0, 0, false, "")
+        );
+        List<MenuData.Waypoint> waypoints = List.of(
+            new MenuData.Waypoint(1, "집", 120, 64, -340, ""),
+            new MenuData.Waypoint(2, "용암 호수", 1234, 12, -2210, ""),
+            new MenuData.Waypoint(3, "마을", -880, 70, 455, ""),
+            new MenuData.Waypoint(4, "새 좌표 4", 15, 102, 3021, "")
+        );
+        List<MenuData.Waypoint> received = List.of(new MenuData.Waypoint(9, "다이아 광맥", -51, -58, 712, "길동"));
+        List<MenuData.ItemView> inbox = List.of(item("iron_ingot", 32), item("diamond", 5), item("oak_log", 64), item("bread", 12));
+        return new MenuData.Social(14, 1, friends, met, waypoints, 50, received, 2, inbox);
+    }
+
+    private static MenuData.Market market(long now) {
+        List<MenuData.Offer> offers = List.of(
+            new MenuData.Offer(11, "open", now - 600_000L, "돌쇠", false, true, "", List.of(item("diamond", 3)), List.of(item("iron_ingot", 20))),
+            new MenuData.Offer(12, "open", now - 3600_000L, "익명", false, false, "", List.of(item("oak_log", 64), item("oak_log", 64)), List.of(item("emerald", 4))),
+            new MenuData.Offer(13, "open", now - 7200_000L, "나", true, false, "", List.of(item("bread", 16)), List.of(item("coal", 8), item("torch", 16)))
+        );
+        List<MenuData.Offer> mine = List.of(
+            offers.get(2),
+            new MenuData.Offer(14, "done", now - 86400_000L, "나", true, false, "길동", List.of(item("cobblestone", 64)), List.of(item("iron_ingot", 2)))
+        );
+        return new MenuData.Market(offers, mine);
     }
 }

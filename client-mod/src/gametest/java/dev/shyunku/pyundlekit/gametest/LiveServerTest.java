@@ -66,7 +66,7 @@ public final class LiveServerTest implements FabricClientGameTest {
         context.waitTicks(10);
         context.takeScreenshot("live-menu-home");
 
-        for (String tab : List.of("achievements", "stats", "online", "coords", "intro", "admin", "settings")) {
+        for (String tab : List.of("achievements", "stats", "friends", "coords", "trade", "intro", "admin", "settings")) {
             context.runOnClient(client -> PyundleKitClient.requestMenu(tab));
             context.waitTicks(15);
             context.takeScreenshot("live-menu-" + tab);

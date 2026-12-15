@@ -1,0 +1,114 @@
+package dev.shyunku.pyundlekit.client;
+
+import com.google.gson.JsonObject;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Test only: lets a second local client play the other side without anyone at its keyboard.
+ * -Dpyundlekit.test.bot=true accepts friend requests, asks friends nearby to trade, puts one
+ * stack into the trade window and confirms once the other side has confirmed.
+ */
+public final class TestBot {
+    private static final boolean ON = Boolean.getBoolean("pyundlekit.test.bot");
+    private static int ticks;
+    private static boolean placed;
+    private static boolean posted;
+    private static String tradeFrom;
+
+    /** Chat lines like "[거래] 영희님이 거래를 요청했습니다." make the bot ask back, which accepts. */
+    public static void register() {
+        if (!ON) {
+            return;
+        }
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String text = message.getString();
+            int at = text.indexOf("님이 거래를 요청했습니다");
+            if (!overlay && text.startsWith("[거래] ") && at > 0) {
+                tradeFrom = text.substring("[거래] ".length(), at);
+            }
+        });
+    }
+
+    private TestBot() {
+    }
+
+    public static void tick(Minecraft client) {
+        if (!ON || client.player == null || ++ticks % 20 != 0) {
+            return;
+        }
+        if (client.gui.screen() instanceof AbstractContainerScreen<?> screen && screen.getTitle().getString().endsWith("와 거래")) {
+            var menu = screen.getMenu();
+            if (!placed) {
+                for (int slot = 54; slot < menu.slots.size(); slot++) {
+                    if (!menu.getSlot(slot).getItem().isEmpty()) {
+                        click(client, menu.containerId, slot);
+                        placed = true;
+                        break;
+                    }
+                }
+            }
+            ItemStack mine = menu.getSlot(37).getItem();
+            ItemStack theirs = menu.getSlot(43).getItem();
+            if (isLime(theirs) && !isLime(mine)) {
+                click(client, menu.containerId, 45);
+            }
+            return;
+        }
+        placed = false;
+        if (!posted && ticks > 400) {
+            // put the first stack on the market for one dirt, so the market has someone else's offer
+            for (int slot = 0; slot < 36; slot++) {
+                ItemStack stack = client.player.getInventory().getItem(slot);
+                if (!stack.isEmpty()) {
+                    com.google.gson.JsonArray give = new com.google.gson.JsonArray();
+                    JsonObject item = new JsonObject();
+                    item.addProperty("slot", slot);
+                    item.addProperty("id", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+                    item.addProperty("n", stack.getCount());
+                    give.add(item);
+                    com.google.gson.JsonArray want = new com.google.gson.JsonArray();
+                    JsonObject dirt = new JsonObject();
+                    dirt.addProperty("id", "minecraft:dirt");
+                    dirt.addProperty("n", 1);
+                    want.add(dirt);
+                    JsonObject message = new JsonObject();
+                    message.addProperty("t", "market");
+                    message.addProperty("a", "post");
+                    message.add("give", give);
+                    message.add("want", want);
+                    PyundleKitClient.send(message);
+                    posted = true;
+                    break;
+                }
+            }
+        }
+        for (SocialHud.Person person : SocialHud.people()) {
+            if ("in".equals(person.req())) {
+                JsonObject message = new JsonObject();
+                message.addProperty("t", "friend");
+                message.addProperty("a", "accept");
+                message.addProperty("target", person.uuid());
+                PyundleKitClient.send(message);
+            }
+            if (person.name().equals(tradeFrom)) {
+                tradeFrom = null;
+                JsonObject message = new JsonObject();
+                message.addProperty("t", "trade");
+                message.addProperty("a", "request");
+                message.addProperty("target", person.uuid());
+                PyundleKitClient.send(message);
+            }
+        }
+    }
+
+    private static boolean isLime(ItemStack stack) {
+        return !stack.isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("lime_dye");
+    }
+
+    private static void click(Minecraft client, int containerId, int slot) {
+        client.gameMode.handleContainerInput(containerId, slot, 0, ContainerInput.PICKUP, client.player);
+    }
+}
