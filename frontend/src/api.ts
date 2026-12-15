@@ -1,30 +1,16 @@
 import type {
   AchievementDetailData,
   AchievementOverview,
+  BackupList,
+  DashboardData,
   MemberAchievementOverview,
-  MemberDetail,
-  MemberRecord,
   MemberStatisticsOverview,
-  MemberSummary,
+  RankingItem,
+  RosterMember,
+  RosterMemberDetail,
   ServerLogPage,
-  ServerState,
-  SystemStatus
+  ServerState
 } from "./types";
-
-type MemberListResponse = {
-  items: MemberRecord[];
-  summary: MemberSummary;
-};
-
-type MemberMutationResponse = {
-  item: MemberRecord;
-  summary: MemberSummary;
-};
-
-type MemberDeleteResponse = {
-  deletedId: number;
-  summary: MemberSummary;
-};
 
 type DashboardEvent = {
   type: string;
@@ -36,6 +22,7 @@ type DashboardEvent = {
   command?: string;
   success?: boolean;
   total?: number;
+  onlineCount?: number;
 };
 
 export class ApiError extends Error {
@@ -104,40 +91,6 @@ export async function logoutAdmin() {
   });
 }
 
-export async function fetchMembers(): Promise<MemberListResponse> {
-  return requestJson<MemberListResponse>("/api/members");
-}
-
-export async function createMember(playerName: string) {
-  return requestJson<MemberMutationResponse>("/api/members", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ playerName })
-  });
-}
-
-export async function fetchMemberDetail(memberId: number) {
-  return requestJson<MemberDetail>(`/api/members/${memberId}`);
-}
-
-export async function unregisterMember(memberId: number) {
-  return requestJson<MemberDeleteResponse>(`/api/members/${memberId}/unregister`, {
-    method: "POST"
-  });
-}
-
-export async function updateMemberAdmin(memberId: number, isAdmin: boolean) {
-  return requestJson<MemberMutationResponse>(`/api/members/${memberId}/admin`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ isAdmin })
-  });
-}
-
 export async function fetchServerState() {
   return requestJson<ServerState>("/api/server/state");
 }
@@ -152,10 +105,6 @@ export async function fetchServerLogs(options?: { before?: number; limit?: numbe
   }
 
   return requestJson<ServerLogPage>(`/api/server/logs?${params.toString()}`);
-}
-
-export async function fetchSystemStatus() {
-  return requestJson<SystemStatus>("/api/system/status");
 }
 
 export async function sendServerNotice(message: string) {
@@ -197,6 +146,7 @@ export async function executeServerCommand(command: string) {
     ok?: boolean;
     requestId?: string;
     message?: string;
+    output?: string;
   }>("/api/server/commands", {
     method: "POST",
     headers: {
@@ -212,26 +162,6 @@ export async function fetchAchievementOverview() {
 
 export async function fetchAchievementDetail(achievementId: string) {
   return requestJson<AchievementDetailData>(`/api/achievements/${encodeURIComponent(achievementId)}`);
-}
-
-export async function fetchMemberAchievements(memberId: number) {
-  return requestJson<MemberAchievementOverview>(`/api/members/${memberId}/achievements`);
-}
-
-export async function fetchMemberStatistics(memberId: number) {
-  return requestJson<MemberStatisticsOverview>(`/api/members/${memberId}/statistics`);
-}
-
-export async function resetMemberAchievements(memberId: number) {
-  return requestJson<MemberAchievementOverview>(`/api/members/${memberId}/achievements/reset`, {
-    method: "POST"
-  });
-}
-
-export async function deleteMemberAuthCode(memberId: number) {
-  return requestJson<MemberDeleteResponse>(`/api/members/${memberId}/auth-code`, {
-    method: "DELETE"
-  });
 }
 
 export function subscribeDashboardEvents(onEvent: (event: DashboardEvent) => void) {
@@ -251,4 +181,66 @@ export function subscribeDashboardEvents(onEvent: (event: DashboardEvent) => voi
   };
 
   return eventSource;
+}
+
+export async function fetchDashboard() {
+  return requestJson<DashboardData>("/api/dashboard");
+}
+
+export async function fetchRoster() {
+  return requestJson<{ items: RosterMember[]; pluginReporting: boolean }>("/api/roster");
+}
+
+export async function fetchRosterMember(uuid: string) {
+  return requestJson<RosterMemberDetail>(`/api/roster/${encodeURIComponent(uuid)}`);
+}
+
+export async function fetchMemberAchievements(uuid: string) {
+  return requestJson<MemberAchievementOverview>(`/api/roster/${encodeURIComponent(uuid)}/achievements`);
+}
+
+export async function fetchMemberStatistics(uuid: string) {
+  return requestJson<MemberStatisticsOverview>(`/api/roster/${encodeURIComponent(uuid)}/statistics`);
+}
+
+export async function fetchRanking() {
+  return requestJson<{ items: RankingItem[] }>("/api/ranking");
+}
+
+function jsonInit(method: string, body?: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  };
+}
+
+export async function addWhitelistMember(name: string, displayName: string) {
+  return requestJson<{ ok: boolean; output: string }>("/api/whitelist", jsonInit("POST", { name, displayName }));
+}
+
+export async function removeWhitelistMember(name: string) {
+  return requestJson<{ ok: boolean; output: string }>(`/api/whitelist/${encodeURIComponent(name)}`, jsonInit("DELETE"));
+}
+
+export async function updateDisplayName(uuid: string, displayName: string) {
+  return requestJson<{ ok: boolean; output: string }>(
+    `/api/roster/${encodeURIComponent(uuid)}/display-name`,
+    jsonInit("PUT", { displayName })
+  );
+}
+
+export async function updateOperator(uuid: string, operator: boolean) {
+  return requestJson<{ ok: boolean; output: string }>(
+    `/api/roster/${encodeURIComponent(uuid)}/operator`,
+    jsonInit("POST", { operator })
+  );
+}
+
+export async function fetchBackups() {
+  return requestJson<BackupList>("/api/backups");
+}
+
+export async function startBackup() {
+  return requestJson<{ started: boolean; message: string }>("/api/backups", jsonInit("POST"));
 }

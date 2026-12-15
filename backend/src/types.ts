@@ -1,21 +1,3 @@
-export type MemberRecord = {
-  id: number;
-  playerName: string;
-  commandTarget: string;
-  xuid: string | null;
-  isRegistered: boolean;
-  isAdmin: boolean;
-  isOnline: boolean;
-  score: number;
-  scoreRank: number | null;
-  currentLocation: MemberLocation | null;
-  authCode: string | null;
-  createdAt: string;
-  updatedAt: string;
-  registeredAt: string | null;
-  lastJoinedAt: string | null;
-};
-
 export type MemberLocation = {
   world: string;
   x: number;
@@ -23,41 +5,10 @@ export type MemberLocation = {
   z: number;
 };
 
-export type MemberDetail = MemberRecord & {
-  nickname: string | null;
-  health: number | null;
-  foodLevel: number | null;
-  initialSpawnLocation: MemberLocation | null;
-};
-
-export type MemberSummary = {
-  totalMembers: number;
-  registeredMembers: number;
-  unregisteredMembers: number;
-  codePendingMembers: number;
-  onlineMembers: number;
-  totalOnlineMembers: number;
-};
-
-export type MemberSeed = {
-  playerName: string;
-  xuid: string | null;
-  isRegistered: boolean;
-  isAdmin?: boolean;
-  authCode?: string;
-};
-
 export type AchievementSummary = {
   unlockedAchievements: number;
   totalAchievements: number;
   completionRate: number;
-};
-
-export type ScoreRankingRecord = {
-  rank: number;
-  memberId: number | null;
-  playerName: string;
-  score: number;
 };
 
 export type AchievementListRecord = {
@@ -72,7 +23,7 @@ export type AchievementListRecord = {
 };
 
 export type AchievementUnlockRecord = {
-  memberId: number | null;
+  memberId: string | null;
   playerName: string;
   unlockedAt: string;
   isFirst: boolean;
@@ -98,7 +49,7 @@ export type MemberAchievementItem = {
 };
 
 export type MemberAchievementOverview = {
-  memberId: number;
+  memberId: string;
   memberName: string;
   summary: AchievementSummary;
   items: MemberAchievementItem[];
@@ -118,7 +69,7 @@ export type MemberStatisticsCategory = {
 };
 
 export type MemberStatisticsOverview = {
-  memberId: number;
+  memberId: string;
   memberName: string;
   summary: {
     totalScore: number;
@@ -129,19 +80,4 @@ export type MemberStatisticsOverview = {
     completionRate: number;
   };
   categories: MemberStatisticsCategory[];
-};
-
-export type SystemMemoryStatus = {
-  usedBytes: number;
-  totalBytes: number;
-  usageRate: number;
-};
-
-export type SystemStatus = {
-  memory: SystemMemoryStatus;
-  services: {
-    backend: boolean;
-    minecraft: boolean;
-  };
-  updatedAt: string;
 };

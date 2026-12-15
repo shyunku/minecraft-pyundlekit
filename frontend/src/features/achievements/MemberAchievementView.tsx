@@ -32,7 +32,7 @@ export function MemberAchievementView({
   loading: boolean;
   onBack: () => void;
   onOpenDetail: (achievementId: string) => void;
-  onReset: () => void;
+  onReset?: () => void;
 }) {
   return (
     <div className="space-y-4">
@@ -80,15 +80,17 @@ export function MemberAchievementView({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>업적 목록</CardTitle>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={onReset}
-            disabled={loading || !data}
-          >
-            업적 초기화
-          </Button>
+          {onReset ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={onReset}
+              disabled={loading || !data}
+            >
+              업적 초기화
+            </Button>
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-3">
           {loading && !data ? (

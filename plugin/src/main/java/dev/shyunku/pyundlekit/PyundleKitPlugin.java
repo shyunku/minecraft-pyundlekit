@@ -368,6 +368,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (args.length >= 3 && args[0].equalsIgnoreCase("name")) {
             OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[1]);
             if (target == null) {
+                // A player added to the whitelist but never joined is not in the name cache yet.
+                target = Bukkit.getWhitelistedPlayers().stream()
+                    .filter(candidate -> args[1].equalsIgnoreCase(candidate.getName()))
+                    .findFirst()
+                    .orElse(null);
+            }
+            if (target == null) {
                 sender.sendMessage(Component.text("접속 기록이 없는 플레이어입니다: " + args[1], NamedTextColor.RED));
                 return true;
             }

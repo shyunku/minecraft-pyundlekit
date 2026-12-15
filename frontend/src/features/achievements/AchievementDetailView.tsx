@@ -13,7 +13,7 @@ export function AchievementDetailView({
   data: AchievementDetailData | null;
   loading: boolean;
   onBack: () => void;
-  onOpenMemberDetail: (memberId: number) => void;
+  onOpenMemberDetail: (memberId: string) => void;
 }) {
   return (
     <div className="space-y-4">

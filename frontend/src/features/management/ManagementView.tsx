@@ -7,16 +7,22 @@ import { Input } from "../../components/ui/input";
 import {
   getCommandAssistState
 } from "../server/config";
-import type { MemberRecord, ServerLogLine, ServerState } from "../../types";
+import type { ServerLogLine, ServerState } from "../../types";
+
+export type CommandTarget = {
+  label: string;
+  insertValue: string;
+  detail: string;
+};
 
 export function ManagementView({
   serverState,
-  members,
+  commandTargets,
   logRefreshToken,
   onExecuteCommand
 }: {
   serverState: ServerState | null;
-  members: MemberRecord[];
+  commandTargets: CommandTarget[];
   logRefreshToken: number;
   onExecuteCommand: (command: string) => Promise<void>;
 }) {
@@ -31,19 +37,8 @@ export function ManagementView({
   const logContainerRef = useRef<HTMLDivElement | null>(null);
 
   const registeredMemberNames = useMemo(
-    () =>
-      members
-        .filter((member) => member.isRegistered)
-        .map((member) => ({
-          label: member.playerName,
-          insertValue: member.commandTarget,
-          detail:
-            member.commandTarget !== member.playerName
-              ? `실제 닉네임: ${member.commandTarget}`
-              : "등록된 플레이어"
-        }))
-        .sort((left, right) => left.label.localeCompare(right.label, "ko")),
-    [members]
+    () => [...commandTargets].sort((left, right) => left.label.localeCompare(right.label, "ko")),
+    [commandTargets]
   );
 
   const commandAssist = useMemo(
@@ -211,7 +206,7 @@ export function ManagementView({
   }
 
   return (
-    <div className="flex h-[calc(100vh-14.5rem)] max-h-[calc(100vh-14.5rem)] min-h-0 flex-col gap-4 overflow-hidden">
+    <div className="flex h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] min-h-0 flex-col gap-4 overflow-hidden">
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <CardHeader>
           <div className="flex items-center gap-2">

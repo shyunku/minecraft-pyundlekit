@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { db } from "./db.js";
+import { listRoster } from "./rosterRepository.js";
 import { getAchievementDefinitionMap, getAchievementDefinitions } from "./achievementDefinitions.js";
 import type {
   AchievementDetailRecord,
@@ -10,12 +10,6 @@ import type {
   MemberStatisticsCategory,
   MemberStatisticsOverview
 } from "./types.js";
-
-type RegisteredMemberRow = {
-  id: number;
-  player_name: string;
-  xuid: string | null;
-};
 
 type UnlockRow = {
   achievement_id: string;
@@ -46,42 +40,20 @@ function withAchievementDatabase<T>(handler: (database: DatabaseSync) => T) {
   }
 }
 
-function withWritableAchievementDatabase<T>(handler: (database: DatabaseSync) => T) {
-  if (!existsSync(achievementDbPath)) {
-    return null;
+// Whitelisted players are the members; keys are lower-case Java UUIDs.
+function getRegisteredMembers() {
+  const members = listRoster().filter((entry) => entry.whitelisted);
+  const byPlayerKey = new Map<string, { memberId: string; playerName: string }>();
+  for (const entry of members) {
+    byPlayerKey.set(entry.uuid, { memberId: entry.uuid, playerName: entry.displayName ?? entry.name });
   }
-
-  const database = new DatabaseSync(achievementDbPath);
-
-  try {
-    return handler(database);
-  } finally {
-    database.close();
-  }
+  return { total: members.length, byPlayerKey };
 }
 
-function getRegisteredMembers() {
-  const rows = db.prepare(`
-    SELECT id, player_name, xuid
-    FROM members
-    WHERE is_registered = 1
-    ORDER BY player_name COLLATE NOCASE ASC
-  `).all() as RegisteredMemberRow[];
-
-  const byPlayerKey = new Map<string, { memberId: number; playerName: string }>();
-  for (const row of rows) {
-    if (row.xuid) {
-      byPlayerKey.set(row.xuid, {
-        memberId: row.id,
-        playerName: row.player_name
-      });
-    }
-  }
-
-  return {
-    total: rows.length,
-    byPlayerKey
-  };
+function findMember(uuid: string) {
+  const key = uuid.toLowerCase();
+  const entry = listRoster().find((candidate) => candidate.uuid === key);
+  return entry ? { uuid: entry.uuid, name: entry.displayName ?? entry.name } : null;
 }
 
 function getRegisteredUnlockRows() {
@@ -95,7 +67,9 @@ function getRegisteredUnlockRows() {
     `).all() as UnlockRow[]
   ) ?? [];
 
-  return rows.filter((row) => byPlayerKey.has(row.player_key));
+  return rows
+    .map((row) => ({ ...row, player_key: row.player_key.toLowerCase() }))
+    .filter((row) => byPlayerKey.has(row.player_key));
 }
 
 export function getAchievementSummary(): AchievementSummary {
@@ -195,23 +169,16 @@ export function getAchievementDetailRecord(achievementId: string): AchievementDe
   };
 }
 
-export function getMemberAchievementOverview(memberId: number): MemberAchievementOverview | null {
-  const member = db.prepare(`
-    SELECT id, player_name, xuid, is_registered
-    FROM members
-    WHERE id = ?
-  `).get(memberId) as
-    | { id: number; player_name: string; xuid: string | null; is_registered: number }
-    | undefined;
-
-  if (!member || member.is_registered !== 1 || !member.xuid) {
+export function getMemberAchievementOverview(uuid: string): MemberAchievementOverview | null {
+  const member = findMember(uuid);
+  if (!member) {
     return null;
   }
 
   const definitionMap = getAchievementDefinitionMap();
   const definitions = getAchievementDefinitions();
   const items = getRegisteredUnlockRows()
-    .filter((row) => row.player_key === member.xuid)
+    .filter((row) => row.player_key === member.uuid)
     .map((row) => ({
       achievementId: row.achievement_id,
       achievementName: definitionMap.get(row.achievement_id)?.name ?? row.achievement_id,
@@ -221,8 +188,8 @@ export function getMemberAchievementOverview(memberId: number): MemberAchievemen
     .sort((left, right) => right.unlockedAt.localeCompare(left.unlockedAt));
 
   return {
-    memberId: member.id,
-    memberName: member.player_name,
+    memberId: member.uuid,
+    memberName: member.name,
     summary: {
       unlockedAchievements: items.length,
       totalAchievements: definitions.length,
@@ -244,16 +211,9 @@ function countMarkerStats(stats: Map<string, number>, prefix: string) {
   return count;
 }
 
-export function getMemberStatisticsOverview(memberId: number): MemberStatisticsOverview | null {
-  const member = db.prepare(`
-    SELECT id, player_name, xuid, is_registered
-    FROM members
-    WHERE id = ?
-  `).get(memberId) as
-    | { id: number; player_name: string; xuid: string | null; is_registered: number }
-    | undefined;
-
-  if (!member || member.is_registered !== 1 || !member.xuid) {
+export function getMemberStatisticsOverview(uuid: string): MemberStatisticsOverview | null {
+  const member = findMember(uuid);
+  if (!member) {
     return null;
   }
 
@@ -262,16 +222,16 @@ export function getMemberStatisticsOverview(memberId: number): MemberStatisticsO
     database.prepare(`
       SELECT achievement_id, awarded_points
       FROM achievement_unlocks
-      WHERE player_key = ?
+      WHERE lower(player_key) = ?
         AND achievement_id <> 'all_achievements'
-    `).all(member.xuid) as Array<{ achievement_id: string; awarded_points: number }>
+    `).all(member.uuid) as Array<{ achievement_id: string; awarded_points: number }>
   ) ?? [];
   const statsRows = withAchievementDatabase((database) =>
     database.prepare(`
       SELECT stat_key, stat_value
       FROM player_stats
-      WHERE player_key = ?
-    `).all(member.xuid) as Array<{ stat_key: string; stat_value: number }>
+      WHERE lower(player_key) = ?
+    `).all(member.uuid) as Array<{ stat_key: string; stat_value: number }>
   ) ?? [];
 
   const stats = new Map<string, number>();
@@ -374,8 +334,8 @@ export function getMemberStatisticsOverview(memberId: number): MemberStatisticsO
   ];
 
   return {
-    memberId: member.id,
-    memberName: member.player_name,
+    memberId: member.uuid,
+    memberName: member.name,
     summary: {
       totalScore,
       achievementScore,
@@ -385,65 +345,5 @@ export function getMemberStatisticsOverview(memberId: number): MemberStatisticsO
       completionRate: definitions.length === 0 ? 0 : (unlockedAchievements / definitions.length) * 100
     },
     categories
-  };
-}
-
-export function getMemberLastJoinedAt(playerKey: string | null): string | null {
-  if (!playerKey) {
-    return null;
-  }
-
-  try {
-    const row = withAchievementDatabase((database) =>
-      database.prepare(`
-        SELECT last_joined_at
-        FROM player_profiles
-        WHERE player_key = ?
-        LIMIT 1
-      `).get(playerKey) as { last_joined_at: string | null } | undefined
-    );
-
-    return row?.last_joined_at ?? null;
-  } catch (error) {
-    if (error instanceof Error) {
-      console.warn(`Failed to read last joined time for ${playerKey}: ${error.message}`);
-    }
-
-    return null;
-  }
-}
-
-export function resetMemberAchievements(memberId: number): MemberAchievementOverview | null {
-  const member = db.prepare(`
-    SELECT id, player_name, xuid, is_registered
-    FROM members
-    WHERE id = ?
-  `).get(memberId) as
-    | { id: number; player_name: string; xuid: string | null; is_registered: number }
-    | undefined;
-
-  if (!member || member.is_registered !== 1 || !member.xuid) {
-    return null;
-  }
-
-  withWritableAchievementDatabase((database) => {
-    const deleteUnlocks = database.prepare("DELETE FROM achievement_unlocks WHERE player_key = ?");
-    const deleteStats = database.prepare("DELETE FROM player_stats WHERE player_key = ?");
-    const deleteProfile = database.prepare("DELETE FROM player_profiles WHERE player_key = ?");
-
-    deleteUnlocks.run(member.xuid);
-    deleteStats.run(member.xuid);
-    deleteProfile.run(member.xuid);
-  });
-
-  return {
-    memberId: member.id,
-    memberName: member.player_name,
-    summary: {
-      unlockedAchievements: 0,
-      totalAchievements: getAchievementDefinitions().length,
-      completionRate: 0
-    },
-    items: []
   };
 }

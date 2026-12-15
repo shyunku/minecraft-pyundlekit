@@ -1,123 +1,81 @@
+export type Section = "dashboard" | "members" | "achievements" | "manage" | "backup";
+
 export type AppRoute =
+  | { section: "dashboard" }
   | { section: "members" }
-  | { section: "member-detail"; memberId: number }
-  | { section: "member-statistics"; memberId: number }
-  | { section: "member-achievements"; memberId: number }
-  | { section: "management" }
-  | { section: "server" }
-  | { section: "general" }
+  | { section: "member-detail"; uuid: string }
+  | { section: "member-statistics"; uuid: string }
+  | { section: "member-achievements"; uuid: string }
   | { section: "achievements" }
-  | { section: "achievement-detail"; achievementId: string; memberId?: number };
+  | { section: "achievement-detail"; achievementId: string }
+  | { section: "manage" }
+  | { section: "backup" };
+
+const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
 
 export function parseHashRoute(hash: string): AppRoute {
-  const normalized = hash.replace(/^#/, "") || "/members";
-  const segments = normalized.split("/").filter(Boolean);
+  const segments = (hash.replace(/^#/, "") || "/dashboard").split("/").filter(Boolean);
+  const [first, second, third] = segments;
 
-  if (segments[0] === "members" && segments.length === 2) {
-    const memberId = Number(segments[1]);
-    if (Number.isInteger(memberId) && memberId > 0) {
-      return { section: "member-detail", memberId };
+  if (first === "members" && second && UUID_PATTERN.test(second)) {
+    if (third === "statistics") {
+      return { section: "member-statistics", uuid: second };
     }
-  }
-
-  if (segments[0] === "members" && segments[2] === "statistics") {
-    const memberId = Number(segments[1]);
-    if (Number.isInteger(memberId) && memberId > 0) {
-      return { section: "member-statistics", memberId };
+    if (third === "achievements") {
+      return { section: "member-achievements", uuid: second };
     }
+    return { section: "member-detail", uuid: second };
   }
-
-  if (segments[0] === "members" && segments[2] === "achievements" && segments[3]) {
-    const memberId = Number(segments[1]);
-    if (Number.isInteger(memberId) && memberId > 0) {
-      return {
-        section: "achievement-detail",
-        memberId,
-        achievementId: decodeURIComponent(segments[3])
-      };
-    }
+  if (first === "members") {
+    return { section: "members" };
   }
-
-  if (segments[0] === "members" && segments[2] === "achievements") {
-    const memberId = Number(segments[1]);
-    if (Number.isInteger(memberId) && memberId > 0) {
-      return { section: "member-achievements", memberId };
-    }
+  if (first === "achievements" && second) {
+    return { section: "achievement-detail", achievementId: decodeURIComponent(second) };
   }
-
-  if (segments[0] === "management") {
-    return { section: "management" };
-  }
-
-  if (segments[0] === "server") {
-    return { section: "server" };
-  }
-
-  if (segments[0] === "general" && segments[1] === "achievements" && segments[2]) {
-    return { section: "achievement-detail", achievementId: decodeURIComponent(segments[2]) };
-  }
-
-  if (segments[0] === "general" && segments[1] === "achievements") {
+  if (first === "achievements") {
     return { section: "achievements" };
   }
-
-  if (segments[0] === "general") {
-    return { section: "general" };
+  if (first === "manage") {
+    return { section: "manage" };
   }
-
-  return { section: "members" };
+  if (first === "backup") {
+    return { section: "backup" };
+  }
+  return { section: "dashboard" };
 }
 
 export function buildHashRoute(route: AppRoute) {
   switch (route.section) {
+    case "dashboard":
+      return "#/dashboard";
     case "members":
       return "#/members";
     case "member-detail":
-      return `#/members/${route.memberId}`;
+      return `#/members/${route.uuid}`;
     case "member-statistics":
-      return `#/members/${route.memberId}/statistics`;
+      return `#/members/${route.uuid}/statistics`;
     case "member-achievements":
-      return `#/members/${route.memberId}/achievements`;
-    case "management":
-      return "#/management";
-    case "server":
-      return "#/server";
-    case "general":
-      return "#/general";
+      return `#/members/${route.uuid}/achievements`;
     case "achievements":
-      return "#/general/achievements";
+      return "#/achievements";
     case "achievement-detail":
-      if (route.memberId) {
-        return `#/members/${route.memberId}/achievements/${encodeURIComponent(route.achievementId)}`;
-      }
-      return `#/general/achievements/${encodeURIComponent(route.achievementId)}`;
+      return `#/achievements/${encodeURIComponent(route.achievementId)}`;
+    case "manage":
+      return "#/manage";
+    case "backup":
+      return "#/backup";
   }
 }
 
-export function getPrimarySection(route: AppRoute) {
+export function getSection(route: AppRoute): Section {
   switch (route.section) {
-    case "server":
-      return "server";
-    case "management":
-      return "management";
-    case "general":
-    case "achievements":
-    case "achievement-detail":
-      return "general";
+    case "member-detail":
     case "member-statistics":
     case "member-achievements":
-    default:
       return "members";
+    case "achievement-detail":
+      return "achievements";
+    default:
+      return route.section;
   }
-}
-
-export function isSubPage(route: AppRoute) {
-  return (
-    route.section === "member-detail"
-    || route.section === "member-statistics"
-    || route.section === "member-achievements"
-    || route.section === "management"
-    || route.section === "achievements"
-    || route.section === "achievement-detail"
-  );
 }

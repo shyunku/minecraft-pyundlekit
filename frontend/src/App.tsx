@@ -1,1260 +1,410 @@
-import {
-  startTransition,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
   ApiError,
-  createMember,
-  deleteMemberAuthCode,
+  addWhitelistMember,
   executeServerCommand,
   fetchAchievementDetail,
   fetchAchievementOverview,
   fetchAuthSession,
+  fetchBackups,
+  fetchDashboard,
   fetchMemberAchievements,
-  fetchMemberDetail,
   fetchMemberStatistics,
-  fetchMembers,
-  resetMemberAchievements,
+  fetchRanking,
+  fetchRoster,
+  fetchRosterMember,
   fetchServerState,
-  fetchSystemStatus,
   loginAdmin,
   logoutAdmin,
+  removeWhitelistMember,
   sendServerNotice,
+  startBackup,
   subscribeDashboardEvents,
-  updateMemberAdmin,
+  updateDisplayName,
+  updateOperator,
   updateServerDifficulty,
-  updateServerGamerule,
-  unregisterMember
+  updateServerGamerule
 } from "./api";
-import { AdminHeader } from "./components/layout/AdminHeader";
-import { FloatingHomeButton } from "./components/layout/FloatingHomeButton";
-import { SystemStatusBar } from "./components/layout/SystemStatusBar";
-import { Button } from "./components/ui/button";
-import { Tabs } from "./components/ui/tabs";
 import { AchievementDetailView } from "./features/achievements/AchievementDetailView";
-import { AchievementOverviewView } from "./features/achievements/AchievementOverviewView";
+import { AchievementsPage } from "./features/achievements/AchievementsPage";
 import { MemberAchievementView } from "./features/achievements/MemberAchievementView";
 import { AdminLoginView } from "./features/auth/AdminLoginView";
-import { GeneralView } from "./features/general/GeneralView";
-import { ManagementView } from "./features/management/ManagementView";
-import { MemberDashboardView } from "./features/members/MemberDashboardView";
-import { MemberDetailView } from "./features/members/MemberDetailView";
+import { BackupView } from "./features/backup/BackupView";
+import { DashboardView } from "./features/dashboard/DashboardView";
+import { AppShell } from "./features/layout/AppShell";
+import { ManageView } from "./features/manage/ManageView";
+import { formatBytes, memberLabel } from "./features/members/formatters";
+import { MemberProfileView } from "./features/members/MemberProfileView";
+import { MembersView } from "./features/members/MembersView";
 import { MemberStatisticsView } from "./features/members/MemberStatisticsView";
-import { PrimaryTabs } from "./features/navigation/PrimaryTabs";
-import {
-  buildHashRoute,
-  getPrimarySection,
-  type AppRoute,
-  parseHashRoute
-} from "./features/navigation/routes";
-import { ServerWorldView } from "./features/server/ServerWorldView";
+import { buildHashRoute, getSection, parseHashRoute, type AppRoute } from "./features/navigation/routes";
 import type {
   AchievementDetailData,
   AchievementOverview,
+  BackupList,
+  DashboardData,
   MemberAchievementOverview,
-  MemberDetail,
-  MemberRecord,
   MemberStatisticsOverview,
-  MemberSummary,
-  ServerState,
-  SystemStatus
+  RankingItem,
+  RosterMember,
+  RosterMemberDetail,
+  ServerState
 } from "./types";
 
-const defaultRoute: AppRoute = { section: "members" };
-const koreanCollator = new Intl.Collator("ko");
 type AuthStatus = "checking" | "authenticated" | "unauthenticated";
-const memberRefreshEventTypes = new Set([
-  "member.created",
-  "member.registered",
-  "member.deleted",
-  "member.admin.updated",
-  "player.joined",
-  "player.left"
-]);
+const THEME_KEY = "pyundle-admin-theme";
+const POLL_MS = 5_000;
 
-function compareRegisteredMembers(left: MemberRecord, right: MemberRecord) {
-  if (right.score !== left.score) {
-    return right.score - left.score;
-  }
-
-  const nameComparison = koreanCollator.compare(left.playerName, right.playerName);
-  if (nameComparison !== 0) {
-    return nameComparison;
-  }
-
-  if (left.isOnline !== right.isOnline) {
-    return left.isOnline ? -1 : 1;
-  }
-
-  return 0;
-}
-
-function readCurrentRoute() {
-  if (typeof window === "undefined") {
-    return defaultRoute;
-  }
-
-  return parseHashRoute(window.location.hash);
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "요청에 실패했습니다.";
 }
 
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
-  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [rootPassword, setRootPassword] = useState("");
-  const [route, setRoute] = useState<AppRoute>(readCurrentRoute);
-  const [members, setMembers] = useState<MemberRecord[]>([]);
-  const [summary, setSummary] = useState<MemberSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [memberView, setMemberView] = useState<"all" | "registered" | "unregistered">("registered");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [newPlayerName, setNewPlayerName] = useState("");
-  const [confirmDeleteMember, setConfirmDeleteMember] = useState<MemberRecord | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [selectedMemberDetail, setSelectedMemberDetail] = useState<MemberDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [adminUpdating, setAdminUpdating] = useState(false);
-  const [serverState, setServerState] = useState<ServerState | null>(null);
-  const [serverLogRefreshToken, setServerLogRefreshToken] = useState(0);
-  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
-  const [achievementOverview, setAchievementOverview] = useState<AchievementOverview | null>(null);
+  const [password, setPassword] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash));
+  const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "dark");
+
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [roster, setRoster] = useState<RosterMember[] | null>(null);
+  const [member, setMember] = useState<RosterMemberDetail | null>(null);
+  const [memberAchievements, setMemberAchievements] = useState<MemberAchievementOverview | null>(null);
+  const [memberStatistics, setMemberStatistics] = useState<MemberStatisticsOverview | null>(null);
+  const [ranking, setRanking] = useState<RankingItem[] | null>(null);
+  const [achievements, setAchievements] = useState<AchievementOverview | null>(null);
   const [achievementDetail, setAchievementDetail] = useState<AchievementDetailData | null>(null);
-  const [memberAchievementOverview, setMemberAchievementOverview] = useState<MemberAchievementOverview | null>(null);
-  const [memberStatisticsOverview, setMemberStatisticsOverview] = useState<MemberStatisticsOverview | null>(null);
-  const [achievementLoading, setAchievementLoading] = useState(false);
-  const deferredQuery = useDeferredValue(query);
-  const lastDashboardEventAtRef = useRef(Date.now());
-  const isDocumentVisibleRef = useRef(
-    typeof document === "undefined" ? true : document.visibilityState === "visible"
-  );
-
-  function resetDashboardState() {
-    startTransition(() => {
-      setMembers([]);
-      setSummary(null);
-      setSelectedMemberDetail(null);
-      setServerState(null);
-      setSystemStatus(null);
-      setAchievementOverview(null);
-      setAchievementDetail(null);
-      setMemberAchievementOverview(null);
-      setMemberStatisticsOverview(null);
-      setLoading(false);
-      setError(null);
-      setDetailLoading(false);
-      setAchievementLoading(false);
-      setAdminUpdating(false);
-      setServerLogRefreshToken(0);
-    });
-  }
-
-  function handleUnauthorized() {
-    resetDashboardState();
-    setAuthStatus("unauthenticated");
-    setAuthError("세션이 만료되었습니다. 다시 로그인해주세요.");
-    setRootPassword("");
-  }
-
-  function isUnauthorizedError(error: unknown) {
-    return error instanceof ApiError && error.status === 401;
-  }
-
-  function navigate(nextRoute: AppRoute) {
-    if (typeof window === "undefined") {
-      setRoute(nextRoute);
-      return;
-    }
-
-    const nextHash = buildHashRoute(nextRoute);
-    if (window.location.hash === nextHash) {
-      setRoute(nextRoute);
-      return;
-    }
-
-    window.location.hash = nextHash;
-  }
-
-  function pushToast(message: string, type: "success" | "error" | "info" = "info") {
-    const options = {
-      duration: 4000
-    };
-
-    if (type === "success") {
-      toast.success(message, options);
-      return;
-    }
-
-    if (type === "error") {
-      toast.error(message, options);
-      return;
-    }
-
-    toast(message, options);
-  }
-
-  async function loadMembers() {
-    try {
-      const response = await fetchMembers();
-
-      startTransition(() => {
-        setMembers(response.items);
-        setSummary(response.summary);
-        setError(null);
-        setLoading(false);
-      });
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "멤버 목록을 불러오지 못했습니다."
-        );
-        setLoading(false);
-      });
-    }
-  }
-
-  async function loadServerState() {
-    try {
-      setServerState(await fetchServerState());
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-      }
-    }
-  }
-
-  async function loadSystemStatus() {
-    try {
-      setSystemStatus(await fetchSystemStatus());
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-      }
-    }
-  }
-
-  async function loadMemberDetail(memberId: number, silent = false) {
-    if (!silent) {
-      setDetailLoading(true);
-    }
-
-    try {
-      const detail = await fetchMemberDetail(memberId);
-
-      startTransition(() => {
-        setSelectedMemberDetail(detail);
-        setError(null);
-        setDetailLoading(false);
-      });
-    } catch (detailError) {
-      if (isUnauthorizedError(detailError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setSelectedMemberDetail(null);
-        setError(
-          detailError instanceof Error
-            ? detailError.message
-            : "플레이어 정보를 불러오지 못했습니다."
-        );
-        setDetailLoading(false);
-      });
-    }
-  }
-
-  async function loadAchievementDetail(achievementId: string, silent = false) {
-    if (!silent) {
-      setAchievementLoading(true);
-    }
-
-    try {
-      const response = await fetchAchievementDetail(achievementId);
-
-      startTransition(() => {
-        setAchievementDetail(response);
-        setError(null);
-        setAchievementLoading(false);
-      });
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "업적 상세를 불러오지 못했습니다."
-        );
-        setAchievementLoading(false);
-      });
-    }
-  }
-
-  async function loadMemberAchievements(memberId: number, silent = false) {
-    if (!silent) {
-      setAchievementLoading(true);
-    }
-
-    try {
-      const response = await fetchMemberAchievements(memberId);
-
-      startTransition(() => {
-        setMemberAchievementOverview(response);
-        setError(null);
-        setAchievementLoading(false);
-      });
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "유저 업적 목록을 불러오지 못했습니다."
-        );
-        setAchievementLoading(false);
-      });
-    }
-  }
-
-  async function loadMemberStatistics(memberId: number, silent = false) {
-    if (!silent) {
-      setAchievementLoading(true);
-    }
-
-    try {
-      const response = await fetchMemberStatistics(memberId);
-
-      startTransition(() => {
-        setMemberStatisticsOverview(response);
-        setError(null);
-        setAchievementLoading(false);
-      });
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "유저 통계를 불러오지 못했습니다."
-        );
-        setAchievementLoading(false);
-      });
-    }
-  }
-
-  async function loadAchievementOverview(silent = false) {
-    if (!silent) {
-      setAchievementLoading(true);
-    }
-
-    try {
-      const response = await fetchAchievementOverview();
-
-      startTransition(() => {
-        setAchievementOverview(response);
-        setError(null);
-        setAchievementLoading(false);
-      });
-    } catch (loadError) {
-      if (isUnauthorizedError(loadError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "업적 목록을 불러오지 못했습니다."
-        );
-        setAchievementLoading(false);
-      });
-    }
-  }
+  const [serverState, setServerState] = useState<ServerState | null>(null);
+  const [backups, setBackups] = useState<BackupList | null>(null);
+  const [backupStarting, setBackupStarting] = useState(false);
+  const [logRefreshToken, setLogRefreshToken] = useState(0);
+  const routeRef = useRef(route);
+  routeRef.current = route;
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+  }, [dark]);
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHashRoute(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const navigate = useCallback((next: AppRoute) => {
+    window.location.hash = buildHashRoute(next);
+  }, []);
+
+  const handleError = useCallback((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) {
+      setAuthStatus("unauthenticated");
       return;
     }
-
-    if (!window.location.hash) {
-      window.location.hash = buildHashRoute(defaultRoute);
-    }
-
-    const handleHashChange = () => {
-      setRoute(parseHashRoute(window.location.hash));
-    };
-
-    handleHashChange();
-    window.addEventListener("hashchange", handleHashChange);
-
-    return () => {
-      window.removeEventListener("hashchange", handleHashChange);
-    };
+    toast.error(errorMessage(error));
   }, []);
 
   useEffect(() => {
-    void fetchAuthSession()
-      .then((session) => {
-        setAuthStatus(session.authenticated ? "authenticated" : "unauthenticated");
-        setAuthError(null);
-      })
-      .catch((sessionError) => {
+    fetchAuthSession()
+      .then((session) => setAuthStatus(session.authenticated ? "authenticated" : "unauthenticated"))
+      .catch((error) => {
+        setAuthError(errorMessage(error));
         setAuthStatus("unauthenticated");
-        setAuthError(
-          sessionError instanceof Error
-            ? sessionError.message
-            : "인증 상태를 확인하지 못했습니다."
-        );
       });
   }, []);
 
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
+  // Loads whatever the current page shows. Called on navigation, on a timer and on live events.
+  const refresh = useCallback(async () => {
+    const current = routeRef.current;
+    const tasks: Array<Promise<unknown>> = [fetchDashboard().then(setDashboard)];
+    switch (current.section) {
+      case "members":
+        tasks.push(fetchRoster().then((data) => setRoster(data.items)));
+        break;
+      case "member-detail":
+        tasks.push(fetchRosterMember(current.uuid).then(setMember));
+        break;
+      case "member-achievements":
+        tasks.push(fetchMemberAchievements(current.uuid).then(setMemberAchievements));
+        break;
+      case "member-statistics":
+        tasks.push(fetchMemberStatistics(current.uuid).then(setMemberStatistics));
+        break;
+      case "achievements":
+        tasks.push(fetchRanking().then((data) => setRanking(data.items)));
+        tasks.push(fetchAchievementOverview().then(setAchievements));
+        break;
+      case "achievement-detail":
+        tasks.push(fetchAchievementDetail(current.achievementId).then(setAchievementDetail));
+        break;
+      case "manage":
+        tasks.push(fetchServerState().then(setServerState));
+        tasks.push(fetchRoster().then((data) => setRoster(data.items)));
+        break;
+      case "backup":
+        tasks.push(fetchBackups().then(setBackups));
+        break;
     }
-
-    void loadMembers();
-    void loadServerState();
-    void loadSystemStatus();
-  }, [authStatus]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
+    const results = await Promise.allSettled(tasks);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure && failure.status === "rejected") {
+      handleError(failure.reason);
     }
-
-    const timer = window.setInterval(() => {
-      void loadSystemStatus();
-    }, 1000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [authStatus]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
-    const handleVisibilityChange = () => {
-      const isVisible = document.visibilityState === "visible";
-      isDocumentVisibleRef.current = isVisible;
-
-      if (!isVisible) {
-        return;
-      }
-
-      void loadMembers();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    const timer = window.setInterval(() => {
-      if (!isDocumentVisibleRef.current) {
-        return;
-      }
-
-      if (Date.now() - lastDashboardEventAtRef.current < 5000) {
-        return;
-      }
-
-      void loadMembers();
-    }, 5000);
-
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.clearInterval(timer);
-    };
-  }, [authStatus]);
+  }, [handleError]);
 
   useEffect(() => {
     if (authStatus !== "authenticated") {
       return;
     }
-
-    const eventSource = subscribeDashboardEvents((event) => {
-      lastDashboardEventAtRef.current = Date.now();
-
-      if (event.type === "server.state.updated" && event.state) {
-        setServerState(event.state);
-        return;
-      }
-
-      if (event.type === "server.notice.broadcasted" && event.message) {
-        pushToast(`[시스템] ${event.message}`, "info");
-        return;
-      }
-
-      if (event.type === "server.command.executed") {
-        const commandLabel =
-          typeof event.command === "string" && event.command.startsWith("/")
-            ? event.command
-            : `/${typeof event.command === "string" ? event.command : ""}`;
-        pushToast(
-          event.success
-            ? `명령 실행 성공: ${commandLabel}`
-            : `명령 실행 실패: ${event.message || commandLabel}`,
-          event.success ? "success" : "error"
-        );
-        return;
-      }
-
-      if (event.type === "server.logs.updated") {
-        setServerLogRefreshToken((current) => current + 1);
-        return;
-      }
-
-      if (event.type === "achievements.updated") {
-        if (route.section === "member-achievements") {
-          void loadMemberAchievements(route.memberId, true);
-        }
-
-        if (route.section === "member-statistics") {
-          void loadMemberStatistics(route.memberId, true);
-        }
-
-        if (route.section === "achievements") {
-          void loadAchievementOverview(true);
-        }
-
-        if (route.section === "achievement-detail") {
-          void loadAchievementDetail(route.achievementId, true);
-        }
-
-        return;
-      }
-
-      if (memberRefreshEventTypes.has(event.type)) {
-        window.dispatchEvent(new CustomEvent("pyundle:players-updated"));
-        void loadMembers();
-      }
-
-      if (route.section === "member-detail" && memberRefreshEventTypes.has(event.type)) {
-        void loadMemberDetail(route.memberId, true);
-      }
-
-      if (route.section === "member-achievements") {
-        void loadMemberAchievements(route.memberId, true);
-      }
-
-      if (route.section === "member-statistics") {
-        void loadMemberStatistics(route.memberId, true);
-      }
-
-      if (route.section === "achievements") {
-        void loadAchievementOverview(true);
-      }
-
-      if (route.section === "achievement-detail") {
-        void loadAchievementDetail(route.achievementId, true);
-      }
-    });
-
-    const handlePageHide = () => {
-      eventSource.close();
-    };
-
-    window.addEventListener("pagehide", handlePageHide);
-
-    return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      eventSource.close();
-    };
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
+    if (route.section === "member-detail") {
+      setMember(null);
     }
-
-    if (route.section !== "member-detail") {
-      setSelectedMemberDetail(null);
-      return;
-    }
-
-    void loadMemberDetail(route.memberId);
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
-    if (route.section !== "member-statistics") {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      if (!isDocumentVisibleRef.current) {
-        return;
-      }
-
-      void loadMemberStatistics(route.memberId, true);
-    }, 2000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
-    if (route.section !== "member-detail") {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      void loadMemberDetail(route.memberId, true);
-    }, 1000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
-    if (route.section !== "members") {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      if (!isDocumentVisibleRef.current) {
-        return;
-      }
-
-      void loadMembers();
-    }, 2000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
-    if (route.section !== "achievements") {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      if (!isDocumentVisibleRef.current) {
-        return;
-      }
-
-      void loadAchievementOverview(true);
-    }, 2000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [authStatus, route]);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      return;
-    }
-
     if (route.section === "member-achievements") {
-      void loadMemberAchievements(route.memberId);
-      setAchievementDetail(null);
-      setAchievementOverview(null);
-      setMemberStatisticsOverview(null);
-      return;
+      setMemberAchievements(null);
     }
-
     if (route.section === "member-statistics") {
-      void loadMemberStatistics(route.memberId);
-      setAchievementDetail(null);
-      setAchievementOverview(null);
-      setMemberAchievementOverview(null);
-      return;
+      setMemberStatistics(null);
     }
-
-    if (route.section === "achievements") {
-      void loadAchievementOverview();
-      setAchievementDetail(null);
-      setMemberAchievementOverview(null);
-      return;
-    }
-
     if (route.section === "achievement-detail") {
-      void loadAchievementDetail(route.achievementId);
+      setAchievementDetail(null);
+    }
+    void refresh();
+  }, [authStatus, route, refresh]);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
       return;
     }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [authStatus, refresh]);
 
-    setAchievementOverview(null);
-    setAchievementDetail(null);
-    setMemberAchievementOverview(null);
-    setMemberStatisticsOverview(null);
-  }, [authStatus, route]);
-
-  const filteredMembers = useMemo(() => {
-    const needle = deferredQuery.trim().toLowerCase();
-    const nextMembers = members.filter((member) => {
-      const matchesVisibility =
-        memberView === "all"
-          ? true
-          : memberView === "registered"
-            ? member.isRegistered
-            : !member.isRegistered;
-      const matchesSearch =
-        needle.length === 0
-          ? true
-          : [member.playerName, member.xuid ?? "", member.authCode ?? ""]
-              .join(" ")
-              .toLowerCase()
-              .includes(needle);
-
-      return matchesVisibility && matchesSearch;
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
+      return;
+    }
+    const source = subscribeDashboardEvents((event) => {
+      if (event.type === "server.notice.broadcasted" && event.message) {
+        toast(`공지: ${event.message}`);
+      }
+      if (event.type === "server.command.executed" && event.command) {
+        (event.success ? toast.success : toast.error)(event.message || `/${event.command}`);
+        setLogRefreshToken((value) => value + 1);
+      }
+      if (["player.joined", "player.left", "member.changed", "achievements.updated"].includes(event.type)) {
+        void refresh();
+      }
     });
-
-    return [...nextMembers].sort((left, right) => {
-      if (memberView === "all" && left.isRegistered !== right.isRegistered) {
-        return left.isRegistered ? -1 : 1;
-      }
-
-      if (left.isRegistered && right.isRegistered) {
-        return compareRegisteredMembers(left, right);
-      }
-
-      if (left.isOnline !== right.isOnline) {
-        return left.isOnline ? -1 : 1;
-      }
-
-      return koreanCollator.compare(left.playerName, right.playerName);
-    });
-  }, [deferredQuery, memberView, members]);
-
-  async function handleCreateMember() {
-    if (newPlayerName.trim().length === 0) {
-      setError("플레이어 이름을 입력해주세요.");
-      return;
-    }
-
-    setSubmitting(true);
-
-    try {
-      const response = await createMember(newPlayerName.trim());
-
-      startTransition(() => {
-        setMembers((current) => [response.item, ...current]);
-        setSummary(response.summary);
-        setMemberView("unregistered");
-        setNewPlayerName("");
-        setDialogOpen(false);
-        setError(null);
-        setSubmitting(false);
-      });
-    } catch (submitError) {
-      if (isUnauthorizedError(submitError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          submitError instanceof Error
-            ? submitError.message
-            : "신규 멤버 생성에 실패했습니다."
-        );
-        setSubmitting(false);
-      });
-    }
-  }
-
-  async function handleUnregister(memberId: number) {
-    try {
-      const response = await unregisterMember(memberId);
-
-      startTransition(() => {
-        setMembers((current) => current.filter((member) => member.id !== response.deletedId));
-        setSummary(response.summary);
-        if (route.section === "member-detail" && route.memberId === memberId) {
-          navigate({ section: "members" });
-        }
-        setSelectedMemberDetail((current) =>
-          current?.id === memberId ? null : current
-        );
-        setError(null);
-      });
-    } catch (actionError) {
-      if (isUnauthorizedError(actionError)) {
-        handleUnauthorized();
-        return;
-      }
-      setError(actionError instanceof Error ? actionError.message : "등록 해제에 실패했습니다.");
-    }
-  }
-
-  async function handleDeleteAuthCode(memberId: number) {
-    try {
-      const response = await deleteMemberAuthCode(memberId);
-
-      startTransition(() => {
-        setMembers((current) => current.filter((member) => member.id !== response.deletedId));
-        setSummary(response.summary);
-        setError(null);
-      });
-    } catch (actionError) {
-      if (isUnauthorizedError(actionError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      setError(
-        actionError instanceof Error ? actionError.message : "인증 코드 삭제에 실패했습니다."
-      );
-    }
-  }
-
-  async function handleToggleAdmin() {
-    if (!selectedMemberDetail) {
-      return;
-    }
-
-    setAdminUpdating(true);
-
-    try {
-      const response = await updateMemberAdmin(selectedMemberDetail.id, !selectedMemberDetail.isAdmin);
-
-      startTransition(() => {
-        setMembers((current) =>
-          current.map((member) =>
-            member.id === response.item.id ? { ...member, isAdmin: response.item.isAdmin } : member
-          )
-        );
-        setSelectedMemberDetail((current) =>
-          current && current.id === response.item.id
-            ? { ...current, isAdmin: response.item.isAdmin, updatedAt: response.item.updatedAt }
-            : current
-        );
-        setSummary(response.summary);
-        setError(null);
-        setAdminUpdating(false);
-      });
-    } catch (actionError) {
-      if (isUnauthorizedError(actionError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      startTransition(() => {
-        setError(
-          actionError instanceof Error ? actionError.message : "관리자 권한 변경에 실패했습니다."
-        );
-        setAdminUpdating(false);
-      });
-    }
-  }
-
-  async function handleSendNotice(message: string) {
-    try {
-      await sendServerNotice(message);
-    } catch (noticeError) {
-      if (isUnauthorizedError(noticeError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      throw noticeError;
-    }
-  }
-
-  async function handleChangeDifficulty(difficulty: ServerState["difficulty"]) {
-    let nextState: ServerState | null;
-    try {
-      nextState = await updateServerDifficulty(difficulty);
-    } catch (difficultyError) {
-      if (isUnauthorizedError(difficultyError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      throw difficultyError;
-    }
-
-    if (nextState) {
-      setServerState(nextState);
-    }
-  }
-
-  async function handleChangeBooleanRule(key: string, value: boolean) {
-    let nextState: ServerState | null;
-    try {
-      nextState = await updateServerGamerule(key, value);
-    } catch (ruleError) {
-      if (isUnauthorizedError(ruleError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      throw ruleError;
-    }
-
-    if (nextState) {
-      setServerState(nextState);
-    }
-  }
-
-  async function handleChangeIntegerRule(key: string, value: number) {
-    let nextState: ServerState | null;
-    try {
-      nextState = await updateServerGamerule(key, value);
-    } catch (ruleError) {
-      if (isUnauthorizedError(ruleError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      throw ruleError;
-    }
-
-    if (nextState) {
-      setServerState(nextState);
-    }
-  }
-
-  async function handleCopyAuthCode(value: string) {
-    try {
-      if (navigator.clipboard?.writeText && window.isSecureContext) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = value;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        textarea.style.pointerEvents = "none";
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-
-        const copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
-
-        if (!copied) {
-          throw new Error("copy failed");
-        }
-      }
-
-      pushToast("인증 코드를 복사했습니다.", "success");
-    } catch {
-      pushToast("인증 코드 복사에 실패했습니다.", "error");
-    }
-  }
-
-  async function handleResetMemberAchievements(memberId: number) {
-    try {
-      const response = await resetMemberAchievements(memberId);
-
-      startTransition(() => {
-        setMemberAchievementOverview(response);
-        setError(null);
-      });
-
-      pushToast("업적을 초기화했습니다.", "success");
-    } catch (resetError) {
-      if (isUnauthorizedError(resetError)) {
-        handleUnauthorized();
-        return;
-      }
-
-      pushToast(
-        resetError instanceof Error
-          ? resetError.message
-          : "업적 초기화에 실패했습니다.",
-        "error"
-      );
-    }
-  }
-
-  const primarySection = getPrimarySection(route);
+    return () => source.close();
+  }, [authStatus, refresh]);
 
   async function handleLogin() {
-    if (rootPassword.trim().length === 0) {
-      setAuthError("비밀번호를 입력해주세요.");
-      return;
-    }
-
     setAuthSubmitting(true);
-
+    setAuthError(null);
     try {
-      await loginAdmin(rootPassword);
+      await loginAdmin(password);
+      setPassword("");
       setAuthStatus("authenticated");
-      setAuthError(null);
-      setRootPassword("");
-      setLoading(true);
-    } catch (loginError) {
-      setAuthError(
-        loginError instanceof Error
-          ? loginError.message
-          : "로그인에 실패했습니다."
-      );
+    } catch (error) {
+      setAuthError(errorMessage(error));
     } finally {
       setAuthSubmitting(false);
     }
   }
 
   async function handleLogout() {
-    try {
-      await logoutAdmin();
-    } catch {
-    }
-
-    handleUnauthorized();
+    await logoutAdmin().catch(() => undefined);
+    setAuthStatus("unauthenticated");
   }
 
-  const servicesOnline = (systemStatus?.services.backend ?? false) && (systemStatus?.services.minecraft ?? false);
-  const frameInsetShadow = servicesOnline
-    ? "inset 0 0 0 3px rgba(22, 163, 74, 0.85)"
-    : "inset 0 0 0 3px rgba(220, 38, 38, 0.85)";
+  async function runAction(action: () => Promise<unknown>, success: string) {
+    try {
+      await action();
+      toast.success(success);
+      await refresh();
+      return true;
+    } catch (error) {
+      handleError(error);
+      return false;
+    }
+  }
+
+  const commandTargets = useMemo(
+    () =>
+      (roster ?? [])
+        .filter((entry) => entry.whitelisted)
+        .map((entry) => ({
+          label: memberLabel(entry),
+          insertValue: entry.name,
+          detail: entry.displayName ? `마크 닉네임: ${entry.name}` : "멤버"
+        })),
+    [roster]
+  );
+
+  const section = getSection(route);
+  const hostMemory = dashboard?.status.hostMemory;
+
+  let page: React.ReactNode = null;
+  switch (route.section) {
+    case "dashboard":
+      page = (
+        <DashboardView
+          data={dashboard}
+          onOpenMember={(uuid) => navigate({ section: "member-detail", uuid })}
+          onOpenLogs={() => navigate({ section: "manage" })}
+        />
+      );
+      break;
+    case "members":
+      page = (
+        <MembersView
+          members={roster}
+          onOpen={(uuid) => navigate({ section: "member-detail", uuid })}
+          onAdd={(name, displayName) =>
+            runAction(() => addWhitelistMember(name, displayName), `${displayName}(${name})을(를) 추가했습니다.`)
+          }
+          onRemove={(entry) => {
+            if (window.confirm(`${memberLabel(entry)}(${entry.name})을(를) 화이트리스트에서 뺄까요?`)) {
+              void runAction(() => removeWhitelistMember(entry.name), "화이트리스트에서 뺐습니다.");
+            }
+          }}
+        />
+      );
+      break;
+    case "member-detail":
+      page = (
+        <MemberProfileView
+          member={member}
+          onBack={() => navigate({ section: "members" })}
+          onRename={async (displayName) => {
+            await runAction(() => updateDisplayName(route.uuid, displayName), "표시 이름을 바꿨습니다.");
+          }}
+          onToggleOperator={async (operator) => {
+            await runAction(() => updateOperator(route.uuid, operator), operator ? "관리자를 켰습니다." : "관리자를 껐습니다.");
+          }}
+          onOpenAchievements={() => navigate({ section: "member-achievements", uuid: route.uuid })}
+          onOpenStatistics={() => navigate({ section: "member-statistics", uuid: route.uuid })}
+        />
+      );
+      break;
+    case "member-achievements":
+      page = (
+        <MemberAchievementView
+          data={memberAchievements}
+          loading={memberAchievements === null}
+          onBack={() => navigate({ section: "member-detail", uuid: route.uuid })}
+          onOpenDetail={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
+        />
+      );
+      break;
+    case "member-statistics":
+      page = (
+        <MemberStatisticsView
+          data={memberStatistics}
+          loading={memberStatistics === null}
+          onBack={() => navigate({ section: "member-detail", uuid: route.uuid })}
+        />
+      );
+      break;
+    case "achievements":
+      page = (
+        <AchievementsPage
+          ranking={ranking}
+          overview={achievements}
+          onOpenMember={(uuid) => navigate({ section: "member-detail", uuid })}
+          onOpenAchievement={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
+        />
+      );
+      break;
+    case "achievement-detail":
+      page = (
+        <AchievementDetailView
+          data={achievementDetail}
+          loading={achievementDetail === null}
+          onBack={() => window.history.back()}
+          onOpenMemberDetail={(uuid) => navigate({ section: "member-detail", uuid })}
+        />
+      );
+      break;
+    case "manage":
+      page = (
+        <ManageView
+          serverState={serverState}
+          commandTargets={commandTargets}
+          logRefreshToken={logRefreshToken}
+          onSendNotice={async (message) => {
+            await runAction(() => sendServerNotice(message), "공지를 보냈습니다.");
+          }}
+          onExecuteCommand={async (command) => {
+            try {
+              const result = await executeServerCommand(command);
+              if (result.output !== undefined) {
+                toast.success(result.output.trim() || `/${command} 실행됨`);
+                setLogRefreshToken((value) => value + 1);
+              }
+            } catch (error) {
+              handleError(error);
+            }
+          }}
+          onChangeDifficulty={async (difficulty) => {
+            await runAction(() => updateServerDifficulty(difficulty), "난이도를 바꿨습니다.");
+          }}
+          onChangeBooleanRule={async (key, value) => {
+            await runAction(() => updateServerGamerule(key, value), `${key}: ${value ? "켬" : "끔"}`);
+          }}
+          onChangeIntegerRule={async (key, value) => {
+            await runAction(() => updateServerGamerule(key, value), `${key}: ${value}`);
+          }}
+        />
+      );
+      break;
+    case "backup":
+      page = (
+        <BackupView
+          data={backups}
+          starting={backupStarting}
+          onStart={() => {
+            setBackupStarting(true);
+            void runAction(startBackup, "백업을 시작했습니다. 1~2분 걸립니다.").finally(() => setBackupStarting(false));
+          }}
+        />
+      );
+      break;
+  }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Toaster
-        position="top-right"
-        className="!left-auto !right-4 !w-[min(360px,calc(100vw-2rem))]"
-        expand={false}
-        closeButton
-        richColors
-        offset={16}
-        mobileOffset={{
-          top: 16,
-          right: 16,
-          left: "auto"
-        }}
-        style={{
-          width: "min(360px, calc(100vw - 2rem))"
-        }}
-        toastOptions={{
-          style: {
-            width: "100%"
-          } as CSSProperties,
-          classNames: {
-            toast:
-              "rounded-2xl border border-border/80 bg-card/95 px-3 py-2 text-foreground shadow-xl backdrop-blur !w-full !max-w-full",
-            title: "text-[0.8rem] font-medium leading-4"
-          }
-        }}
-      />
+    <>
+      <Toaster position="top-right" closeButton richColors theme={dark ? "dark" : "light"} />
       {authStatus === "checking" ? (
-        <div className="flex min-h-screen items-center justify-center px-4 text-sm text-muted-foreground">
-          인증 상태를 확인하는 중입니다.
-        </div>
+        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">불러오는 중…</div>
       ) : authStatus === "unauthenticated" ? (
         <AdminLoginView
           error={authError}
-          password={rootPassword}
+          password={password}
           submitting={authSubmitting}
-          onChangePassword={setRootPassword}
+          onChangePassword={setPassword}
           onSubmit={() => void handleLogin()}
         />
       ) : (
-        <>
-      <div
-        className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-4 pb-28 sm:px-6 sm:py-6 sm:pb-32"
-        style={{ boxShadow: frameInsetShadow }}
-      >
-        {route.section === "member-detail" ? (
-          <MemberDetailView
-            detail={selectedMemberDetail}
-            loading={detailLoading}
-            onBack={() => navigate({ section: "members" })}
-            onOpenAchievements={() => navigate({ section: "member-achievements", memberId: route.memberId })}
-            onOpenStatistics={() => navigate({ section: "member-statistics", memberId: route.memberId })}
-            onToggleAdmin={() => void handleToggleAdmin()}
-            updatingAdmin={adminUpdating}
-          />
-        ) : route.section === "member-achievements" ? (
-          <MemberAchievementView
-            data={memberAchievementOverview}
-            loading={achievementLoading}
-            onBack={() => navigate({ section: "member-detail", memberId: route.memberId })}
-            onOpenDetail={(achievementId) => navigate({ section: "achievement-detail", memberId: route.memberId, achievementId })}
-            onReset={() => void handleResetMemberAchievements(route.memberId)}
-          />
-        ) : route.section === "member-statistics" ? (
-          <MemberStatisticsView
-            data={memberStatisticsOverview}
-            loading={achievementLoading}
-            onBack={() => navigate({ section: "member-detail", memberId: route.memberId })}
-          />
-        ) : route.section === "achievements" ? (
-          <AchievementOverviewView
-            data={achievementOverview}
-            loading={achievementLoading}
-            onBack={() => navigate({ section: "general" })}
-            onOpenDetail={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
-          />
-        ) : route.section === "achievement-detail" ? (
-          <AchievementDetailView
-            data={achievementDetail}
-            loading={achievementLoading}
-            onBack={() => navigate(
-              route.memberId
-                ? { section: "member-achievements", memberId: route.memberId }
-                : { section: "achievements" }
-            )}
-            onOpenMemberDetail={(memberId) => navigate({ section: "member-detail", memberId })}
-          />
-        ) : (
-          <>
-            <AdminHeader
-              title="관리자 페이지"
-              action={
-                <Button
-                  className="rounded-full px-4"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleLogout()}
-                >
-                  로그아웃
-                </Button>
-              }
-            />
-
-            <Tabs value={primarySection} className="flex min-h-0 flex-1 flex-col">
-              <PrimaryTabs
-                value={primarySection}
-                onChange={(value) => {
-                  if (value === "server") {
-                    navigate({ section: "server" });
-                    return;
-                  }
-
-                  if (value === "management") {
-                    navigate({ section: "management" });
-                    return;
-                  }
-
-                  if (value === "general") {
-                    navigate({ section: "general" });
-                    return;
-                  }
-
-                  navigate({ section: "members" });
-                }}
-              />
-
-              <div className="mt-4 flex min-h-0 flex-1 flex-col">
-                {route.section === "management" ? (
-                  <ManagementView
-                    serverState={serverState}
-                    members={members}
-                    logRefreshToken={serverLogRefreshToken}
-                    onExecuteCommand={async (command) => {
-                      try {
-                        await executeServerCommand(command);
-                      } catch (executeError) {
-                        pushToast(
-                          executeError instanceof Error
-                            ? executeError.message
-                            : "명령 실행 요청을 전송하지 못했습니다.",
-                          "error"
-                        );
-                      }
-                    }}
-                  />
-                ) : null}
-
-                {route.section === "server" ? (
-                  <ServerWorldView
-                    serverState={serverState}
-                    onChangeDifficulty={handleChangeDifficulty}
-                    onChangeBooleanRule={handleChangeBooleanRule}
-                    onChangeIntegerRule={handleChangeIntegerRule}
-                  />
-                ) : null}
-
-                {route.section === "general" ? (
-                  <GeneralView
-                    onOpenAchievements={() => navigate({ section: "achievements" })}
-                    onSendNotice={handleSendNotice}
-                  />
-                ) : null}
-
-                {route.section === "members" ? (
-                  <MemberDashboardView
-                    confirmDeleteMember={confirmDeleteMember}
-                    dialogOpen={dialogOpen}
-                    error={error}
-                    filteredMembers={filteredMembers}
-                    loading={loading}
-                    memberView={memberView}
-                    newPlayerName={newPlayerName}
-                    query={query}
-                    submitting={submitting}
-                    summary={summary}
-                    onChangeDialogOpen={setDialogOpen}
-                    onChangeMemberView={setMemberView}
-                    onChangeNewPlayerName={setNewPlayerName}
-                    onChangeQuery={setQuery}
-                    onCloseDeleteConfirm={() => setConfirmDeleteMember(null)}
-                    onConfirmDelete={() => {
-                      if (!confirmDeleteMember) {
-                        return;
-                      }
-
-                      void handleUnregister(confirmDeleteMember.id);
-                      setConfirmDeleteMember(null);
-                    }}
-                    onCreateMember={() => void handleCreateMember()}
-                    onDeleteUnregistered={(memberId) => void handleDeleteAuthCode(memberId)}
-                    onCopyAuthCode={(value) => void handleCopyAuthCode(value)}
-                    onOpenDeleteConfirm={setConfirmDeleteMember}
-                    onOpenMemberDetail={(memberId) => navigate({ section: "member-detail", memberId })}
-                  />
-                ) : null}
-              </div>
-            </Tabs>
-          </>
-        )}
-      </div>
-      <FloatingHomeButton
-        onlineRegisteredMembers={summary?.onlineMembers ?? 0}
-        onClick={() => navigate({ section: "members" })}
-      />
-      <SystemStatusBar status={systemStatus} />
-        </>
+        <AppShell
+          section={section}
+          serverOnline={dashboard ? dashboard.status.online : null}
+          onlineCount={dashboard?.onlineCount ?? 0}
+          hostAvailableText={hostMemory ? formatBytes(hostMemory.availableBytes) : null}
+          dark={dark}
+          onToggleTheme={() => setDark((value) => !value)}
+          onNavigate={(next) => navigate({ section: next } as AppRoute)}
+          onLogout={() => void handleLogout()}
+        >
+          {page}
+        </AppShell>
       )}
-    </div>
+    </>
   );
 }

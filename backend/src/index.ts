@@ -1,6 +1,6 @@
 import cors from "cors";
-import { randomUUID } from "node:crypto";
 import express from "express";
+import { randomUUID } from "node:crypto";
 import {
   authenticateAdminPassword,
   clearAdminSession,
@@ -12,45 +12,40 @@ import {
 } from "./adminAuth.js";
 import {
   getAchievementDetailRecord,
+  getAchievementSummary,
   getMemberAchievementOverview,
   getMemberStatisticsOverview,
-  getAchievementSummary,
-  listAchievementRecords,
-  resetMemberAchievements
+  listAchievementRecords
 } from "./achievementRepository.js";
+import { listBackups, startBackup } from "./backups.js";
 import { closeDatabase } from "./db.js";
+import { getInitialSpawnLocation } from "./initialSpawnRepository.js";
 import { publishDashboardEvent, registerDashboardEventStream } from "./liveEvents.js";
 import {
-  buildMemberSummary,
-  createMember,
-  deleteAuthCode,
-  getMemberDetailById,
-  getMemberById,
-  getRegisteredMemberByXuid,
-  listRegisteredMembers,
-  listMembersWithPresence,
-  unregisterMember,
-  updateMemberAdmin,
-  updateMemberLastKnownNickname,
-  updateMemberLastKnownLocation,
-  verifyAuthCodeAndRegister
-} from "./memberRepository.js";
+  getLastLocation,
+  getOnlinePlayer,
+  isPluginReporting,
+  listOnlinePlayers,
+  markPlayerLeft,
+  replaceOnlinePlayers,
+  type OnlinePlayer
+} from "./onlinePlayers.js";
+import { isRconConfigured, runRconCommand, stripColorCodes } from "./rcon.js";
 import {
-  replaceOnlinePlayerSessions,
-  registerOnlinePlayerSession,
-  unregisterOnlinePlayerSession
-} from "./minecraftStatus.js";
+  getRosterEntry,
+  isValidPlayerName,
+  listRoster,
+  readPlayerStats,
+  type RosterEntry
+} from "./rosterRepository.js";
+import { pullPendingServerActions, queueServerAction } from "./serverActionRepository.js";
 import {
   booleanGameruleOrder,
   integerGameruleOrder,
-  unsupportedGamerules
+  unsupportedGamerules,
+  type BooleanGameruleKey,
+  type IntegerGameruleKey
 } from "./serverConfig.js";
-import {
-  pullPendingPlayerActions,
-  queueKickPlayerAction,
-  queueSyncAdminPlayerAction
-} from "./playerActionRepository.js";
-import { pullPendingServerActions, queueServerAction } from "./serverActionRepository.js";
 import {
   getServerState,
   publishNoticeBroadcast,
@@ -61,24 +56,16 @@ import {
   type ServerDifficulty
 } from "./serverState.js";
 import { initializeServerLogWatcher, listServerLogs } from "./serverLogRepository.js";
-import { readSystemStatus } from "./systemStatus.js";
-import { isRconConfigured, runRconCommand, stripColorCodes } from "./rcon.js";
-import {
-  getRosterEntry,
-  isValidPlayerName,
-  listRoster,
-  listRosterAchievements,
-  readPlayerStats
-} from "./rosterRepository.js";
+import { readServerStatus } from "./serverStatus.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 19135);
-const unregisterKickReason = "관리자에 의해 등록 해제되었습니다.";
 
 app.use(cors({
   origin: true,
   credentials: true
 }));
+
 app.use(express.json());
 // Caddy on the same host is the only proxy; trust it for the client address.
 app.set("trust proxy", "loopback");
@@ -195,8 +182,24 @@ app.use("/api", (request, response, next) => {
 
 // --- Whitelist-based roster (Java UUID keyed) ---
 
+// --- Members: the whitelist, with live state from the plugin ---
+
+function withLiveState(entry: RosterEntry) {
+  const live = getOnlinePlayer(entry.uuid);
+  const last = getLastLocation(entry.uuid);
+  return {
+    ...entry,
+    online: live !== null,
+    location: live && live.x !== null
+      ? { world: live.world, x: live.x, y: live.y ?? 0, z: live.z ?? 0, updatedAt: live.updatedAt }
+      : last,
+    health: live?.health ?? null,
+    foodLevel: live?.foodLevel ?? null
+  };
+}
+
 app.get("/api/roster", (_request, response) => {
-  response.json({ items: listRoster() });
+  response.json({ items: listRoster().map(withLiveState), pluginReporting: isPluginReporting() });
 });
 
 app.get("/api/roster/:uuid", (request, response) => {
@@ -205,21 +208,34 @@ app.get("/api/roster/:uuid", (request, response) => {
     response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
     return;
   }
-  response.json({ ...entry, stats: readPlayerStats(entry.uuid) });
+  response.json({
+    ...withLiveState(entry),
+    initialSpawn: getInitialSpawnLocation(entry.uuid),
+    stats: readPlayerStats(entry.uuid)
+  });
 });
 
 app.get("/api/roster/:uuid/achievements", (request, response) => {
-  const entry = getRosterEntry(request.params.uuid);
-  if (!entry) {
+  const overview = getMemberAchievementOverview(request.params.uuid);
+  if (!overview) {
     response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
     return;
   }
-  response.json({ player: entry, ...listRosterAchievements(entry.uuid) });
+  response.json(overview);
+});
+
+app.get("/api/roster/:uuid/statistics", (request, response) => {
+  const overview = getMemberStatisticsOverview(request.params.uuid);
+  if (!overview) {
+    response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
+    return;
+  }
+  response.json(overview);
 });
 
 app.get("/api/ranking", (_request, response) => {
   const items = listRoster()
-    .filter((entry) => entry.whitelisted || entry.score > 0)
+    .filter((entry) => entry.whitelisted)
     .sort((left, right) => right.score - left.score)
     .map((entry, index) => ({ rank: index + 1, ...entry }));
   response.json({ items });
@@ -238,16 +254,41 @@ async function sendRcon(response: express.Response, command: string) {
   }
 }
 
+function readDisplayName(value: unknown) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  // Control characters or colour codes would leak into the console command.
+  if (raw.length > 16 || /[\u0000-\u001f\u007f\u00a7]/.test(raw) || raw.toLowerCase() === "reset") {
+    return null;
+  }
+  return raw;
+}
+
 app.post("/api/whitelist", async (request, response) => {
   const name = typeof request.body?.name === "string" ? request.body.name.trim() : "";
+  const displayName = readDisplayName(request.body?.displayName);
   if (!isValidPlayerName(name)) {
     response.status(400).json({ message: "마크 닉네임은 영문·숫자·_ 3~16자입니다." });
     return;
   }
-  const output = await sendRcon(response, `whitelist add ${name}`);
-  if (output !== null) {
-    response.json({ ok: true, output });
+  if (!displayName) {
+    response.status(400).json({ message: "표시 이름을 16자 이하로 적어주세요." });
+    return;
   }
+  const added = await sendRcon(response, `whitelist add ${name}`);
+  if (added === null) {
+    return;
+  }
+  if (!/added|already/i.test(added)) {
+    // Unknown account names come back as "That player does not exist".
+    response.status(400).json({ message: added.trim() || "화이트리스트에 넣지 못했습니다." });
+    return;
+  }
+  const named = await sendRcon(response, `pyundle name ${name} ${displayName}`);
+  if (named === null) {
+    return;
+  }
+  publishDashboardEvent("member.changed", { name });
+  response.json({ ok: true, output: `${added.trim()}\n${named.trim()}` });
 });
 
 app.delete("/api/whitelist/:name", async (request, response) => {
@@ -258,6 +299,7 @@ app.delete("/api/whitelist/:name", async (request, response) => {
   }
   const output = await sendRcon(response, `whitelist remove ${name}`);
   if (output !== null) {
+    publishDashboardEvent("member.changed", { name });
     response.json({ ok: true, output });
   }
 });
@@ -268,14 +310,14 @@ app.put("/api/roster/:uuid/display-name", async (request, response) => {
     response.status(404).json({ message: "플레이어를 찾을 수 없습니다." });
     return;
   }
-  const raw = typeof request.body?.displayName === "string" ? request.body.displayName.trim() : "";
-  // Empty resets to the Minecraft name. Control characters would break the console command.
-  if (raw.length > 16 || /[\u0000-\u001f\u007f\u00a7]/.test(raw) || raw.toLowerCase() === "reset") {
+  const displayName = readDisplayName(request.body?.displayName);
+  if (displayName === null) {
     response.status(400).json({ message: "표시 이름은 16자 이하, 줄바꿈·색 코드 없이 적어주세요." });
     return;
   }
-  const output = await sendRcon(response, `pyundle name ${entry.name} ${raw.length === 0 ? "reset" : raw}`);
+  const output = await sendRcon(response, `pyundle name ${entry.name} ${displayName.length === 0 ? "reset" : displayName}`);
   if (output !== null) {
+    publishDashboardEvent("member.changed", { name: entry.name });
     response.json({ ok: true, output });
   }
 });
@@ -288,85 +330,66 @@ app.post("/api/roster/:uuid/operator", async (request, response) => {
   }
   const output = await sendRcon(response, `${request.body.operator ? "op" : "deop"} ${entry.name}`);
   if (output !== null) {
+    publishDashboardEvent("member.changed", { name: entry.name });
     response.json({ ok: true, output });
   }
 });
 
-app.get("/api/members/summary", async (_request, response) => {
-  response.json(await buildMemberSummary());
-});
-
-app.get("/api/members", async (_request, response) => {
-  response.json({
-    items: await listMembersWithPresence(),
-    summary: await buildMemberSummary()
-  });
-});
+// --- Dashboard, server, backups ---
 
 app.get("/api/events/stream", (request, response) => {
   registerDashboardEventStream(request, response);
 });
 
-app.get("/api/members/:id", async (request, response) => {
-  const member = await getMemberDetailById(Number(request.params.id));
-
-  if (!member) {
-    response.status(404).json({
-      message: "Member not found"
-    });
-    return;
-  }
-
-  response.json(member);
+app.get("/api/dashboard", async (_request, response) => {
+  const status = await readServerStatus();
+  const roster = listRoster();
+  const online = listOnlinePlayers().map((player) => {
+    const entry = roster.find((candidate) => candidate.uuid === player.uuid);
+    return { ...player, displayName: entry?.displayName ?? player.displayName };
+  });
+  const backups = await listBackups();
+  response.json({
+    status,
+    onlineCount: online.length,
+    memberCount: roster.filter((entry) => entry.whitelisted).length,
+    online,
+    latestBackup: backups.items[0] ?? null,
+    logs: listServerLogs(undefined, 12)
+  });
 });
 
-app.get("/api/members/:id/achievements", (request, response) => {
-  const overview = getMemberAchievementOverview(Number(request.params.id));
-
-  if (!overview) {
-    response.status(404).json({
-      message: "Member achievements not found"
-    });
-    return;
-  }
-
-  response.json(overview);
+app.get("/api/backups", async (_request, response) => {
+  response.json(await listBackups());
 });
 
-app.get("/api/members/:id/statistics", (request, response) => {
-  const overview = getMemberStatisticsOverview(Number(request.params.id));
-
-  if (!overview) {
-    response.status(404).json({
-      message: "Member statistics not found"
-    });
-    return;
-  }
-
-  response.json(overview);
-});
-
-app.post("/api/members/:id/achievements/reset", (request, response) => {
+app.post("/api/backups", async (_request, response) => {
   try {
-    const overview = resetMemberAchievements(Number(request.params.id));
-
-    if (!overview) {
-      response.status(404).json({
-        message: "Member achievements not found"
-      });
-      return;
-    }
-
-    publishDashboardEvent("achievements.updated", {
-      achievementId: null
-    });
-
-    response.json(overview);
-  } catch (error) {
-    response.status(500).json({
-      message: error instanceof Error ? error.message : "업적 초기화에 실패했습니다."
-    });
+    const result = await startBackup();
+    response.status(result.started ? 202 : 409).json(result);
+  } catch {
+    response.status(500).json({ message: "백업을 시작하지 못했습니다." });
   }
+});
+
+app.post("/api/server/commands", async (request, response) => {
+  const command = typeof request.body?.command === "string" ? request.body.command.trim() : "";
+  if (command.length === 0) {
+    response.status(400).json({ message: "command is required" });
+    return;
+  }
+
+  if (isRconConfigured()) {
+    const output = await sendRcon(response, command);
+    if (output !== null) {
+      response.json({ ok: true, output });
+    }
+    return;
+  }
+
+  const requestId = randomUUID();
+  queueServerAction("execute_command", { requestId, command });
+  response.status(202).json({ ok: true, requestId });
 });
 
 app.get("/api/server/state", (_request, response) => {
@@ -389,46 +412,80 @@ app.get("/api/server/logs", (request, response) => {
   );
 });
 
-app.post("/api/server/commands", async (request, response) => {
-  const command = typeof request.body?.command === "string"
-    ? request.body.command.trim()
-    : "";
+app.post("/api/server/notice", (request, response) => {
+  const message = typeof request.body?.message === "string" ? request.body.message.trim() : "";
 
-  if (command.length === 0) {
+  if (message.length === 0) {
     response.status(400).json({
-      message: "command is required"
+      message: "message is required"
     });
     return;
   }
 
-  if (isRconConfigured()) {
-    const output = await sendRcon(response, command);
-    if (output !== null) {
-      response.json({ ok: true, output });
-    }
+  queueServerAction("broadcast_notice", { message });
+  response.json({ ok: true });
+});
+
+app.post("/api/server/difficulty", (request, response) => {
+  const difficulty = typeof request.body?.difficulty === "string"
+    ? request.body.difficulty.trim().toLowerCase()
+    : "";
+
+  if (!["peaceful", "easy", "normal", "hard"].includes(difficulty)) {
+    response.status(400).json({
+      message: "difficulty is invalid"
+    });
     return;
   }
 
-  const requestId = randomUUID();
-  queueServerAction("execute_command", {
-    requestId,
-    command
+  queueServerAction("set_difficulty", {
+    difficulty
   });
+  setServerDifficulty(difficulty as ServerDifficulty);
 
-  response.status(202).json({
+  response.json({
     ok: true,
-    requestId
+    state: getServerState()
   });
 });
 
-app.get("/api/system/status", async (_request, response) => {
-  try {
-    response.json(await readSystemStatus());
-  } catch (error) {
-    response.status(500).json({
-      message: error instanceof Error ? error.message : "Failed to read system status"
+app.post("/api/server/gamerules/:key", (request, response) => {
+  const key = request.params.key;
+  const state = getServerState();
+
+  if (unsupportedGamerules.has(key as never)) {
+    response.status(400).json({
+      message: "현재 Paper에서 지원하지 않는 항목입니다."
     });
+    return;
   }
+
+  if (booleanGameruleOrder.includes(key as never)) {
+    const value = request.body?.value === true;
+    queueServerAction("set_gamerule", { key, value });
+    setBooleanGamerule(key as never, value);
+    response.json({ ok: true, state: getServerState() });
+    return;
+  }
+
+  if (integerGameruleOrder.includes(key as never)) {
+    const value = Number(request.body?.value);
+    if (!Number.isInteger(value) || value < 0) {
+      response.status(400).json({
+        message: "0 이상의 정수를 입력해야 합니다."
+      });
+      return;
+    }
+
+    queueServerAction("set_gamerule", { key, value });
+    setIntegerGamerule(key as never, value);
+    response.json({ ok: true, state: getServerState() });
+    return;
+  }
+
+  response.status(404).json({
+    message: "unknown gamerule"
+  });
 });
 
 app.get("/api/achievements/summary", (_request, response) => {
@@ -455,109 +512,57 @@ app.get("/api/achievements/:id", (request, response) => {
   response.json(detail);
 });
 
-app.get("/api/plugin/auth-status/:xuid", (request, response) => {
-  const member = getRegisteredMemberByXuid(request.params.xuid);
+// --- Plugin endpoints (localhost only, see the /api guard above) ---
 
-  response.json({
-    registered: member !== null,
-    playerName: member?.playerName ?? null,
-    isAdmin: member?.isAdmin ?? false
-  });
+app.get("/api/plugin/player-actions", (_request, response) => {
+  // Player actions were used by the old code-based registration; nothing is queued now.
+  response.json({ items: [] });
 });
 
-app.get("/api/plugin/members/registered", (_request, response) => {
-  response.json({
-    items: listRegisteredMembers()
-  });
-});
-
-app.get("/api/plugin/members/summary", async (_request, response) => {
-  response.json(await buildMemberSummary());
-});
-
-app.post("/api/plugin/auth-verify", (request, response) => {
-  const xuid = typeof request.body?.xuid === "string" ? request.body.xuid.trim() : "";
-  const authCode =
-    typeof request.body?.authCode === "string" ? request.body.authCode.trim() : "";
-
-  if (xuid.length === 0 || authCode.length === 0) {
-    response.status(400).json({
-      message: "xuid and authCode are required"
-    });
-    return;
-  }
-
-  const result = verifyAuthCodeAndRegister(xuid, authCode);
-
-  if (result.status === "invalid_code") {
-    response.status(400).json({
-      status: result.status,
-      playerName: null,
-      message: "인증 코드가 틀렸습니다.",
-      isAdmin: false
-    });
-    return;
-  }
-
-  if (result.status === "conflict") {
-    response.status(409).json({
-      status: result.status,
-      playerName: null,
-      message: "이미 다른 멤버에 연결된 계정입니다.",
-      isAdmin: false
-    });
-    return;
-  }
-
-  if (result.status === "registered" && result.member) {
-    publishDashboardEvent("member.registered", {
-      memberId: result.member.id,
-      playerName: result.member.playerName
-    });
-  }
-
-  response.json({
-    status: result.status,
-    playerName: result.member?.playerName ?? null,
-    isAdmin: result.member?.isAdmin ?? false
-  });
-});
-
-app.post("/api/plugin/player-events", async (request, response) => {
+app.post("/api/plugin/player-events", (request, response) => {
   const type = typeof request.body?.type === "string" ? request.body.type.trim() : "";
-  const playerName =
-    typeof request.body?.playerName === "string" ? request.body.playerName.trim() : "";
-  const xuid = typeof request.body?.xuid === "string" ? request.body.xuid.trim() : null;
-  const nickname =
-    typeof request.body?.nickname === "string" ? request.body.nickname.trim() : null;
-
-  if ((type !== "join" && type !== "quit") || playerName.length === 0) {
-    response.status(400).json({
-      message: "type(join|quit) and playerName are required"
-    });
+  const uuid = typeof request.body?.uuid === "string" ? request.body.uuid.trim().toLowerCase() : "";
+  const playerName = typeof request.body?.playerName === "string" ? request.body.playerName.trim() : "";
+  if ((type !== "join" && type !== "quit") || uuid.length === 0) {
+    response.status(400).json({ message: "type(join|quit) and uuid are required" });
     return;
   }
-
-  if (type === "join") {
-    updateMemberLastKnownNickname(xuid, playerName, nickname);
-    await registerOnlinePlayerSession(playerName, xuid);
-    publishDashboardEvent("player.joined", { playerName });
-  } else {
-    await unregisterOnlinePlayerSession(playerName, xuid);
-    publishDashboardEvent("player.left", { playerName });
+  if (type === "quit") {
+    markPlayerLeft(uuid);
   }
-
-  response.json({
-    ok: true
-  });
+  publishDashboardEvent(type === "join" ? "player.joined" : "player.left", { playerName, uuid });
+  response.json({ ok: true });
 });
 
-app.get("/api/plugin/player-actions", (request, response) => {
-  const limit = Number(request.query.limit ?? 50);
-
-  response.json({
-    items: pullPendingPlayerActions(Number.isNaN(limit) ? 50 : limit)
+app.post("/api/plugin/player-snapshot", (request, response) => {
+  const items: unknown[] = Array.isArray(request.body?.items) ? request.body.items : [];
+  const now = new Date().toISOString();
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const players = items.flatMap((item): OnlinePlayer[] => {
+    if (typeof item !== "object" || item === null) {
+      return [];
+    }
+    const candidate = item as Record<string, unknown>;
+    if (typeof candidate.uuid !== "string" || candidate.uuid.trim().length === 0) {
+      return [];
+    }
+    const name = typeof candidate.nickname === "string" ? candidate.nickname.trim() : "";
+    return [{
+      uuid: candidate.uuid.trim().toLowerCase(),
+      name,
+      displayName: typeof candidate.playerName === "string" ? candidate.playerName.trim() : name,
+      world: typeof candidate.world === "string" ? candidate.world : null,
+      x: number(candidate.x),
+      y: number(candidate.y),
+      z: number(candidate.z),
+      health: number(candidate.health),
+      foodLevel: number(candidate.foodLevel),
+      updatedAt: now
+    }];
   });
+  replaceOnlinePlayers(players);
+  publishDashboardEvent("player.snapshot", { onlineCount: players.length });
+  response.json({ ok: true });
 });
 
 app.get("/api/plugin/server-actions", (request, response) => {
@@ -565,76 +570,6 @@ app.get("/api/plugin/server-actions", (request, response) => {
 
   response.json({
     items: pullPendingServerActions(Number.isNaN(limit) ? 50 : limit)
-  });
-});
-
-app.post("/api/plugin/player-snapshot", async (request, response) => {
-  const items = Array.isArray(request.body?.items) ? request.body.items : [];
-  const sessions = items.flatMap((item: unknown) => {
-    if (typeof item !== "object" || item === null) {
-      return [];
-    }
-
-    const candidate = item as {
-      playerName?: unknown;
-      xuid?: unknown;
-      nickname?: unknown;
-      world?: unknown;
-      x?: unknown;
-      y?: unknown;
-      z?: unknown;
-      health?: unknown;
-      foodLevel?: unknown;
-    };
-    if (typeof candidate.playerName !== "string" || candidate.playerName.trim().length === 0) {
-      return [];
-    }
-
-    if (
-      typeof candidate.xuid !== "string" &&
-      candidate.xuid !== null &&
-      typeof candidate.xuid !== "undefined"
-    ) {
-      return [];
-    }
-
-    return [{
-      playerName: candidate.playerName.trim(),
-      xuid: typeof candidate.xuid === "string" ? candidate.xuid.trim() : null,
-      nickname: typeof candidate.nickname === "string" ? candidate.nickname.trim() : null,
-      world: typeof candidate.world === "string" ? candidate.world.trim() : null,
-      x: typeof candidate.x === "number" ? candidate.x : null,
-      y: typeof candidate.y === "number" ? candidate.y : null,
-      z: typeof candidate.z === "number" ? candidate.z : null,
-      health: typeof candidate.health === "number" ? candidate.health : null,
-      foodLevel: typeof candidate.foodLevel === "number" ? candidate.foodLevel : null
-    }];
-  });
-
-  sessions.forEach((session: {
-    playerName: string;
-    xuid: string | null;
-    nickname: string | null;
-    world?: string | null;
-    x?: number | null;
-    y?: number | null;
-    z?: number | null;
-  }) => {
-    updateMemberLastKnownNickname(session.xuid, session.playerName, session.nickname);
-    updateMemberLastKnownLocation(session.xuid, session.playerName, {
-      world: session.world ?? null,
-      x: session.x ?? null,
-      y: session.y ?? null,
-      z: session.z ?? null
-    });
-  });
-  await replaceOnlinePlayerSessions(sessions);
-  publishDashboardEvent("player.snapshot", {
-    totalOnlineMembers: sessions.length
-  });
-
-  response.json({
-    ok: true
   });
 });
 
@@ -717,221 +652,6 @@ app.post("/api/plugin/achievements/updated", (request, response) => {
   });
 
   response.json({ ok: true });
-});
-
-app.post("/api/members", async (request, response) => {
-  const playerName =
-    typeof request.body?.playerName === "string" ? request.body.playerName.trim() : "";
-
-  if (playerName.length === 0) {
-    response.status(400).json({
-      message: "playerName is required"
-    });
-    return;
-  }
-
-  try {
-    const member = createMember(playerName);
-    publishDashboardEvent("member.created", {
-      memberId: member.id,
-      playerName: member.playerName
-    });
-
-    response.status(201).json({
-      item: member,
-      summary: await buildMemberSummary()
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to create member";
-
-    if (message.includes("UNIQUE")) {
-      response.status(409).json({
-        message: "이미 존재하는 플레이어 이름입니다."
-      });
-      return;
-    }
-
-    response.status(500).json({ message });
-  }
-});
-
-app.post("/api/members/:id/unregister", async (request, response) => {
-  const memberId = Number(request.params.id);
-  const member = getMemberById(memberId);
-
-  if (!member) {
-    response.status(404).json({
-      message: "Member not found"
-    });
-    return;
-  }
-
-  if (!member.isRegistered) {
-    response.status(400).json({
-      message: "이미 미등록 상태입니다."
-    });
-    return;
-  }
-
-  if (member.xuid || member.playerName) {
-    queueKickPlayerAction(member.xuid, member.playerName, unregisterKickReason);
-  }
-
-  const deletedId = unregisterMember(memberId);
-  publishDashboardEvent("member.deleted", {
-    memberId,
-    playerName: member.playerName
-  });
-
-  response.json({
-    deletedId,
-    summary: await buildMemberSummary()
-  });
-});
-
-app.delete("/api/members/:id/auth-code", async (request, response) => {
-  const memberId = Number(request.params.id);
-  const member = getMemberById(memberId);
-
-  if (!member) {
-    response.status(404).json({
-      message: "Member not found"
-    });
-    return;
-  }
-
-  if (member.isRegistered) {
-    response.status(400).json({
-      message: "등록된 유저의 인증 코드는 삭제할 수 없습니다."
-    });
-    return;
-  }
-
-  const deletedId = deleteAuthCode(memberId);
-  publishDashboardEvent("member.deleted", {
-    memberId,
-    playerName: member.playerName
-  });
-
-  response.json({
-    deletedId,
-    summary: await buildMemberSummary()
-  });
-});
-
-app.post("/api/members/:id/admin", async (request, response) => {
-  const memberId = Number(request.params.id);
-  const member = getMemberById(memberId);
-  const isAdmin = request.body?.isAdmin === true;
-
-  if (!member) {
-    response.status(404).json({
-      message: "Member not found"
-    });
-    return;
-  }
-
-  if (!member.isRegistered) {
-    response.status(400).json({
-      message: "등록된 멤버에게만 관리자 권한을 부여할 수 있습니다."
-    });
-    return;
-  }
-
-  const updatedMember = updateMemberAdmin(memberId, isAdmin);
-  if (!updatedMember) {
-    response.status(500).json({
-      message: "관리자 권한을 갱신하지 못했습니다."
-    });
-    return;
-  }
-
-  queueSyncAdminPlayerAction(updatedMember.xuid, updatedMember.playerName, isAdmin);
-  publishDashboardEvent("member.admin.updated", {
-    memberId: updatedMember.id,
-    isAdmin
-  });
-
-  response.json({
-    item: updatedMember,
-    summary: await buildMemberSummary()
-  });
-});
-
-app.post("/api/server/notice", (request, response) => {
-  const message = typeof request.body?.message === "string" ? request.body.message.trim() : "";
-
-  if (message.length === 0) {
-    response.status(400).json({
-      message: "message is required"
-    });
-    return;
-  }
-
-  queueServerAction("broadcast_notice", { message });
-  response.json({ ok: true });
-});
-
-app.post("/api/server/difficulty", (request, response) => {
-  const difficulty = typeof request.body?.difficulty === "string"
-    ? request.body.difficulty.trim().toLowerCase()
-    : "";
-
-  if (!["peaceful", "easy", "normal", "hard"].includes(difficulty)) {
-    response.status(400).json({
-      message: "difficulty is invalid"
-    });
-    return;
-  }
-
-  queueServerAction("set_difficulty", {
-    difficulty
-  });
-  setServerDifficulty(difficulty as ServerDifficulty);
-
-  response.json({
-    ok: true,
-    state: getServerState()
-  });
-});
-
-app.post("/api/server/gamerules/:key", (request, response) => {
-  const key = request.params.key;
-  const state = getServerState();
-
-  if (unsupportedGamerules.has(key as never)) {
-    response.status(400).json({
-      message: "현재 Paper에서 지원하지 않는 항목입니다."
-    });
-    return;
-  }
-
-  if (booleanGameruleOrder.includes(key as never)) {
-    const value = request.body?.value === true;
-    queueServerAction("set_gamerule", { key, value });
-    setBooleanGamerule(key as never, value);
-    response.json({ ok: true, state: getServerState() });
-    return;
-  }
-
-  if (integerGameruleOrder.includes(key as never)) {
-    const value = Number(request.body?.value);
-    if (!Number.isInteger(value) || value < 0) {
-      response.status(400).json({
-        message: "0 이상의 정수를 입력해야 합니다."
-      });
-      return;
-    }
-
-    queueServerAction("set_gamerule", { key, value });
-    setIntegerGamerule(key as never, value);
-    response.json({ ok: true, state: getServerState() });
-    return;
-  }
-
-  response.status(404).json({
-    message: "unknown gamerule"
-  });
 });
 
 // HOST=127.0.0.1 on the production host: only the local reverse proxy reaches the backend.

@@ -1,4 +1,4 @@
-import type { MemberDetail, MemberLocation } from "../../types";
+import type { MemberLocation } from "../../types";
 
 export function formatDate(value: string | null) {
   if (!value) {
@@ -57,6 +57,18 @@ export function formatRelativeTime(value: string | null, now = new Date()) {
   return "0초 전";
 }
 
-export function formatDetailCoordinates(detail: MemberDetail | null) {
-  return formatCoordinateTriplet(detail?.currentLocation ?? null);
+export function formatBytes(value: number | null | undefined) {
+  if (value === null || value === undefined) {
+    return "-";
+  }
+  const gb = value / 1024 ** 3;
+  if (gb >= 1) {
+    return `${gb.toFixed(1)} GB`;
+  }
+  const mb = value / 1024 ** 2;
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}
+
+export function memberLabel(member: { displayName: string | null; name: string }) {
+  return member.displayName ?? member.name;
 }

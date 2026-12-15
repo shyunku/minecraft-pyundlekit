@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 
 const authCookieName = "pyundle_admin_session";
@@ -53,8 +53,34 @@ function getRootPassword() {
   return process.env.ADMIN_ROOT_PASSWORD?.trim() ?? "";
 }
 
+// Production stores only a hash: scrypt$<N>$<r>$<p>$<salt base64>$<hash base64>,
+// written by deploy/admin/pyundle-admin-passwd. ADMIN_ROOT_PASSWORD is for local development.
+function getPasswordHash() {
+  return process.env.ADMIN_PASSWORD_HASH?.trim() ?? "";
+}
+
 function getJwtSecret() {
   return process.env.ADMIN_JWT_SECRET?.trim() || getRootPassword();
+}
+
+function verifyPasswordHash(password: string, encoded: string) {
+  const parts = encoded.split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") {
+    return false;
+  }
+  const [, n, r, p, salt, hash] = parts;
+  const expected = Buffer.from(hash, "base64");
+  try {
+    const received = scryptSync(password, Buffer.from(salt, "base64"), expected.length, {
+      N: Number(n),
+      r: Number(r),
+      p: Number(p),
+      maxmem: 128 * Number(n) * Number(r) * 2
+    });
+    return received.length === expected.length && timingSafeEqual(received, expected);
+  } catch {
+    return false;
+  }
 }
 
 function getCookieOptions(maxAgeSeconds: number) {
@@ -72,7 +98,7 @@ function getCookieOptions(maxAgeSeconds: number) {
 }
 
 export function isAdminAuthConfigured() {
-  return getRootPassword().length > 0 && getJwtSecret().length > 0;
+  return (getPasswordHash().length > 0 || getRootPassword().length > 0) && getJwtSecret().length > 0;
 }
 
 export function createAdminSessionToken() {
@@ -117,6 +143,11 @@ export function verifyAdminSessionToken(token: string) {
 }
 
 export function authenticateAdminPassword(password: string) {
+  const passwordHash = getPasswordHash();
+  if (passwordHash.length > 0) {
+    return verifyPasswordHash(password, passwordHash);
+  }
+
   const rootPassword = getRootPassword();
   if (rootPassword.length === 0) {
     return false;

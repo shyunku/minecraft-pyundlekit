@@ -1,42 +1,74 @@
-export type MemberRecord = {
-  id: number;
-  playerName: string;
-  commandTarget: string;
-  xuid: string | null;
-  isRegistered: boolean;
-  isAdmin: boolean;
-  isOnline: boolean;
-  score: number;
-  scoreRank: number | null;
-  currentLocation: MemberLocation | null;
-  authCode: string | null;
-  createdAt: string;
-  updatedAt: string;
-  registeredAt: string | null;
-  lastJoinedAt: string | null;
-};
-
 export type MemberLocation = {
-  world: string;
+  world: string | null;
   x: number;
   y: number;
   z: number;
+  updatedAt?: string;
 };
 
-export type MemberDetail = MemberRecord & {
-  nickname: string | null;
+export type RosterMember = {
+  uuid: string;
+  name: string;
+  displayName: string | null;
+  whitelisted: boolean;
+  operator: boolean;
+  firstJoinedAt: string | null;
+  lastJoinedAt: string | null;
+  lastQuitAt: string | null;
+  score: number;
+  unlockedAchievements: number;
+  online: boolean;
+  location: MemberLocation | null;
   health: number | null;
   foodLevel: number | null;
-  initialSpawnLocation: MemberLocation | null;
 };
 
-export type MemberSummary = {
-  totalMembers: number;
-  registeredMembers: number;
-  unregisteredMembers: number;
-  codePendingMembers: number;
-  onlineMembers: number;
-  totalOnlineMembers: number;
+export type RosterMemberDetail = RosterMember & {
+  initialSpawn: MemberLocation | null;
+  stats: Record<string, number>;
+};
+
+export type RankingItem = RosterMember & { rank: number };
+
+export type OnlinePlayer = {
+  uuid: string;
+  name: string;
+  displayName: string | null;
+  world: string | null;
+  x: number | null;
+  y: number | null;
+  z: number | null;
+};
+
+export type ServerStatus = {
+  online: boolean;
+  tps: number | null;
+  minecraftMemoryBytes: number | null;
+  minecraftMaxMemoryBytes: number | null;
+  hostMemory: { totalBytes: number; availableBytes: number } | null;
+  updatedAt: string;
+};
+
+export type BackupItem = {
+  file: string;
+  kind: "hourly" | "daily" | "manual";
+  sizeBytes: number;
+  createdAt: string;
+};
+
+export type BackupList = {
+  items: BackupItem[];
+  running: boolean;
+  available: boolean;
+};
+
+export type DashboardData = {
+  status: ServerStatus;
+  onlineCount: number;
+  memberCount: number;
+  online: OnlinePlayer[];
+  latestBackup: BackupItem | null;
+  logs: ServerLogPage;
 };
 
 export type ServerState = {
@@ -81,7 +113,7 @@ export type AchievementOverview = {
 };
 
 export type AchievementUnlocker = {
-  memberId: number | null;
+  memberId: string | null;
   playerName: string;
   unlockedAt: string;
   isFirst: boolean;
@@ -107,7 +139,7 @@ export type MemberAchievementItem = {
 };
 
 export type MemberAchievementOverview = {
-  memberId: number;
+  memberId: string;
   memberName: string;
   summary: AchievementSummary;
   items: MemberAchievementItem[];
@@ -127,7 +159,7 @@ export type MemberStatisticsCategory = {
 };
 
 export type MemberStatisticsOverview = {
-  memberId: number;
+  memberId: string;
   memberName: string;
   summary: {
     totalScore: number;
@@ -138,19 +170,4 @@ export type MemberStatisticsOverview = {
     completionRate: number;
   };
   categories: MemberStatisticsCategory[];
-};
-
-export type SystemMemoryStatus = {
-  usedBytes: number;
-  totalBytes: number;
-  usageRate: number;
-};
-
-export type SystemStatus = {
-  memory: SystemMemoryStatus;
-  services: {
-    backend: boolean;
-    minecraft: boolean;
-  };
-  updatedAt: string;
 };

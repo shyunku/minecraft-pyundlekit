@@ -41,7 +41,9 @@ const config: Config = {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))"
-        }
+        },
+        sidebar: "hsl(var(--sidebar))",
+        log: "hsl(var(--log))"
       },
       borderRadius: {
         lg: "var(--radius)",
