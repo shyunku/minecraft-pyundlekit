@@ -70,3 +70,14 @@ jar {
 	}
 }
 
+// Local dev clients (runClient, runClientGameTest) start with the master volume at 0.
+tasks.matching { it.name in ['runClient', 'runClientGameTest'] }.configureEach { task ->
+	task.doFirst {
+		def dir = task.name == 'runClient' ? file('run') : file('build/run/clientGameTest')
+		dir.mkdirs()
+		def options = new File(dir, 'options.txt')
+		def lines = options.exists() ? options.readLines('UTF-8').findAll { !it.startsWith('soundCategory_master:') } : []
+		lines << 'soundCategory_master:0.0'
+		options.write(lines.join('\n') + '\n', 'UTF-8')
+	}
+}

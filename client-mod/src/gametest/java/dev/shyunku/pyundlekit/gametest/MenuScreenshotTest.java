@@ -24,6 +24,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        // Test clients run silent.
+        context.runOnClient(client -> client.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.0));
         context.getInput().resizeWindow(1280, 720);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -77,14 +79,15 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             "위더 처치", "워든 처치", "요리사", "농부", "낚시꾼", "탐험가", "건축가", "광부",
             "상병", "병장", "당직근무", "휴가 복귀", "전역이다!", "밤샘", "주말 출석", "연속 7일"
         };
-        int[] points = {10, 20, 30, 80, 200, 300, 500, 3000, 2000, 2500, 50, 40, 60, 150, 120, 100,
-            400, 800, 90, 70, 5000, 60, 30, 200};
         List<MenuData.Achievement> achievements = new ArrayList<>();
         for (int i = 0; i < 60; i++) {
             int index = i % names.length;
             int state = i < 14 ? 2 : i < 22 ? 1 : 0;
             String icon = state == 0 ? "" : ICONS[index];
-            achievements.add(new MenuData.Achievement(state, names[index], points[index], i == 2 || i == 7, icon));
+            boolean first = i == 2 || i == 7;
+            int order = state == 2 ? (first ? 1 : 2 + i % 9) : 0;
+            long at = state == 2 ? System.currentTimeMillis() - i * 86400_000L : 0L;
+            achievements.add(new MenuData.Achievement(state, names[index], first, icon, order, at, first ? "" : "돌쇠"));
         }
 
         List<MenuData.Card> cards = List.of(
@@ -108,10 +111,10 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         );
 
         List<MenuData.OnlinePlayer> online = List.of(
-            new MenuData.OnlinePlayer("테스터", "Player0", selfUuid, 2, 18420, "오버월드", 20, 20),
-            new MenuData.OnlinePlayer("돌쇠", "Dolsoe_", "00000000-0000-0000-0000-000000000001", 1, 24310, "네더", 14, 20),
-            new MenuData.OnlinePlayer("마당쇠", "Madang", "00000000-0000-0000-0000-000000000002", 4, 9120, "오버월드", 20, 20),
-            new MenuData.OnlinePlayer("길동", "Gildong", "00000000-0000-0000-0000-000000000003", 3, 12050, "엔드", 8, 20)
+            new MenuData.OnlinePlayer("테스터", "Player0", selfUuid, 2, 14, "오버월드", 20, 20),
+            new MenuData.OnlinePlayer("돌쇠", "Dolsoe_", "00000000-0000-0000-0000-000000000001", 1, 21, "네더", 14, 20),
+            new MenuData.OnlinePlayer("마당쇠", "Madang", "00000000-0000-0000-0000-000000000002", 4, 6, "오버월드", 20, 20),
+            new MenuData.OnlinePlayer("길동", "Gildong", "00000000-0000-0000-0000-000000000003", 3, 9, "엔드", 8, 20)
         );
         long now = System.currentTimeMillis();
         List<MenuData.OfflinePlayer> offline = List.of(
@@ -122,8 +125,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         return new MenuData(
             true,
             "0.2",
-            new MenuData.Me("테스터", "Player0", selfUuid, 2, 18420, 14, 285, 2535, "오버월드",
-                List.of(new MenuData.Recent("다이아몬드!", 200), new MenuData.Recent("철 장인", 80), new MenuData.Recent("돌 시대", 60))),
+            new MenuData.Me("테스터", "Player0", selfUuid, 2, 14, 285, 2535, "오버월드",
+                List.of(new MenuData.Recent("다이아몬드!"), new MenuData.Recent("철 장인"), new MenuData.Recent("돌 시대"))),
             "이번 주 토요일 밤 10시에 엔드 원정 갑니다. 같이 갈 사람은 디스코드에 말해 주세요.",
             achievements,
             cards,

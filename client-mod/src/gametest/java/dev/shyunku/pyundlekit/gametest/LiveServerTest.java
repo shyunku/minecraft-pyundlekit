@@ -22,6 +22,8 @@ public final class LiveServerTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        // Test clients run silent.
+        context.runOnClient(client -> client.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.0));
         String address = System.getenv("PYUNDLE_LIVE_SERVER");
         if (address == null || address.isBlank()) {
             return;

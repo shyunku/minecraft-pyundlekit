@@ -67,7 +67,8 @@ public final class PyundleMenuScreen extends Screen {
 
     private MenuData data;
     private String tab = "home";
-    private int achievementFilter;
+    // Test switch pyundlekit.test.achievementFilter: 0 all, 1 unlocked, 2 locked.
+    private int achievementFilter = Integer.getInteger("pyundlekit.test.achievementFilter", 0);
     private double scroll;
     private int contentHeight;
     private EditBox noticeBox;
@@ -396,15 +397,15 @@ public final class PyundleMenuScreen extends Screen {
         int barW = Math.max(20, w - 44 - 70);
         bar(g, x + 44, y + 30, barW, 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
         g.text(font, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
+        // ranking is by unlocked achievement count; points are never shown in game
         String rank = me.rank() > 0 ? me.rank() + "위" : "-";
         g.text(font, rank, x + w - 8 - font.width(rank), y + 7, GOLD, false);
-        String score = number(me.score()) + "점";
-        g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
+        g.text(font, "업적 순위", x + w - 8 - font.width("업적 순위"), y + 18, DIM, false);
         y += cardH + 6;
 
         List<String> recent = new ArrayList<>();
         for (MenuData.Recent item : me.recent()) {
-            recent.add(item.name() + " (+" + number(item.points()) + ")");
+            recent.add(item.name());
         }
         List<String> notice = data.notice().isBlank() ? List.of("공지가 없습니다.") : List.of(data.notice());
         List<String> recentLines = recent.isEmpty() ? List.of("아직 없습니다.") : recent;
@@ -458,7 +459,7 @@ public final class PyundleMenuScreen extends Screen {
             }
             boolean unlocked = achievement.state() == 2;
             g.fill(tx, ty, tx + tileW, ty + tileH, unlocked ? 0x1FFFFFFF : 0x0DFFFFFF);
-            g.fill(tx, ty, tx + 2, ty + tileH, unlocked ? tierColor(achievement.points()) : 0x33FFFFFF);
+            g.fill(tx, ty, tx + 2, ty + tileH, unlocked ? (achievement.first() ? GOLD : GREEN) : 0x33FFFFFF);
             icon(g, achievement, tx + 5, ty + 5);
             if (!unlocked) {
                 // dim locked icons
@@ -467,23 +468,36 @@ public final class PyundleMenuScreen extends Screen {
             int textX = tx + 25;
             String name = achievement.state() == 0 ? "???" : achievement.name();
             g.text(font, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : achievement.state() == 1 ? MUTED : DIM, false);
-            String status = unlocked ? (achievement.first() ? "최초!" : "달성") : "";
+            String status = !unlocked ? "" : achievement.first() || achievement.order() == 1 ? "최초 달성"
+                : achievement.order() > 0 ? achievement.order() + "등" : "달성";
             g.text(font, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
-            String points = number(achievement.points()) + "점";
-            g.text(font, points, tx + tileW - 4 - font.width(points), ty + 15, unlocked ? MUTED : DIM, false);
             if (inside(mouseX, mouseY, tx, ty, tileW, tileH) && mouseY >= clipTop && mouseY < clipTop + clipH) {
                 hovered = achievement;
             }
         }
+        int tipX = mouseX;
+        int tipY = mouseY;
+        if (Boolean.getBoolean("pyundlekit.test.hoverAchievement")) {
+            // Test switch: show the detail tooltip of the first unlocked, non-first achievement.
+            hovered = shown.stream().filter(a -> a.state() == 2 && !a.first()).findFirst().orElse(null);
+            tipX = x + tileW / 2;
+            tipY = y + tileH;
+        }
         if (hovered != null) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             lines.add(Component.literal(hovered.state() == 0 ? "숨겨진 업적" : hovered.name()).getVisualOrderText());
-            lines.add(Component.literal(switch (hovered.state()) {
-                case 2 -> number(hovered.points()) + "점 획득" + (hovered.first() ? " (서버 최초 달성, 2배)" : "");
-                case 1 -> "다른 사람이 먼저 달성함 · " + number(hovered.points()) + "점";
-                default -> "아직 아무도 달성하지 못함 · " + number(hovered.points()) + "점";
-            }).getVisualOrderText());
-            g.setTooltipForNextFrame(lines, mouseX, mouseY);
+            if (hovered.state() == 2) {
+                String when = hovered.at() > 0 ? " · " + DATE.format(java.time.Instant.ofEpochMilli(hovered.at())) : "";
+                String order = hovered.first() || hovered.order() == 1 ? "서버 최초 달성" : "서버 " + hovered.order() + "번째 달성";
+                lines.add(Component.literal(order + when).withColor(GOLD).getVisualOrderText());
+                if (!hovered.first() && !hovered.firstBy().isEmpty()) {
+                    lines.add(Component.literal("최초 달성: " + hovered.firstBy()).withColor(MUTED).getVisualOrderText());
+                }
+            } else {
+                lines.add(Component.literal(hovered.state() == 1 ? "다른 사람이 먼저 달성함" : "아직 아무도 달성하지 못함")
+                    .withColor(MUTED).getVisualOrderText());
+            }
+            g.setTooltipForNextFrame(lines, tipX, tipY);
         }
         int rows = (shown.size() + cols - 1) / cols;
         return y + rows * (tileH + gap);
@@ -544,7 +558,7 @@ public final class PyundleMenuScreen extends Screen {
             face(g, player.uuid(), cx + 5, cy + 5, 20);
             g.text(font, fit(player.name(), half - 110), cx + 30, cy + 5, TEXT, false);
             g.text(font, player.world() + " · ❤ " + player.health() + "/" + player.maxHealth(), cx + 30, cy + 17, MUTED, false);
-            String score = number(player.score()) + "점";
+            String score = "업적 " + player.unlocked() + "개";
             int scoreX = cx + half - 6 - font.width(score);
             g.text(font, score, scoreX, cy + 5, TEXT, false);
             String rank = player.rank() > 0 ? player.rank() + "위" : "-";
@@ -863,21 +877,8 @@ public final class PyundleMenuScreen extends Screen {
         g.centeredText(font, "?", x + 8, y + 4, DIM);
     }
 
-    private static int tierColor(int points) {
-        if (points >= 3000) {
-            return GOLD;
-        }
-        if (points >= 1000) {
-            return 0xFFC08CFF;
-        }
-        if (points >= 300) {
-            return ACCENT;
-        }
-        if (points >= 100) {
-            return GREEN;
-        }
-        return MUTED;
-    }
+    private static final java.time.format.DateTimeFormatter DATE =
+        java.time.format.DateTimeFormatter.ofPattern("yy.MM.dd HH:mm").withZone(java.time.ZoneId.of("Asia/Seoul"));
 
     private String fit(String text, int width) {
         if (font.width(text) <= width) {

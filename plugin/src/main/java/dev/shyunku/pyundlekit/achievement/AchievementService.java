@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.FluidCollisionMode;
@@ -2236,18 +2237,24 @@ public final class AchievementService {
                 .append(Component.text("최초로 달성", NamedTextColor.AQUA))
                 .append(Component.text("했습니다!", NamedTextColor.WHITE));
 
+            // Everyone else gets the server-wide announcement; the player gets a personal line below.
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                if (onlinePlayer.equals(player) || plugin.wantsAlert(onlinePlayer, "achievement")) {
+                if (!onlinePlayer.equals(player) && plugin.wantsAlert(onlinePlayer, "achievement")) {
                     onlinePlayer.sendMessage(message);
                 }
             }
-        } else {
-            Component message = Component.empty()
-                .append(Component.text("[", NamedTextColor.WHITE))
-                .append(achievementName)
-                .append(Component.text("] 업적 달성", NamedTextColor.WHITE));
-            player.sendMessage(message);
         }
+
+        // Personal line with the unlock order; no points in game (they are for the admin page only).
+        Component order = result.firstUnlock()
+            ? Component.text("최초", NamedTextColor.GOLD, TextDecoration.BOLD)
+            : Component.text(result.order() + "번째", NamedTextColor.WHITE);
+        player.sendMessage(Component.empty()
+            .append(Component.text("[", NamedTextColor.WHITE))
+            .append(achievementName)
+            .append(Component.text("] 업적을 서버에서 ", NamedTextColor.WHITE))
+            .append(order)
+            .append(Component.text("로 달성했습니다!", NamedTextColor.WHITE)));
 
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, result.firstUnlock() ? 1.2F : 1.0F);
     }

@@ -54,6 +54,10 @@ public final class PyundleKitClient implements ClientModInitializer {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
+            if (testOpenTicks > 0 && client.player != null && client.player.isDeadOrDying()) {
+                // Test only: a test player that died stays on the death screen; respawn it.
+                client.player.respawn();
+            }
             if (testOpenTicks > 0 && client.player != null && --testOpenTicks == 0) {
                 // Test only: open the menu once after joining, without any input.
                 requestMenu(null);

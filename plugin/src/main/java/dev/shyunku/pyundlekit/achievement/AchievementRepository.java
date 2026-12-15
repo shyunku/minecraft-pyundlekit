@@ -261,7 +261,17 @@ public final class AchievementRepository implements Closeable {
             statement.executeUpdate();
         }
 
-        return new AchievementUnlockResult(definition, statValue, awardedPoints, firstUnlock);
+        // Methods here are synchronized on one connection, so no other unlock can slip in between.
+        int order;
+        try (PreparedStatement statement = connection.prepareStatement(
+            "SELECT COUNT(*) FROM achievement_unlocks WHERE achievement_id = ?")) {
+            statement.setString(1, definition.id());
+            try (ResultSet resultSet = statement.executeQuery()) {
+                order = resultSet.next() ? resultSet.getInt(1) : 1;
+            }
+        }
+
+        return new AchievementUnlockResult(definition, statValue, awardedPoints, firstUnlock, order);
     }
 
     public synchronized int getUnlockedCount(String playerKey) throws SQLException {
@@ -465,7 +475,13 @@ public final class AchievementRepository implements Closeable {
                 current_unlock.awarded_points,
                 current_unlock.first_unlock,
                 current_unlock.unlocked_at,
-                first_unlock.player_name AS first_player_name
+                first_unlock.player_name AS first_player_name,
+                (
+                    SELECT COUNT(*)
+                    FROM achievement_unlocks AS earlier
+                    WHERE earlier.achievement_id = current_unlock.achievement_id
+                      AND earlier.rowid <= current_unlock.rowid
+                ) AS unlock_order
             FROM achievement_unlocks AS current_unlock
             LEFT JOIN achievement_unlocks AS first_unlock
                 ON first_unlock.achievement_id = current_unlock.achievement_id
@@ -491,13 +507,45 @@ public final class AchievementRepository implements Closeable {
                         resultSet.getInt("awarded_points"),
                         resultSet.getString("first_player_name"),
                         resultSet.getInt("first_unlock") == 1,
-                        parseInstant(resultSet.getString("unlocked_at"))
+                        parseInstant(resultSet.getString("unlocked_at")),
+                        resultSet.getInt("unlock_order")
                     ));
                 }
             }
         }
 
         return entries;
+    }
+
+    /**
+     * In-game ranking: by number of unlocked achievements (points stay out of the game
+     * and are only for the admin page). Ties share a rank. playerKey -> {rank, count}.
+     */
+    public synchronized java.util.Map<String, int[]> getUnlockCountRanking() throws SQLException {
+        java.util.Map<String, int[]> ranking = new java.util.HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement("""
+            SELECT
+                player_profiles.player_key,
+                COALESCE(unlocks.unlock_count, 0) AS unlock_count,
+                RANK() OVER (ORDER BY COALESCE(unlocks.unlock_count, 0) DESC) AS ranking
+            FROM player_profiles
+            LEFT JOIN (
+                SELECT player_key, COUNT(*) AS unlock_count
+                FROM achievement_unlocks
+                WHERE achievement_id <> ?
+                GROUP BY player_key
+            ) AS unlocks
+                ON unlocks.player_key = player_profiles.player_key
+            """)) {
+            statement.setString(1, AchievementDefs.ALL_ACHIEVEMENTS_ID);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    ranking.put(resultSet.getString("player_key"),
+                        new int[] {resultSet.getInt("ranking"), resultSet.getInt("unlock_count")});
+                }
+            }
+        }
+        return ranking;
     }
 
     public synchronized List<VisibleAchievementEntry> getVisibleLockedAchievements(String playerKey) throws SQLException {

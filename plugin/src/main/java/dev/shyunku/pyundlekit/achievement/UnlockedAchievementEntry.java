@@ -8,6 +8,8 @@ public record UnlockedAchievementEntry(
     int awardedPoints,
     String firstPlayerName,
     boolean selfFirstUnlock,
-    Instant unlockedAt
+    Instant unlockedAt,
+    /** 1-based order of this unlock on the server, by insertion order. */
+    int order
 ) {
 }
