@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>업적 달성 순번 표시 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client at 1264x711 (1280x750 window, GUI scale 2): 1 GUI px = 2 css px */
+  .game { position: relative; width: 1264px; height: 711px; flex: none; overflow: hidden;
+          background: linear-gradient(#7fb2ea 0 45%, #6f9a55 45% 100%); font-family: "Malgun Gothic", monospace; }
+  .game::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); pointer-events: none; }
+  .chat { position: absolute; left: 4px; bottom: 80px; width: 640px; z-index: 2; }
+  .chat .line { background: rgba(0,0,0,.5); padding: 1px 6px; font-size: 18px; line-height: 22px; text-shadow: 2px 2px 0 #3f3f3f; white-space: nowrap; }
+  .hotbar { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 364px; height: 44px; background: rgba(0,0,0,.4); border: 2px solid #555; z-index: 2; }
+  .panel { position: absolute; left: 162px; top: 96px; width: 940px; height: 520px; background: rgba(16,18,22,.9); border: 2px solid rgba(255,255,255,.15); z-index: 2; }
+  .panel .hd { height: 36px; border-bottom: 2px solid rgba(255,255,255,.08); padding: 8px 16px; font-size: 16px; }
+  .panel .hd span { color: #5f676f; margin-left: 10px; }
+  .tabs { position: absolute; left: 8px; top: 44px; width: 156px; }
+  .tab { height: 28px; padding: 4px 8px; font-size: 16px; color: #c9cfd6; margin-bottom: 4px; }
+  .tab.on { background: rgba(255,255,255,.18); color: #fff; }
+  .content { position: absolute; left: 180px; top: 48px; right: 16px; }
+  .content h4 { margin: 0 0 8px; font-size: 16px; font-weight: 400; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { position: relative; height: 52px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.08); padding: 4px 8px 4px 48px; }
+  .tile .ic { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; background: #8a6a3a; border: 2px solid #3a2a1a; }
+  .tile .nm { font-size: 16px; }
+  .tile .st { font-size: 16px; }
+  .tile .pt { position: absolute; right: 8px; bottom: 4px; font-size: 16px; color: #9aa3ab; }
+  .tip { position: absolute; z-index: 3; background: rgba(16,0,16,.94); border: 2px solid #2a0a5a; outline: 2px solid rgba(16,0,16,.94); padding: 6px 8px; font-size: 16px; line-height: 22px; white-space: nowrap; }
+  /* shift overlay */
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shownew .new { box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 260px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  /* side note */
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="panel">
+    <div class="hd">편들 메뉴<span>Pyundle 0.2</span></div>
+    <div class="tabs">
+      <div class="tab">홈</div><div class="tab on">내 업적</div><div class="tab">통계</div><div class="tab">현재 접속자</div>
+      <div class="tab">좌표 공유</div><div class="tab">서버 소개</div><div class="tab">설정</div>
+    </div>
+    <div class="content">
+      <h4>내 업적 3 / 285</h4>
+      <div class="tiles">
+        <div class="tile"><div class="ic"></div><div class="nm">다이아 발견!</div><div class="st cand" data-k="tile" id="st1"></div><div class="pt">100점</div></div>
+        <div class="tile" id="hoverTile"><div class="ic" style="background:#c9c9c9"></div><div class="nm">철분 보충</div><div class="st cand" data-k="tile" id="st2"></div><div class="pt">20점</div></div>
+        <div class="tile"><div class="ic" style="background:#3a3a3a"></div><div class="nm">첫 삽질</div><div class="st cand" data-k="tile" id="st3"></div><div class="pt">10점</div></div>
+      </div>
+    </div>
+    <div class="tip cand" data-k="tooltip" id="tip" style="left:520px; top:156px"></div>
+  </div>
+  <div class="chat">
+    <div class="line"><span style="color:#55ffff">진영</span>님이 <span style="color:#55ff55">다이아 발견!</span> 업적을 <span style="color:#55ffff">최초로 달성</span>했습니다!</div>
+    <div class="line cand" data-k="chat" id="chatMine"></div>
+    <div class="line cand" data-k="chatFirst" id="chatFirst"></div>
+  </div>
+  <div class="hotbar"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보가 뜹니다. 고르면 바로 바뀌고, 고른 옵션 칸에 의견을 적을 수 있습니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const W = s => `<span style="color:#fff">${s}</span>`;
+const G = s => `<span style="color:#55ff55">${s}</span>`;
+const Y = s => `<span style="color:#ffcf4d">${s}</span>`;
+const A = s => `<span style="color:#55ffff">${s}</span>`;
+const GR = s => `<span style="color:#aaaaaa">${s}</span>`;
+const OPTS = {
+  chat: { title: "내 업적 달성 메시지 (나만 보임)", list: [
+    { id: "old", name: "기존", old: true, desc: "[철분 보충] 업적 달성", html: () => W("[") + G("철분 보충") + W("] 업적 달성") },
+    { id: "rank", name: "뒤에 순번", rec: true, desc: "[철분 보충] 업적 달성 · 서버 3번째", html: () => W("[") + G("철분 보충") + W("] 업적 달성 ") + GR("· 서버 ") + Y("3번째") },
+    { id: "lead", name: "요청 문구 그대로", desc: "업적 달성: 철분 보충 · 서버 3번째", html: () => W("업적 달성: ") + G("철분 보충") + GR(" · 서버 ") + Y("3번째") },
+    { id: "count", name: "순번 + 달성 인원", desc: "[철분 보충] 업적 달성 · 서버 3번째 (지금까지 3명)", html: () => W("[") + G("철분 보충") + W("] 업적 달성 ") + GR("· 서버 ") + Y("3번째") + GR(" (지금까지 3명)") },
+  ]},
+  chatFirst: { title: "내가 서버 최초로 달성했을 때 (나만 보임)", list: [
+    { id: "old", name: "기존", old: true, desc: "개인 메시지 없음 (전체 방송만)", html: () => "" },
+    { id: "first", name: "서버 최초! 강조", rec: true, desc: "[다이아 발견!] 업적 달성 · 서버 최초! (금색 굵게)", html: () => W("[") + G("다이아 발견!") + W("] 업적 달성 ") + GR("· ") + `<b style="color:#ffcf4d">서버 최초!</b>` },
+    { id: "firstx2", name: "서버 최초! + 2배 안내", desc: "… · 서버 최초! 점수 2배", html: () => W("[") + G("다이아 발견!") + W("] 업적 달성 ") + GR("· ") + `<b style="color:#ffcf4d">서버 최초! 점수 2배</b>` },
+  ]},
+  tile: { title: "메뉴 업적 타일 아래 글자", list: [
+    { id: "old", name: "기존", old: true, desc: "최초! / 달성", t: ["최초!", "달성", "달성"] },
+    { id: "rank", name: "달성 + 순번", rec: true, desc: "최초! / 3번째 / 7번째", t: ["최초!", "3번째", "7번째"] },
+    { id: "date", name: "달성 날짜", desc: "최초! · 12.15 / 12.15 / 12.14", t: ["최초! · 12.15", "12.15", "12.14"] },
+  ]},
+  tooltip: { title: "타일에 마우스 올렸을 때 상세", list: [
+    { id: "old", name: "기존", old: true, desc: "이름 / 20점 획득", l: ["철분 보충", "20점 획득"] },
+    { id: "rank", name: "순번 · 날짜 한 줄 추가", rec: true, desc: "이름 / 20점 획득 / 서버 3번째 달성 · 26.12.15", l: ["철분 보충", "20점 획득", "서버 3번째 달성 · 26.12.15"] },
+    { id: "full", name: "순번 · 날짜 · 최초 달성자", desc: "+ 최초 달성: 진영", l: ["철분 보충", "20점 획득", "서버 3번째 달성 · 26.12.15 14:32", "최초 달성: 진영"] },
+  ]},
+};
+const pick = { chat: "rank", chatFirst: "first", tile: "rank", tooltip: "rank" };
+const notes = {};
+function render() {
+  const c = OPTS.chat.list.find(o => o.id === pick.chat);
+  document.getElementById("chatMine").innerHTML = c.html();
+  const f = OPTS.chatFirst.list.find(o => o.id === pick.chatFirst);
+  const fe = document.getElementById("chatFirst");
+  fe.innerHTML = f.html() || GR("(기존: 개인 메시지 없음)");
+  fe.style.opacity = f.html() ? 1 : .5;
+  fe.classList.toggle("new", pick.chatFirst !== "old");
+  document.getElementById("chatMine").classList.toggle("new", pick.chat !== "old");
+  const t = OPTS.tile.list.find(o => o.id === pick.tile);
+  ["st1", "st2", "st3"].forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.textContent = t.t[i]; el.style.color = i === 0 ? "#ffcf4d" : "#7ee08f";
+    el.classList.toggle("new", pick.tile !== "old" && i > 0);
+  });
+  const tt = OPTS.tooltip.list.find(o => o.id === pick.tooltip);
+  document.getElementById("tip").innerHTML = tt.l.map((s, i) => `<div style="color:${i === 0 ? "#fff" : i >= 2 ? "#ffcf4d" : "#aaa"}" class="${i >= 2 ? "new" : ""}">${s}</div>`).join("");
+  renderNote();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.nk : null;
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" data-nk="${k}:${o.id}" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { pick[k] = o.id; render(); const n = document.querySelector(`textarea[data-nk="${k}:${o.id}"]`); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+  if (focusKey) { const n = document.querySelector(`textarea[data-nk="${focusKey}"]`); n && n.focus(); }
+}
+// shift + hover candidate tooltip
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove", e => {
+  if (!shift || ctip.contains(e.target)) return;
+  const k = el.dataset.k;
+  ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+    `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+  ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { pick[k] = o.dataset.id; render(); ctip.style.display = "none"; });
+  if (ctip.style.display !== "block" || ctip.dataset.k !== k) {
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 300) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 220) + "px";
+  }
+}));
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[업적 달성 순번 표시 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+};
+render();
+</script>
+</body>
+</html>
