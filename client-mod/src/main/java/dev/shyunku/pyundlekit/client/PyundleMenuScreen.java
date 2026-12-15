@@ -1069,6 +1069,7 @@ public final class PyundleMenuScreen extends Screen {
             Identifier texture = Identifier.fromNamespaceAndPath("pyundlekit",
                 "textures/gui/achievement/" + icon.substring("pyundle:".length()) + ".png");
             g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
+            tierNumeral(g, achievement.tier(), x, y);
             return;
         }
         if (!icon.isEmpty()) {
@@ -1076,11 +1077,23 @@ public final class PyundleMenuScreen extends Screen {
             Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             if (item != null) {
                 g.item(new ItemStack(item), x, y);
+                tierNumeral(g, achievement.tier(), x, y);
                 return;
             }
         }
         g.fill(x + 2, y + 2, x + 14, y + 14, 0x22FFFFFF);
         g.centeredText(font, "?", x + 8, y + 4, DIM);
+    }
+
+    private static final String[] NUMERALS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    /** Tier of an achievement within its stat, drawn where an item's stack count goes. */
+    private void tierNumeral(GuiGraphicsExtractor g, int tier, int x, int y) {
+        if (tier <= 0) {
+            return;
+        }
+        String text = tier <= NUMERALS.length ? NUMERALS[tier - 1] : Integer.toString(tier);
+        g.text(font, text, x + 17 - font.width(text), y + 9, 0xFFFFFFFF, true);
     }
 
     private static int tierColor(int points) {

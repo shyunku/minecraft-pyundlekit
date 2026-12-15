@@ -1,6 +1,10 @@
 package dev.shyunku.pyundlekit.achievement;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -8,19 +12,175 @@ import java.util.Map;
  * "minecraft:*" is a vanilla item rendered as an item; "pyundle:*" is one of the
  * client mod's own textures (assets/pyundlekit/textures/gui/achievement/*.png),
  * used only where no vanilla item fits.
+ * Every achievement looks different: achievements whose stat has several thresholds share
+ * one item and show a tier numeral (I, II, ...), everything else gets its own item through
+ * an id override (docs/designs: achievement icon overlap review).
  */
 public final class AchievementIcons {
     private static final String FALLBACK = "minecraft:book";
     private static final Map<String, String> ICONS = createIcons();
+    private static final Map<String, String> ID_ICONS = createIdIcons();
+    private static volatile Map<String, Integer> tiers;
 
     private AchievementIcons() {
     }
 
     public static String iconFor(AchievementDef definition) {
+        String byId = ID_ICONS.get(definition.id());
+        return byId != null ? byId : ICONS.getOrDefault(baseKey(definition), FALLBACK);
+    }
+
+    /** 1-based tier among achievements of the same stat (lowest threshold first); 0 when alone. */
+    public static int tierFor(AchievementDef definition) {
+        Map<String, Integer> current = tiers;
+        if (current == null) {
+            current = createTiers();
+            tiers = current;
+        }
+        return current.getOrDefault(definition.id(), 0);
+    }
+
+    private static String baseKey(AchievementDef definition) {
         String statKey = definition.statKey();
         int separator = statKey.indexOf(':');
-        String baseKey = separator < 0 ? statKey : statKey.substring(0, separator);
-        return ICONS.getOrDefault(baseKey, FALLBACK);
+        return separator < 0 ? statKey : statKey.substring(0, separator);
+    }
+
+    private static Map<String, Integer> createTiers() {
+        Map<String, List<AchievementDef>> byStat = new LinkedHashMap<>();
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            if (!AchievementDefs.ALL_ACHIEVEMENTS_ID.equals(definition.id())) {
+                byStat.computeIfAbsent(baseKey(definition), key -> new ArrayList<>()).add(definition);
+            }
+        }
+        Map<String, Integer> result = new HashMap<>();
+        for (List<AchievementDef> series : byStat.values()) {
+            if (series.size() < 2) {
+                continue;
+            }
+            List<AchievementDef> sorted = new ArrayList<>(series);
+            sorted.sort(Comparator.comparingLong(AchievementDef::threshold));
+            for (int i = 0; i < sorted.size(); i++) {
+                result.put(sorted.get(i).id(), i + 1);
+            }
+        }
+        return result;
+    }
+
+    /** Achievements that would otherwise share an item with an unrelated achievement. */
+    private static Map<String, String> createIdIcons() {
+        Map<String, String> ids = new HashMap<>();
+        ids.put("armor_durability", "minecraft:chainmail_chestplate"); // 닳고 닳은 전투복
+        ids.put("fortune_3", "minecraft:lapis_block"); // 금손
+        ids.put("mending", "minecraft:iron_ingot"); // 자가수복
+        ids.put("sharpness_5", "minecraft:diamond_axe"); // 예리한 날
+        ids.put("protection_4", "minecraft:netherite_helmet"); // 보호 본능
+        ids.put("death_fire", "minecraft:orange_candle"); // 불장난
+        ids.put("death_explode", "minecraft:firework_star"); // 알라후아크바르
+        ids.put("death_mob", "minecraft:husk_spawn_egg"); // 살살 때려주세요
+        ids.put("no_sleep", "minecraft:glow_berries"); // 불면증
+        ids.put("cure_villager", "minecraft:splash_potion"); // 살아있는 백신
+        ids.put("depth_y-64", "minecraft:deepslate_bricks"); // 내핵까지
+        ids.put("cruise_24h", "minecraft:daylight_detector"); // 하루종일
+        ids.put("coward", "minecraft:white_dye"); // 겁쟁이
+        ids.put("beggar_death", "minecraft:stick"); // 거지
+        ids.put("lv30_death", "minecraft:sculk_catalyst"); // 덧없는 인생
+        ids.put("afk_5min", "minecraft:firefly_bush"); // 식물인간
+        ids.put("buddy_30h", "minecraft:pink_petals"); // 단짝
+        ids.put("greeter", "minecraft:oak_hanging_sign"); // 마중 나온 이웃
+        ids.put("superman", "minecraft:red_cushion"); // 슈퍼맨
+        ids.put("full_inv_death", "minecraft:chest_minecart"); // 모든 것을 잃었어
+        ids.put("same_spot_death", "minecraft:bone_block"); // 같은 실수 반복하기
+        ids.put("kill_passive_with_tnt", "minecraft:cooked_mutton"); // 과잉진압
+        ids.put("talk_during_death", "minecraft:written_book"); // 마지막 유언
+        ids.put("open_inventory_death", "minecraft:crafting_table"); // 전방주시하세요
+        ids.put("killed_by_falling_anvil", "minecraft:damaged_anvil"); // 와장창
+        ids.put("starve_full_inv", "minecraft:pumpkin_pie"); // 풍요 속의 빈곤
+        ids.put("log_out_in_lava", "minecraft:magma_cream"); // 생각할 시간이 필요해
+        ids.put("eat_everything", "minecraft:rabbit_stew"); // 미식가
+        ids.put("throw_away_diamond", "minecraft:diamond_shovel"); // 사치
+        ids.put("pet_creeper", "minecraft:creeper_spawn_egg"); // 크리퍼 애호가
+        ids.put("logout_in_air", "minecraft:light_gray_candle"); // 지연된 죽음
+        ids.put("kill_in_water", "minecraft:prismarine_crystals"); // 아쿠아맨
+        ids.put("hit_while_eating", "minecraft:baked_potato"); // 밥 먹을 땐 개도 안 건드려
+        ids.put("bed_rejected", "minecraft:spider_spawn_egg"); // 뒤집힌 생활패턴
+        ids.put("respawn_slow", "minecraft:soul_campfire"); // 현실 부정
+        ids.put("sneak_unsnek", "minecraft:chainmail_leggings"); // 인사
+        ids.put("same_message", "minecraft:repeater"); // 공허한 외침
+        ids.put("look_up_5min", "minecraft:end_rod"); // 목 디스크
+        ids.put("look_down_5min", "minecraft:turtle_scute"); // 거북목
+        ids.put("afk_stare_player", "minecraft:observer"); // 스토커
+        ids.put("stand_rain_5min", "minecraft:light_blue_dye"); // 가랑비에 옷 젖듯
+        ids.put("comeback_3d", "minecraft:birch_door"); // 잠깐 다녀왔어
+        ids.put("comeback_7d", "minecraft:spruce_door"); // 일주일 만의 귀환
+        ids.put("comeback_14d", "minecraft:iron_door"); // 2주면 강산이 변한다
+        ids.put("no_death_week", "minecraft:chainmail_helmet"); // 무사고 7일
+        ids.put("ancient_city", "minecraft:warden_spawn_egg"); // 쉿, 정숙하세요
+        ids.put("woodland_mansion", "minecraft:woodland_mansion_map"); // 대저택 발견!
+        ids.put("elytra_10k", "minecraft:breeze_spawn_egg"); // I can fly!
+        ids.put("biome_collector", "minecraft:map"); // 바이옴 도감
+        ids.put("biome_collector_2", "minecraft:map"); // 진정한 탐험가
+        ids.put("far_lands", "minecraft:barrier"); // 너무 멀리 왔어
+        ids.put("mount_camel", "minecraft:camel_spawn_egg"); // 낙타가 무겁다는데요?
+        ids.put("nether_roof", "minecraft:red_mushroom"); // 버그 아니고 스끼린데
+        ids.put("lost_compass", "minecraft:buried_mineshaft_map"); // 길 잃은 나침반
+        ids.put("bogged_kill", "minecraft:bogged_spawn_egg"); // 늪지 해골 퇴치
+        ids.put("raid_win", "minecraft:ominous_bottle"); // 마을 지킴이
+        ids.put("raid_win_5", "minecraft:ominous_bottle"); // 용병 회사
+        ids.put("ravager", "minecraft:ravager_spawn_egg"); // 파괴수 처치!
+        ids.put("evoker_fang", "minecraft:evoker_spawn_egg"); // 럴커 잡기
+        ids.put("levitation_fall", "minecraft:shulker_spawn_egg"); // 최후의 공중부양
+        ids.put("phantom_kill", "minecraft:phantom_spawn_egg"); // 잠 좀 자라니까
+        ids.put("drowned_trident", "minecraft:drowned_spawn_egg"); // 포세이돈의 선물
+        ids.put("wither_skeleton_skull", "minecraft:wither_skeleton_spawn_egg"); // 해골 수집가
+        ids.put("chicken_jockey", "minecraft:chicken_spawn_egg"); // 치킨 너겟 기수
+        ids.put("one_hp_win", "minecraft:glistering_melon_slice"); // 체력 반 칸의 기적
+        ids.put("creeper_bow", "minecraft:lime_candle"); // 은밀하게 위대하게
+        ids.put("kill_with_pet", "minecraft:wolf_spawn_egg"); // 합동 작전
+        ids.put("snow_golem_army", "minecraft:snow"); // 눈사람 경비대
+        ids.put("fortune_jackpot", "minecraft:diamond_pickaxe"); // 로또 당첨
+        ids.put("branch_mine", "minecraft:copper_pickaxe"); // 두더지
+        ids.put("fish_treasure", "minecraft:nautilus_shell"); // 월척... 아니 보물
+        ids.put("fish_junk", "minecraft:lily_pad"); // 환경미화원
+        ids.put("breed_10_types", "minecraft:cow_spawn_egg"); // 동물 박사
+        ids.put("give_item", "minecraft:hopper"); // 나눔의 미학
+        ids.put("give_diamond", "minecraft:diamond_horse_armor"); // 다이아 기부천사
+        ids.put("first_meet", "minecraft:villager_spawn_egg"); // 드디어 사람을 만났다
+        ids.put("same_bed_area", "minecraft:pink_cushion"); // 한 지붕 두 가족
+        ids.put("carry_friend", "minecraft:furnace_minecart"); // 택시 기사
+        ids.put("revive", "minecraft:lingering_potion"); // 제가 길을 열겠습니다
+        ids.put("wandering_trader", "minecraft:wandering_trader_spawn_egg"); // 보부상 단골
+        ids.put("librarian", "minecraft:book"); // 사서 섭외 완료
+        ids.put("find_home", "minecraft:plains_village_map"); // 내 고향
+        ids.put("starving_survive", "minecraft:dried_kelp"); // 참을 수 있는 굶주림
+        ids.put("lava_escape", "minecraft:strider_spawn_egg"); // 아 뜨거
+        ids.put("totem_chain", "minecraft:iron_chain"); // 목숨이 여러 개
+        ids.put("naked_night", "minecraft:rabbit_hide"); // 알몸 캠핑
+        ids.put("first_death_items", "minecraft:buried_treasure_map"); // 유품 회수
+        ids.put("nether_lost", "minecraft:crying_obsidian"); // 네더 미아
+        ids.put("voice_first", "minecraft:jukebox"); // 잘 들려?
+        ids.put("voice_silent", "minecraft:white_candle"); // 묵언수행
+        ids.put("chicken_kill_by_egg", "minecraft:brown_egg"); // 닭이 먼저냐 달걀이 먼저냐
+        ids.put("killed_by_bee_swarm", "minecraft:bee_spawn_egg"); // 꿀벌 대참사
+        ids.put("killed_by_pufferfish", "minecraft:pufferfish_bucket"); // 복어 독
+        ids.put("killed_by_llama", "minecraft:llama_spawn_egg"); // 침 맞고 사망
+        ids.put("killed_by_goat", "minecraft:goat_spawn_egg"); // 산양 들이받기
+        ids.put("killed_by_snowman", "minecraft:snow_golem_spawn_egg"); // 누가 밀었는가
+        ids.put("kill_with_fish", "minecraft:salmon"); // 생선으로 뺨때리기
+        ids.put("rename_pig_dinnerbone", "minecraft:carrot_on_a_stick"); // 리버스 돼지
+        ids.put("anvil_rename_shame", "minecraft:paper"); // ㅋㅋㅋ
+        ids.put("boat_on_land", "minecraft:dirt"); // 육지 항해
+        ids.put("eat_cake_alone", "minecraft:candle"); // 혼자 먹는 생일 케이크
+        ids.put("afk_fall_in_hole", "minecraft:bucket"); // 자리 비움 사고
+        ids.put("ender_pearl_void", "minecraft:chorus_fruit"); // 죽음으로의 텔레포트
+        ids.put("killed_by_own_wolf", "minecraft:red_candle"); // 나는 너를 믿었는데
+        ids.put("trident_lightning", "minecraft:copper_ingot"); // 라이트닝 체인
+        ids.put("kill_dragon_with_bed", "minecraft:dragon_breath"); // 침대 막타
+        ids.put("days_30", "minecraft:knowledge_book"); // 한 달 출석
+        ids.put("days_100", "minecraft:knowledge_book"); // 100일 출석
+        ids.put("days_365", "minecraft:knowledge_book"); // 1년 개근
+        ids.put("home_base_100d", "minecraft:campfire"); // 터줏대감
+        return ids;
     }
 
     private static Map<String, String> createIcons() {

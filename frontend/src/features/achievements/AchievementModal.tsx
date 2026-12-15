@@ -48,7 +48,7 @@ export function AchievementModal({
         className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
       >
         <div className="flex items-start gap-4 border-b border-border bg-card p-5">
-          <AchievementIcon url={item.icon} size="lg" />
+          <AchievementIcon url={item.icon} tier={item.tier} size="lg" />
           <div className="min-w-0 flex-1">
             <b className="block text-lg leading-snug">{item.name}</b>
             <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>

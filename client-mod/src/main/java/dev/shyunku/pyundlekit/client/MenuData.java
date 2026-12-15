@@ -35,7 +35,7 @@ public record MenuData(
     /** state: 2 unlocked, 1 locked but discovered by someone, 0 hidden. */
     /** icon: "minecraft:<item>" or "pyundle:<texture>"; empty for hidden ones. */
     /** order: 1-based unlock order on the server; at: unlock time (epoch ms); firstBy: first unlocker. */
-    public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy) {
+    public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy, int tier) {
     }
 
     public record Card(String label, String value) {
@@ -74,7 +74,8 @@ public record MenuData(
             JsonObject item = element.getAsJsonObject();
             achievements.add(new Achievement(integer(item, "state"), str(item, "name"), integer(item, "points"),
                 item.has("first") && item.get("first").getAsBoolean(), str(item, "icon"),
-                integer(item, "order"), item.has("at") ? item.get("at").getAsLong() : 0L, str(item, "firstBy")));
+                integer(item, "order"), item.has("at") ? item.get("at").getAsLong() : 0L, str(item, "firstBy"),
+                integer(item, "tier")));
         }
 
         JsonObject stats = root.getAsJsonObject("stats");

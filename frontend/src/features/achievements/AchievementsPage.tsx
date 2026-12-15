@@ -70,7 +70,7 @@ export function AchievementsPage({
                 className="flex aspect-[5/6] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card p-3 text-center transition hover:border-primary/50 hover:bg-accent/40"
                 title={item.description}
               >
-                <AchievementIcon url={item.icon} size="lg" />
+                <AchievementIcon url={item.icon} tier={item.tier} size="lg" />
                 <b className="line-clamp-2 w-full break-keep text-sm leading-snug">{item.name}</b>
                 <span className={`text-xs ${item.clearCount > 0 ? "font-semibold text-emerald-600" : "text-muted-foreground"}`}>
                   {item.clearCount > 0 ? `${item.clearCount}명 달성` : "아직 없음"}
@@ -95,14 +95,17 @@ export function AchievementsPage({
 }
 
 // Item textures are 16px pixel art; animated ones are vertical strips, so only the top frame shows.
-export function AchievementIcon({ url, size = "sm" }: { url: string | null; size?: "sm" | "lg" }) {
+const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+
+// Achievements of one stat share an item and show their tier like the in-game menu does.
+export function AchievementIcon({ url, tier = 0, size = "sm" }: { url: string | null; tier?: number; size?: "sm" | "lg" }) {
   const box = size === "lg" ? "h-16 w-16 rounded-2xl" : "h-8 w-8 rounded-lg";
   const art = size === "lg" ? "h-12 w-12" : "h-6 w-6";
   if (!url) {
     return <span className={`${box} shrink-0 bg-muted`} />;
   }
   return (
-    <span className={`flex ${box} shrink-0 items-center justify-center bg-muted/70`}>
+    <span className={`relative flex ${box} shrink-0 items-center justify-center bg-muted/70`}>
       <span
         aria-hidden
         className={art}
@@ -114,6 +117,14 @@ export function AchievementIcon({ url, size = "sm" }: { url: string | null; size
           imageRendering: "pixelated"
         }}
       />
+      {tier > 0 ? (
+        <span
+          className={`absolute font-bold leading-none text-white ${size === "lg" ? "bottom-1.5 right-2 text-sm" : "bottom-0.5 right-1 text-[10px]"}`}
+          style={{ textShadow: "1px 1px 0 #3f3f3f, -1px 0 0 #3f3f3f, 0 -1px 0 #3f3f3f, 1px 0 0 #3f3f3f" }}
+        >
+          {NUMERALS[tier - 1] ?? tier}
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { achievementIconUrl } from "./achievementIcons.js";
+import { achievementIconUrl, achievementTier } from "./achievementIcons.js";
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { listRoster } from "./rosterRepository.js";
@@ -132,7 +132,8 @@ export function listAchievementRecords(): AchievementListRecord[] {
         clearRate: total === 0 ? 0 : (clearCount / total) * 100,
         order: definition.order,
         clearers: clearersById.get(definition.id) ?? [],
-        icon: achievementIconUrl(definition.statKey)
+        icon: achievementIconUrl(definition.id, definition.statKey),
+        tier: achievementTier(definition.id)
       };
     })
     .sort((left, right) => {

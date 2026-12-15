@@ -91,7 +91,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             boolean first = i == 2 || i == 7;
             int order = state == 2 ? (first ? 1 : 2 + i % 9) : 0;
             long at = state == 2 ? System.currentTimeMillis() - i * 86400_000L : 0L;
-            achievements.add(new MenuData.Achievement(state, names[index], points[index], first, icon, order, at, first ? "" : "돌쇠"));
+            int tier = state == 0 ? 0 : index % 4 == 1 ? 1 + i % 7 : 0;
+            achievements.add(new MenuData.Achievement(state, names[index], points[index], first, icon, order, at, first ? "" : "돌쇠", tier));
         }
 
         List<MenuData.Card> cards = List.of(

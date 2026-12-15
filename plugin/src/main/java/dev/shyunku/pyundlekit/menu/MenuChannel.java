@@ -239,6 +239,10 @@ public final class MenuChannel implements PluginMessageListener {
 
             JsonObject item = new JsonObject();
             item.addProperty("icon", AchievementIcons.iconFor(definition));
+            int tier = AchievementIcons.tierFor(definition);
+            if (tier > 0) {
+                item.addProperty("tier", tier);
+            }
             UnlockedAchievementEntry entry = unlocked.get(definition.id());
             if (entry != null) {
                 item.addProperty("state", 2);
@@ -257,6 +261,7 @@ public final class MenuChannel implements PluginMessageListener {
             } else {
                 // Hidden achievements show no icon so the tile gives nothing away.
                 item.remove("icon");
+                item.remove("tier");
                 item.addProperty("state", 0);
                 item.addProperty("points", definition.points());
             }
