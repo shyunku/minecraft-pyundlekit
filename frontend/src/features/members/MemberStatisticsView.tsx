@@ -93,16 +93,19 @@ function StatisticCategoryCard({
 export function MemberStatisticsView({
   data,
   loading,
-  onBack
+  onBack,
+  embedded = false
 }: {
   data: MemberStatisticsOverview | null;
   loading: boolean;
   onBack: () => void;
+  embedded?: boolean;
 }) {
   return (
     <div className="space-y-4">
-      <BackLink onClick={onBack} />
+      {embedded ? null : <BackLink onClick={onBack} />}
 
+      {embedded ? null : (
       <div className="px-1 pt-2">
         <div className="flex items-center gap-3">
           <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600">
@@ -116,8 +119,9 @@ export function MemberStatisticsView({
           </div>
         </div>
       </div>
+      )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 ${embedded ? "grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4"}`}>
         <Card>
           <CardContent className="space-y-1 p-4">
             <p className="text-sm text-muted-foreground">총점</p>
@@ -165,7 +169,7 @@ export function MemberStatisticsView({
         </Card>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className={`grid gap-4 ${embedded ? "" : "xl:grid-cols-2"}`}>
         {data?.categories.map((category) => (
           <StatisticCategoryCard key={category.id} category={category} />
         ))}

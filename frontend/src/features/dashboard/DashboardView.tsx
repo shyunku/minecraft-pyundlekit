@@ -32,7 +32,7 @@ export function DashboardView({
   const status = data?.status;
   const tps = status?.tps;
   return (
-    <div>
+    <div className="flex min-h-full flex-col lg:h-full">
       <PageTitle>대시보드</PageTitle>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="접속자" value={data ? String(data.onlineCount) : "-"} sub={data ? `/ ${data.memberCount}` : undefined} />
@@ -54,9 +54,10 @@ export function DashboardView({
           sub={data?.latestBackup ? formatBytes(data.latestBackup.sizeBytes) : undefined}
         />
       </div>
-      <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_1.4fr]">
-        <Card className="min-w-0 p-4">
+      <div className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_1.4fr]">
+        <Card className="flex min-h-0 min-w-0 flex-col p-4">
           <p className="mb-2 text-sm font-semibold text-muted-foreground">지금 접속자</p>
+          <div className="min-h-0 flex-1 overflow-auto">
           {data && data.online.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">접속한 사람이 없습니다.</p>
           ) : null}
@@ -74,15 +75,16 @@ export function DashboardView({
               </span>
             </button>
           ))}
+          </div>
         </Card>
-        <Card className="min-w-0 p-4">
+        <Card className="flex min-h-0 min-w-0 flex-col p-4">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-semibold text-muted-foreground">최근 로그</p>
             <button type="button" onClick={onOpenLogs} className="text-sm text-muted-foreground hover:text-foreground">
               관리 탭에서 전체 보기
             </button>
           </div>
-          <div className="h-48 overflow-auto rounded-lg bg-log px-3 py-2 font-mono text-xs leading-5 text-slate-300">
+          <div className="h-48 overflow-auto rounded-lg bg-log lg:h-auto lg:min-h-0 lg:flex-1 px-3 py-2 font-mono text-xs leading-5 text-slate-300">
             {data?.logs.items.map((line) => (
               <div key={line.index} className="whitespace-pre">
                 {line.text}

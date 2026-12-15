@@ -17,7 +17,7 @@ import {
   getMemberStatisticsOverview,
   listAchievementRecords
 } from "./achievementRepository.js";
-import { listBackups, startBackup } from "./backups.js";
+import { deleteBackup, isDeletableBackup, listBackups, startBackup } from "./backups.js";
 import { closeDatabase } from "./db.js";
 import { getInitialSpawnLocation } from "./initialSpawnRepository.js";
 import { publishDashboardEvent, registerDashboardEventStream } from "./liveEvents.js";
@@ -369,6 +369,20 @@ app.post("/api/backups", async (_request, response) => {
     response.status(result.started ? 202 : 409).json(result);
   } catch {
     response.status(500).json({ message: "백업을 시작하지 못했습니다." });
+  }
+});
+
+app.delete("/api/backups/:kind/:file", async (request, response) => {
+  const { kind, file } = request.params;
+  if (!isDeletableBackup(kind, file)) {
+    response.status(400).json({ message: "지울 수 없는 백업입니다." });
+    return;
+  }
+  try {
+    const result = await deleteBackup(kind, file);
+    response.status(result.deleted ? 200 : 409).json(result);
+  } catch {
+    response.status(500).json({ message: "백업을 지우지 못했습니다." });
   }
 });
 

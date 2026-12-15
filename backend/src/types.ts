@@ -20,6 +20,7 @@ export type AchievementListRecord = {
   totalRegisteredMembers: number;
   clearRate: number;
   order: number;
+  clearers: Array<{ memberId: string | null; playerName: string }>;
 };
 
 export type AchievementUnlockRecord = {

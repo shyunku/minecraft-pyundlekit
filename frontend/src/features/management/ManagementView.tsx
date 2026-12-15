@@ -319,7 +319,7 @@ export function ManagementView({
               />
 
               {commandFocused && commandAssist.suggestions.length > 0 ? (
-                <div className="absolute left-[3.25rem] right-0 top-[calc(100%+0.5rem)] z-20 max-h-[220px] overflow-y-auto overflow-x-hidden rounded-2xl border border-border/80 bg-card/95 shadow-xl backdrop-blur pointer-events-auto">
+                <div className="absolute bottom-[calc(100%+0.5rem)] left-[3.25rem] right-0 z-20 max-h-[220px] overflow-y-auto overflow-x-hidden rounded-2xl border border-border/80 bg-card/95 shadow-xl backdrop-blur pointer-events-auto">
                   {commandAssist.suggestions.map((suggestion, index) => {
                     const active = index === selectedSuggestionIndex;
                     return (

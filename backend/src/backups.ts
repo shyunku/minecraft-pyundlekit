@@ -1,13 +1,19 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
-// World backups are root-owned. The backend may only run two fixed commands through sudo
-// (see deploy/admin/pyundle-admin.sudoers): list archives and start a forced backup.
+// World backups are root-owned. The backend may only run three fixed commands through sudo
+// (see deploy/admin/pyundle-admin.sudoers): list archives, start a forced backup and delete
+// one local archive. Off-site copies are never deleted from here.
 
 const run = promisify(execFile);
 const LIST_COMMAND = "/usr/local/bin/mc-backup-list";
 const START_UNIT = "mc-backup-now.service";
+const DELETE_COMMAND = "/usr/local/bin/mc-backup-delete";
+const FILE_PATTERN = {
+  hourly: /^world-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$/,
+  daily: /^world-\d{4}-\d{2}-\d{2}\.tar\.gz$/
+} as const;
 
 export type BackupItem = {
   file: string;
@@ -58,4 +64,22 @@ export async function startBackup() {
   }
   await run("sudo", ["-n", "/usr/bin/systemctl", "start", "--no-block", START_UNIT], { timeout: 10_000 });
   return { started: true, message: "백업을 시작했습니다." };
+}
+
+export function isDeletableBackup(kind: string, file: string): kind is "hourly" | "daily" {
+  return (kind === "hourly" || kind === "daily") && FILE_PATTERN[kind].test(file);
+}
+
+export async function deleteBackup(kind: "hourly" | "daily", file: string) {
+  if (await isBackupRunning()) {
+    return { deleted: false, message: "백업 중에는 지울 수 없습니다." };
+  }
+  if (process.env.BACKUP_LIST_FILE) {
+    const listing = await readFile(process.env.BACKUP_LIST_FILE, "utf8");
+    const kept = listing.split("\n").filter((line) => !line.startsWith(`${kind}\t${file}\t`));
+    await writeFile(process.env.BACKUP_LIST_FILE, kept.join("\n"));
+    return { deleted: true, message: "백업을 지웠습니다." };
+  }
+  await run("sudo", ["-n", DELETE_COMMAND, kind, file], { timeout: 10_000 });
+  return { deleted: true, message: "백업을 지웠습니다." };
 }

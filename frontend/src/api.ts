@@ -244,3 +244,10 @@ export async function fetchBackups() {
 export async function startBackup() {
   return requestJson<{ started: boolean; message: string }>("/api/backups", jsonInit("POST"));
 }
+
+export async function deleteBackup(kind: string, file: string) {
+  return requestJson<{ deleted: boolean; message: string }>(
+    `/api/backups/${encodeURIComponent(kind)}/${encodeURIComponent(file)}`,
+    jsonInit("DELETE")
+  );
+}

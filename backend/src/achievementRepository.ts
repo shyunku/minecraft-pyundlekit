@@ -109,8 +109,13 @@ export function listAchievementRecords(): AchievementListRecord[] {
   const unlockRows = getRegisteredUnlockRows();
 
   const clearCounts = new Map<string, number>();
+  const clearersById = new Map<string, Array<{ memberId: string | null; playerName: string }>>();
   for (const row of unlockRows) {
     clearCounts.set(row.achievement_id, (clearCounts.get(row.achievement_id) ?? 0) + 1);
+    const member = byPlayerKey.get(row.player_key);
+    const list = clearersById.get(row.achievement_id) ?? [];
+    list.push({ memberId: member?.memberId ?? null, playerName: member?.playerName ?? row.player_name });
+    clearersById.set(row.achievement_id, list);
   }
 
   return definitions
@@ -124,7 +129,8 @@ export function listAchievementRecords(): AchievementListRecord[] {
         clearCount,
         totalRegisteredMembers: total,
         clearRate: total === 0 ? 0 : (clearCount / total) * 100,
-        order: definition.order
+        order: definition.order,
+        clearers: clearersById.get(definition.id) ?? []
       };
     })
     .sort((left, right) => {

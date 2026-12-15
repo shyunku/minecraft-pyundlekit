@@ -122,38 +122,42 @@ function MemberRow({
 }) {
   const label = memberLabel(member);
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border py-2.5 first:border-t-0">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(member.uuid)}
+      onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && onOpen(member.uuid)}
+      className="-mx-2 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-t border-border px-2 py-2.5 first:border-t-0 hover:bg-accent/60"
+    >
       <span className={`inline-block h-2 w-2 rounded-full ${member.online ? "bg-green-500" : "bg-gray-400"}`} />
       <PlayerAvatar uuid={member.uuid} label={label} />
-      <button type="button" onClick={() => onOpen(member.uuid)} className="w-28 truncate text-left font-bold hover:underline">
-        {label}
-      </button>
+      <span className="w-28 truncate font-bold">{label}</span>
       <span className="w-32 truncate text-sm text-muted-foreground">{member.name}</span>
       <span className="hidden w-40 text-sm text-muted-foreground md:inline">{formatCoordinateTriplet(member.location)}</span>
       <span className="hidden w-20 text-sm text-muted-foreground lg:inline">
         {member.online && member.health !== null ? `❤ ${Math.ceil(member.health)} / 20` : ""}
       </span>
-      <span className="text-sm text-muted-foreground">
-        {member.online
-          ? "접속 중"
-          : member.lastQuitAt || member.lastJoinedAt
-            ? `마지막 접속 ${formatRelativeTime(member.lastQuitAt ?? member.lastJoinedAt)}`
-            : "아직 안 들어옴"}
-      </span>
+      {member.online || member.lastQuitAt || member.lastJoinedAt ? (
+        <span className="text-sm text-muted-foreground">
+          {member.online ? "접속 중" : `마지막 접속 ${formatRelativeTime(member.lastQuitAt ?? member.lastJoinedAt)}`}
+        </span>
+      ) : (
+        <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-400">미접속</span>
+      )}
       <span className="ml-auto flex items-center gap-1.5">
         {member.operator ? (
           <span className="rounded border border-border bg-background px-1.5 text-xs text-muted-foreground">관리자</span>
         ) : null}
-        <Button type="button" variant="outline" size="sm" onClick={() => onOpen(member.uuid)}>
-          상세
-        </Button>
         {onRemove ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="text-destructive"
-            onClick={() => onRemove(member)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemove(member);
+            }}
           >
             화이트리스트 삭제
           </Button>

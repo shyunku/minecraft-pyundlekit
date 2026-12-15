@@ -19,6 +19,7 @@ import {
   logoutAdmin,
   removeWhitelistMember,
   sendServerNotice,
+  deleteBackup,
   startBackup,
   subscribeDashboardEvents,
   updateDisplayName,
@@ -36,6 +37,7 @@ import { AppShell } from "./features/layout/AppShell";
 import { ManageView } from "./features/manage/ManageView";
 import { formatBytes, memberLabel } from "./features/members/formatters";
 import { MemberProfileView } from "./features/members/MemberProfileView";
+import { MemberModal, type MemberTab } from "./features/members/MemberModal";
 import { MembersView } from "./features/members/MembersView";
 import { MemberStatisticsView } from "./features/members/MemberStatisticsView";
 import { buildHashRoute, getSection, parseHashRoute, type AppRoute } from "./features/navigation/routes";
@@ -124,12 +126,15 @@ export default function App() {
         tasks.push(fetchRoster().then((data) => setRoster(data.items)));
         break;
       case "member-detail":
+        tasks.push(fetchRoster().then((data) => setRoster(data.items)));
         tasks.push(fetchRosterMember(current.uuid).then(setMember));
         break;
       case "member-achievements":
+        tasks.push(fetchRoster().then((data) => setRoster(data.items)));
         tasks.push(fetchMemberAchievements(current.uuid).then(setMemberAchievements));
         break;
       case "member-statistics":
+        tasks.push(fetchRoster().then((data) => setRoster(data.items)));
         tasks.push(fetchMemberStatistics(current.uuid).then(setMemberStatistics));
         break;
       case "achievements":
@@ -247,6 +252,7 @@ export default function App() {
     [roster]
   );
 
+  const closeMember = useCallback(() => navigate({ section: "members" }), [navigate]);
   const section = getSection(route);
   const hostMemory = dashboard?.status.hostMemory;
 
@@ -262,56 +268,72 @@ export default function App() {
       );
       break;
     case "members":
-      page = (
-        <MembersView
-          members={roster}
-          onOpen={(uuid) => navigate({ section: "member-detail", uuid })}
-          onAdd={(name, displayName) =>
-            runAction(() => addWhitelistMember(name, displayName), `${displayName}(${name})을(를) 추가했습니다.`)
-          }
-          onRemove={(entry) => {
-            if (window.confirm(`${memberLabel(entry)}(${entry.name})을(를) 화이트리스트에서 뺄까요?`)) {
-              void runAction(() => removeWhitelistMember(entry.name), "화이트리스트에서 뺐습니다.");
-            }
-          }}
-        />
-      );
-      break;
     case "member-detail":
-      page = (
-        <MemberProfileView
-          member={member}
-          onBack={() => navigate({ section: "members" })}
-          onRename={async (displayName) => {
-            await runAction(() => updateDisplayName(route.uuid, displayName), "표시 이름을 바꿨습니다.");
-          }}
-          onToggleOperator={async (operator) => {
-            await runAction(() => updateOperator(route.uuid, operator), operator ? "관리자를 켰습니다." : "관리자를 껐습니다.");
-          }}
-          onOpenAchievements={() => navigate({ section: "member-achievements", uuid: route.uuid })}
-          onOpenStatistics={() => navigate({ section: "member-statistics", uuid: route.uuid })}
-        />
-      );
-      break;
     case "member-achievements":
+    case "member-statistics": {
+      const openUuid = route.section === "members" ? null : route.uuid;
+      const tab: MemberTab =
+        route.section === "member-statistics" ? "statistics" : route.section === "member-achievements" ? "achievements" : "info";
       page = (
-        <MemberAchievementView
-          data={memberAchievements}
-          loading={memberAchievements === null}
-          onBack={() => navigate({ section: "member-detail", uuid: route.uuid })}
-          onOpenDetail={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
-        />
+        <>
+          <MembersView
+            members={roster}
+            onOpen={(uuid) => navigate({ section: "member-detail", uuid })}
+            onAdd={(name, displayName) =>
+              runAction(() => addWhitelistMember(name, displayName), `${displayName}(${name})을(를) 추가했습니다.`)
+            }
+            onRemove={(entry) => {
+              if (window.confirm(`${memberLabel(entry)}(${entry.name})을(를) 화이트리스트에서 뺄까요?`)) {
+                void runAction(() => removeWhitelistMember(entry.name), "화이트리스트에서 뺐습니다.");
+              }
+            }}
+          />
+          {openUuid ? (
+            <MemberModal
+              member={roster?.find((entry) => entry.uuid === openUuid) ?? null}
+              tab={tab}
+              onTab={(next) =>
+                navigate(
+                  next === "info"
+                    ? { section: "member-detail", uuid: openUuid }
+                    : next === "statistics"
+                      ? { section: "member-statistics", uuid: openUuid }
+                      : { section: "member-achievements", uuid: openUuid }
+                )
+              }
+              onClose={closeMember}
+            >
+              {tab === "info" ? (
+                <MemberProfileView
+                  embedded
+                  member={member && member.uuid === openUuid ? member : null}
+                  onBack={closeMember}
+                  onRename={async (displayName) => {
+                    await runAction(() => updateDisplayName(openUuid, displayName), "표시 이름을 바꿨습니다.");
+                  }}
+                  onToggleOperator={async (operator) => {
+                    await runAction(() => updateOperator(openUuid, operator), operator ? "관리자를 켰습니다." : "관리자를 껐습니다.");
+                  }}
+                  onOpenAchievements={() => navigate({ section: "member-achievements", uuid: openUuid })}
+                  onOpenStatistics={() => navigate({ section: "member-statistics", uuid: openUuid })}
+                />
+              ) : tab === "statistics" ? (
+                <MemberStatisticsView embedded data={memberStatistics} loading={memberStatistics === null} onBack={closeMember} />
+              ) : (
+                <MemberAchievementView
+                  embedded
+                  data={memberAchievements}
+                  loading={memberAchievements === null}
+                  onBack={closeMember}
+                  onOpenDetail={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
+                />
+              )}
+            </MemberModal>
+          ) : null}
+        </>
       );
       break;
-    case "member-statistics":
-      page = (
-        <MemberStatisticsView
-          data={memberStatistics}
-          loading={memberStatistics === null}
-          onBack={() => navigate({ section: "member-detail", uuid: route.uuid })}
-        />
-      );
-      break;
+    }
     case "achievements":
       page = (
         <AchievementsPage
@@ -373,6 +395,7 @@ export default function App() {
             setBackupStarting(true);
             void runAction(startBackup, "백업을 시작했습니다. 1~2분 걸립니다.").finally(() => setBackupStarting(false));
           }}
+          onDelete={(item) => runAction(() => deleteBackup(item.kind, item.file), "백업을 지웠습니다.")}
         />
       );
       break;

@@ -26,18 +26,21 @@ export function MemberAchievementView({
   loading,
   onBack,
   onOpenDetail,
-  onReset
+  onReset,
+  embedded = false
 }: {
   data: MemberAchievementOverview | null;
   loading: boolean;
   onBack: () => void;
   onOpenDetail: (achievementId: string) => void;
   onReset?: () => void;
+  embedded?: boolean;
 }) {
   return (
     <div className="space-y-4">
-      <BackLink onClick={onBack} />
+      {embedded ? null : <BackLink onClick={onBack} />}
 
+      {embedded ? null : (
       <div className="px-1 pt-2">
         <div className="flex items-center gap-3">
           <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
@@ -51,6 +54,7 @@ export function MemberAchievementView({
           </div>
         </div>
       </div>
+      )}
 
       <Card>
         <CardHeader>

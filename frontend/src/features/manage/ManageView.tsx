@@ -47,7 +47,15 @@ export function ManageView({
   return (
     <div>
       <PageTitle>관리</PageTitle>
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <ManagementView
+            serverState={serverState}
+            commandTargets={commandTargets}
+            logRefreshToken={logRefreshToken}
+            onExecuteCommand={onExecuteCommand}
+          />
+        </div>
         <div className="min-w-0 space-y-3">
           <Card>
             <CardHeader>
@@ -71,14 +79,6 @@ export function ManageView({
             onChangeDifficulty={onChangeDifficulty}
             onChangeBooleanRule={onChangeBooleanRule}
             onChangeIntegerRule={onChangeIntegerRule}
-          />
-        </div>
-        <div className="min-w-0">
-          <ManagementView
-            serverState={serverState}
-            commandTargets={commandTargets}
-            logRefreshToken={logRefreshToken}
-            onExecuteCommand={onExecuteCommand}
           />
         </div>
       </div>

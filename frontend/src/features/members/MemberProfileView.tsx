@@ -22,7 +22,8 @@ export function MemberProfileView({
   onRename,
   onToggleOperator,
   onOpenAchievements,
-  onOpenStatistics
+  onOpenStatistics,
+  embedded = false
 }: {
   member: RosterMemberDetail | null;
   onBack: () => void;
@@ -30,6 +31,7 @@ export function MemberProfileView({
   onToggleOperator: (operator: boolean) => Promise<void>;
   onOpenAchievements: () => void;
   onOpenStatistics: () => void;
+  embedded?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,7 @@ export function MemberProfileView({
   if (!member) {
     return (
       <div>
-        <BackLink onClick={onBack} />
+        {embedded ? null : <BackLink onClick={onBack} />}
         <p className="py-10 text-center text-sm text-muted-foreground">불러오는 중…</p>
       </div>
     );
@@ -60,8 +62,9 @@ export function MemberProfileView({
   }
 
   return (
-    <div className="max-w-3xl">
-      <BackLink onClick={onBack} />
+    <div className={embedded ? "" : "max-w-3xl"}>
+      {embedded ? null : <BackLink onClick={onBack} />}
+      {embedded ? null : (
       <div className="mb-4 flex items-center gap-3">
         <PlayerAvatar uuid={member.uuid} label={label} size={40} />
         <div>
@@ -74,6 +77,7 @@ export function MemberProfileView({
             : "오프라인"}
         </span>
       </div>
+      )}
 
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="px-4 py-1">
