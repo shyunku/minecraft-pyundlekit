@@ -57,6 +57,8 @@ public final class PyundleMenuScreen extends Screen {
         // server intro, rules and update notes share one page
         new Tab("intro", "서버 소개", new ItemStack(Items.WRITABLE_BOOK)),
         new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK)),
+        // shown only when Simple Voice Chat is installed (docs/designs/pc-0.2.0-voice-settings-mock.html)
+        new Tab("voice", "음성 설정", new ItemStack(Items.NOTE_BLOCK)),
         new Tab("settings", "설정", new ItemStack(Items.COMPARATOR))
     );
 
@@ -64,6 +66,8 @@ public final class PyundleMenuScreen extends Screen {
     private final java.util.Map<net.minecraft.client.gui.components.AbstractWidget, Integer> scrollingWidgets = new java.util.LinkedHashMap<>();
     private final List<Object[]> settingsLabels = new ArrayList<>();
     private int settingsBottom;
+    private String voiceStatus;
+    private int voiceStatusY;
 
     private MenuData data;
     private String tab = "home";
@@ -205,6 +209,7 @@ public final class PyundleMenuScreen extends Screen {
                 }
             }
             case "settings" -> initSettings(cx, cy, cw);
+            case "voice" -> initVoice(cx, cy, cw);
             default -> {
             }
         }
@@ -265,6 +270,108 @@ public final class PyundleMenuScreen extends Screen {
         settingsBottom = y + 4;
     }
 
+    private void initVoice(int cx, int cy, int cw) {
+        boolean narrow = cw < 260;
+        int rowH = narrow ? 34 : 22;
+        int y = cy + 14;
+
+        Boolean connected = VoiceChatBridge.connected();
+        voiceStatus = connected == null ? null : connected ? "연결됨" : "연결 안 됨";
+        voiceStatusY = y + 5;
+        if (voiceStatus != null) {
+            settingsLabels.add(new Object[] {"상태", cx, y + 5, TEXT});
+            y += rowH;
+        }
+
+        Boolean mic = VoiceChatBridge.micOn();
+        if (mic != null) {
+            settingRow(cx, y, cw, narrow, "마이크", List.of(voiceToggle(mic, VoiceChatBridge::setMicOn)));
+            y += rowH;
+        }
+        Boolean sound = VoiceChatBridge.soundOn();
+        if (sound != null) {
+            settingRow(cx, y, cw, narrow, "다른 사람 목소리", List.of(voiceToggle(sound, VoiceChatBridge::setSoundOn)));
+            y += rowH;
+        }
+
+        Boolean ptt = VoiceChatBridge.pushToTalk();
+        if (ptt != null) {
+            List<net.minecraft.client.gui.components.AbstractWidget> modes = new ArrayList<>();
+            for (boolean option : new boolean[] {true, false}) {
+                String label = option ? "누르고 말하기" : "말하면 자동";
+                modes.add(Button.builder(Component.literal(option == ptt ? "✔" + label : label), button -> {
+                    VoiceChatBridge.setPushToTalk(option);
+                    rebuildWidgets();
+                }).bounds(0, 0, Math.min(70, (cw - 4) / 2), 18).build());
+            }
+            settingRow(cx, y, cw, narrow, "말하기 방식", modes);
+            y += rowH;
+        }
+        var pttKey = VoiceChatBridge.pushToTalkKey();
+        if (pttKey != null && !Boolean.FALSE.equals(ptt)) {
+            settingRow(cx, y, cw, narrow, "말하기 키", List.of(Button.builder(pttKey.getTranslatedKeyMessage(),
+                button -> minecraft.setScreenAndShow(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+                .bounds(0, 0, 60, 18).build()));
+            y += rowH;
+        }
+
+        Double volume = VoiceChatBridge.volume();
+        if (volume != null) {
+            // SVC allows 0..300%; the slider covers the same range
+            var slider = new net.minecraft.client.gui.components.AbstractSliderButton(0, 0, Math.min(100, cw), 18,
+                Component.literal(Math.round(volume * 100) + "%"), volume / 3D) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(Component.literal(Math.round(value * 300) + "%"));
+                }
+
+                @Override
+                protected void applyValue() {
+                    VoiceChatBridge.setVolume(Math.round(value * 300) / 100D);
+                }
+            };
+            settingRow(cx, y, cw, narrow, "다른 사람 목소리 크기", List.of(slider));
+            y += rowH;
+        }
+
+        settingsLabels.add(new Object[] {"나머지", cx, y + 4, MUTED});
+        y += 14;
+        settingRow(cx, y, cw, narrow, "장치, 마이크 테스트, 감도, 잡음 제거", List.of(Button.builder(Component.literal("상세 설정"), button -> {
+            Screen screen = VoiceChatBridge.settingsScreen(this);
+            if (screen != null) {
+                minecraft.setScreenAndShow(screen);
+            }
+        }).bounds(0, 0, 60, 18).build()));
+        y += rowH;
+        settingRow(cx, y, cw, narrow, "사람별 볼륨, 그룹 대화방", List.of(Button.builder(Component.literal("보이스챗 화면"), button -> {
+            Screen screen = VoiceChatBridge.mainScreen();
+            if (screen != null) {
+                minecraft.setScreenAndShow(screen);
+            }
+        }).bounds(0, 0, 70, 18).build()));
+        y += rowH;
+        settingsBottom = y + 4;
+    }
+
+    private Button voiceToggle(boolean on, java.util.function.Predicate<Boolean> setter) {
+        return Button.builder(Component.literal(on ? "켬" : "끔"), button -> {
+            setter.test(!on);
+            rebuildWidgets();
+        }).bounds(0, 0, 40, 18).build();
+    }
+
+    private int drawVoice(GuiGraphicsExtractor g, int x, int y, int w) {
+        int bottom = drawSettingRows(g, "음성 설정", null, x, y, w);
+        if (voiceStatus != null) {
+            int dy = y - contentY();
+            boolean on = "연결됨".equals(voiceStatus);
+            int tx = x + w - font.width(voiceStatus);
+            g.text(font, voiceStatus, tx, voiceStatusY + dy, on ? GREEN : MUTED, false);
+            g.fill(tx - 7, voiceStatusY + dy + 2, tx - 3, voiceStatusY + dy + 6, on ? GREEN : DIM);
+        }
+        return bottom;
+    }
+
     /** One settings row: label on the left, controls on the right (or under the label when narrow). */
     private void settingRow(int cx, int y, int cw, boolean narrow, String label,
                             List<? extends net.minecraft.client.gui.components.AbstractWidget> controls) {
@@ -293,8 +400,14 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int drawSettings(GuiGraphicsExtractor g, int x, int y, int w) {
-        title(g, "설정", x, y);
-        g.text(font, "이 컴퓨터에만 저장됨", x + font.width("설정") + 8, y, DIM, false);
+        return drawSettingRows(g, "설정", "이 컴퓨터에만 저장됨", x, y, w);
+    }
+
+    private int drawSettingRows(GuiGraphicsExtractor g, String heading, String note, int x, int y, int w) {
+        title(g, heading, x, y);
+        if (note != null) {
+            g.text(font, note, x + font.width(heading) + 8, y, DIM, false);
+        }
         int dy = y - contentY();
         for (Object[] label : settingsLabels) {
             int lx = (int) label[1];
@@ -365,6 +478,7 @@ public final class PyundleMenuScreen extends Screen {
             case "intro" -> drawIntroPage(g, cx, top, cw);
             case "admin" -> drawAdmin(g, cx, top, cw);
             case "settings" -> drawSettings(g, cx, top, cw);
+            case "voice" -> drawVoice(g, cx, top, cw);
             default -> drawHome(g, cx, top, cw);
         };
         g.disableScissor();
@@ -848,6 +962,9 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private boolean isTabVisible(String id) {
+        if ("voice".equals(id)) {
+            return VoiceChatBridge.available();
+        }
         return !"admin".equals(id) || data.admin();
     }
 

@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
     private static final List<String> TABS = List.of(
-        "home", "achievements", "stats", "online", "coords", "intro", "admin", "settings"
+        "home", "achievements", "stats", "online", "coords", "intro", "admin", "voice", "settings"
     );
 
     private static final String[] ICONS = {
@@ -24,6 +24,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        // The voice tab is shown even without Simple Voice Chat in the test client.
+        System.setProperty("pyundlekit.test.voiceTab", "true");
         // Test clients run silent.
         context.runOnClient(client -> client.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.0));
         context.getInput().resizeWindow(1280, 720);
