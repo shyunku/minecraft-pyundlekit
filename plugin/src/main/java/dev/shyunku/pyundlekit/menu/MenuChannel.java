@@ -10,6 +10,7 @@ import dev.shyunku.pyundlekit.achievement.AchievementDef;
 import dev.shyunku.pyundlekit.achievement.AchievementDefs;
 import dev.shyunku.pyundlekit.achievement.AchievementIcons;
 import dev.shyunku.pyundlekit.achievement.AchievementRepository;
+import dev.shyunku.pyundlekit.achievement.LeaderboardEntry;
 import dev.shyunku.pyundlekit.achievement.PlayerAchievementProfile;
 import dev.shyunku.pyundlekit.achievement.UnlockedAchievementEntry;
 import dev.shyunku.pyundlekit.achievement.VisibleAchievementEntry;
@@ -169,8 +170,11 @@ public final class MenuChannel implements PluginMessageListener {
 
     private JsonObject buildSnapshot(Player player) throws SQLException {
         String playerKey = plugin.getPlayerKey(player);
-        // In-game ranking is by unlocked achievement count; points never leave the server.
-        Map<String, int[]> board = repository.getUnlockCountRanking();
+        // Points and ranking are shown only inside the menu, never on the game screen.
+        Map<String, LeaderboardEntry> board = new HashMap<>();
+        for (LeaderboardEntry entry : repository.getAllLeaderboardEntries()) {
+            board.put(entry.playerKey(), entry);
+        }
 
         JsonObject root = new JsonObject();
         root.addProperty("version", AppConstants.VERSION);
@@ -187,12 +191,13 @@ public final class MenuChannel implements PluginMessageListener {
         return root;
     }
 
-    private JsonObject buildMe(Player player, String playerKey, int[] entry) throws SQLException {
+    private JsonObject buildMe(Player player, String playerKey, LeaderboardEntry entry) throws SQLException {
         JsonObject me = new JsonObject();
         me.addProperty("name", plugin.getTrackedPlayerName(player));
         me.addProperty("profile", player.getName());
         me.addProperty("uuid", player.getUniqueId().toString());
-        me.addProperty("rank", entry == null ? 0 : entry[0]);
+        me.addProperty("rank", entry == null ? 0 : entry.rank());
+        me.addProperty("score", entry == null ? 0 : entry.score());
         me.addProperty("unlocked", repository.getUnlockedCount(playerKey));
         me.addProperty("total", AchievementDefs.getUnlockableCount());
         me.addProperty("playtimeMinutes", repository.getStat(playerKey, "playtime") / 60L);
@@ -202,6 +207,7 @@ public final class MenuChannel implements PluginMessageListener {
         for (UnlockedAchievementEntry unlocked : repository.getUnlockedAchievements(playerKey).stream().limit(3).toList()) {
             JsonObject item = new JsonObject();
             item.addProperty("name", unlocked.achievementName());
+            item.addProperty("points", unlocked.awardedPoints());
             recent.add(item);
         }
         me.add("recent", recent);
@@ -209,7 +215,7 @@ public final class MenuChannel implements PluginMessageListener {
     }
 
     /**
-     * Every achievement as a tile. Unlocked ones show their name, unlock order and date;
+     * Every achievement as a tile. Unlocked ones show their name, points, unlock order and date;
      * locked ones that someone on the server already found show their name;
      * the rest stay hidden ("???"), as on the original server.
      */
@@ -235,6 +241,7 @@ public final class MenuChannel implements PluginMessageListener {
             if (entry != null) {
                 item.addProperty("state", 2);
                 item.addProperty("name", definition.name());
+                item.addProperty("points", entry.awardedPoints());
                 item.addProperty("first", entry.selfFirstUnlock());
                 item.addProperty("order", entry.order());
                 item.addProperty("at", entry.unlockedAt() == null ? 0L : entry.unlockedAt().toEpochMilli());
@@ -244,10 +251,12 @@ public final class MenuChannel implements PluginMessageListener {
             } else if (discovered.contains(definition.id())) {
                 item.addProperty("state", 1);
                 item.addProperty("name", definition.name());
+                item.addProperty("points", definition.points());
             } else {
                 // Hidden achievements show no icon so the tile gives nothing away.
                 item.remove("icon");
                 item.addProperty("state", 0);
+                item.addProperty("points", definition.points());
             }
             array.add(item);
         }
@@ -290,18 +299,18 @@ public final class MenuChannel implements PluginMessageListener {
         return stats;
     }
 
-    private JsonObject buildOnline(Map<String, int[]> board) {
+    private JsonObject buildOnline(Map<String, LeaderboardEntry> board) {
         JsonArray players = new JsonArray();
         Set<UUID> onlineIds = new HashSet<>();
         for (Player online : Bukkit.getOnlinePlayers()) {
             onlineIds.add(online.getUniqueId());
-            int[] entry = board.get(plugin.getPlayerKey(online));
+            LeaderboardEntry entry = board.get(plugin.getPlayerKey(online));
             JsonObject item = new JsonObject();
             item.addProperty("name", plugin.getTrackedPlayerName(online));
             item.addProperty("profile", online.getName());
             item.addProperty("uuid", online.getUniqueId().toString());
-            item.addProperty("rank", entry == null ? 0 : entry[0]);
-            item.addProperty("unlocked", entry == null ? 0 : entry[1]);
+            item.addProperty("rank", entry == null ? 0 : entry.rank());
+            item.addProperty("score", entry == null ? 0 : entry.score());
             item.addProperty("world", worldLabel(online.getWorld()));
             item.addProperty("health", Math.round(online.getHealth()));
             var maxHealth = online.getAttribute(Attribute.MAX_HEALTH);

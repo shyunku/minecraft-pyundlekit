@@ -23,18 +23,18 @@ public record MenuData(
     List<String> intro,
     Server server
 ) {
-    /** rank: by unlocked achievement count. The server sends no points at all. */
-    public record Me(String name, String profile, String uuid, int rank, int unlocked, int total,
+    /** rank and score: achievement points, shown only inside the menu. */
+    public record Me(String name, String profile, String uuid, int rank, long score, int unlocked, int total,
                      long playtimeMinutes, String world, List<Recent> recent) {
     }
 
-    public record Recent(String name) {
+    public record Recent(String name, int points) {
     }
 
     /** state: 2 unlocked, 1 locked but discovered by someone, 0 hidden. */
     /** icon: "minecraft:<item>" or "pyundle:<texture>"; empty for hidden ones. */
     /** order: 1-based unlock order on the server; at: unlock time (epoch ms); firstBy: first unlocker. */
-    public record Achievement(int state, String name, boolean first, String icon, int order, long at, String firstBy) {
+    public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy) {
     }
 
     public record Card(String label, String value) {
@@ -43,7 +43,7 @@ public record MenuData(
     public record DayPlay(String day, long minutes) {
     }
 
-    public record OnlinePlayer(String name, String profile, String uuid, int rank, int unlocked, String world,
+    public record OnlinePlayer(String name, String profile, String uuid, int rank, long score, String world,
                                int health, int maxHealth) {
     }
 
@@ -61,13 +61,13 @@ public record MenuData(
         List<Recent> recent = new ArrayList<>();
         for (JsonElement element : array(me, "recent")) {
             JsonObject item = element.getAsJsonObject();
-            recent.add(new Recent(str(item, "name")));
+            recent.add(new Recent(str(item, "name"), integer(item, "points")));
         }
 
         List<Achievement> achievements = new ArrayList<>();
         for (JsonElement element : array(root, "achievements")) {
             JsonObject item = element.getAsJsonObject();
-            achievements.add(new Achievement(integer(item, "state"), str(item, "name"),
+            achievements.add(new Achievement(integer(item, "state"), str(item, "name"), integer(item, "points"),
                 item.has("first") && item.get("first").getAsBoolean(), str(item, "icon"),
                 integer(item, "order"), item.has("at") ? item.get("at").getAsLong() : 0L, str(item, "firstBy")));
         }
@@ -89,7 +89,7 @@ public record MenuData(
         for (JsonElement element : array(onlineRoot, "players")) {
             JsonObject item = element.getAsJsonObject();
             online.add(new OnlinePlayer(str(item, "name"), str(item, "profile"), str(item, "uuid"),
-                integer(item, "rank"), integer(item, "unlocked"), str(item, "world"),
+                integer(item, "rank"), lng(item, "score"), str(item, "world"),
                 integer(item, "health"), integer(item, "maxHealth")));
         }
         List<OfflinePlayer> offline = new ArrayList<>();
@@ -108,7 +108,7 @@ public record MenuData(
         return new MenuData(
             root.has("admin") && root.get("admin").getAsBoolean(),
             str(root, "version"),
-            new Me(str(me, "name"), str(me, "profile"), str(me, "uuid"), integer(me, "rank"),
+            new Me(str(me, "name"), str(me, "profile"), str(me, "uuid"), integer(me, "rank"), lng(me, "score"),
                 integer(me, "unlocked"), integer(me, "total"), me.get("playtimeMinutes").getAsLong(), str(me, "world"), recent),
             str(root, "notice"),
             achievements,
@@ -138,6 +138,10 @@ public record MenuData(
 
     private static String str(JsonObject object, String key) {
         return object != null && object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
+    }
+
+    private static long lng(JsonObject object, String key) {
+        return object != null && object.has(key) ? object.get(key).getAsLong() : 0L;
     }
 
     private static int integer(JsonObject object, String key) {

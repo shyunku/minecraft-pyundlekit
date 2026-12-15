@@ -517,37 +517,6 @@ public final class AchievementRepository implements Closeable {
         return entries;
     }
 
-    /**
-     * In-game ranking: by number of unlocked achievements (points stay out of the game
-     * and are only for the admin page). Ties share a rank. playerKey -> {rank, count}.
-     */
-    public synchronized java.util.Map<String, int[]> getUnlockCountRanking() throws SQLException {
-        java.util.Map<String, int[]> ranking = new java.util.HashMap<>();
-        try (PreparedStatement statement = connection.prepareStatement("""
-            SELECT
-                player_profiles.player_key,
-                COALESCE(unlocks.unlock_count, 0) AS unlock_count,
-                RANK() OVER (ORDER BY COALESCE(unlocks.unlock_count, 0) DESC) AS ranking
-            FROM player_profiles
-            LEFT JOIN (
-                SELECT player_key, COUNT(*) AS unlock_count
-                FROM achievement_unlocks
-                WHERE achievement_id <> ?
-                GROUP BY player_key
-            ) AS unlocks
-                ON unlocks.player_key = player_profiles.player_key
-            """)) {
-            statement.setString(1, AchievementDefs.ALL_ACHIEVEMENTS_ID);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    ranking.put(resultSet.getString("player_key"),
-                        new int[] {resultSet.getInt("ranking"), resultSet.getInt("unlock_count")});
-                }
-            }
-        }
-        return ranking;
-    }
-
     public synchronized List<VisibleAchievementEntry> getVisibleLockedAchievements(String playerKey) throws SQLException {
         List<VisibleAchievementEntry> entries = new ArrayList<>();
 
