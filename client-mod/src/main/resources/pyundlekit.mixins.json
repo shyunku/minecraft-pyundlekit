@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.shyunku.pyundlekit.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["GuiItemRenderStateMixin", "GuiRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

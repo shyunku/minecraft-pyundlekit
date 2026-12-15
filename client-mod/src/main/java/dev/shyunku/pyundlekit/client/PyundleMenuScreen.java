@@ -2165,7 +2165,7 @@ public final class PyundleMenuScreen extends Screen {
             if (unlocked) {
                 g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
             } else {
-                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0F, 0F, 16, 16, 16, 16, 16, 16, 0xFF2A2E34);
+                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0F, 0F, 16, 16, 16, 16, 16, 16, 0xFF000000);
             }
             tierNumeral(g, achievement.tier(), x, y, unlocked);
             return;
@@ -2174,10 +2174,10 @@ public final class PyundleMenuScreen extends Screen {
             Identifier id = Identifier.tryParse(icon);
             Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             if (item != null) {
-                g.item(new ItemStack(item), x, y);
-                if (!unlocked) {
-                    // items have no tint: cover them so only a dark shape remains
-                    g.fill(x, y, x + 16, y + 16, 0xE0202328);
+                if (unlocked) {
+                    g.item(new ItemStack(item), x, y);
+                } else {
+                    Silhouette.item(g, new ItemStack(item), x, y);
                 }
                 tierNumeral(g, achievement.tier(), x, y, unlocked);
                 return;
