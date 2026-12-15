@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>편들 관리자 페이지 시안</title>
+<meta name="claude:search" content="Mock of a web admin page for a small Minecraft server, shown at desktop size. Pages for dashboard, members, achievements and ranking, server management with console and logs, and backups. A side note lets the viewer pick layout options, add comments and copy the result.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0c0f; color: #e9ecef; font: 14px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .app { --bg:#f6f7f9; --card:#fff; --ink:#15171a; --muted:#6b7280; --line:#e5e7eb; --side:#fff; --acc:#2563eb; --ok:#16a34a; --warn:#ea580c;
+    width: 1280px; height: 800px; flex: none; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden; border-radius: 6px; position: relative; }
+  .app.dark { --bg:#111317; --card:#1a1d23; --ink:#e9ecef; --muted:#9aa3ab; --line:#2a2e35; --side:#15181d; --acc:#60a5fa; }
+  .top { height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--side); }
+  .logo { font-weight: 800; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+  .logo i { width: 22px; height: 22px; border-radius: 5px; background: linear-gradient(135deg,#4ade80,#16a34a); display: inline-block; }
+  .toptabs { display: flex; gap: 4px; margin-left: 12px; }
+  .toptabs b { padding: 6px 12px; border-radius: 6px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .toptabs b.on { background: var(--bg); color: var(--ink); }
+  .top .r { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 14px; align-items: center; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .side { width: 200px; background: var(--side); border-right: 1px solid var(--line); padding: 12px 10px; }
+  .side b { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 8px; font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: 2px; }
+  .side b.on { background: var(--bg); color: var(--ink); }
+  .side b span { width: 18px; text-align: center; }
+  .main { flex: 1; padding: 20px 24px; overflow: auto; min-width: 0; }
+  h1 { font-size: 20px; margin: 0 0 14px; }
+  .grid { display: grid; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .big { font-size: 28px; font-weight: 800; }
+  .big small { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .dot.off { background: #9ca3af; }
+  .face { width: 24px; height: 24px; border-radius: 4px; background: #8b5a2b; flex: none; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 6px 12px; border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.p { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .btn.d { color: #dc2626; }
+  input.in { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 10px; border-radius: 7px; font: inherit; }
+  .log { background: #0f1115; color: #c9d1d9; font: 12px/1.6 Consolas, monospace; border-radius: 8px; padding: 10px 12px; height: 230px; overflow: auto; white-space: pre; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--acc); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .gold { color: #d97706; font-weight: 700; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 2px; cursor: help; }
+  body.shift .act { outline: 2px dashed #60a5fa; outline-offset: 2px; }
+  body.shownew .new { box-shadow: 0 0 0 3px #4ade80; border-radius: 8px; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; color: #e9ecef; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 280px; max-width: 360px; display: none; font-size: 13px; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; } .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; } .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>관리자 페이지 시안입니다. 메뉴를 눌러 화면을 옮겨 다닐 수 있습니다(파란 점선). Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보를 고를 수 있습니다. 데이터는 예시입니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+{
+const OPTS = {
+  nav: { title: "메뉴 배치", list: [
+    { id: "old", name: "위쪽 탭 (멤버 / 서버·월드 / 관리 / 일반)", desc: "지금 코드 그대로의 메뉴 4개", old: true },
+    { id: "side", name: "왼쪽 메뉴 5개", desc: "대시보드 / 멤버 / 업적 / 관리 / 백업. PC에서 한눈에 보기 좋음", rec: true },
+    { id: "top", name: "위쪽 탭 5개", desc: "메뉴 5개를 위쪽 탭으로. 폰에서 더 편함" }
+  ]},
+  home: { title: "첫 화면", list: [
+    { id: "none", name: "기능 없음 (멤버 목록이 첫 화면)", desc: "지금처럼 들어가면 멤버 목록", old: true },
+    { id: "full", name: "대시보드: 숫자 + 접속자 + 최근 로그", desc: "접속자·TPS·메모리·최근 백업 숫자, 지금 접속자, 최근 로그 몇 줄", rec: true },
+    { id: "cards", name: "대시보드: 숫자만", desc: "숫자 카드 4개만 크게" }
+  ]},
+  member: { title: "멤버 추가 방식", list: [
+    { id: "code", name: "인증 코드 발급", desc: "이름 넣으면 6자리 코드 발급, 들어와서 코드 입력 (베드락 시절 방식)", old: true },
+    { id: "wl", name: "이름 넣으면 바로 화이트리스트", desc: "마크 닉네임 넣고 추가 누르면 바로 들어올 수 있음", rec: true }
+  ]},
+  cmd: { title: "명령 실행", list: [
+    { id: "auto", name: "자동완성 콘솔", desc: "지금 있는 것. Tab 자동완성, 인자 힌트", old: true, rec: true },
+    { id: "plain", name: "입력창만", desc: "명령 쳐서 실행만. 단순함" }
+  ]},
+  backup: { title: "백업 화면", list: [
+    { id: "none", name: "기능 없음", desc: "백업은 지금처럼 매시간 자동, 페이지엔 안 보임", old: true },
+    { id: "list", name: "목록만", desc: "언제 백업됐는지, 크기, 원격 백업 여부" },
+    { id: "now", name: "목록 + 지금 백업 버튼", desc: "중요한 작업 전에 버튼 하나로 백업", rec: true }
+  ]},
+  theme: { title: "색 테마 (화면 전체)", list: [
+    { id: "light", name: "밝은 테마", desc: "지금 코드의 밝은 화면", old: true, rec: true },
+    { id: "dark", name: "어두운 테마", desc: "밤에 보기 편함" }
+  ]}
+};
+const pick = { nav: "side", home: "full", member: "wl", cmd: "auto", backup: "now", theme: "light" };
+const notes = {};
+let page = "dash";
+const PAGES_NEW = [["dash","대시보드","▦"],["members","멤버","☺"],["ach","업적","★"],["manage","관리","⌘"],["backup","백업","⛁"]];
+const PAGES_OLD = [["members","멤버"],["manage","서버·월드"],["manage2","관리"],["ach","일반"]];
+const PLAYERS = [["션쿠",true,"3324, 81, 3594","20 / 20",12450,312],["감자",true,"-812, 64, 1201","14 / 18",9820,240],["두부",false,"1530, 70, -220","-",7310,201],["콩떡",false,"220, 63, 4410","-",2150,77]];
+
+function pages() {
+  let list = pick.nav === "old" ? PAGES_OLD : PAGES_NEW;
+  if (pick.nav !== "old" && pick.home === "none") list = list.filter(p => p[0] !== "dash");
+  if (pick.nav !== "old" && pick.backup === "none") list = list.filter(p => p[0] !== "backup");
+  return list;
+}
+function statCards() {
+  const c = [["접속자", "2 <small>/ 20</small>"], ["TPS", "19.9"], ["메모리", "5.1 <small>/ 8 GB</small>"], ["최근 백업", "23:03 <small>2.6 MB</small>"]];
+  if (pick.backup === "none") c.pop();
+  return `<div class="grid" style="grid-template-columns:repeat(${c.length},1fr)">${c.map(([t, v]) => `<div class="card"><h3>${t}</h3><div class="big">${v}</div></div>`).join("")}</div>`;
+}
+function logText() {
+  return `[23:06:49] Done (17.108s)! For help, type "help"
+[23:06:49] [voicechat] Voice chat server started at port 24454
+[23:11:02] 션쿠 joined the game
+[23:11:03] [PyundleKit] 션쿠 joined with client mod 0.2.0
+[23:12:40] [PyundleKit] 션쿠 업적 달성: 첫 발걸음
+[23:15:10] 감자 joined the game
+[23:16:31] <감자> ㅎㅇ`;
+}
+function dash() {
+  if (pick.home === "cards") return `<h1>대시보드</h1><div class="cand new" data-k="home">${statCards().replace(/big/g, "big")}</div>`;
+  return `<h1>대시보드</h1><div class="cand new" data-k="home">${statCards()}
+    <div class="grid" style="grid-template-columns:1fr 1.4fr;margin-top:14px">
+      <div class="card"><h3>지금 접속자</h3>${PLAYERS.filter(p => p[1]).map(p => `<div class="row"><div class="face"></div><b>${p[0]}</b><span class="muted" style="margin-left:auto">${p[2]}</span></div>`).join("")}</div>
+      <div class="card"><h3>최근 로그 <span class="muted">관리 탭에서 전체 보기</span></h3><div class="log" style="height:180px">${logText()}</div></div>
+    </div></div>`;
+}
+function members() {
+  const add = pick.member === "wl"
+    ? `<div class="card new cand" data-k="member" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" placeholder="마크 닉네임" style="flex:1"><button class="btn p">화이트리스트에 추가</button></div>`
+    : `<div class="card cand" data-k="member" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input class="in" placeholder="플레이어 이름" style="flex:1"><button class="btn p">+ 신규 (인증 코드 발급)</button></div>`;
+  return `<h1>멤버 <span class="muted">4명 · 접속 2명</span></h1>${add}
+    <div class="card">${PLAYERS.map(p => `<div class="row"><span class="dot ${p[1] ? "" : "off"}"></span><div class="face"></div><b style="width:90px">${p[0]}</b>
+      <span class="muted" style="width:150px">${p[2]}</span><span class="muted" style="width:80px">❤ ${p[3]}</span>
+      <span class="muted">${p[1] ? "접속 중" : "마지막 접속 2시간 전"}</span>
+      <span style="margin-left:auto;display:flex;gap:6px">${p[0] === "션쿠" ? '<span class="tag">관리자</span>' : ""}<button class="btn">상세</button>${pick.member === "wl" ? '<button class="btn d">화이트리스트 삭제</button>' : '<button class="btn d">등록 해제</button>'}</span></div>`).join("")}</div>`;
+}
+function ach() {
+  return `<h1>업적</h1><div class="grid" style="grid-template-columns:1fr 1.3fr">
+    <div class="card new"><h3>점수 랭킹 <span class="muted">관리자 페이지에서만 보임</span></h3>${PLAYERS.slice().sort((a, b) => b[4] - a[4]).map((p, i) => `<div class="row"><b style="width:22px" class="${i === 0 ? "gold" : ""}">${i + 1}</b><div class="face"></div><b>${p[0]}</b><span class="muted" style="margin-left:auto">${p[5]}개</span><b style="width:70px;text-align:right">${p[4].toLocaleString()}</b></div>`).join("")}</div>
+    <div class="card"><h3>업적별 달성 <input class="in" placeholder="업적 검색" style="width:160px;padding:4px 8px"></h3>
+      ${[["첫 발걸음", "4/4", "션쿠", 100], ["창백한 정원", "1/4", "션쿠", 25], ["다이아몬드!", "2/4", "감자", 50], ["네더 첫 방문", "1/4", "감자", 25], ["명예의 전당", "0/4", "-", 0]].map(a => `<div class="row"><b style="width:120px">${a[0]}</b><div class="bar" style="flex:1"><i style="width:${a[3]}%"></i></div><span class="muted" style="width:40px">${a[1]}</span><span class="muted" style="width:90px">최초 <span class="gold">${a[2]}</span></span></div>`).join("")}
+    </div></div>
+    <div class="card" style="margin-top:14px"><h3>플레이어별 업적 <span class="muted">멤버 상세에서 들어가도 같은 화면</span></h3><div class="row"><div class="face"></div><b>션쿠</b><span class="muted">312 / 427 달성 · 12,450점</span><span style="margin-left:auto"><button class="btn">업적 보기</button> <button class="btn d">업적 초기화</button></span></div></div>`;
+}
+function manage() {
+  const cmd = pick.cmd === "auto"
+    ? `<div class="card cand" data-k="cmd"><h3>명령 실행</h3><div style="display:flex;gap:6px"><b style="padding:7px 4px">/</b><input class="in" value="difficulty " style="flex:1"><button class="btn p">실행</button></div>
+       <div class="muted" style="margin-top:6px">/difficulty &lt;peaceful|easy|normal|hard&gt; · Tab 자동완성</div>
+       <div class="card" style="margin-top:6px;padding:4px 10px">${["hard", "normal", "easy", "peaceful"].map((x, i) => `<div class="row" style="padding:4px 0${i === 0 ? ";font-weight:700" : ""}">${x}</div>`).join("")}</div></div>`
+    : `<div class="card cand" data-k="cmd"><h3>명령 실행</h3><div style="display:flex;gap:6px"><input class="in" placeholder="/명령어" style="flex:1"><button class="btn p">실행</button></div></div>`;
+  return `<h1>관리</h1><div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card"><h3>공지 보내기</h3><div style="display:flex;gap:6px"><input class="in" placeholder="모두에게 보낼 공지" style="flex:1"><button class="btn p">보내기</button></div></div>
+    <div class="card"><h3>난이도 · 게임 규칙</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn">평화로움</button><button class="btn">쉬움</button><button class="btn">보통</button><button class="btn p">어려움</button><span class="muted" style="align-self:center;margin-left:8px">keepInventory 끔 · 낙하 피해 켬 …</span></div></div>
+    ${cmd}
+    <div class="card"><h3>서버 로그 <span class="muted">실시간</span></h3><div class="log" style="height:200px">${logText()}</div></div></div>`;
+}
+function backup() {
+  const rows = [["12-15 23:03", "2.6 MB", "수동(반영 전)"], ["12-15 22:00", "2.5 MB", "매시간"], ["12-15 21:00", "2.5 MB", "매시간"], ["12-14 09:46", "2.1 MB", "하루 1개"]];
+  return `<h1>백업</h1><div class="card new cand" data-k="backup"><h3>월드 백업 <span>${pick.backup === "now" ? '<button class="btn p">지금 백업</button>' : ""}</span></h3>
+    ${rows.map(r => `<div class="row"><b style="width:130px">${r[0]}</b><span class="muted" style="width:80px">${r[1]}</span><span class="tag">${r[2]}</span><span class="muted" style="margin-left:auto">원격 백업 완료</span></div>`).join("")}
+    <div class="muted" style="margin-top:10px">매시간 자동 백업(사람이 있었을 때만), 최근 24개 + 하루 1개씩 7일 보관. 복원은 서버를 멈춰야 해서 SSH로만 함.</div></div>`;
+}
+function render() {
+  const app = document.getElementById("app");
+  app.classList.toggle("dark", pick.theme === "dark");
+  const list = pages();
+  if (!list.some(p => p[0] === page)) page = list[0][0];
+  const view = { dash, members, ach, manage, manage2: manage, backup }[page]();
+  const logo = `<div class="logo cand" data-k="theme"><i></i>편들 관리자</div>`;
+  const right = `<div class="r"><span><span class="dot"></span> 서버 켜짐 · 2명</span><span>메모리 여유 2.4 GB</span><button class="btn">로그아웃</button></div>`;
+  if (pick.nav === "side") {
+    app.innerHTML = `<div class="top">${logo}${right}</div><div class="body"><nav class="side cand act" data-k="nav">${list.map(p => `<b class="${p[0] === page ? "on" : ""}" data-p="${p[0]}"><span>${p[2]}</span>${p[1]}</b>`).join("")}</nav><div class="main">${view}</div></div>`;
+  } else {
+    app.innerHTML = `<div class="top">${logo}<div class="toptabs cand act" data-k="nav">${list.map(p => `<b class="${p[0] === page ? "on" : ""}" data-p="${p[0]}">${p[1]}</b>`).join("")}</div>${right}</div><div class="body"><div class="main">${view}</div></div>`;
+  }
+  app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { page = b.dataset.p; render(); });
+  bindCands();
+  renderNote();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { choose(k, o.id); const t = document.querySelector(`.item[data-k="${k}"] .orow.sel textarea`); t && t.focus(); };
+      box.dataset.k = k;
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+}
+function choose(k, id) {
+  pick[k] = id;
+  if (k === "home" && id !== "none") page = "dash";
+  if (k === "member") page = "members";
+  if (k === "cmd") page = "manage";
+  if (k === "backup" && id !== "none") page = "backup";
+  render();
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+function bindCands() {
+  document.querySelectorAll(".cand").forEach(el => el.onmousemove = e => {
+    if (!shift || ctip.contains(e.target)) return;
+    const own = e.target.closest(".cand"); if (own !== el) return;
+    const k = el.dataset.k;
+    if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+    ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+      `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+    ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { ctip.style.display = "none"; choose(k, o.dataset.id); });
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 370) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 260) + "px";
+  });
+}
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[관리자 페이지 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }).catch(() => {});
+};
+render();
+}
+</script>
+</body>
+</html>
