@@ -11,6 +11,9 @@
       "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest"
     ]
   },
+  "mixins": [
+    "pyundlekit-gametest.mixins.json"
+  ],
   "depends": {
     "pyundlekit": "*"
   }

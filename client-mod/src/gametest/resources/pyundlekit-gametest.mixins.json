@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.shyunku.pyundlekit.gametest.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "TestWindowPlacementMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
