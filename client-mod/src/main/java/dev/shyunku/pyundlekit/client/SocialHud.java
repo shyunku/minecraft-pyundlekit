@@ -11,6 +11,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
@@ -68,7 +70,7 @@ public final class SocialHud {
             boolean shift = stripVisible();
             if (shift) {
                 g.pose().pushMatrix();
-                g.pose().translate(0, 22);
+                g.pose().translate(0, stripBottom());
             }
             original.extractRenderState(g, delta);
             if (shift) {
@@ -324,36 +326,119 @@ public final class SocialHud {
     }
 
     // ----- compass strip
+    // Values from docs/design/compass-strip.json (mock px at 640x360 GUI units, the same as GUI units here).
 
-    private static final int BH = 15;
+    private static final double STRIP_WIDTH = 0.36;
+    private static final int BH = 24;
+    private static final int STRIP_TOP = 4;
     private static final double SPAN = 60;
+    private static final double END_FADE = 28;
+    private static final int BG_ALPHA = (int) Math.round(0.29 * 255);
+    private static final double TICK_LEN = 2.5;
+    private static final double TICK_LEN_DIR = 4.5;
+    private static final double CENTER_IN = 3;
+    private static final double CENTER_OUT = 27;
+    private static final double ARROW = 7;
+    private static final double NAME_VIEW = 45;
+    private static final FontDescription TICK = face("strip_tick");
+    private static final FontDescription DIR = face("strip_dir");
+    private static final FontDescription HEAD = face("strip_head");
+    private static final FontDescription NAME = face("strip_name");
+
+    private static FontDescription face(String name) {
+        return new FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", name));
+    }
+
+    /** Height the strip and its name tags take at the top of the screen. */
+    static int stripBottom() {
+        return STRIP_TOP + BH + 2;
+    }
+
+    private record Tag(double x, String label, String dist, int color, double w, boolean nav) {
+    }
 
     private static void strip(GuiGraphicsExtractor g, Minecraft client, Vec3 eye) {
+        Font font = client.font;
         int sw = g.guiWidth();
-        int w = Math.max(120, Math.round(sw * 0.3F));
-        int left = (sw - w) / 2;
-        int top = 2;
-        double k = (w / 2.0) / SPAN;
-        int center = sw / 2;
-        // background, fading out at both ends
-        for (int x = 0; x < w; x++) {
-            double r = Math.abs((x - w / 2.0) / (w / 2.0));
-            int alpha = (int) (0x4A * (r < 0.6 ? 1 : Math.max(0, 1 - (r - 0.6) / 0.4)));
-            g.fill(left + x, top, left + x + 1, top + BH, alpha << 24);
+        double w = Math.round(sw * STRIP_WIDTH);
+        double center = sw / 2.0;
+        double left = center - w / 2;
+        double k = (w / 2) / SPAN;
+        int top = STRIP_TOP;
+        // background: clear at both ends, solid from END_FADE% to (100 - END_FADE)%
+        for (int x = 0; x < (int) w; x++) {
+            double p = (x + 0.5) / w * 100;
+            double f = Math.min(1, Math.min(p, 100 - p) / END_FADE);
+            int alpha = (int) Math.round(BG_ALPHA * f);
+            g.fill((int) left + x, top, (int) left + x + 1, top + BH, alpha << 24);
         }
         double head = heading(client);
-        for (int a = 0; a < 360; a += 15) {
-            double rel = wrap(a - head);
-            if (Math.abs(rel) > SPAN) {
+
+        // friends inside the view, and the name tags of those near the middle
+        List<Person> inside = new ArrayList<>();
+        List<Person> outside = new ArrayList<>();
+        for (Person person : drawn) {
+            if (!person.friend() || !person.hasPos()) {
                 continue;
             }
-            double end = Math.abs(rel) / SPAN;
-            double op = (end < 0.45 ? 1 : Math.max(0, 1 - (end - 0.45) / 0.55)) * Math.max(0, Math.min(1, (Math.abs(rel) - 13) / 9));
-            if (op <= 0.02) {
+            double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
+            (Math.abs(rel) <= SPAN ? inside : outside).add(person);
+        }
+        List<Tag> tags = new ArrayList<>();
+        List<Person> near = new ArrayList<>(inside);
+        near.sort(Comparator.comparingDouble(p -> dist(p, eye)));
+        List<double[]> groupX = new ArrayList<>();
+        List<int[]> groupMore = new ArrayList<>();
+        List<Person> groupFirst = new ArrayList<>();
+        for (Person person : near) {
+            double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
+            if (Math.abs(rel) > NAME_VIEW) {
                 continue;
             }
-            int x = (int) Math.round(center + rel * k);
-            String dir = switch (a) {
+            double x = center + rel * k;
+            int found = -1;
+            for (int i = 0; i < groupX.size(); i++) {
+                if (Math.abs(groupX.get(i)[0] - x) < 7) {
+                    found = i;
+                }
+            }
+            if (found >= 0) {
+                groupMore.get(found)[0]++;
+            } else {
+                groupX.add(new double[] {x});
+                groupMore.add(new int[] {0});
+                groupFirst.add(person);
+            }
+        }
+        for (int i = 0; i < groupX.size(); i++) {
+            Person person = groupFirst.get(i);
+            String label = person.name() + (groupMore.get(i)[0] > 0 ? " 외 " + groupMore.get(i)[0] : "");
+            String dist = distance(dist(person, eye)) + "m";
+            tags.add(new Tag(groupX.get(i)[0], label, dist, colorOf(person.uuid()), tagWidth(font, label, dist), false));
+        }
+        boolean showNav = nav != null && ClientSettings.get().navFlag;
+        if (showNav) {
+            double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
+            if (Math.abs(rel) <= NAME_VIEW) {
+                String dist = distance(Math.hypot(nav.x() - eye.x, nav.z() - eye.z)) + "m";
+                tags.add(new Tag(center + rel * k, nav.name(), dist, NAV_COLOR, tagWidth(font, nav.name(), dist), true));
+            }
+        }
+
+        // ticks and their labels; labels fade near the heading number and behind name tags
+        double first = Math.ceil((head - SPAN) / 15) * 15;
+        for (double a = first; a <= head + SPAN + 1e-6; a += 15) {
+            int ang = (int) Math.floorMod(Math.round(a), 360);
+            double rel = a - head;
+            double x = center + rel * k;
+            double end = Math.max(0, Math.min(1, (SPAN - Math.abs(rel)) / SPAN * 50 / END_FADE));
+            double mid = smooth((Math.abs(rel) - CENTER_IN) / (CENTER_OUT - CENTER_IN));
+            boolean behind = false;
+            for (Tag tag : tags) {
+                behind |= Math.abs(x - tag.x()) <= tag.w() / 2 + 3;
+            }
+            double op = end * mid * (behind ? 0.2 : 1);
+            String dir = switch (ang) {
                 case 0 -> "N";
                 case 45 -> "NE";
                 case 90 -> "E";
@@ -364,106 +449,141 @@ public final class SocialHud {
                 case 315 -> "NW";
                 default -> null;
             };
-            int alpha = (int) Math.round(op * 255) << 24;
-            g.fill(x, top, x + 1, top + (dir != null ? 4 : 3), alpha | 0xFFFFFF);
-            String label = dir != null ? dir : String.valueOf(a);
-            int color = a == 0 ? 0xFFD84D : dir != null ? 0xFFFFFF : 0xCFCFCF;
-            PixelFont.draw(g, label, x - PixelFont.width(label) / 2, top + BH - 3 - PixelFont.HEIGHT, alpha | color);
-        }
-        // current heading in white, with a small marker above
-        String hd = String.valueOf((int) Math.round(head) % 360);
-        PixelFont.draw(g, hd, center - PixelFont.width(hd) / 2, top + BH - 3 - PixelFont.HEIGHT, 0xFFFFFFFF);
-        for (int i = 0; i < 4; i++) {
-            g.fill(center - 3 + i, top - 2 + i, center + 4 - i, top - 1 + i, 0xFFFFFFFF);
-        }
-
-        // friends (and the guided waypoint) on the strip
-        Font font = client.font;
-        List<Person> inside = new ArrayList<>();
-        List<double[]> outside = new ArrayList<>();
-        List<Person> outsidePeople = new ArrayList<>();
-        for (Person person : drawn) {
-            if (!person.friend() || !person.hasPos()) {
+            double len = dir != null ? TICK_LEN_DIR : TICK_LEN;
+            fillF(g, x - 0.5, top, 1, len, alpha(end) | 0xFFFFFF);
+            if (op < 0.02) {
                 continue;
             }
-            double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
-            double d = Math.hypot(person.x() - eye.x, person.z() - eye.z);
-            if (Math.abs(rel) <= SPAN) {
-                inside.add(person);
+            if (dir != null) {
+                textF(g, font, dir, DIR, x, top + len + 2, alpha(op) | (ang == 0 ? 0xFFD84D : 0xFFFFFF));
             } else {
-                outside.add(new double[] {rel, d});
-                outsidePeople.add(person);
+                textF(g, font, String.valueOf(ang), TICK, x, top + len + 4, alpha(op * 0.7) | 0xFFFFFF);
             }
         }
-        inside.sort(Comparator.comparingDouble(p -> -Math.hypot(p.x() - eye.x, p.z() - eye.z)));
-        int below = top + BH + 2;
-        int labelY = below;
+        // heading number, with the marker above it
+        for (int row = 0; row < 4; row++) {
+            fillF(g, center - 3.5 + row, top - 4 + row, 7 - row * 2, 1, 0xFFFFFFFF);
+        }
+        textF(g, font, String.valueOf((int) Math.round(head) % 360), HEAD, center, top + 7, 0xFFFFFFFF);
+
+        // arrows for friends, the nearest drawn last
+        inside.sort(Comparator.comparingDouble(p -> -dist(p, eye)));
         for (Person person : inside) {
             double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
-            int x = (int) Math.round(center + rel * k);
-            downArrow(g, x, top, colorOf(person.uuid()));
-            if (Math.abs(rel) <= 15) {
-                double d = Math.hypot(person.x() - eye.x, person.z() - eye.z);
-                String name = person.name();
-                String dist = distance(d);
-                int lw = font.width(name) + 3 + PixelFont.width(dist);
-                int lx = x - lw / 2;
-                g.text(font, name, lx, labelY, colorOf(person.uuid()), true);
-                PixelFont.draw(g, dist, lx + font.width(name) + 3, labelY + 1, colorOf(person.uuid()));
-                labelY += 10;
+            downArrow(g, center + rel * k, top, colorOf(person.uuid()));
+        }
+        int below = top + BH - 8;
+        for (Tag tag : tags) {
+            if (!tag.nav()) {
+                nameTag(g, font, tag, below);
             }
         }
         for (int side = -1; side <= 1; side += 2) {
-            int count = 0;
-            double nearest = Double.MAX_VALUE;
-            int color = 0;
-            for (int i = 0; i < outside.size(); i++) {
-                double[] o = outside.get(i);
-                if (Math.signum(o[0]) != side) {
-                    continue;
-                }
-                count++;
-                if (o[1] < nearest) {
-                    nearest = o[1];
-                    color = colorOf(outsidePeople.get(i).uuid());
+            Person nearest = null;
+            for (Person person : outside) {
+                double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
+                if (Math.signum(rel) == side && (nearest == null || dist(person, eye) < dist(nearest, eye))) {
+                    nearest = person;
                 }
             }
-            if (count == 0) {
-                continue;
+            if (nearest != null) {
+                double ah = Math.ceil(ARROW / 2);
+                double ex = side > 0 ? left + w + 2 : left - 2 - ah;
+                sideArrow(g, ex, top + BH / 2.0 - ARROW / 2, side > 0, colorOf(nearest.uuid()));
             }
-            int ex = side > 0 ? left + w + 2 : left - 7;
-            sideArrow(g, ex, top + 4, side > 0, color);
-            String n = String.valueOf(count);
-            g.text(font, n, side > 0 ? ex + 7 : ex - 2 - font.width(n), top + 4, 0xFFFFFFFF, true);
         }
-        if (nav != null && ClientSettings.get().navFlag) {
+        if (showNav) {
             double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
             int x = (int) Math.round(center + Math.max(-SPAN, Math.min(SPAN, rel)) * k);
             flag(g, x - 1, top + 3, NAV_COLOR);
-            if (Math.abs(rel) <= 15) {
-                String dist = distance(Math.hypot(nav.x() - eye.x, nav.z() - eye.z));
-                int lw = font.width(nav.name()) + 3 + PixelFont.width(dist);
-                g.text(font, nav.name(), x - lw / 2, labelY, NAV_COLOR, true);
-                PixelFont.draw(g, dist, x - lw / 2 + font.width(nav.name()) + 3, labelY + 1, NAV_COLOR);
+            for (Tag tag : tags) {
+                if (tag.nav()) {
+                    nameTag(g, font, tag, below);
+                }
             }
         }
     }
 
-    /** 7x5 arrow pointing down, its top on the strip's top edge. */
-    private static void downArrow(GuiGraphicsExtractor g, int x, int top, int color) {
-        for (int row = 0; row < 4; row++) {
-            g.fill(x - 3 + row - 1, top + row, x + 4 - row + 1, top + row + 1, 0x88000000);
-        }
-        for (int row = 0; row < 4; row++) {
-            g.fill(x - 3 + row, top + row, x + 4 - row, top + row + 1, color);
+    private static double dist(Person person, Vec3 eye) {
+        return Math.hypot(person.x() - eye.x, person.z() - eye.z);
+    }
+
+    private static double smooth(double v) {
+        v = Math.max(0, Math.min(1, v));
+        return v * v * (3 - 2 * v);
+    }
+
+    private static int alpha(double op) {
+        return (int) Math.round(Math.max(0, Math.min(1, op)) * 255) << 24;
+    }
+
+    private static Component styled(String text, FontDescription face) {
+        return Component.literal(text).withStyle(style -> style.withFont(face));
+    }
+
+    private static double tagWidth(Font font, String label, String dist) {
+        return font.width(styled(label, NAME)) + font.width(styled("·" + dist, NAME)) + 2;
+    }
+
+    /** Name, a middle dot and the distance, 1 apart, centred on the tag's x. */
+    private static void nameTag(GuiGraphicsExtractor g, Font font, Tag tag, double y) {
+        double x = tag.x() - tag.w() / 2;
+        for (String piece : new String[] {tag.label(), "·", tag.dist()}) {
+            int pw = font.width(styled(piece, NAME));
+            textF(g, font, piece, NAME, x + pw / 2.0, y, 0xFF000000 | tag.color());
+            x += pw + 1;
         }
     }
 
-    /** 4x7 arrow pointing out of the strip. */
-    private static void sideArrow(GuiGraphicsExtractor g, int x, int y, boolean right, int color) {
-        for (int col = 0; col < 4; col++) {
-            int c = right ? col : 3 - col;
-            g.fill(x + c, y + col, x + c + 1, y + 7 - col, color);
+    /** Text centred on x with its em box top at y, at sub-pixel positions. */
+    private static void textF(GuiGraphicsExtractor g, Font font, String text, FontDescription face, double x, double y, int color) {
+        if ((color >>> 24) < 5) {
+            return;
+        }
+        // the text shader drops fragments under 10% alpha; keep faint labels just above it
+        if ((color >>> 24) < 28) {
+            color = (color & 0xFFFFFF) | (28 << 24);
+        }
+        Component c = styled(text, face);
+        g.pose().pushMatrix();
+        double size = face == HEAD ? 9 : face == NAME ? 6 : 6.5;
+        g.pose().translate((float) (x - font.width(c) / 2.0), (float) (y + ASCENT * size - TTF_BASELINE));
+        g.text(font, c, 0, 0, color, false);
+        g.pose().popMatrix();
+    }
+
+    /** Oxanium's ascent per em: the mock puts the baseline this far below the em box top. */
+    private static final double ASCENT = 0.79;
+    /** How far below the y it is drawn at the game puts a ttf face's baseline (measured). */
+    private static final double TTF_BASELINE = 7.25;
+
+    /** A rectangle at half-pixel precision. */
+    private static void fillF(GuiGraphicsExtractor g, double x, double y, double w, double h, int color) {
+        g.pose().pushMatrix();
+        g.pose().scale(0.5F, 0.5F);
+        int x0 = (int) Math.round(x * 2);
+        int y0 = (int) Math.round(y * 2);
+        g.fill(x0, y0, x0 + Math.max(1, (int) Math.round(w * 2)), y0 + Math.max(1, (int) Math.round(h * 2)), color);
+        g.pose().popMatrix();
+    }
+
+    /** Triangle ARROW wide, pointing down, its top on the strip's top edge. */
+    private static void downArrow(GuiGraphicsExtractor g, double x, int top, int color) {
+        int rows = (int) Math.ceil(ARROW / 2) * 2;
+        for (int r = 0; r < rows; r++) {
+            double half = ARROW / 2 * (1 - (r + 0.5) / rows);
+            fillF(g, x - half - 0.25, top + r / 2.0, half * 2 + 0.5, 0.5, 0x88000000);
+            fillF(g, x - half, top + r / 2.0, half * 2, 0.5, color);
+        }
+    }
+
+    /** Triangle ARROW tall, pointing out of the strip. */
+    private static void sideArrow(GuiGraphicsExtractor g, double x, double y, boolean right, int color) {
+        int cols = (int) Math.ceil(ARROW / 2) * 2;
+        for (int c = 0; c < cols; c++) {
+            double half = ARROW / 2 * (1 - (c + 0.5) / cols);
+            double cx = right ? x + c / 2.0 : x + cols / 2.0 - (c + 1) / 2.0;
+            fillF(g, cx, y + ARROW / 2 - half, 0.5, half * 2, color);
         }
     }
 

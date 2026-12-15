@@ -38,8 +38,9 @@ public record MenuData(
     /** icon: "minecraft:<item>" or "pyundle:<texture>"; empty for hidden ones. */
     /** order: 1-based unlock order on the server; at: unlock time (epoch ms); firstBy: first unlocker. */
     /** hidden: secret achievement (no icon, no progress). prog/goal: progress of counted achievements (goal 0 = none). */
+    /** desc: how it is earned, sent only for unlocked ones. */
     public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy, int tier,
-                              boolean hidden, long prog, long goal) {
+                              boolean hidden, long prog, long goal, String desc) {
     }
 
     /** An item as the server describes it: id like "minecraft:diamond", count, custom name, enchanted. */
@@ -106,7 +107,7 @@ public record MenuData(
                 item.has("first") && item.get("first").getAsBoolean(), str(item, "icon"),
                 integer(item, "order"), item.has("at") ? item.get("at").getAsLong() : 0L, str(item, "firstBy"),
                 integer(item, "tier"), item.has("hidden") && item.get("hidden").getAsBoolean(),
-                lng(item, "prog"), lng(item, "goal")));
+                lng(item, "prog"), lng(item, "goal"), str(item, "desc")));
         }
 
         JsonObject stats = root.getAsJsonObject("stats");

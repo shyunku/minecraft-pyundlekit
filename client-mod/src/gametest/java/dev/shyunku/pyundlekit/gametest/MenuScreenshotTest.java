@@ -51,6 +51,30 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("pyundle-trade-" + new String[] {"picking", "changed", "countdown"}[st]);
             }
+            // compass strip at the mock's default view: heading 340, one friend ahead-left, one off to the right
+            context.setScreen(() -> null);
+            context.runOnClient(client -> {
+                // the mock is drawn at GUI scale 2
+                client.options.guiScale().set(2);
+                client.resizeGui();
+                client.player.setYRot(160);
+                client.player.setXRot(0);
+                double px = client.player.getX();
+                double pz = client.player.getZ();
+                com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+                list.add(friend("00000000-0000-0000-0000-000000000001", "길동", px, pz, 306, 200));
+                list.add(friend("00000000-0000-0000-0000-000000000002", "돌쇠", px, pz, 78, 2400));
+                com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+                m.add("list", list);
+                dev.shyunku.pyundlekit.client.SocialHud.handle(m);
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("pyundle-strip");
+            context.runOnClient(client -> {
+                client.options.guiScale().set(0);
+                client.resizeGui();
+            });
+            context.runOnClient(client -> dev.shyunku.pyundlekit.client.SocialHud.handle(new com.google.gson.JsonObject()));
             // notification cards: three queued, then the front one runs out into the home list
             context.setScreen(() -> null);
             context.runOnClient(client -> {
@@ -144,7 +168,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             boolean hidden = i % 11 == 10;
             long goal = !hidden && state != 2 && index % 3 == 0 ? (index + 1) * 500L : 0L;
             achievements.add(new MenuData.Achievement(state, names[index], points[index], first, hidden && state != 2 ? "" : ICONS[index],
-                order, at, first ? "" : "돌쇠", hidden ? 0 : index % 4 == 1 ? 1 + i % 7 : 0, hidden, goal * (i % 5) / 5, goal));
+                order, at, first ? "" : "돌쇠", hidden ? 0 : index % 4 == 1 ? 1 + i % 7 : 0, hidden, goal * (i % 5) / 5 + (i % 5 == 3 ? 370 : 0), goal,
+                state == 2 ? "블록을 1,000개 파괴하면 달성." : ""));
         }
 
         List<MenuData.Card> cards = List.of(
@@ -245,6 +270,19 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         var menu = net.minecraft.world.inventory.ChestMenu.sixRows(0, client.player.getInventory(), box);
         return new dev.shyunku.pyundlekit.client.TradeScreen(menu, client.player.getInventory(),
             net.minecraft.network.chat.Component.literal("민수와 거래"));
+    }
+
+    /** A friend at the strip's bearing b (0 = north, 90 = east) and distance d from (px, pz). */
+    private static com.google.gson.JsonObject friend(String uuid, String name, double px, double pz, double b, double d) {
+        double yaw = Math.toRadians(b - 180);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("u", uuid);
+        o.addProperty("n", name);
+        o.addProperty("rel", "friend");
+        o.addProperty("x", (int) Math.floor(px - Math.sin(yaw) * d - 0.5));
+        o.addProperty("y", 64);
+        o.addProperty("z", (int) Math.floor(pz + Math.cos(yaw) * d - 0.5));
+        return o;
     }
 
     private static void toast(String icon, String title, String body, String tab) {

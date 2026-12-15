@@ -376,6 +376,10 @@ public final class MenuChannel implements PluginMessageListener {
             if (entry != null) {
                 item.addProperty("state", 2);
                 item.addProperty("name", definition.name());
+                String desc = AchievementConditions.of(definition.id());
+                if (!desc.isEmpty()) {
+                    item.addProperty("desc", desc);
+                }
                 item.addProperty("points", entry.awardedPoints());
                 item.addProperty("first", entry.selfFirstUnlock());
                 item.addProperty("order", entry.order());

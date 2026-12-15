@@ -27,7 +27,12 @@ import net.minecraft.util.FormattedCharSequence;
  * (layout confirmed in docs/designs/pc-0.2.0-client-menu-mock.html).
  */
 public final class PyundleMenuScreen extends Screen {
+    /** Oxanium for Latin and digits, Noto Sans KR for Hangul (see MenuFont). */
+    private final net.minecraft.client.gui.Font ui = MenuFont.menu();
     private static final int PANEL_RGB = 0x101216;
+    private static final int LOCKED_TEXT = 0xFF5F676F;
+    private static final int POINTS_TEXT = 0xFF9AA3AB;
+    private static final int PROGRESS_TEXT = 0xFF80878F;
     private static final int BORDER = 0x26FFFFFF;
     private static final int CARD_BG = 0x14FFFFFF;
     private static final int CARD_BORDER = 0x14FFFFFF;
@@ -242,7 +247,7 @@ public final class PyundleMenuScreen extends Screen {
                 if (!data.admin()) {
                     break;
                 }
-                noticeBox = new EditBox(font, cx, cy + 26, cw - 60, 18, Component.literal("공지"));
+                noticeBox = new EditBox(ui, cx, cy + 26, cw - 60, 18, Component.literal("공지"));
                 noticeBox.setMaxLength(200);
                 noticeBox.setHint(Component.literal("모두에게 보낼 공지"));
                 noticeBox.setValue(noticeDraft);
@@ -464,8 +469,8 @@ public final class PyundleMenuScreen extends Screen {
         if (voiceStatus != null) {
             int dy = y - contentY();
             boolean on = "연결됨".equals(voiceStatus);
-            int tx = x + w - font.width(voiceStatus);
-            g.text(font, voiceStatus, tx, voiceStatusY + dy, on ? GREEN : MUTED, false);
+            int tx = x + w - ui.width(voiceStatus);
+            g.text(ui, voiceStatus, tx, voiceStatusY + dy, on ? GREEN : MUTED, false);
             g.fill(tx - 7, voiceStatusY + dy + 2, tx - 3, voiceStatusY + dy + 6, on ? GREEN : DIM);
         }
         return bottom;
@@ -515,10 +520,10 @@ public final class PyundleMenuScreen extends Screen {
         int sx = x;
         int sy = y + 13;
         for (String[] sub : subs) {
-            int sw = font.width(sub[1]) + 12;
+            int sw = ui.width(sub[1]) + 12;
             boolean on = sub[0].equals(settingsSub);
             boolean hover = inside(mouseX, mouseY, sx, sy, sw, 13) && dialog == null;
-            g.text(font, sub[1], sx + 6, sy + 2, on ? TEXT : hover ? 0xFFC9CFD6 : MUTED, false);
+            g.text(ui, sub[1], sx + 6, sy + 2, on ? TEXT : hover ? 0xFFC9CFD6 : MUTED, false);
             if (on) {
                 g.fill(sx, sy + 12, sx + sw, sy + 13, ACCENT);
             }
@@ -539,14 +544,14 @@ public final class PyundleMenuScreen extends Screen {
     private int drawSettingRows(GuiGraphicsExtractor g, String heading, String note, int x, int y, int w) {
         title(g, heading, x, y);
         if (note != null) {
-            g.text(font, note, x + font.width(heading) + 8, y, DIM, false);
+            g.text(ui, note, x + ui.width(heading) + 8, y, DIM, false);
         }
         int dy = y - contentY();
         for (Object[] label : settingsLabels) {
             int lx = (int) label[1];
             int maxW = w - (lx - x);
             String text = (String) label[0];
-            g.text(font, fit(text, label[3].equals(MUTED) ? maxW : Math.max(40, w - 150)), lx, (int) label[2] + dy, (int) label[3], false);
+            g.text(ui, fit(text, label[3].equals(MUTED) ? maxW : Math.max(40, w - 150)), lx, (int) label[2] + dy, (int) label[3], false);
         }
         return settingsBottom + dy;
     }
@@ -563,20 +568,22 @@ public final class PyundleMenuScreen extends Screen {
         int alpha = (int) Math.round(255 * ClientSettings.get().opacity / 100D);
         g.fill(px, py, px + pw, py + ph, (alpha << 24) | PANEL_RGB);
         g.outline(px, py, pw, ph, BORDER);
-        g.text(font, "편들 메뉴", px + 8, py + 5, TEXT, false);
+        // header text: the menu font puts Oxanium digits and Noto Hangul on one baseline with the same
+        // visual middle, so all three pieces share one y, centred on the 18 px bar by glyph height
+        int hy = py + 6;
+        g.text(ui, "편들 메뉴", px + 8, hy, TEXT, false);
         if (pw >= 200) {
-            int vx = px + 8 + font.width("편들 메뉴") + 6;
+            int vx = px + 8 + ui.width("편들 메뉴") + 6;
             String version = shortVersion();
-            // digits and Latin letters sit a pixel higher than Hangul in the default font: drop them by one
-            g.text(font, version, vx, py + 6, DIM, false);
+            g.text(ui, version, vx, hy, DIM, false);
             String count = String.valueOf(data.online().size());
-            int countX = vx + font.width(version) + 6;
-            g.text(font, count, countX, py + 6, GREEN, false);
-            g.text(font, "명 접속 중", countX + font.width(count), py + 5, GREEN, false);
+            int countX = vx + ui.width(version) + 6;
+            g.text(ui, count, countX, hy, GREEN, false);
+            g.text(ui, "명 접속 중", countX + ui.width(count), hy, GREEN, false);
         }
         boolean closeHover = inside(mouseX, mouseY, px + pw - 16, py + 3, 12, 12);
         g.fill(px + pw - 16, py + 3, px + pw - 4, py + 15, closeHover ? 0x40FFFFFF : 0x1AFFFFFF);
-        g.centeredText(font, "✕", px + pw - 10, py + 5, TEXT);
+        g.centeredText(ui, "✕", px + pw - 10, py + 5, TEXT);
         g.horizontalLine(px, px + pw - 1, py + HEADER_H, CARD_BORDER);
 
         // tabs (scroll when the panel is too short for all of them)
@@ -598,7 +605,7 @@ public final class PyundleMenuScreen extends Screen {
             g.pose().scale(ICON / 16F, ICON / 16F);
             g.fakeItem(item.icon(), 0, 0);
             g.pose().popMatrix();
-            g.text(font, fit(item.label(), tabW - 22), px + 9 + ICON + 2, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
+            g.text(ui, fit(item.label(), tabW - 22), px + 9 + ICON + 2, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
             ty += tabH + 2;
         }
         g.disableScissor();
@@ -653,18 +660,18 @@ public final class PyundleMenuScreen extends Screen {
         int cardH = 44;
         card(g, x, y, w, cardH);
         face(g, me.uuid(), x + 6, y + 6, 32);
-        g.text(font, me.name(), x + 44, y + 7, TEXT, false);
+        g.text(ui, me.name(), x + 44, y + 7, TEXT, false);
         if (!me.profile().equals(me.name())) {
-            g.text(font, me.profile(), x + 48 + font.width(me.name()), y + 7, DIM, false);
+            g.text(ui, me.profile(), x + 48 + ui.width(me.name()), y + 7, DIM, false);
         }
-        g.text(font, me.world() + " · 플레이 " + playtime(me.playtimeMinutes()), x + 44, y + 18, MUTED, false);
+        g.text(ui, me.world() + " · 플레이 " + playtime(me.playtimeMinutes()), x + 44, y + 18, MUTED, false);
         int barW = Math.max(20, w - 44 - 70);
         bar(g, x + 44, y + 30, barW, 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
-        g.text(font, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
+        g.text(ui, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
         String rank = me.rank() > 0 ? me.rank() + "위" : "-";
-        g.text(font, rank, x + w - 8 - font.width(rank), y + 7, GOLD, false);
+        g.text(ui, rank, x + w - 8 - ui.width(rank), y + 7, GOLD, false);
         String score = number(me.score()) + "점";
-        g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
+        g.text(ui, score, x + w - 8 - ui.width(score), y + 18, TEXT, false);
         y += cardH + 6;
 
         y = drawRecentAlerts(g, x, y, w);
@@ -676,11 +683,11 @@ public final class PyundleMenuScreen extends Screen {
     /** Notifications that ran out on screen; opening one takes it off the list. */
     private int drawRecentAlerts(GuiGraphicsExtractor g, int x, int y, int w) {
         List<Toasts.Toast> list = Toasts.recent();
-        g.text(font, "최근 알림", x, y, MUTED, false);
-        g.text(font, "· 열면 사라짐", x + font.width("최근 알림") + 4, y, DIM, false);
+        g.text(ui, "최근 알림", x, y, MUTED, false);
+        g.text(ui, "· 열면 사라짐", x + ui.width("최근 알림") + 4, y, DIM, false);
         y += 12;
         if (list.isEmpty()) {
-            g.text(font, "남은 알림 없음", x, y, DIM, false);
+            g.text(ui, "남은 알림 없음", x, y, DIM, false);
             return y + 12;
         }
         long now = System.currentTimeMillis();
@@ -692,14 +699,14 @@ public final class PyundleMenuScreen extends Screen {
                 g.item(icon, x + 2, y + 1);
             }
             String go = Toasts.tabName(toast.tab()) + " 탭";
-            int goW = font.width(go) + 10;
+            int goW = ui.width(go) + 10;
             String ago = ago(now - toast.at());
-            int agoX = x + w - 6 - goW - 6 - font.width(ago);
-            g.text(font, fit(toast.title(), agoX - x - 26), x + 22, y + 5, TEXT, false);
-            g.text(font, ago, agoX, y + 5, DIM, false);
+            int agoX = x + w - 6 - goW - 6 - ui.width(ago);
+            g.text(ui, fit(toast.title(), agoX - x - 26), x + 22, y + 5, TEXT, false);
+            g.text(ui, ago, agoX, y + 5, DIM, false);
             int gx = x + w - 4 - goW;
             g.fill(gx, y + 3, gx + goW, y + rowH - 3, 0x26FFFFFF);
-            g.text(font, go, gx + 5, y + 5, TEXT, false);
+            g.text(ui, go, gx + 5, y + 5, TEXT, false);
             int rowY = y;
             hits.add(new Hit(x, rowY, w, rowH, event -> {
                 Toasts.dropRecent(toast);
@@ -712,8 +719,8 @@ public final class PyundleMenuScreen extends Screen {
 
     private int drawAchievements(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
         MenuData.Me me = data.me();
-        g.text(font, "업적", x, y, TEXT, false);
-        g.text(font, me.unlocked() + " / " + me.total(), x + font.width("업적") + 6, y, MUTED, false);
+        g.text(ui, "업적", x, y, TEXT, false);
+        g.text(ui, me.unlocked() + " / " + me.total(), x + ui.width("업적") + 6, y, MUTED, false);
         int rankX = x + w - smallButtonWidth(RANKING_BUTTON);
         smallButton(g, RANKING_BUTTON, rankX, y - 2, mouseX, mouseY);
         smallButton(g, STATS_BUTTON, rankX - 4 - smallButtonWidth(STATS_BUTTON), y - 2, mouseX, mouseY);
@@ -722,9 +729,9 @@ public final class PyundleMenuScreen extends Screen {
         String[] filters = {"전체", "달성", "미달성"};
         int chipX = x;
         for (int i = 0; i < filters.length; i++) {
-            int chipW = font.width(filters[i]) + 10;
+            int chipW = ui.width(filters[i]) + 10;
             g.fill(chipX, y, chipX + chipW, y + 12, i == achievementFilter ? 0x47FFFFFF : 0x1AFFFFFF);
-            g.text(font, filters[i], chipX + 5, y + 2, TEXT, false);
+            g.text(ui, filters[i], chipX + 5, y + 2, TEXT, false);
             chipX += chipW + 4;
         }
         y += 17;
@@ -755,29 +762,34 @@ public final class PyundleMenuScreen extends Screen {
             g.fill(tx, ty, tx + 2, ty + tileH, unlocked ? tierColor(achievement.points()) : 0x33FFFFFF);
             if (!unlocked && achievement.hidden()) {
                 // hidden and not yet done: a plain gray square, nothing about it shows
-                g.fill(tx + 5, ty + 5, tx + 21, ty + 21, 0x26FFFFFF);
+                g.fill(tx + 5, ty + 5, tx + 21, ty + 21, 0x595F676F);
             } else {
                 icon(g, achievement, tx + 5, ty + 5, unlocked);
             }
             int textX = tx + 25;
             // names stay hidden until I have it myself
             String name = unlocked ? achievement.name() : "???";
-            g.text(font, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : DIM, false);
+            g.text(ui, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : LOCKED_TEXT, false);
             if (unlocked) {
                 String status = achievement.first() || achievement.order() == 1 ? "최초 달성"
                     : achievement.order() > 0 ? achievement.order() + "등" : "달성";
-                g.text(font, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
+                g.text(ui, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
             } else if (achievement.goal() > 0) {
-                // progress: a thin bar and the numbers in the small pixel font
-                String prog = compact(Math.min(achievement.prog(), achievement.goal())) + "/" + compact(achievement.goal());
-                int barW = Math.max(10, tileW - 29 - PixelFont.width(prog) - 4 - font.width(number(achievement.points()) + "점") - 4);
+                // counted ones: the count on line 2 and a very thin bar along the tile's bottom edge
+                String prog = compact(Math.min(achievement.prog(), achievement.goal())) + " / " + compact(achievement.goal());
+                g.text(ui, prog, textX, ty + 15, PROGRESS_TEXT, false);
                 double ratio = Math.min(1, achievement.prog() / (double) achievement.goal());
-                g.fill(textX, ty + 18, textX + barW, ty + 20, 0x26FFFFFF);
-                g.fill(textX, ty + 18, textX + (int) Math.round(barW * ratio), ty + 20, 0xFF7E8A96);
-                PixelFont.draw(g, prog, textX + barW + 3, ty + 16, MUTED);
+                g.pose().pushMatrix();
+                g.pose().scale(0.5F, 0.5F);
+                int bx = tx * 2;
+                int bw = tileW * 2;
+                int by = (ty + tileH) * 2 - 3;
+                g.fill(bx, by, bx + bw, by + 3, 0x14FFFFFF);
+                g.fill(bx, by, bx + (int) Math.round(bw * ratio), by + 3, 0x996CC4FF);
+                g.pose().popMatrix();
             }
             String points = number(achievement.points()) + "점";
-            g.text(font, points, tx + tileW - 4 - font.width(points), ty + 15, unlocked ? MUTED : DIM, false);
+            g.text(ui, points, tx + tileW - 4 - ui.width(points), ty + 15, unlocked ? POINTS_TEXT : LOCKED_TEXT, false);
             if (inside(mouseX, mouseY, tx, ty, tileW, tileH) && mouseY >= clipTop && mouseY < clipTop + clipH) {
                 hovered = achievement;
             }
@@ -795,6 +807,9 @@ public final class PyundleMenuScreen extends Screen {
             boolean done = hovered.state() == 2;
             lines.add(Component.literal(done ? hovered.name() : hovered.hidden() ? "숨겨진 업적" : "???").getVisualOrderText());
             if (done) {
+                if (!hovered.desc().isEmpty()) {
+                    lines.add(Component.literal(hovered.desc()).withColor(TEXT).getVisualOrderText());
+                }
                 lines.add(Component.literal(number(hovered.points()) + "점 획득" + (hovered.first() ? " (서버 최초 달성, 2배)" : ""))
                     .getVisualOrderText());
                 String when = hovered.at() > 0 ? " · " + DATE.format(java.time.Instant.ofEpochMilli(hovered.at())) : "";
@@ -819,8 +834,8 @@ public final class PyundleMenuScreen extends Screen {
     private int drawRanking(GuiGraphicsExtractor g, int x, int y, int w) {
         smallButton(g, BACK_BUTTON, x, y - 2, -1, -1);
         int titleX = x + smallButtonWidth(BACK_BUTTON) + 6;
-        g.text(font, "업적 랭킹", titleX, y, TEXT, false);
-        g.text(font, "멤버 " + data.ranking().size() + "명", titleX + font.width("업적 랭킹") + 6, y, MUTED, false);
+        g.text(ui, "업적 랭킹", titleX, y, TEXT, false);
+        g.text(ui, "멤버 " + data.ranking().size() + "명", titleX + ui.width("업적 랭킹") + 6, y, MUTED, false);
         y += 15;
         int rowH = 18;
         String myUuid = data.me().uuid();
@@ -832,39 +847,39 @@ public final class PyundleMenuScreen extends Screen {
             }
             String rank = entry.rank() + "위";
             int rankColor = entry.rank() == 1 ? GOLD : entry.rank() == 2 ? 0xFFD8DDE3 : entry.rank() == 3 ? 0xFFD39A5C : MUTED;
-            g.text(font, rank, x + 28 - font.width(rank), y + 4, rankColor, false);
+            g.text(ui, rank, x + 28 - ui.width(rank), y + 4, rankColor, false);
             face(g, entry.uuid(), x + 33, y + 3, 10);
             String score = number(entry.score()) + "점";
             String count = "업적 " + entry.unlocked() + "개";
-            int scoreX = x + w - 6 - font.width(score);
-            int countX = scoreX - 10 - font.width(count);
-            g.text(font, fit(entry.name(), countX - (x + 48) - 4), x + 48, y + 4, mine ? GOLD : TEXT, false);
-            g.text(font, count, countX, y + 4, MUTED, false);
-            g.text(font, score, scoreX, y + 4, TEXT, false);
+            int scoreX = x + w - 6 - ui.width(score);
+            int countX = scoreX - 10 - ui.width(count);
+            g.text(ui, fit(entry.name(), countX - (x + 48) - 4), x + 48, y + 4, mine ? GOLD : TEXT, false);
+            g.text(ui, count, countX, y + 4, MUTED, false);
+            g.text(ui, score, scoreX, y + 4, TEXT, false);
             y += rowH;
         }
         if (data.ranking().isEmpty()) {
-            g.text(font, "아직 랭킹이 없습니다.", x, y, MUTED, false);
+            g.text(ui, "아직 랭킹이 없습니다.", x, y, MUTED, false);
             y += 12;
         }
         return y;
     }
 
     private int smallButtonWidth(String label) {
-        return font.width(label) + 10;
+        return ui.width(label) + 10;
     }
 
     private void smallButton(GuiGraphicsExtractor g, String label, int x, int y, int mouseX, int mouseY) {
         int bw = smallButtonWidth(label);
         boolean hover = inside(mouseX, mouseY, x, y, bw, 12);
         g.fill(x, y, x + bw, y + 12, hover ? 0x47FFFFFF : 0x24FFFFFF);
-        g.text(font, label, x + 5, y + 2, TEXT, false);
+        g.text(ui, label, x + 5, y + 2, TEXT, false);
     }
 
     /** Stats sub page of the achievements tab, with the same back button as the ranking page. */
     private int drawStatsPage(GuiGraphicsExtractor g, int x, int y, int w) {
         smallButton(g, BACK_BUTTON, x, y - 2, -1, -1);
-        g.text(font, "내 통계", x + smallButtonWidth(BACK_BUTTON) + 6, y, TEXT, false);
+        g.text(ui, "내 통계", x + smallButtonWidth(BACK_BUTTON) + 6, y, TEXT, false);
         return drawStats(g, x, y + 15, w);
     }
 
@@ -878,14 +893,14 @@ public final class PyundleMenuScreen extends Screen {
             int cx = x + (i % cols) * (cardW + gap);
             int cy = y + (i / cols) * (cardH + gap);
             card(g, cx, cy, cardW, cardH);
-            g.text(font, cards.get(i).label(), cx + 5, cy + 4, MUTED, false);
-            g.text(font, fit(cards.get(i).value(), cardW - 10), cx + 5, cy + 15, TEXT, false);
+            g.text(ui, cards.get(i).label(), cx + 5, cy + 4, MUTED, false);
+            g.text(ui, fit(cards.get(i).value(), cardW - 10), cx + 5, cy + 15, TEXT, false);
         }
         y += ((cards.size() + cols - 1) / cols) * (cardH + gap) + 2;
 
         int chartH = 70;
         card(g, x, y, w, chartH);
-        g.text(font, "최근 7일 플레이 시간", x + 6, y + 5, MUTED, false);
+        g.text(ui, "최근 7일 플레이 시간", x + 6, y + 5, MUTED, false);
         long max = 60;
         for (MenuData.DayPlay day : data.week()) {
             max = Math.max(max, day.minutes());
@@ -898,9 +913,9 @@ public final class PyundleMenuScreen extends Screen {
             int bx = x + 6 + i * slot + slot / 2;
             int bh = (int) Math.round(barMax * (double) day.minutes() / max);
             g.fill(bx - 7, baseY - bh, bx + 7, baseY, 0xCC7EE08F);
-            g.centeredText(font, day.day(), bx, baseY + 3, MUTED);
+            g.centeredText(ui, day.day(), bx, baseY + 3, MUTED);
             if (day.minutes() > 0) {
-                g.centeredText(font, hours(day.minutes()), bx, baseY - bh - 10, TEXT);
+                g.centeredText(ui, hours(day.minutes()), bx, baseY - bh - 10, TEXT);
             }
         }
         return y + chartH;
@@ -925,14 +940,14 @@ public final class PyundleMenuScreen extends Screen {
         for (MenuData.Update update : data.updates()) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             for (String line : update.lines()) {
-                lines.addAll(font.split(Component.literal("· " + line), w - 12));
+                lines.addAll(ui.split(Component.literal("· " + line), w - 12));
             }
             int h = 18 + lines.size() * 11;
             card(g, x, y, w, h);
-            g.text(font, update.version(), x + 6, y + 5, ACCENT, false);
+            g.text(ui, update.version(), x + 6, y + 5, ACCENT, false);
             int ly = y + 17;
             for (FormattedCharSequence line : lines) {
-                g.text(font, line, x + 6, ly, TEXT, false);
+                g.text(ui, line, x + 6, ly, TEXT, false);
                 ly += 11;
             }
             y += h + 4;
@@ -945,13 +960,13 @@ public final class PyundleMenuScreen extends Screen {
         List<FormattedCharSequence> wrapped = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             String prefix = numbered ? (i + 1) + ". " : "";
-            wrapped.addAll(font.split(Component.literal(prefix + lines.get(i)), w - 12));
+            wrapped.addAll(ui.split(Component.literal(prefix + lines.get(i)), w - 12));
         }
         int h = 10 + wrapped.size() * 12;
         card(g, x, y, w, h);
         int ly = y + 6;
         for (FormattedCharSequence line : wrapped) {
-            g.text(font, line, x + 6, ly, TEXT, false);
+            g.text(ui, line, x + 6, ly, TEXT, false);
             ly += 12;
         }
         return y + h;
@@ -962,11 +977,11 @@ public final class PyundleMenuScreen extends Screen {
             return title(g, "관리자 전용입니다.", x, y);
         }
         y = title(g, "관리자", x, y);
-        g.text(font, "공지 보내기", x, y + 2, MUTED, false);
-        g.text(font, "난이도", x, y + 48, MUTED, false);
-        g.text(font, "내보내기", x, y + 94, MUTED, false);
+        g.text(ui, "공지 보내기", x, y + 2, MUTED, false);
+        g.text(ui, "난이도", x, y + 48, MUTED, false);
+        g.text(ui, "내보내기", x, y + 94, MUTED, false);
         if (others().isEmpty()) {
-            g.text(font, "지금 접속한 다른 사람이 없습니다.", x, y + 108, DIM, false);
+            g.text(ui, "지금 접속한 다른 사람이 없습니다.", x, y + 108, DIM, false);
         }
         return y + 140;
     }
@@ -999,7 +1014,7 @@ public final class PyundleMenuScreen extends Screen {
 
     private void initWaypoints(int cx, int cy, int cw) {
         int boxW = Math.min(120, cw - 140);
-        nameBox = new EditBox(font, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
+        nameBox = new EditBox(ui, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
         nameBox.setMaxLength(24);
         nameBox.setHint(Component.literal("이름 (비우면 새 좌표 N)"));
         nameBox.visible = dialog == null;
@@ -1011,7 +1026,7 @@ public final class PyundleMenuScreen extends Screen {
         searchBox = null;
         wantBox = null;
         if ("market".equals(tradeView)) {
-            searchBox = new EditBox(font, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
+            searchBox = new EditBox(ui, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
             searchBox.setHint(Component.literal("물건 이름 검색"));
             searchBox.setValue(searchDraft);
             searchBox.setResponder(value -> searchDraft = value);
@@ -1021,7 +1036,7 @@ public final class PyundleMenuScreen extends Screen {
         }
         if (dialog != null && (dialog.equals("post") || dialog.startsWith("edit:"))) {
             int[] box = dialogBox(300, 210);
-            wantBox = new EditBox(font, box[0] + 158, box[1] + 92, 134, 14, Component.literal("원하는 물건 찾기"));
+            wantBox = new EditBox(ui, box[0] + 158, box[1] + 92, 134, 14, Component.literal("원하는 물건 찾기"));
             wantBox.setHint(Component.literal("원하는 물건 이름"));
             wantBox.setValue(wantQuery);
             wantBox.setResponder(value -> wantQuery = value);
@@ -1036,13 +1051,13 @@ public final class PyundleMenuScreen extends Screen {
     /** A flat button; returns its width. Disabled buttons are drawn dim and do nothing. */
     private int button(GuiGraphicsExtractor g, String label, int x, int y, int mouseX, int mouseY, boolean enabled, int color,
                        boolean inDialog, Runnable action) {
-        int bw = font.width(label) + 10;
+        int bw = ui.width(label) + 10;
         boolean hover = enabled && inside(mouseX, mouseY, x, y, bw, 14) && (inDialog || dialog == null);
         g.fill(x, y, x + bw, y + 14, !enabled ? 0x12FFFFFF : hover ? 0x47FFFFFF : 0x26FFFFFF);
         if (color != 0 && enabled) {
             g.outline(x, y, bw, 14, color);
         }
-        g.text(font, label, x + 5, y + 3, enabled ? (color == 0 ? TEXT : color) : DIM, false);
+        g.text(ui, label, x + 5, y + 3, enabled ? (color == 0 ? TEXT : color) : DIM, false);
         if (enabled) {
             (inDialog ? dialogHits : hits).add(new Hit(x, y, bw, 14, event -> action.run()));
         }
@@ -1050,7 +1065,7 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int buttonWidth(String label) {
-        return font.width(label) + 10;
+        return ui.width(label) + 10;
     }
 
     /** Right-aligned row of buttons ending at right; returns the left edge. */
@@ -1090,11 +1105,11 @@ public final class PyundleMenuScreen extends Screen {
 
     /** "평판 +3" box sized for "평판 -999"; beyond that 999+. */
     private int repBox(GuiGraphicsExtractor g, int rep, int x, int y) {
-        int bw = font.width("평판 -999") + 8;
+        int bw = ui.width("평판 -999") + 8;
         String value = rep > 999 ? "999+" : rep < -999 ? "-999+" : (rep > 0 ? "+" : "") + rep;
         g.fill(x, y, x + bw, y + 14, rep > 0 ? 0x267EE08F : rep < 0 ? 0x26FF8A8A : 0x1AFFFFFF);
-        g.text(font, "평판", x + 4, y + 3, MUTED, false);
-        g.text(font, value, x + bw - 4 - font.width(value), y + 3, rep > 0 ? GREEN : rep < 0 ? RED : TEXT, false);
+        g.text(ui, "평판", x + 4, y + 3, MUTED, false);
+        g.text(ui, value, x + bw - 4 - ui.width(value), y + 3, rep > 0 ? GREEN : rep < 0 ? RED : TEXT, false);
         return bw;
     }
 
@@ -1127,7 +1142,7 @@ public final class PyundleMenuScreen extends Screen {
             } else if (hover) {
                 String why = person.voteAt() > 0 ? "같은 사람은 7일에 한 번 · " + DAY.format(java.time.Instant.ofEpochMilli(person.voteAt())) + "부터"
                     : "오늘 투표 끝 · 내일 다시";
-                g.setTooltipForNextFrame(font, Component.literal(why), mouseX, mouseY);
+                g.setTooltipForNextFrame(ui, Component.literal(why), mouseX, mouseY);
             }
         }
         return 29;
@@ -1154,45 +1169,45 @@ public final class PyundleMenuScreen extends Screen {
         String sx = number(bx);
         String sy = String.valueOf(by);
         String sz = number(bz);
-        g.text(font, sx, x, y, color, false);
-        x += font.width(sx) + 5;
-        g.text(font, sy, x, y, DIM, false);
-        x += font.width(sy) + 5;
-        g.text(font, sz, x, y, color, false);
-        return x + font.width(sz);
+        g.text(ui, sx, x, y, color, false);
+        x += ui.width(sx) + 5;
+        g.text(ui, sy, x, y, DIM, false);
+        x += ui.width(sy) + 5;
+        g.text(ui, sz, x, y, color, false);
+        return x + ui.width(sz);
     }
 
     // ----- friends tab
 
     private int drawFriends(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
         MenuData.Social social = data.social();
-        g.text(font, "친구", x, y, TEXT, false);
-        g.text(font, social.friends().size() + "명", x + font.width("친구") + 6, y, MUTED, false);
+        g.text(ui, "친구", x, y, TEXT, false);
+        g.text(ui, social.friends().size() + "명", x + ui.width("친구") + 6, y, MUTED, false);
         String votes = social.votesLeft() > 0 ? "오늘 남은 투표 " + social.votesLeft() : "오늘 투표 끝 · 내일 다시";
-        g.text(font, votes, x + w - font.width(votes), y, MUTED, false);
+        g.text(ui, votes, x + w - ui.width(votes), y, MUTED, false);
         y += 14;
         if (social.friends().isEmpty()) {
-            g.text(font, "아직 친구가 없습니다. 만난 사람에게 친구 추가 요청을 보내 보세요.", x, y, DIM, false);
+            g.text(ui, "아직 친구가 없습니다. 만난 사람에게 친구 추가 요청을 보내 보세요.", x, y, DIM, false);
             y += 14;
         }
         for (MenuData.Person person : social.friends()) {
             y = personRow(g, person, true, x, y, w, mouseX, mouseY);
         }
         y += 6;
-        g.text(font, "만난 사람", x, y, MUTED, false);
-        g.text(font, social.met().size() + "명", x + font.width("만난 사람") + 6, y, DIM, false);
+        g.text(ui, "만난 사람", x, y, MUTED, false);
+        g.text(ui, social.met().size() + "명", x + ui.width("만난 사람") + 6, y, DIM, false);
         y += 13;
         if (social.met().isEmpty()) {
-            g.text(font, "10칸 안에서 다른 사람을 만나면 여기에 생깁니다.", x, y, DIM, false);
+            g.text(ui, "10칸 안에서 다른 사람을 만나면 여기에 생깁니다.", x, y, DIM, false);
             y += 14;
         }
         for (MenuData.Person person : social.met()) {
             y = personRow(g, person, false, x, y, w, mouseX, mouseY);
         }
         y += 4;
-        for (FormattedCharSequence line : font.split(Component.literal(
+        for (FormattedCharSequence line : ui.split(Component.literal(
             "친구를 끊어도 만난 사람으로 남고 서로 위치 표시·좌표 보내기가 바로 멈춥니다. 평판은 서버가 막지 않고 보여 주기만 합니다."), w)) {
-            g.text(font, line, x, y, DIM, false);
+            g.text(ui, line, x, y, DIM, false);
             y += 11;
         }
         return y;
@@ -1204,7 +1219,7 @@ public final class PyundleMenuScreen extends Screen {
         g.fill(x + 4, y + 8, x + 8, y + 12, person.online() ? GREEN : DIM);
         face(g, person.uuid(), x + 11, y + 5, 10);
         int nameW = Math.min(64, Math.max(30, w / 6));
-        g.text(font, fit(person.name(), nameW), x + 24, ty, TEXT, false);
+        g.text(ui, fit(person.name(), nameW), x + 24, ty, TEXT, false);
         int cx = x + 24 + nameW + 4;
         cx += repBox(g, person.rep(), cx, y + 3) + 3;
         cx += voteButtons(g, person, cx, y + 3, mouseX, mouseY) + 4;
@@ -1237,14 +1252,14 @@ public final class PyundleMenuScreen extends Screen {
             status = person.met() > 0 ? DAY.format(java.time.Instant.ofEpochMilli(person.met())) + " 처음 만남" : "";
         }
         if (left - cx > 20) {
-            g.text(font, fit(status, left - cx - 4), cx, ty, DIM, false);
+            g.text(ui, fit(status, left - cx - 4), cx, ty, DIM, false);
         }
         return y + ROW_H;
     }
 
     private int rightText(GuiGraphicsExtractor g, String text, int right, int y, int color) {
-        int x = right - font.width(text);
-        g.text(font, text, x, y, color, false);
+        int x = right - ui.width(text);
+        g.text(ui, text, x, y, color, false);
         return x;
     }
 
@@ -1264,13 +1279,13 @@ public final class PyundleMenuScreen extends Screen {
 
     private int drawWaypoints(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
         MenuData.Social social = data.social();
-        g.text(font, "좌표 저장", x, y, TEXT, false);
-        g.text(font, social.waypoints().size() + " / " + social.waypointMax() + " · 서버에 저장", x + font.width("좌표 저장") + 6, y, MUTED, false);
+        g.text(ui, "좌표 저장", x, y, TEXT, false);
+        g.text(ui, social.waypoints().size() + " / " + social.waypointMax() + " · 서버에 저장", x + ui.width("좌표 저장") + 6, y, MUTED, false);
         y += 14;
 
         // current position
         card(g, x, y, w, 38);
-        g.text(font, "지금 내 위치", x + 6, y + 4, MUTED, false);
+        g.text(ui, "지금 내 위치", x + 6, y + 4, MUTED, false);
         var player = minecraft.player;
         boolean overworld = minecraft.level != null && minecraft.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
         if (player != null) {
@@ -1285,14 +1300,14 @@ public final class PyundleMenuScreen extends Screen {
             }
         });
         if (!overworld) {
-            g.text(font, "네더·엔드는 저장 안 됨", x + 6 + 110, y + 4, DIM, false);
+            g.text(ui, "네더·엔드는 저장 안 됨", x + 6 + 110, y + 4, DIM, false);
         }
         y += 44;
 
-        g.text(font, "저장한 좌표", x, y, MUTED, false);
+        g.text(ui, "저장한 좌표", x, y, MUTED, false);
         y += 12;
         if (social.waypoints().isEmpty()) {
-            g.text(font, "아직 저장한 좌표가 없습니다.", x, y, DIM, false);
+            g.text(ui, "아직 저장한 좌표가 없습니다.", x, y, DIM, false);
             y += 14;
         }
         for (MenuData.Waypoint point : social.waypoints()) {
@@ -1307,17 +1322,17 @@ public final class PyundleMenuScreen extends Screen {
                 "보내기", !social.friends().isEmpty(), 0, (Runnable) () -> openDialog("send:" + point.id()),
                 "지우기", true, 0, (Runnable) () -> openDialog("wpdel:" + point.id()));
             int nameW = Math.max(40, Math.min(110, left - x - 140));
-            g.text(font, fit(point.name(), nameW), x + 6, y + 6, TEXT, false);
+            g.text(ui, fit(point.name(), nameW), x + 6, y + 6, TEXT, false);
             int end = coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
-            if (guiding && end + 4 + font.width("안내 중") < left) {
-                g.text(font, "안내 중", end + 6, y + 6, RED, false);
+            if (guiding && end + 4 + ui.width("안내 중") < left) {
+                g.text(ui, "안내 중", end + 6, y + 6, RED, false);
             }
             y += ROW_H;
         }
 
         if (!social.received().isEmpty()) {
             y += 4;
-            g.text(font, "받은 좌표", x, y, MUTED, false);
+            g.text(ui, "받은 좌표", x, y, MUTED, false);
             y += 12;
             for (MenuData.Waypoint point : social.received()) {
                 card(g, x, y, w, ROW_H - 2);
@@ -1326,13 +1341,13 @@ public final class PyundleMenuScreen extends Screen {
                     "버리기", true, 0, (Runnable) () -> sendAction("wp", "discard", "id", point.id(), "coords"));
                 String label = point.from() + " · " + point.name();
                 int nameW = Math.max(40, Math.min(150, left - x - 140));
-                g.text(font, fit(label, nameW), x + 6, y + 6, TEXT, false);
+                g.text(ui, fit(label, nameW), x + 6, y + 6, TEXT, false);
                 coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
                 y += ROW_H;
             }
         }
         y += 4;
-        g.text(font, fit("친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.", w), x, y, DIM, false);
+        g.text(ui, fit("친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.", w), x, y, DIM, false);
         return y + 12;
     }
 
@@ -1341,16 +1356,16 @@ public final class PyundleMenuScreen extends Screen {
     private int drawTrade(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
         MenuData.Market market = data.market();
         MenuData.Social social = data.social();
-        g.text(font, "거래", x, y, TEXT, false);
+        g.text(ui, "거래", x, y, TEXT, false);
         y += 13;
         long mineOpen = market.mine().stream().filter(o -> "open".equals(o.status())).count();
         String[][] chips = {{"market", "시장"}, {"mine", "내 제안 " + mineOpen}, {"inbox", "받을 물건함 " + social.inbox().size()}};
         int chipX = x;
         for (String[] chip : chips) {
-            int chipW = font.width(chip[1]) + 10;
+            int chipW = ui.width(chip[1]) + 10;
             boolean on = chip[0].equals(tradeView);
             g.fill(chipX, y, chipX + chipW, y + 12, on ? 0x47FFFFFF : 0x1AFFFFFF);
-            g.text(font, chip[1], chipX + 5, y + 2, TEXT, false);
+            g.text(ui, chip[1], chipX + 5, y + 2, TEXT, false);
             hits.add(new Hit(chipX, y, chipW, 12, event -> {
                 tradeView = chip[0];
                 scroll = 0;
@@ -1366,7 +1381,7 @@ public final class PyundleMenuScreen extends Screen {
             case "mine" -> {
                 button(g, "제안 올리기", x + w - buttonWidth("제안 올리기"), y - 19, mouseX, mouseY, true, 0, false, this::openPost);
                 if (market.mine().isEmpty()) {
-                    g.text(font, "올린 제안이 없습니다.", x, y, DIM, false);
+                    g.text(ui, "올린 제안이 없습니다.", x, y, DIM, false);
                     return y + 14;
                 }
                 for (MenuData.Offer offer : market.mine()) {
@@ -1387,7 +1402,7 @@ public final class PyundleMenuScreen extends Screen {
                     shown++;
                 }
                 if (shown == 0) {
-                    g.text(font, query.isEmpty() ? "아직 올라온 제안이 없습니다." : "찾는 물건이 없습니다.", x, y, DIM, false);
+                    g.text(ui, query.isEmpty() ? "아직 올라온 제안이 없습니다." : "찾는 물건이 없습니다.", x, y, DIM, false);
                     y += 14;
                 }
                 return y;
@@ -1416,14 +1431,14 @@ public final class PyundleMenuScreen extends Screen {
         int h = 26;
         card(g, x, y, w, h - 2);
         boolean done = "done".equals(offer.status());
-        g.text(font, fit(offer.who(), 46), x + 5, y + 4, offer.mine() ? ACCENT : offer.friend() ? GREEN : TEXT, false);
-        g.text(font, ago(System.currentTimeMillis() - offer.at()), x + 5, y + 14, DIM, false);
+        g.text(ui, fit(offer.who(), 46), x + 5, y + 4, offer.mine() ? ACCENT : offer.friend() ? GREEN : TEXT, false);
+        g.text(ui, ago(System.currentTimeMillis() - offer.at()), x + 5, y + 14, DIM, false);
         int ix = x + 54;
         for (MenuData.ItemView item : offer.give()) {
             itemSlot(g, item, ix, y + 3, 0, mouseX, mouseY);
             ix += 19;
         }
-        g.text(font, "⇄", ix + 2, y + 8, MUTED, false);
+        g.text(ui, "⇄", ix + 2, y + 8, MUTED, false);
         ix += 14;
         boolean have = true;
         for (MenuData.ItemView item : offer.want()) {
@@ -1431,7 +1446,7 @@ public final class PyundleMenuScreen extends Screen {
             have &= enough;
             itemSlot(g, item, ix, y + 3, enough ? 0 : 0x66FF5050, mouseX, mouseY);
             if (enough && !done && !offer.mine()) {
-                g.text(font, "✓", ix + 12, y + 1, GREEN, true);
+                g.text(ui, "✓", ix + 12, y + 1, GREEN, true);
             }
             ix += 19;
         }
@@ -1452,7 +1467,7 @@ public final class PyundleMenuScreen extends Screen {
 
     private int drawInbox(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
         List<MenuData.ItemView> inbox = data.social().inbox();
-        g.text(font, fit("거래로 받았는데 인벤토리가 꽉 찼던 물건. 빈칸이 생기면 자동으로 들어갑니다.", w), x, y, MUTED, false);
+        g.text(ui, fit("거래로 받았는데 인벤토리가 꽉 찼던 물건. 빈칸이 생기면 자동으로 들어갑니다.", w), x, y, MUTED, false);
         y += 14;
         int cols = 9;
         for (int i = 0; i < Math.max(18, inbox.size()); i++) {
@@ -1499,10 +1514,10 @@ public final class PyundleMenuScreen extends Screen {
         ItemStack stack = stackOf(view);
         if (!stack.isEmpty()) {
             g.item(stack, x, y);
-            g.itemDecorations(font, stack, x, y, view.n() > 1 ? String.valueOf(view.n()) : null);
+            g.itemDecorations(ui, stack, x, y, view.n() > 1 ? String.valueOf(view.n()) : null);
         }
         if (inside(mouseX, mouseY, x, y, 16, 16)) {
-            g.setTooltipForNextFrame(font, Component.literal(itemName(view) + " ×" + view.n()), mouseX, mouseY);
+            g.setTooltipForNextFrame(ui, Component.literal(itemName(view) + " ×" + view.n()), mouseX, mouseY);
         }
     }
 
@@ -1584,7 +1599,7 @@ public final class PyundleMenuScreen extends Screen {
                     itemSlot(g, item, ix, box[1] + 44, 0, mouseX, mouseY);
                     ix += 19;
                 }
-                g.text(font, "→", ix + 2, box[1] + 49, MUTED, false);
+                g.text(ui, "→", ix + 2, box[1] + 49, MUTED, false);
                 ix += 14;
                 for (MenuData.ItemView item : offer.give()) {
                     itemSlot(g, item, ix, box[1] + 44, 0, mouseX, mouseY);
@@ -1621,10 +1636,10 @@ public final class PyundleMenuScreen extends Screen {
         int[] box = dialogBox(260, 92);
         g.fill(box[0], box[1], box[0] + box[2], box[1] + box[3], 0xF0181B20);
         g.outline(box[0], box[1], box[2], box[3], BORDER);
-        g.text(font, fit(title, box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
+        g.text(ui, fit(title, box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
         int ly = box[1] + 21;
-        for (FormattedCharSequence line : font.split(Component.literal(body), box[2] - 20)) {
-            g.text(font, line, box[0] + 10, ly, MUTED, false);
+        for (FormattedCharSequence line : ui.split(Component.literal(body), box[2] - 20)) {
+            g.text(ui, line, box[0] + 10, ly, MUTED, false);
             ly += 10;
         }
         return box;
@@ -1646,11 +1661,11 @@ public final class PyundleMenuScreen extends Screen {
         int[] box = dialogBox(240, 40 + Math.min(8, friends.size()) * 18 + 24);
         g.fill(box[0], box[1], box[0] + box[2], box[1] + box[3], 0xF0181B20);
         g.outline(box[0], box[1], box[2], box[3], BORDER);
-        g.text(font, fit("\"" + (point == null ? "" : point.name()) + "\" 좌표를 누구에게 보낼까요?", box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
+        g.text(ui, fit("\"" + (point == null ? "" : point.name()) + "\" 좌표를 누구에게 보낼까요?", box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
         int y = box[1] + 24;
         for (MenuData.Person friend : friends.subList(0, Math.min(8, friends.size()))) {
             g.fill(box[0] + 10, y + 7, box[0] + 14, y + 11, friend.online() ? GREEN : DIM);
-            g.text(font, fit(friend.name(), box[2] - 90), box[0] + 20, y + 4, TEXT, false);
+            g.text(ui, fit(friend.name(), box[2] - 90), box[0] + 20, y + 4, TEXT, false);
             button(g, "보내기", box[0] + box[2] - 10 - buttonWidth("보내기"), y + 1, mouseX, mouseY, true, GREEN, true, () -> {
                 JsonObject message = new JsonObject();
                 message.addProperty("t", "wp");
@@ -1673,10 +1688,10 @@ public final class PyundleMenuScreen extends Screen {
         int by = box[1];
         g.fill(bx, by, bx + box[2], by + box[3], 0xF0181B20);
         g.outline(bx, by, box[2], box[3], BORDER);
-        g.text(font, editing == null ? "제안 올리기" : "제안 고치기", bx + 8, by + 6, TEXT, false);
+        g.text(ui, editing == null ? "제안 올리기" : "제안 고치기", bx + 8, by + 6, TEXT, false);
 
         // give side: kept stacks of the offer, then picked inventory slots
-        g.text(font, "내놓는 물건", bx + 8, by + 20, MUTED, false);
+        g.text(ui, "내놓는 물건", bx + 8, by + 20, MUTED, false);
         var inventory = minecraft.player == null ? null : minecraft.player.getInventory();
         int used = 0;
         for (int i = 0; i < 9; i++) {
@@ -1705,11 +1720,11 @@ public final class PyundleMenuScreen extends Screen {
             int sy = by + 31 + (used / 3) * 19;
             ItemStack stack = inventory.getItem(slot);
             g.item(stack, sx + 1, sy + 1);
-            g.itemDecorations(font, stack, sx + 1, sy + 1);
+            g.itemDecorations(ui, stack, sx + 1, sy + 1);
             dialogHits.add(new Hit(sx, sy, 18, 18, event -> postSlots.remove(Integer.valueOf(slot))));
             used++;
         }
-        g.text(font, "인벤토리", bx + 70, by + 20, DIM, false);
+        g.text(ui, "인벤토리", bx + 70, by + 20, DIM, false);
         if (inventory != null) {
             for (int slot = 0; slot < 36; slot++) {
                 int col = slot % 9;
@@ -1731,7 +1746,7 @@ public final class PyundleMenuScreen extends Screen {
                         dialogHits.add(new Hit(sx, sy, 8, 8, event -> postSlots.add(fslot)));
                     }
                     if (inside(mouseX, mouseY, sx, sy, 8, 8)) {
-                        g.setTooltipForNextFrame(font, Component.literal(stack.getHoverName().getString() + " ×" + stack.getCount()), mouseX, mouseY);
+                        g.setTooltipForNextFrame(ui, Component.literal(stack.getHoverName().getString() + " ×" + stack.getCount()), mouseX, mouseY);
                     }
                 }
             }
@@ -1739,7 +1754,7 @@ public final class PyundleMenuScreen extends Screen {
 
         // want side
         int wx = bx + 158;
-        g.text(font, "원하는 물건", wx, by + 20, MUTED, false);
+        g.text(ui, "원하는 물건", wx, by + 20, MUTED, false);
         for (int i = 0; i < 9; i++) {
             int sx = wx + (i % 3) * 19;
             int sy = by + 31 + (i / 3) * 19;
@@ -1752,7 +1767,7 @@ public final class PyundleMenuScreen extends Screen {
                 wheelHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, wheelDelta > 0 ? 1 : -1)));
             }
         }
-        g.text(font, fit("원하는 칸: 누르면 +1, Shift +16, 우클릭 -1, 휠. 0개면 빠짐", box[2] - 16), bx + 8, by + box[3] - 34, DIM, false);
+        g.text(ui, fit("원하는 칸: 누르면 +1, Shift +16, 우클릭 -1, 휠. 0개면 빠짐", box[2] - 16), bx + 8, by + box[3] - 34, DIM, false);
         // search results under the search box (placed in initTrade at wx, by + 92)
         String query = wantQuery.trim().toLowerCase(Locale.ROOT);
         if (!query.isEmpty() && postWant.size() < 9) {
@@ -1773,7 +1788,7 @@ public final class PyundleMenuScreen extends Screen {
                 g.fill(sx, sy, sx + 18, sy + 18, inside(mouseX, mouseY, sx, sy, 18, 18) ? 0x47FFFFFF : 0x1AFFFFFF);
                 g.item(stack, sx + 1, sy + 1);
                 if (inside(mouseX, mouseY, sx, sy, 18, 18)) {
-                    g.setTooltipForNextFrame(font, Component.literal(name), mouseX, mouseY);
+                    g.setTooltipForNextFrame(ui, Component.literal(name), mouseX, mouseY);
                 }
                 dialogHits.add(new Hit(sx, sy, 18, 18, event -> addWant(id)));
                 if (++found >= 21) {
@@ -1788,7 +1803,7 @@ public final class PyundleMenuScreen extends Screen {
         button(g, "취소", bx + box[2] - 10 - buttonWidth("취소"), buttonY, mouseX, mouseY, true, 0, true, this::closeDialog);
         String label = editing == null ? "올리기" : "고치기";
         button(g, label, bx + box[2] - 14 - buttonWidth("취소") - buttonWidth(label), buttonY, mouseX, mouseY, ok, GREEN, true, () -> submitPost(editing));
-        g.text(font, fit("올린 물건은 서버가 맡아 둡니다. 지우면 돌려받아요.", box[2] - 120), bx + 8, buttonY + 3, DIM, false);
+        g.text(ui, fit("올린 물건은 서버가 맡아 둡니다. 지우면 돌려받아요.", box[2] - 120), bx + 8, buttonY + 3, DIM, false);
     }
 
     private void changeWant(int index, int delta) {
@@ -1951,7 +1966,7 @@ public final class PyundleMenuScreen extends Screen {
             int chipY = contentY() - (int) scroll + 13;
             String[] filters = {"전체", "달성", "미달성"};
             for (int i = 0; i < filters.length; i++) {
-                int chipW = font.width(filters[i]) + 10;
+                int chipW = ui.width(filters[i]) + 10;
                 if (inside(mx, my, chipX, chipY, chipW, 12)) {
                     achievementFilter = i;
                     scroll = 0;
@@ -2093,7 +2108,7 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int title(GuiGraphicsExtractor g, String text, int x, int y) {
-        g.text(font, text, x, y, TEXT, false);
+        g.text(ui, text, x, y, TEXT, false);
         return y + 14;
     }
 
@@ -2105,14 +2120,14 @@ public final class PyundleMenuScreen extends Screen {
     private int infoCard(GuiGraphicsExtractor g, int x, int y, int w, String heading, List<String> lines) {
         List<FormattedCharSequence> wrapped = new ArrayList<>();
         for (String line : lines) {
-            wrapped.addAll(font.split(Component.literal(line), w - 12));
+            wrapped.addAll(ui.split(Component.literal(line), w - 12));
         }
         int h = 20 + wrapped.size() * 11;
         card(g, x, y, w, h);
-        g.text(font, heading, x + 6, y + 5, TEXT, false);
+        g.text(ui, heading, x + 6, y + 5, TEXT, false);
         int ly = y + 17;
         for (FormattedCharSequence line : wrapped) {
-            g.text(font, line, x + 6, ly, MUTED, false);
+            g.text(ui, line, x + 6, ly, MUTED, false);
             ly += 11;
         }
         return h;
@@ -2169,7 +2184,7 @@ public final class PyundleMenuScreen extends Screen {
             }
         }
         g.fill(x + 2, y + 2, x + 14, y + 14, 0x22FFFFFF);
-        g.centeredText(font, "?", x + 8, y + 4, DIM);
+        g.centeredText(ui, "?", x + 8, y + 4, DIM);
     }
 
     private static final String[] NUMERALS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
@@ -2184,7 +2199,16 @@ public final class PyundleMenuScreen extends Screen {
             return;
         }
         String text = tier <= NUMERALS.length ? NUMERALS[tier - 1] : Integer.toString(tier);
-        g.text(font, text, x + 17 - font.width(text), y + 9, unlocked ? 0xFFFFFFFF : 0xFF8A9099, true);
+        int width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            width += ui.width(text.substring(i, i + 1)) + (i > 0 ? 1 : 0);
+        }
+        int cx = x + 17 - width;
+        for (int i = 0; i < text.length(); i++) {
+            String ch = text.substring(i, i + 1);
+            g.text(ui, ch, cx, y + 9, unlocked ? 0xFFFFFFFF : 0xFF9AA3AB, unlocked);
+            cx += ui.width(ch) + 1;
+        }
     }
 
     /** 2300 -> 2.3k, 15000 -> 15k. */
@@ -2192,8 +2216,11 @@ public final class PyundleMenuScreen extends Screen {
         if (value < 1000) {
             return Long.toString(value);
         }
-        double k = value / 1000.0;
-        return (k < 10 && value % 1000 != 0 ? String.format(Locale.ROOT, "%.1f", k) : Long.toString(Math.round(k))) + "k";
+        // floored, so a count never reads as more than it is: 2370 -> 2.3k
+        if (value < 10_000 && value % 1000 >= 100) {
+            return (value / 1000) + "." + (value % 1000 / 100) + "k";
+        }
+        return (value / 1000) + "k";
     }
 
     private static int tierColor(int points) {
@@ -2216,10 +2243,10 @@ public final class PyundleMenuScreen extends Screen {
         java.time.format.DateTimeFormatter.ofPattern("yy.MM.dd HH:mm").withZone(java.time.ZoneId.of("Asia/Seoul"));
 
     private String fit(String text, int width) {
-        if (font.width(text) <= width) {
+        if (ui.width(text) <= width) {
             return text;
         }
-        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
+        return ui.plainSubstrByWidth(text, Math.max(0, width - ui.width("…"))) + "…";
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {

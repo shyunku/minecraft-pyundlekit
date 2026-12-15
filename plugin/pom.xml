@@ -67,6 +67,14 @@
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
       </resource>
+      <!-- achievement conditions shown in the menu tooltip come from the 비고 column -->
+      <resource>
+        <directory>../docs</directory>
+        <filtering>false</filtering>
+        <includes>
+          <include>achievement.md</include>
+        </includes>
+      </resource>
     </resources>
     <plugins>
       <plugin>
