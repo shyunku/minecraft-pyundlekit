@@ -1,0 +1,17 @@
+# Serves the admin page with automatic HTTPS and proxies the API to the local backend.
+mc-pyundle-admin.shyunku.com {
+	encode gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:19135 {
+			flush_interval -1
+		}
+	}
+	handle /health {
+		reverse_proxy 127.0.0.1:19135
+	}
+	handle {
+		root * /opt/pyundle-admin/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}

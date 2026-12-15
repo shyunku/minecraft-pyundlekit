@@ -775,8 +775,10 @@ app.post("/api/server/gamerules/:key", (request, response) => {
   });
 });
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`pyundle-backend listening on port ${port}`);
+// HOST=127.0.0.1 on the production host: only the local reverse proxy reaches the backend.
+const host = process.env.HOST ?? "0.0.0.0";
+app.listen(port, host, () => {
+  console.log(`pyundle-backend listening on ${host}:${port}`);
 });
 
 initializeServerLogWatcher();

@@ -20,7 +20,7 @@ const MAX_CACHED_LINES = 5_000;
 const TAIL_CHUNK_BYTES = 64 * 1024;
 const MAX_TAIL_BYTES = 2 * 1024 * 1024;
 const LOG_FILE_CANDIDATES = [
-  "/minecraft-data/logs/latest.log",
+  `${process.env.MINECRAFT_DATA_PATH ?? "/minecraft-data"}/logs/latest.log`,
   resolve(process.cwd(), "docker/data/logs/latest.log")
 ];
 

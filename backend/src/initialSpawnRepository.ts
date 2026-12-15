@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import type { MemberLocation } from "./types.js";
 
 const spawnPointFileCandidates = [
-  "/minecraft-data/plugins/PyundleKit/spawn-points.yml",
+  `${process.env.MINECRAFT_DATA_PATH ?? "/minecraft-data"}/plugins/PyundleKit/spawn-points.yml`,
   resolve(process.cwd(), "docker/data/plugins/PyundleKit/spawn-points.yml")
 ];
 
