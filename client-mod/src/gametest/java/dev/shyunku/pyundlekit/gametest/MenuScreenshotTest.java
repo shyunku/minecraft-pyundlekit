@@ -44,6 +44,13 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("pyundle-menu-" + tab.replace(':', '-'));
             }
+            // direct trade window, drawn from the same 54-slot chest the server sends
+            for (int stage = 0; stage < 3; stage++) {
+                int st = stage;
+                context.setScreen(() -> tradeScreen(st));
+                context.waitTicks(3);
+                context.takeScreenshot("pyundle-trade-" + new String[] {"picking", "changed", "countdown"}[st]);
+            }
             // notification cards: three queued, then the front one runs out into the home list
             context.setScreen(() -> null);
             context.runOnClient(client -> {
@@ -200,6 +207,44 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             social(now),
             market(now)
         );
+    }
+
+    /** A trade chest like TradeService renders it: 0 picking, 1 changed after a confirm, 2 both confirmed. */
+    private static net.minecraft.client.gui.screens.Screen tradeScreen(int stage) {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var box = new net.minecraft.world.SimpleContainer(54);
+        java.util.function.BiFunction<String, Integer, net.minecraft.world.item.ItemStack> it = (id, n) ->
+            new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)), n);
+        for (int i = 0; i < 54; i++) {
+            box.setItem(i, it.apply("minecraft:gray_stained_glass_pane", 1));
+        }
+        int[] mine = {9, 10, 11, 18, 19, 20, 27, 28, 29};
+        int[] theirs = {15, 16, 17, 24, 25, 26, 33, 34, 35};
+        for (int i = 0; i < 9; i++) {
+            box.setItem(mine[i], net.minecraft.world.item.ItemStack.EMPTY);
+            box.setItem(theirs[i], net.minecraft.world.item.ItemStack.EMPTY);
+        }
+        box.setItem(9, it.apply("minecraft:diamond", 5));
+        box.setItem(10, it.apply("minecraft:oak_log", 32));
+        box.setItem(15, it.apply("minecraft:iron_ingot", 20));
+        box.setItem(16, it.apply("minecraft:bread", 16));
+        var center = stage == 2 ? it.apply("minecraft:clock", 2) : it.apply("minecraft:paper", 1);
+        if (stage == 1) {
+            center.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                List.of(net.minecraft.network.chat.Component.literal("바뀌어서 확정 풀림"))));
+        }
+        box.setItem(22, center);
+        box.setItem(37, it.apply(stage == 2 ? "minecraft:lime_dye" : "minecraft:gray_dye", 1));
+        box.setItem(43, it.apply(stage >= 2 ? "minecraft:lime_dye" : "minecraft:gray_dye", 1));
+        for (int slot : new int[] {45, 46, 47}) {
+            box.setItem(slot, it.apply(stage == 2 ? "minecraft:lime_concrete" : "minecraft:lime_stained_glass_pane", 1));
+        }
+        for (int slot : new int[] {51, 52, 53}) {
+            box.setItem(slot, it.apply("minecraft:red_stained_glass_pane", 1));
+        }
+        var menu = net.minecraft.world.inventory.ChestMenu.sixRows(0, client.player.getInventory(), box);
+        return new dev.shyunku.pyundlekit.client.TradeScreen(menu, client.player.getInventory(),
+            net.minecraft.network.chat.Component.literal("민수와 거래"));
     }
 
     private static void toast(String icon, String title, String body, String tab) {

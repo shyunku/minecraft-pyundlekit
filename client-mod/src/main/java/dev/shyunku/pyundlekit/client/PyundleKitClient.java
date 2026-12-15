@@ -45,6 +45,8 @@ public final class PyundleKitClient implements ClientModInitializer {
             Toasts.clear();
         });
         ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
+        // the trade chest opens as a plain chest screen; show it in the trade layout instead
+        ClientTickEvents.START_CLIENT_TICK.register(TradeScreen::swapIn);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (Boolean.getBoolean("pyundlekit.test.skipHello")) {
                 // Test only: act like a client without the mod.
