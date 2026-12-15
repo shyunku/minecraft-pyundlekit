@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
     private static final List<String> TABS = List.of(
-        "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats", "intro",
+        "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats",
         "settings", "settings:hud", "settings:alerts", "settings:voice", "admin"
     );
 
@@ -43,6 +43,13 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 }
                 context.waitTicks(3);
                 context.takeScreenshot("pyundle-menu-" + tab.replace(':', '-'));
+            }
+            // the long home page, further down
+            for (int at : new int[] {180, 9999}) {
+                context.setScreen(() -> new PyundleMenuScreen(data, "home"));
+                context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testScroll(at));
+                context.waitTicks(3);
+                context.takeScreenshot("pyundle-menu-home-" + (at > 1000 ? "end" : "mid"));
             }
             // dialogs over the trade tab
             for (String which : List.of("post", "buy:11")) {

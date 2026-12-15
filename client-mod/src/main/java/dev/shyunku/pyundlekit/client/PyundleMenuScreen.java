@@ -51,15 +51,13 @@ public final class PyundleMenuScreen extends Screen {
     // 0.4.0 order (confirmed): home, friends, coords, trade, achievements, stats, intro, settings, admin.
     // Voice settings moved into a settings sub tab.
     // The online tab is gone: the header shows how many are on and the friends tab holds the rest.
+    // Stats is a sub page of achievements; the server intro, rules and update notes sit on home.
     private static final List<Tab> TABS = List.of(
         new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
         new Tab("friends", "친구", new ItemStack(Items.PLAYER_HEAD)),
         new Tab("coords", "좌표", new ItemStack(Items.COMPASS)),
         new Tab("trade", "거래", new ItemStack(Items.EMERALD)),
         new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
-        new Tab("stats", "통계", new ItemStack(Items.BOOK)),
-        // server intro, rules and update notes share one page
-        new Tab("intro", "서버 소개", new ItemStack(Items.WRITABLE_BOOK)),
         new Tab("settings", "설정", new ItemStack(Items.COMPARATOR)),
         new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK))
     );
@@ -78,6 +76,9 @@ public final class PyundleMenuScreen extends Screen {
     // Ranking sub-page inside the achievements tab (test switch: pyundlekit.test.rankingPage).
     private boolean rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
     private static final String RANKING_BUTTON = "랭킹 ▸";
+    private static final String STATS_BUTTON = "내 통계 ▸";
+    // Stats sub-page inside the achievements tab.
+    private boolean statsPage;
     private static final String BACK_BUTTON = "◂ 업적";
     private double scroll;
     private int contentHeight;
@@ -109,6 +110,7 @@ public final class PyundleMenuScreen extends Screen {
             settingsSub = tab.substring("settings:".length());
             tab = "settings";
         }
+        statsPage = "stats".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
@@ -124,6 +126,11 @@ public final class PyundleMenuScreen extends Screen {
         reopenTab = tab;
         reopenScroll = scroll;
         onClose();
+    }
+
+    /** Test hook: scroll the content (clamped on the next frame). */
+    public void testScroll(double value) {
+        pendingScroll = value;
     }
 
     public MenuData data() {
@@ -190,9 +197,11 @@ public final class PyundleMenuScreen extends Screen {
             settingsSub = tab.substring("settings:".length());
             tab = "settings";
         }
+        boolean stats = "stats".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             switchTab(tab);
+            statsPage = stats;
         } else {
             rebuildWidgets();
         }
@@ -558,8 +567,12 @@ public final class PyundleMenuScreen extends Screen {
         if (pw >= 200) {
             int vx = px + 8 + font.width("편들 메뉴") + 6;
             String version = shortVersion();
-            g.text(font, version, vx, py + 5, DIM, false);
-            g.text(font, data.online().size() + "명 접속 중", vx + font.width(version) + 6, py + 5, GREEN, false);
+            // digits and Latin letters sit a pixel higher than Hangul in the default font: drop them by one
+            g.text(font, version, vx, py + 6, DIM, false);
+            String count = String.valueOf(data.online().size());
+            int countX = vx + font.width(version) + 6;
+            g.text(font, count, countX, py + 6, GREEN, false);
+            g.text(font, "명 접속 중", countX + font.width(count), py + 5, GREEN, false);
         }
         boolean closeHover = inside(mouseX, mouseY, px + pw - 16, py + 3, 12, 12);
         g.fill(px + pw - 16, py + 3, px + pw - 4, py + 15, closeHover ? 0x40FFFFFF : 0x1AFFFFFF);
@@ -600,12 +613,11 @@ public final class PyundleMenuScreen extends Screen {
         hits.clear();
         dialogHits.clear();
         int bottom = switch (tab) {
-            case "achievements" -> rankingPage ? drawRanking(g, cx, top, cw) : drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
-            case "stats" -> drawStats(g, cx, top, cw);
+            case "achievements" -> statsPage ? drawStatsPage(g, cx, top, cw) : rankingPage ? drawRanking(g, cx, top, cw)
+                : drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
             case "coords" -> drawWaypoints(g, cx, top, cw, mouseX, mouseY);
             case "trade" -> drawTrade(g, cx, top, cw, mouseX, mouseY);
             case "friends" -> drawFriends(g, cx, top, cw, mouseX, mouseY);
-            case "intro" -> drawIntroPage(g, cx, top, cw);
             case "admin" -> drawAdmin(g, cx, top, cw);
             case "settings" -> drawSettings(g, cx, top, cw, mouseX, mouseY);
             default -> drawHome(g, cx, top, cw);
@@ -655,28 +667,17 @@ public final class PyundleMenuScreen extends Screen {
         g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
         y += cardH + 6;
 
-        List<String> recent = new ArrayList<>();
-        for (MenuData.Recent item : me.recent()) {
-            recent.add(item.name() + " (+" + number(item.points()) + ")");
-        }
-        List<String> notice = data.notice().isBlank() ? List.of("공지가 없습니다.") : List.of(data.notice());
-        List<String> recentLines = recent.isEmpty() ? List.of("아직 없습니다.") : recent;
-        if (w < 260) {
-            // narrow: stack the two cards
-            y += infoCard(g, x, y, w, "공지", notice) + 6;
-            return y + infoCard(g, x, y, w, "최근 달성", recentLines);
-        }
-        int half = (w - 6) / 2;
-        int leftH = infoCard(g, x, y, half, "공지", notice);
-        int rightH = infoCard(g, x + half + 6, y, half, "최근 달성", recentLines);
-        return y + Math.max(leftH, rightH);
+        // server intro, rules and update notes (the former intro tab)
+        return drawIntroPage(g, x, y, w);
     }
 
     private int drawAchievements(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
         MenuData.Me me = data.me();
         g.text(font, "업적", x, y, TEXT, false);
         g.text(font, me.unlocked() + " / " + me.total(), x + font.width("업적") + 6, y, MUTED, false);
-        smallButton(g, RANKING_BUTTON, x + w - smallButtonWidth(RANKING_BUTTON), y - 2, mouseX, mouseY);
+        int rankX = x + w - smallButtonWidth(RANKING_BUTTON);
+        smallButton(g, RANKING_BUTTON, rankX, y - 2, mouseX, mouseY);
+        smallButton(g, STATS_BUTTON, rankX - 4 - smallButtonWidth(STATS_BUTTON), y - 2, mouseX, mouseY);
         y += 13;
 
         String[] filters = {"전체", "달성", "미달성"};
@@ -821,8 +822,14 @@ public final class PyundleMenuScreen extends Screen {
         g.text(font, label, x + 5, y + 2, TEXT, false);
     }
 
+    /** Stats sub page of the achievements tab, with the same back button as the ranking page. */
+    private int drawStatsPage(GuiGraphicsExtractor g, int x, int y, int w) {
+        smallButton(g, BACK_BUTTON, x, y - 2, -1, -1);
+        g.text(font, "내 통계", x + smallButtonWidth(BACK_BUTTON) + 6, y, TEXT, false);
+        return drawStats(g, x, y + 15, w);
+    }
+
     private int drawStats(GuiGraphicsExtractor g, int x, int y, int w) {
-        y = title(g, "통계", x, y);
         int cols = w >= 300 ? 4 : w >= 200 ? 3 : 2;
         int gap = 4;
         int cardW = (w - gap * (cols - 1)) / cols;
@@ -1879,9 +1886,10 @@ public final class PyundleMenuScreen extends Screen {
             ty += tabH + 2;
         }
 
-        if ("achievements".equals(tab) && rankingPage) {
+        if ("achievements".equals(tab) && (rankingPage || statsPage)) {
             if (inside(mx, my, contentX(), contentY() - (int) scroll - 2, smallButtonWidth(BACK_BUTTON), 12)) {
                 rankingPage = false;
+                statsPage = false;
                 scroll = 0;
                 return true;
             }
@@ -1891,6 +1899,12 @@ public final class PyundleMenuScreen extends Screen {
             int buttonX = contentX() + contentWidth() - smallButtonWidth(RANKING_BUTTON);
             if (inside(mx, my, buttonX, contentY() - (int) scroll - 2, smallButtonWidth(RANKING_BUTTON), 12)) {
                 rankingPage = true;
+                scroll = 0;
+                return true;
+            }
+            int statsX = buttonX - 4 - smallButtonWidth(STATS_BUTTON);
+            if (inside(mx, my, statsX, contentY() - (int) scroll - 2, smallButtonWidth(STATS_BUTTON), 12)) {
+                statsPage = true;
                 scroll = 0;
                 return true;
             }
@@ -1939,8 +1953,9 @@ public final class PyundleMenuScreen extends Screen {
             return true;
         }
         // Esc on the ranking page goes back to the achievements list first.
-        if ("achievements".equals(tab) && rankingPage && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+        if ("achievements".equals(tab) && (rankingPage || statsPage) && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
             rankingPage = false;
+            statsPage = false;
             scroll = 0;
             return true;
         }
@@ -1957,6 +1972,7 @@ public final class PyundleMenuScreen extends Screen {
         scroll = 0;
         dialog = null;
         rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
+        statsPage = false;
         rebuildWidgets();
     }
 
@@ -1989,7 +2005,10 @@ public final class PyundleMenuScreen extends Screen {
         if ("voice".equals(id)) {
             return "settings";
         }
-        return "rules".equals(id) || "updates".equals(id) ? "intro" : id;
+        if ("stats".equals(id)) {
+            return "achievements";
+        }
+        return "rules".equals(id) || "updates".equals(id) || "intro".equals(id) ? "home" : id;
     }
 
     private boolean isTabVisible(String id) {
