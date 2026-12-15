@@ -1,0 +1,29 @@
+{
+  "yaw": 340,
+  "strip": {
+    "width": 36,
+    "height": 24,
+    "top": 2,
+    "bg": "#000000",
+    "bgOp": 0.29,
+    "endFade": 28,
+    "view": 120,
+    "step": 15,
+    "tickLen": 2.5,
+    "tickLenDir": 4.5,
+    "tickW": 1,
+    "tickColor": "#ffffff",
+    "centerIn": 3,
+    "centerOut": 27,
+    "arrow": 7,
+    "nameView": 45
+  },
+  "text": {
+    "tick": { "font": "Oxanium", "size": 6.5, "weight": 400, "ls": 0.25, "color": "#ffffff", "op": 0.7, "shadow": false, "gap": 4 },
+    "dir": { "font": "Oxanium", "size": 6.5, "weight": 700, "ls": 0, "color": "#ffffff", "op": 1, "shadow": false, "gap": 2 },
+    "north": { "font": "Oxanium", "size": 6.5, "weight": 700, "ls": 0, "color": "#ffd84d", "op": 1, "shadow": false, "gap": 2 },
+    "head": { "font": "Oxanium", "size": 9, "weight": 500, "ls": 0, "color": "#ffffff", "op": 1, "shadow": false, "gap": 7 },
+    "name": { "font": "Oxanium", "size": 6, "weight": 400, "ls": -0.25, "color": "friend", "op": 1, "shadow": false, "gap": -8 },
+    "dist": { "font": "Oxanium", "size": 6, "weight": 400, "ls": 0, "color": "friend", "op": 1, "shadow": false, "gap": -8 }
+  }
+}
