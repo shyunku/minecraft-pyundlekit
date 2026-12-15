@@ -22,7 +22,9 @@ public record MenuData(
     List<Update> updates,
     List<String> rules,
     List<String> intro,
-    Server server
+    Server server,
+    Social social,
+    Market market
 ) {
     /** rank and score: achievement points, shown only inside the menu. */
     public record Me(String name, String profile, String uuid, int rank, long score, int unlocked, int total,
@@ -35,7 +37,35 @@ public record MenuData(
     /** state: 2 unlocked, 1 locked but discovered by someone, 0 hidden. */
     /** icon: "minecraft:<item>" or "pyundle:<texture>"; empty for hidden ones. */
     /** order: 1-based unlock order on the server; at: unlock time (epoch ms); firstBy: first unlocker. */
-    public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy, int tier) {
+    /** hidden: secret achievement (no icon, no progress). prog/goal: progress of counted achievements (goal 0 = none). */
+    public record Achievement(int state, String name, int points, boolean first, String icon, int order, long at, String firstBy, int tier,
+                              boolean hidden, long prog, long goal) {
+    }
+
+    /** An item as the server describes it: id like "minecraft:diamond", count, custom name, enchanted. */
+    public record ItemView(String id, int n, String name, boolean ench, String source, long at) {
+    }
+
+    /** rel: friend, met. req: in (they asked me), out (I asked), denied (they said no today), or empty. */
+    public record Person(String uuid, String name, int rep, long met, boolean online, String world, long lastSeen,
+                         long voteAt, boolean hide, String req) {
+    }
+
+    public record Waypoint(long id, String name, int x, int y, int z, String from) {
+    }
+
+    public record Social(int rep, int votesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints,
+                         int waypointMax, List<Waypoint> received, long nav, List<ItemView> inbox) {
+        static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of());
+    }
+
+    /** status: open, done. who: "나", a friend's name or "익명". */
+    public record Offer(long id, String status, long at, String who, boolean mine, boolean friend, String buyer,
+                        List<ItemView> give, List<ItemView> want) {
+    }
+
+    public record Market(List<Offer> offers, List<Offer> mine) {
+        static final Market EMPTY = new Market(List.of(), List.of());
     }
 
     public record Card(String label, String value) {
@@ -75,7 +105,8 @@ public record MenuData(
             achievements.add(new Achievement(integer(item, "state"), str(item, "name"), integer(item, "points"),
                 item.has("first") && item.get("first").getAsBoolean(), str(item, "icon"),
                 integer(item, "order"), item.has("at") ? item.get("at").getAsLong() : 0L, str(item, "firstBy"),
-                integer(item, "tier")));
+                integer(item, "tier"), item.has("hidden") && item.get("hidden").getAsBoolean(),
+                lng(item, "prog"), lng(item, "goal")));
         }
 
         JsonObject stats = root.getAsJsonObject("stats");
@@ -134,8 +165,63 @@ public record MenuData(
             updates,
             strings(root, "rules"),
             strings(root, "intro"),
-            new Server(integer(server, "x"), integer(server, "y"), integer(server, "z"), str(server, "world"), str(server, "difficulty"))
+            new Server(integer(server, "x"), integer(server, "y"), integer(server, "z"), str(server, "world"), str(server, "difficulty")),
+            root.has("social") ? parseSocial(root.getAsJsonObject("social")) : Social.EMPTY,
+            root.has("market") ? parseMarket(root.getAsJsonObject("market")) : Market.EMPTY
         );
+    }
+
+    private static Social parseSocial(JsonObject social) {
+        List<Waypoint> waypoints = new ArrayList<>();
+        for (JsonElement element : array(social, "waypoints")) {
+            waypoints.add(waypoint(element.getAsJsonObject()));
+        }
+        List<Waypoint> received = new ArrayList<>();
+        for (JsonElement element : array(social, "received")) {
+            received.add(waypoint(element.getAsJsonObject()));
+        }
+        return new Social(integer(social, "rep"), integer(social, "votesLeft"), people(social, "friends"), people(social, "met"),
+            waypoints, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"));
+    }
+
+    private static List<Person> people(JsonObject object, String key) {
+        List<Person> list = new ArrayList<>();
+        for (JsonElement element : array(object, key)) {
+            JsonObject item = element.getAsJsonObject();
+            list.add(new Person(str(item, "u"), str(item, "n"), integer(item, "rep"), lng(item, "met"),
+                item.has("online") && item.get("online").getAsBoolean(), str(item, "world"), lng(item, "lastSeen"),
+                lng(item, "voteAt"), item.has("hide") && item.get("hide").getAsBoolean(), str(item, "req")));
+        }
+        return list;
+    }
+
+    private static Waypoint waypoint(JsonObject item) {
+        return new Waypoint(lng(item, "id"), str(item, "n"), integer(item, "x"), integer(item, "y"), integer(item, "z"), str(item, "from"));
+    }
+
+    static List<ItemView> items(JsonObject object, String key) {
+        List<ItemView> list = new ArrayList<>();
+        for (JsonElement element : array(object, key)) {
+            JsonObject item = element.getAsJsonObject();
+            list.add(new ItemView(str(item, "id"), Math.max(1, integer(item, "n")), str(item, "name"),
+                item.has("ench") && item.get("ench").getAsBoolean(), str(item, "source"), lng(item, "at")));
+        }
+        return list;
+    }
+
+    private static Market parseMarket(JsonObject market) {
+        return new Market(offers(market, "offers"), offers(market, "mine"));
+    }
+
+    private static List<Offer> offers(JsonObject object, String key) {
+        List<Offer> list = new ArrayList<>();
+        for (JsonElement element : array(object, key)) {
+            JsonObject item = element.getAsJsonObject();
+            list.add(new Offer(lng(item, "id"), str(item, "status"), lng(item, "at"), str(item, "who"),
+                item.has("mine") && item.get("mine").getAsBoolean(), item.has("friend") && item.get("friend").getAsBoolean(),
+                str(item, "buyer"), items(item, "give"), items(item, "want")));
+        }
+        return list;
     }
 
     private static JsonArray array(JsonObject object, String key) {

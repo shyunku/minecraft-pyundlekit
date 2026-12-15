@@ -48,18 +48,21 @@ public final class PyundleMenuScreen extends Screen {
     private record Tab(String id, String label, ItemStack icon) {
     }
 
+    // 0.4.0 order (confirmed): home, friends, voice, coords, trade, achievements, stats, intro, settings, admin.
+    // The online tab is gone: the header shows how many are on and the friends tab holds the rest.
     private static final List<Tab> TABS = List.of(
         new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
+        new Tab("friends", "친구", new ItemStack(Items.PLAYER_HEAD)),
+        // shown only when Simple Voice Chat is installed (docs/designs/pc-0.2.0-voice-settings-mock.html)
+        new Tab("voice", "음성", new ItemStack(Items.NOTE_BLOCK)),
+        new Tab("coords", "좌표", new ItemStack(Items.COMPASS)),
+        new Tab("trade", "거래", new ItemStack(Items.EMERALD)),
         new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
         new Tab("stats", "통계", new ItemStack(Items.BOOK)),
-        new Tab("online", "현재 접속자", new ItemStack(Items.PLAYER_HEAD)),
-        new Tab("coords", "좌표 공유", new ItemStack(Items.COMPASS)),
         // server intro, rules and update notes share one page
         new Tab("intro", "서버 소개", new ItemStack(Items.WRITABLE_BOOK)),
-        new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK)),
-        // shown only when Simple Voice Chat is installed (docs/designs/pc-0.2.0-voice-settings-mock.html)
-        new Tab("voice", "음성", new ItemStack(Items.MUSIC_DISC_CAT)),
-        new Tab("settings", "설정", new ItemStack(Items.COMPARATOR))
+        new Tab("settings", "설정", new ItemStack(Items.COMPARATOR)),
+        new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK))
     );
 
     /** Settings-tab widgets scroll with the content: widget -> y at scroll 0. */
@@ -93,13 +96,34 @@ public final class PyundleMenuScreen extends Screen {
     private int pw;
     private int ph;
 
+    /** Tab and scroll of a menu that a hit closed; the next M reopens it there. */
+    private static String reopenTab;
+    private static double reopenScroll;
+    private double pendingScroll = -1;
+
     public PyundleMenuScreen(MenuData data, String tab) {
         super(Component.literal("편들 메뉴"));
         this.data = data;
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
+            if (tab.equals(reopenTab)) {
+                pendingScroll = reopenScroll;
+            }
         }
+        reopenTab = null;
+    }
+
+    /** Getting hit closes the menu (no hiding in it during a fight); M brings back the same tab and scroll. */
+    public void closeByHit() {
+        reopenTab = tab;
+        reopenScroll = scroll;
+        onClose();
+    }
+
+    /** The tab the next M should open, or null for the usual home. */
+    public static String reopenTab() {
+        return reopenTab;
     }
 
     /** For tests: anything drawn or placed outside the screen or the panel. */
@@ -116,6 +140,14 @@ public final class PyundleMenuScreen extends Screen {
             }
         }
         return problems;
+    }
+
+    /** New data for the same tab: keeps scroll, an open dialog and typed text. */
+    public void refresh(MenuData data) {
+        this.data = data;
+        double keep = scroll;
+        rebuildWidgets();
+        scroll = keep;
     }
 
     public void update(MenuData data, String tab) {
@@ -157,23 +189,8 @@ public final class PyundleMenuScreen extends Screen {
         int cy = contentY();
         int cw = contentWidth();
         switch (tab) {
-            case "coords" -> {
-                int y = cy + 46;
-                addRenderableWidget(Button.builder(Component.literal("모두에게 공유"), button -> share(null))
-                    .bounds(cx, y, 90, 18).build());
-                int x = cx;
-                y = cy + 86;
-                for (MenuData.OnlinePlayer player : others()) {
-                    int buttonW = Math.min(110, cw);
-                    if (x + buttonW > cx + cw) {
-                        x = cx;
-                        y += 22;
-                    }
-                    addRenderableWidget(Button.builder(Component.literal(fit(player.name(), buttonW - 30) + "에게만"), button -> share(player.profile()))
-                        .bounds(x, y, buttonW, 18).build());
-                    x += buttonW + 4;
-                }
-            }
+            case "coords" -> initWaypoints(cx, cy, cw);
+            case "trade" -> initTrade(cx, cy, cw);
             case "admin" -> {
                 if (!data.admin()) {
                     break;
@@ -444,7 +461,10 @@ public final class PyundleMenuScreen extends Screen {
         g.outline(px, py, pw, ph, BORDER);
         g.text(font, "편들 메뉴", px + 8, py + 5, TEXT, false);
         if (pw >= 200) {
-            g.text(font, "Pyundle " + data.version(), px + 8 + font.width("편들 메뉴") + 6, py + 5, DIM, false);
+            int vx = px + 8 + font.width("편들 메뉴") + 6;
+            String version = shortVersion();
+            g.text(font, version, vx, py + 5, DIM, false);
+            g.text(font, data.online().size() + "명 접속 중", vx + font.width(version) + 6, py + 5, GREEN, false);
         }
         boolean closeHover = inside(mouseX, mouseY, px + pw - 16, py + 3, 12, 12);
         g.fill(px + pw - 16, py + 3, px + pw - 4, py + 15, closeHover ? 0x40FFFFFF : 0x1AFFFFFF);
@@ -482,11 +502,14 @@ public final class PyundleMenuScreen extends Screen {
         int ch = contentHeight();
         g.enableScissor(cx - 2, cy - 2, cx + cw + 2, cy + ch);
         int top = cy - (int) scroll;
+        hits.clear();
+        dialogHits.clear();
         int bottom = switch (tab) {
             case "achievements" -> rankingPage ? drawRanking(g, cx, top, cw) : drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
             case "stats" -> drawStats(g, cx, top, cw);
-            case "online" -> drawOnline(g, cx, top, cw);
-            case "coords" -> drawCoords(g, cx, top, cw);
+            case "coords" -> drawWaypoints(g, cx, top, cw, mouseX, mouseY);
+            case "trade" -> drawTrade(g, cx, top, cw, mouseX, mouseY);
+            case "friends" -> drawFriends(g, cx, top, cw, mouseX, mouseY);
             case "intro" -> drawIntroPage(g, cx, top, cw);
             case "admin" -> drawAdmin(g, cx, top, cw);
             case "settings" -> drawSettings(g, cx, top, cw);
@@ -501,7 +524,12 @@ public final class PyundleMenuScreen extends Screen {
             entry.getKey().visible = wy >= cy - 2 && wy + entry.getKey().getHeight() <= cy + ch;
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+        drawDialog(g, mouseX, mouseY);
         contentHeight = bottom - top;
+        if (pendingScroll >= 0) {
+            scroll = pendingScroll;
+            pendingScroll = -1;
+        }
         clampScroll();
 
         if (contentHeight > ch) {
@@ -591,17 +619,29 @@ public final class PyundleMenuScreen extends Screen {
             boolean unlocked = achievement.state() == 2;
             g.fill(tx, ty, tx + tileW, ty + tileH, unlocked ? 0x1FFFFFFF : 0x0DFFFFFF);
             g.fill(tx, ty, tx + 2, ty + tileH, unlocked ? tierColor(achievement.points()) : 0x33FFFFFF);
-            icon(g, achievement, tx + 5, ty + 5);
-            if (!unlocked) {
-                // dim locked icons
-                g.fill(tx + 5, ty + 5, tx + 21, ty + 21, 0xB0181A1E);
+            if (!unlocked && achievement.hidden()) {
+                // hidden and not yet done: a plain gray square, nothing about it shows
+                g.fill(tx + 5, ty + 5, tx + 21, ty + 21, 0x26FFFFFF);
+            } else {
+                icon(g, achievement, tx + 5, ty + 5, unlocked);
             }
             int textX = tx + 25;
-            String name = achievement.state() == 0 ? "???" : achievement.name();
-            g.text(font, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : achievement.state() == 1 ? MUTED : DIM, false);
-            String status = !unlocked ? "" : achievement.first() || achievement.order() == 1 ? "최초 달성"
-                : achievement.order() > 0 ? achievement.order() + "등" : "달성";
-            g.text(font, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
+            // names stay hidden until I have it myself
+            String name = unlocked ? achievement.name() : "???";
+            g.text(font, fit(name, tileW - 29), textX, ty + 4, unlocked ? TEXT : DIM, false);
+            if (unlocked) {
+                String status = achievement.first() || achievement.order() == 1 ? "최초 달성"
+                    : achievement.order() > 0 ? achievement.order() + "등" : "달성";
+                g.text(font, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
+            } else if (achievement.goal() > 0) {
+                // progress: a thin bar and the numbers in the small pixel font
+                String prog = compact(Math.min(achievement.prog(), achievement.goal())) + "/" + compact(achievement.goal());
+                int barW = Math.max(10, tileW - 29 - PixelFont.width(prog) - 4 - font.width(number(achievement.points()) + "점") - 4);
+                double ratio = Math.min(1, achievement.prog() / (double) achievement.goal());
+                g.fill(textX, ty + 18, textX + barW, ty + 20, 0x26FFFFFF);
+                g.fill(textX, ty + 18, textX + (int) Math.round(barW * ratio), ty + 20, 0xFF7E8A96);
+                PixelFont.draw(g, prog, textX + barW + 3, ty + 16, MUTED);
+            }
             String points = number(achievement.points()) + "점";
             g.text(font, points, tx + tileW - 4 - font.width(points), ty + 15, unlocked ? MUTED : DIM, false);
             if (inside(mouseX, mouseY, tx, ty, tileW, tileH) && mouseY >= clipTop && mouseY < clipTop + clipH) {
@@ -618,8 +658,9 @@ public final class PyundleMenuScreen extends Screen {
         }
         if (hovered != null) {
             List<FormattedCharSequence> lines = new ArrayList<>();
-            lines.add(Component.literal(hovered.state() == 0 ? "숨겨진 업적" : hovered.name()).getVisualOrderText());
-            if (hovered.state() == 2) {
+            boolean done = hovered.state() == 2;
+            lines.add(Component.literal(done ? hovered.name() : hovered.hidden() ? "숨겨진 업적" : "???").getVisualOrderText());
+            if (done) {
                 lines.add(Component.literal(number(hovered.points()) + "점 획득" + (hovered.first() ? " (서버 최초 달성, 2배)" : ""))
                     .getVisualOrderText());
                 String when = hovered.at() > 0 ? " · " + DATE.format(java.time.Instant.ofEpochMilli(hovered.at())) : "";
@@ -629,9 +670,10 @@ public final class PyundleMenuScreen extends Screen {
                     lines.add(Component.literal("최초 달성: " + hovered.firstBy()).withColor(MUTED).getVisualOrderText());
                 }
             } else {
-                lines.add(Component.literal((hovered.state() == 1 ? "다른 사람이 먼저 달성함 · " : "아직 아무도 달성하지 못함 · ")
-                    + number(hovered.points()) + "점")
-                    .withColor(MUTED).getVisualOrderText());
+                String detail = hovered.hidden() ? "비공개 · " + number(hovered.points()) + "점"
+                    : hovered.state() == 0 ? "달성 시 서버 최초(2배) · " + number(hovered.points()) + "점"
+                    : number(hovered.points()) + "점";
+                lines.add(Component.literal(detail).withColor(MUTED).getVisualOrderText());
             }
             g.setTooltipForNextFrame(lines, tipX, tipY);
         }
@@ -724,57 +766,6 @@ public final class PyundleMenuScreen extends Screen {
         return y + chartH;
     }
 
-    private int drawOnline(GuiGraphicsExtractor g, int x, int y, int w) {
-        g.text(font, "현재 접속자", x, y, TEXT, false);
-        g.text(font, data.online().size() + " / " + data.members() + "명", x + font.width("현재 접속자") + 6, y, MUTED, false);
-        y += 14;
-        int perRow = w >= 280 ? 2 : 1;
-        int half = perRow == 2 ? (w - 6) / 2 : w;
-        int cardH = 30;
-        List<MenuData.OnlinePlayer> players = data.online();
-        for (int i = 0; i < players.size(); i++) {
-            MenuData.OnlinePlayer player = players.get(i);
-            int cx = x + (i % perRow) * (half + 6);
-            int cy = y + (i / perRow) * (cardH + 4);
-            card(g, cx, cy, half, cardH);
-            face(g, player.uuid(), cx + 5, cy + 5, 20);
-            g.text(font, fit(player.name(), half - 110), cx + 30, cy + 5, TEXT, false);
-            g.text(font, player.world() + " · ❤ " + player.health() + "/" + player.maxHealth(), cx + 30, cy + 17, MUTED, false);
-            String score = number(player.score()) + "점";
-            int scoreX = cx + half - 6 - font.width(score);
-            g.text(font, score, scoreX, cy + 5, TEXT, false);
-            String rank = player.rank() > 0 ? player.rank() + "위" : "-";
-            g.text(font, rank, scoreX - 4 - font.width(rank), cy + 5, GOLD, false);
-        }
-        y += ((players.size() + perRow - 1) / perRow) * (cardH + 4) + 4;
-
-        if (!data.offline().isEmpty()) {
-            g.text(font, "오프라인", x, y, MUTED, false);
-            y += 12;
-            long now = System.currentTimeMillis();
-            for (MenuData.OfflinePlayer player : data.offline()) {
-                String seen = player.lastSeen() <= 0 ? "접속 기록 없음" : "마지막 접속 " + ago(now - player.lastSeen());
-                g.text(font, player.name(), x + 4, y, DIM, false);
-                g.text(font, seen, x + 4 + font.width(player.name()) + 6, y, DIM, false);
-                y += 11;
-            }
-        }
-        return y;
-    }
-
-    private int drawCoords(GuiGraphicsExtractor g, int x, int y, int w) {
-        y = title(g, "좌표 공유", x, y);
-        MenuData.Server server = data.server();
-        card(g, x, y, w, 26);
-        g.text(font, "지금 내 위치", x + 6, y + 4, MUTED, false);
-        g.text(font, "X " + number(server.x()) + " · Y " + server.y() + " · Z " + number(server.z()) + "  (" + server.world() + ")", x + 6, y + 15, TEXT, false);
-        g.text(font, "한 사람에게만 보내기", x, y + 60, MUTED, false);
-        if (others().isEmpty()) {
-            g.text(font, "지금 접속한 다른 사람이 없습니다.", x, y + 74, DIM, false);
-        }
-        return y + 80;
-    }
-
     /** Server intro, rules and update notes in one scrolling page, in that order. */
     private int drawIntroPage(GuiGraphicsExtractor g, int x, int y, int w) {
         y = drawTextPage(g, x, y, w, "서버 소개", data.intro(), false);
@@ -840,6 +831,906 @@ public final class PyundleMenuScreen extends Screen {
         return y + 140;
     }
 
+    // ---------------------------------------------------------------- 0.4.0 friends, coordinates, trade
+    // Layout follows the confirmed join + trade mock (private Artifact "합류 + 거래 최종 시안").
+
+    private record Hit(int x, int y, int w, int h, java.util.function.Consumer<MouseButtonEvent> action) {
+    }
+
+    private static final int RED = 0xFFFF8A8A;
+    private static final int ROW_H = 22;
+    /** Clickable areas drawn this frame: content (scrolls), dialog (on top), mouse wheel in dialogs. */
+    private final List<Hit> hits = new ArrayList<>();
+    private final List<Hit> dialogHits = new ArrayList<>();
+    private final List<Hit> wheelHits = new ArrayList<>();
+    private double wheelDelta;
+    /** Open dialog: buy:<id>, send:<waypoint id>, unfriend:<uuid>, post, edit:<id>, delete:<id>, wpdel:<id>. */
+    private String dialog;
+    private String tradeView = "market";
+    private EditBox searchBox;
+    private String searchDraft = "";
+    private EditBox nameBox;
+    private EditBox wantBox;
+    private String wantQuery = "";
+    // post/edit dialog state
+    private final List<Integer> postSlots = new ArrayList<>();
+    private final List<Boolean> keepGive = new ArrayList<>();
+    private final List<String[]> postWant = new ArrayList<>();
+
+    private void initWaypoints(int cx, int cy, int cw) {
+        int boxW = Math.min(120, cw - 140);
+        nameBox = new EditBox(font, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
+        nameBox.setMaxLength(24);
+        nameBox.setHint(Component.literal("이름 (비우면 새 좌표 N)"));
+        addRenderableWidget(nameBox);
+        scrollingWidgets.put(nameBox, cy + 30);
+    }
+
+    private void initTrade(int cx, int cy, int cw) {
+        searchBox = null;
+        wantBox = null;
+        if ("market".equals(tradeView)) {
+            searchBox = new EditBox(font, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
+            searchBox.setHint(Component.literal("물건 이름 검색"));
+            searchBox.setValue(searchDraft);
+            searchBox.setResponder(value -> searchDraft = value);
+            addRenderableWidget(searchBox);
+            scrollingWidgets.put(searchBox, cy + 32);
+        }
+        if (dialog != null && (dialog.equals("post") || dialog.startsWith("edit:"))) {
+            int[] box = dialogBox(300, 210);
+            wantBox = new EditBox(font, box[0] + 158, box[1] + 92, 134, 14, Component.literal("원하는 물건 찾기"));
+            wantBox.setHint(Component.literal("원하는 물건 이름"));
+            wantBox.setValue(wantQuery);
+            wantBox.setResponder(value -> wantQuery = value);
+            addRenderableWidget(wantBox);
+        }
+    }
+
+    // ----- shared bits
+
+    /** A flat button; returns its width. Disabled buttons are drawn dim and do nothing. */
+    private int button(GuiGraphicsExtractor g, String label, int x, int y, int mouseX, int mouseY, boolean enabled, int color,
+                       boolean inDialog, Runnable action) {
+        int bw = font.width(label) + 10;
+        boolean hover = enabled && inside(mouseX, mouseY, x, y, bw, 14) && (inDialog || dialog == null);
+        g.fill(x, y, x + bw, y + 14, !enabled ? 0x12FFFFFF : hover ? 0x47FFFFFF : 0x26FFFFFF);
+        if (color != 0 && enabled) {
+            g.outline(x, y, bw, 14, color);
+        }
+        g.text(font, label, x + 5, y + 3, enabled ? (color == 0 ? TEXT : color) : DIM, false);
+        if (enabled) {
+            (inDialog ? dialogHits : hits).add(new Hit(x, y, bw, 14, event -> action.run()));
+        }
+        return bw;
+    }
+
+    private int buttonWidth(String label) {
+        return font.width(label) + 10;
+    }
+
+    /** Right-aligned row of buttons ending at right; returns the left edge. */
+    private int buttonsRight(GuiGraphicsExtractor g, int right, int y, int mouseX, int mouseY, Object... specs) {
+        int total = 0;
+        for (int i = 0; i < specs.length; i += 4) {
+            total += buttonWidth((String) specs[i]) + 3;
+        }
+        int x = right - total + 3;
+        int left = x;
+        for (int i = 0; i < specs.length; i += 4) {
+            x += button(g, (String) specs[i], x, y, mouseX, mouseY, (Boolean) specs[i + 1], (Integer) specs[i + 2], false, (Runnable) specs[i + 3]) + 3;
+        }
+        return left;
+    }
+
+    private static void sendAction(String type, String action, String key, Object value, String refresh) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", type);
+        if (action != null) {
+            message.addProperty("a", action);
+        }
+        if (key != null) {
+            if (value instanceof Number number) {
+                message.addProperty(key, number);
+            } else if (value instanceof Boolean bool) {
+                message.addProperty(key, bool);
+            } else if (value != null) {
+                message.addProperty(key, value.toString());
+            }
+        }
+        if (refresh != null) {
+            message.addProperty("refresh", refresh);
+        }
+        PyundleKitClient.send(message);
+    }
+
+    /** "평판 +3" box sized for "평판 -999"; beyond that 999+. */
+    private int repBox(GuiGraphicsExtractor g, int rep, int x, int y) {
+        int bw = font.width("평판 -999") + 8;
+        String value = rep > 999 ? "999+" : rep < -999 ? "-999+" : (rep > 0 ? "+" : "") + rep;
+        g.fill(x, y, x + bw, y + 14, rep > 0 ? 0x267EE08F : rep < 0 ? 0x26FF8A8A : 0x1AFFFFFF);
+        g.text(font, "평판", x + 4, y + 3, MUTED, false);
+        g.text(font, value, x + bw - 4 - font.width(value), y + 3, rep > 0 ? GREEN : rep < 0 ? RED : TEXT, false);
+        return bw;
+    }
+
+    private static final String[] THUMB = {
+        "...##...", "...##...", "..###...", "##.#####", "##.#####", "##.####.", "##.####."
+    };
+
+    private void thumb(GuiGraphicsExtractor g, int x, int y, boolean up, int color) {
+        for (int row = 0; row < THUMB.length; row++) {
+            String line = THUMB[up ? row : THUMB.length - 1 - row];
+            for (int col = 0; col < line.length(); col++) {
+                if (line.charAt(col) == '#') {
+                    g.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+                }
+            }
+        }
+    }
+
+    /** 👍 and 👎 buttons; disabled after today's vote or within 7 days of voting on this person. */
+    private int voteButtons(GuiGraphicsExtractor g, MenuData.Person person, int x, int y, int mouseX, int mouseY) {
+        boolean can = data.social().votesLeft() > 0 && person.voteAt() == 0;
+        for (int i = 0; i < 2; i++) {
+            boolean up = i == 0;
+            int bx = x + i * 15;
+            boolean hover = inside(mouseX, mouseY, bx, y, 14, 14) && dialog == null;
+            g.fill(bx, y, bx + 14, y + 14, !can ? 0x12FFFFFF : hover ? 0x47FFFFFF : 0x26FFFFFF);
+            thumb(g, bx + 3, y + 3, up, !can ? DIM : up ? GREEN : RED);
+            if (can) {
+                hits.add(new Hit(bx, y, 14, 14, event -> sendVote(person.uuid(), up)));
+            } else if (hover) {
+                String why = person.voteAt() > 0 ? "같은 사람은 7일에 한 번 · " + DAY.format(java.time.Instant.ofEpochMilli(person.voteAt())) + "부터"
+                    : "오늘 투표 끝 · 내일 다시";
+                g.setTooltipForNextFrame(font, Component.literal(why), mouseX, mouseY);
+            }
+        }
+        return 29;
+    }
+
+    private void sendVote(String uuid, boolean up) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "vote");
+        message.addProperty("target", uuid);
+        message.addProperty("v", up ? 1 : -1);
+        message.addProperty("refresh", "friends");
+        PyundleKitClient.send(message);
+    }
+
+    private void friendAction(String action, String uuid) {
+        sendAction("friend", action, "target", uuid, "friends");
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY =
+        java.time.format.DateTimeFormatter.ofPattern("MM.dd").withZone(java.time.ZoneId.of("Asia/Seoul"));
+
+    /** Coordinates as numbers only, Y in gray. Returns the end x. */
+    private int coords(GuiGraphicsExtractor g, int x, int y, int bx, int by, int bz, int color) {
+        String sx = number(bx);
+        String sy = String.valueOf(by);
+        String sz = number(bz);
+        g.text(font, sx, x, y, color, false);
+        x += font.width(sx) + 5;
+        g.text(font, sy, x, y, DIM, false);
+        x += font.width(sy) + 5;
+        g.text(font, sz, x, y, color, false);
+        return x + font.width(sz);
+    }
+
+    // ----- friends tab
+
+    private int drawFriends(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        MenuData.Social social = data.social();
+        g.text(font, "친구", x, y, TEXT, false);
+        g.text(font, social.friends().size() + "명", x + font.width("친구") + 6, y, MUTED, false);
+        String votes = social.votesLeft() > 0 ? "오늘 남은 투표 " + social.votesLeft() : "오늘 투표 끝 · 내일 다시";
+        g.text(font, votes, x + w - font.width(votes), y, MUTED, false);
+        y += 14;
+        if (social.friends().isEmpty()) {
+            g.text(font, "아직 친구가 없습니다. 만난 사람에게 친구 추가 요청을 보내 보세요.", x, y, DIM, false);
+            y += 14;
+        }
+        for (MenuData.Person person : social.friends()) {
+            y = personRow(g, person, true, x, y, w, mouseX, mouseY);
+        }
+        y += 6;
+        g.text(font, "만난 사람", x, y, MUTED, false);
+        g.text(font, social.met().size() + "명", x + font.width("만난 사람") + 6, y, DIM, false);
+        y += 13;
+        if (social.met().isEmpty()) {
+            g.text(font, "10칸 안에서 다른 사람을 만나면 여기에 생깁니다.", x, y, DIM, false);
+            y += 14;
+        }
+        for (MenuData.Person person : social.met()) {
+            y = personRow(g, person, false, x, y, w, mouseX, mouseY);
+        }
+        y += 4;
+        for (FormattedCharSequence line : font.split(Component.literal(
+            "친구를 끊어도 만난 사람으로 남고 서로 위치 표시·좌표 보내기가 바로 멈춥니다. 평판은 서버가 막지 않고 보여 주기만 합니다."), w)) {
+            g.text(font, line, x, y, DIM, false);
+            y += 11;
+        }
+        return y;
+    }
+
+    private int personRow(GuiGraphicsExtractor g, MenuData.Person person, boolean friend, int x, int y, int w, int mouseX, int mouseY) {
+        card(g, x, y, w, ROW_H - 2);
+        int ty = y + 6;
+        g.fill(x + 4, y + 8, x + 8, y + 12, person.online() ? GREEN : DIM);
+        face(g, person.uuid(), x + 11, y + 5, 10);
+        int nameW = Math.min(64, Math.max(30, w / 6));
+        g.text(font, fit(person.name(), nameW), x + 24, ty, TEXT, false);
+        int cx = x + 24 + nameW + 4;
+        cx += repBox(g, person.rep(), cx, y + 3) + 3;
+        cx += voteButtons(g, person, cx, y + 3, mouseX, mouseY) + 4;
+
+        int left;
+        if (friend) {
+            left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                person.hide() ? "내 위치 숨김" : "내 위치 보임", true, person.hide() ? DIM : 0,
+                (Runnable) () -> sendAction("hide", null, "target", person.uuid(), null, !person.hide()),
+                "친구 끊기", true, 0, (Runnable) () -> dialog = "unfriend:" + person.uuid());
+        } else {
+            left = switch (person.req()) {
+                case "in" -> buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                    "수락", true, GREEN, (Runnable) () -> friendAction("accept", person.uuid()),
+                    "거절", true, RED, (Runnable) () -> friendAction("deny", person.uuid()));
+                case "out" -> rightText(g, "요청 보냄 · 대기", x + w - 6, ty, MUTED);
+                case "denied" -> rightText(g, "거절됨 · 내일 다시 요청 가능", x + w - 6, ty, DIM);
+                default -> buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                    "친구 추가 요청", true, 0, (Runnable) () -> friendAction("request", person.uuid()));
+            };
+            if ("in".equals(person.req())) {
+                left = rightText(g, "요청 받음", left - 4, ty, GOLD);
+            }
+        }
+        String status;
+        if (friend) {
+            status = person.online() ? "접속 중 · " + person.world()
+                : person.lastSeen() > 0 ? ago(System.currentTimeMillis() - person.lastSeen()) + " 접속" : "접속 안 함";
+        } else {
+            status = person.met() > 0 ? DAY.format(java.time.Instant.ofEpochMilli(person.met())) + " 처음 만남" : "";
+        }
+        if (left - cx > 20) {
+            g.text(font, fit(status, left - cx - 4), cx, ty, DIM, false);
+        }
+        return y + ROW_H;
+    }
+
+    private int rightText(GuiGraphicsExtractor g, String text, int right, int y, int color) {
+        int x = right - font.width(text);
+        g.text(font, text, x, y, color, false);
+        return x;
+    }
+
+    private void sendAction(String type, String action, String key, Object value, String refresh, boolean flag) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", type);
+        if (action != null) {
+            message.addProperty("a", action);
+        }
+        message.addProperty(key, value.toString());
+        message.addProperty("hide", flag);
+        message.addProperty("refresh", "friends");
+        PyundleKitClient.send(message);
+    }
+
+    // ----- coordinates tab
+
+    private int drawWaypoints(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        MenuData.Social social = data.social();
+        g.text(font, "좌표 저장", x, y, TEXT, false);
+        g.text(font, social.waypoints().size() + " / " + social.waypointMax() + " · 서버에 저장", x + font.width("좌표 저장") + 6, y, MUTED, false);
+        y += 14;
+
+        // current position
+        card(g, x, y, w, 38);
+        g.text(font, "지금 내 위치", x + 6, y + 4, MUTED, false);
+        var player = minecraft.player;
+        boolean overworld = minecraft.level != null && minecraft.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        if (player != null) {
+            var pos = player.blockPosition();
+            coords(g, x + 6, y + 18, pos.getX(), pos.getY(), pos.getZ(), TEXT);
+        }
+        boolean full = social.waypoints().size() >= social.waypointMax();
+        button(g, "이 위치 저장", x + w - 66, y + 16, mouseX, mouseY, overworld && !full, 0, false, () -> {
+            sendAction("wp", "save", "name", nameBox == null ? "" : nameBox.getValue(), "coords");
+            if (nameBox != null) {
+                nameBox.setValue("");
+            }
+        });
+        if (!overworld) {
+            g.text(font, "네더·엔드는 저장 안 됨", x + 6 + 110, y + 4, DIM, false);
+        }
+        y += 44;
+
+        g.text(font, "저장한 좌표", x, y, MUTED, false);
+        y += 12;
+        if (social.waypoints().isEmpty()) {
+            g.text(font, "아직 저장한 좌표가 없습니다.", x, y, DIM, false);
+            y += 14;
+        }
+        for (MenuData.Waypoint point : social.waypoints()) {
+            boolean guiding = social.nav() == point.id();
+            card(g, x, y, w, ROW_H - 2);
+            if (guiding) {
+                g.outline(x, y, w, ROW_H - 2, RED);
+            }
+            int left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                guiding ? "안내 끄기" : "길 안내", true, guiding ? RED : 0,
+                (Runnable) () -> sendAction("wp", "nav", "id", guiding ? 0L : point.id(), "coords"),
+                "보내기", !social.friends().isEmpty(), 0, (Runnable) () -> dialog = "send:" + point.id(),
+                "지우기", true, 0, (Runnable) () -> dialog = "wpdel:" + point.id());
+            int nameW = Math.max(40, Math.min(110, left - x - 140));
+            g.text(font, fit(point.name(), nameW), x + 6, y + 6, TEXT, false);
+            int end = coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
+            if (guiding && end + 4 + font.width("안내 중") < left) {
+                g.text(font, "안내 중", end + 6, y + 6, RED, false);
+            }
+            y += ROW_H;
+        }
+
+        if (!social.received().isEmpty()) {
+            y += 4;
+            g.text(font, "받은 좌표", x, y, MUTED, false);
+            y += 12;
+            for (MenuData.Waypoint point : social.received()) {
+                card(g, x, y, w, ROW_H - 2);
+                int left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                    "받기", !full, GREEN, (Runnable) () -> sendAction("wp", "accept", "id", point.id(), "coords"),
+                    "버리기", true, 0, (Runnable) () -> sendAction("wp", "discard", "id", point.id(), "coords"));
+                String label = point.from() + " · " + point.name();
+                int nameW = Math.max(40, Math.min(150, left - x - 140));
+                g.text(font, fit(label, nameW), x + 6, y + 6, TEXT, false);
+                coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
+                y += ROW_H;
+            }
+        }
+        y += 4;
+        g.text(font, fit("친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.", w), x, y, DIM, false);
+        return y + 12;
+    }
+
+    // ----- trade tab
+
+    private int drawTrade(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        MenuData.Market market = data.market();
+        MenuData.Social social = data.social();
+        g.text(font, "거래", x, y, TEXT, false);
+        y += 13;
+        long mineOpen = market.mine().stream().filter(o -> "open".equals(o.status())).count();
+        String[][] chips = {{"market", "시장"}, {"mine", "내 제안 " + mineOpen}, {"inbox", "받을 물건함 " + social.inbox().size()}};
+        int chipX = x;
+        for (String[] chip : chips) {
+            int chipW = font.width(chip[1]) + 10;
+            boolean on = chip[0].equals(tradeView);
+            g.fill(chipX, y, chipX + chipW, y + 12, on ? 0x47FFFFFF : 0x1AFFFFFF);
+            g.text(font, chip[1], chipX + 5, y + 2, TEXT, false);
+            hits.add(new Hit(chipX, y, chipW, 12, event -> {
+                tradeView = chip[0];
+                scroll = 0;
+                rebuildWidgets();
+            }));
+            chipX += chipW + 4;
+        }
+        y += 19;
+        switch (tradeView) {
+            case "inbox" -> {
+                return drawInbox(g, x, y, w, mouseX, mouseY);
+            }
+            case "mine" -> {
+                button(g, "제안 올리기", x + w - buttonWidth("제안 올리기"), y - 19, mouseX, mouseY, true, 0, false, this::openPost);
+                if (market.mine().isEmpty()) {
+                    g.text(font, "올린 제안이 없습니다.", x, y, DIM, false);
+                    return y + 14;
+                }
+                for (MenuData.Offer offer : market.mine()) {
+                    y = offerRow(g, offer, x, y, w, mouseX, mouseY);
+                }
+                return y;
+            }
+            default -> {
+                button(g, "제안 올리기", x + w - 70, y, mouseX, mouseY, true, 0, false, this::openPost);
+                y += 20;
+                String query = searchDraft.trim().toLowerCase(Locale.ROOT);
+                int shown = 0;
+                for (MenuData.Offer offer : market.offers()) {
+                    if (!query.isEmpty() && !matches(offer, query)) {
+                        continue;
+                    }
+                    y = offerRow(g, offer, x, y, w, mouseX, mouseY);
+                    shown++;
+                }
+                if (shown == 0) {
+                    g.text(font, query.isEmpty() ? "아직 올라온 제안이 없습니다." : "찾는 물건이 없습니다.", x, y, DIM, false);
+                    y += 14;
+                }
+                return y;
+            }
+        }
+    }
+
+    private boolean matches(MenuData.Offer offer, String query) {
+        if (offer.who().toLowerCase(Locale.ROOT).contains(query)) {
+            return true;
+        }
+        for (MenuData.ItemView item : offer.give()) {
+            if (itemName(item).toLowerCase(Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        for (MenuData.ItemView item : offer.want()) {
+            if (itemName(item).toLowerCase(Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int offerRow(GuiGraphicsExtractor g, MenuData.Offer offer, int x, int y, int w, int mouseX, int mouseY) {
+        int h = 26;
+        card(g, x, y, w, h - 2);
+        boolean done = "done".equals(offer.status());
+        g.text(font, fit(offer.who(), 46), x + 5, y + 4, offer.mine() ? ACCENT : offer.friend() ? GREEN : TEXT, false);
+        g.text(font, ago(System.currentTimeMillis() - offer.at()), x + 5, y + 14, DIM, false);
+        int ix = x + 54;
+        for (MenuData.ItemView item : offer.give()) {
+            itemSlot(g, item, ix, y + 3, 0, mouseX, mouseY);
+            ix += 19;
+        }
+        g.text(font, "⇄", ix + 2, y + 8, MUTED, false);
+        ix += 14;
+        boolean have = true;
+        for (MenuData.ItemView item : offer.want()) {
+            boolean enough = done || offer.mine() || carried(item.id()) >= item.n();
+            have &= enough;
+            itemSlot(g, item, ix, y + 3, enough ? 0 : 0x66FF5050, mouseX, mouseY);
+            if (enough && !done && !offer.mine()) {
+                g.text(font, "✓", ix + 12, y + 1, GREEN, true);
+            }
+            ix += 19;
+        }
+        int right = x + w - 4;
+        if (done) {
+            String text = "체결 · " + (offer.buyer().isEmpty() ? "익명" : offer.buyer()) + "와 거래함";
+            rightText(g, fit(text, Math.max(20, right - ix - 6)), right - 2, y + 9, GREEN);
+        } else if (offer.mine()) {
+            buttonsRight(g, right, y + 5, mouseX, mouseY,
+                "수정", true, 0, (Runnable) () -> openEdit(offer),
+                "삭제", true, 0, (Runnable) () -> dialog = "delete:" + offer.id());
+        } else {
+            boolean can = have;
+            buttonsRight(g, right, y + 5, mouseX, mouseY, "거래하기", can, can ? GREEN : 0, (Runnable) () -> dialog = "buy:" + offer.id());
+        }
+        return y + h;
+    }
+
+    private int drawInbox(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        List<MenuData.ItemView> inbox = data.social().inbox();
+        g.text(font, fit("거래로 받았는데 인벤토리가 꽉 찼던 물건. 빈칸이 생기면 자동으로 들어갑니다.", w), x, y, MUTED, false);
+        y += 14;
+        int cols = 9;
+        for (int i = 0; i < Math.max(18, inbox.size()); i++) {
+            int sx = x + (i % cols) * 19;
+            int sy = y + (i / cols) * 19;
+            g.fill(sx, sy, sx + 18, sy + 18, 0x1AFFFFFF);
+            if (i < inbox.size()) {
+                itemSlot(g, inbox.get(i), sx + 1, sy + 1, 0, mouseX, mouseY);
+            }
+        }
+        y += ((Math.max(18, inbox.size()) + cols - 1) / cols) * 19 + 6;
+        button(g, "지금 받기", x, y, mouseX, mouseY, !inbox.isEmpty(), GREEN, false, () -> sendAction("inbox", "claim", null, null, "trade"));
+        return y + 20;
+    }
+
+    // ----- items
+
+    private static ItemStack stackOf(MenuData.ItemView view) {
+        Identifier id = Identifier.tryParse(view.id());
+        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = new ItemStack(item, Math.max(1, Math.min(99, view.n())));
+        if (view.ench()) {
+            stack.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        return stack;
+    }
+
+    private String itemName(MenuData.ItemView view) {
+        if (!view.name().isEmpty()) {
+            return view.name();
+        }
+        ItemStack stack = stackOf(view);
+        return stack.isEmpty() ? view.id() : stack.getHoverName().getString();
+    }
+
+    /** 16px item with its count; red background when tint is set; tooltip with name and count. */
+    private void itemSlot(GuiGraphicsExtractor g, MenuData.ItemView view, int x, int y, int tint, int mouseX, int mouseY) {
+        if (tint != 0) {
+            g.fill(x - 1, y - 1, x + 17, y + 17, tint);
+        }
+        ItemStack stack = stackOf(view);
+        if (!stack.isEmpty()) {
+            g.item(stack, x, y);
+            g.itemDecorations(font, stack, x, y, view.n() > 1 ? String.valueOf(view.n()) : null);
+        }
+        if (inside(mouseX, mouseY, x, y, 16, 16)) {
+            g.setTooltipForNextFrame(font, Component.literal(itemName(view) + " ×" + view.n()), mouseX, mouseY);
+        }
+    }
+
+    /** How many of an item the player carries in the 36 main slots. */
+    private int carried(String id) {
+        if (minecraft.player == null) {
+            return 0;
+        }
+        int count = 0;
+        var inventory = minecraft.player.getInventory();
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(id)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    // ----- dialogs
+
+    private int[] dialogBox(int w, int h) {
+        int dw = Math.min(w, pw - 16);
+        int dh = Math.min(h, ph - 24);
+        return new int[] {px + (pw - dw) / 2, py + (ph - dh) / 2 + 6, dw, dh};
+    }
+
+    private void openPost() {
+        postSlots.clear();
+        keepGive.clear();
+        postWant.clear();
+        wantQuery = "";
+        dialog = "post";
+        rebuildWidgets();
+    }
+
+    private void openEdit(MenuData.Offer offer) {
+        postSlots.clear();
+        keepGive.clear();
+        postWant.clear();
+        offer.give().forEach(item -> keepGive.add(true));
+        for (MenuData.ItemView item : offer.want()) {
+            postWant.add(new String[] {item.id(), String.valueOf(item.n())});
+        }
+        wantQuery = "";
+        dialog = "edit:" + offer.id();
+        rebuildWidgets();
+    }
+
+    private void closeDialog() {
+        boolean hadBox = wantBox != null;
+        dialog = null;
+        if (hadBox) {
+            rebuildWidgets();
+        }
+    }
+
+    private void drawDialog(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        wheelHits.clear();
+        if (dialog == null) {
+            return;
+        }
+        g.fill(px, py + HEADER_H + 1, px + pw, py + ph, 0xA0000000);
+        String kind = dialog.substring(0, dialog.indexOf(':') < 0 ? dialog.length() : dialog.indexOf(':'));
+        String arg = dialog.indexOf(':') < 0 ? "" : dialog.substring(dialog.indexOf(':') + 1);
+        switch (kind) {
+            case "buy" -> {
+                MenuData.Offer offer = findOffer(Long.parseLong(arg));
+                if (offer == null) {
+                    dialog = null;
+                    return;
+                }
+                int[] box = confirmBox(g, offer.who() + "님의 제안으로 거래할까요?",
+                    "내 물건이 빠지고 받은 물건은 인벤토리로 들어옵니다. 빈칸이 없으면 받을 물건함으로 갑니다.");
+                int ix = box[0] + 10;
+                for (MenuData.ItemView item : offer.want()) {
+                    itemSlot(g, item, ix, box[1] + 44, 0, mouseX, mouseY);
+                    ix += 19;
+                }
+                g.text(font, "→", ix + 2, box[1] + 49, MUTED, false);
+                ix += 14;
+                for (MenuData.ItemView item : offer.give()) {
+                    itemSlot(g, item, ix, box[1] + 44, 0, mouseX, mouseY);
+                    ix += 19;
+                }
+                confirmButtons(g, box, mouseX, mouseY, "거래", GREEN, () -> sendAction("market", "buy", "id", offer.id(), "trade"));
+            }
+            case "delete" -> {
+                int[] box = confirmBox(g, "제안을 지울까요?", "맡겨 둔 물건은 인벤토리로 돌아옵니다(빈칸이 없으면 받을 물건함).");
+                confirmButtons(g, box, mouseX, mouseY, "지우기", RED, () -> sendAction("market", "delete", "id", Long.parseLong(arg), "trade"));
+            }
+            case "wpdel" -> {
+                int[] box = confirmBox(g, "좌표를 지울까요?", "지운 좌표는 되돌릴 수 없습니다.");
+                confirmButtons(g, box, mouseX, mouseY, "지우기", RED, () -> sendAction("wp", "delete", "id", Long.parseLong(arg), "coords"));
+            }
+            case "unfriend" -> {
+                MenuData.Person person = data.social().friends().stream().filter(p -> p.uuid().equals(arg)).findFirst().orElse(null);
+                int[] box = confirmBox(g, (person == null ? "" : person.name() + "님과 ") + "친구를 끊을까요?",
+                    "만난 사람으로 남고, 서로 위치 표시와 좌표 보내기가 바로 멈춥니다.");
+                confirmButtons(g, box, mouseX, mouseY, "친구 끊기", RED, () -> friendAction("remove", arg));
+            }
+            case "send" -> drawSendDialog(g, Long.parseLong(arg), mouseX, mouseY);
+            case "post", "edit" -> drawPostDialog(g, kind.equals("edit") ? Long.parseLong(arg) : 0L, mouseX, mouseY);
+            default -> dialog = null;
+        }
+    }
+
+    private int[] confirmBox(GuiGraphicsExtractor g, String title, String body) {
+        int[] box = dialogBox(260, 92);
+        g.fill(box[0], box[1], box[0] + box[2], box[1] + box[3], 0xF0181B20);
+        g.outline(box[0], box[1], box[2], box[3], BORDER);
+        g.text(font, fit(title, box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
+        int ly = box[1] + 21;
+        for (FormattedCharSequence line : font.split(Component.literal(body), box[2] - 20)) {
+            g.text(font, line, box[0] + 10, ly, MUTED, false);
+            ly += 10;
+        }
+        return box;
+    }
+
+    private void confirmButtons(GuiGraphicsExtractor g, int[] box, int mouseX, int mouseY, String label, int color, Runnable action) {
+        int by = box[1] + box[3] - 20;
+        int cancelW = buttonWidth("취소");
+        button(g, "취소", box[0] + box[2] - 10 - cancelW, by, mouseX, mouseY, true, 0, true, this::closeDialog);
+        button(g, label, box[0] + box[2] - 14 - cancelW - buttonWidth(label), by, mouseX, mouseY, true, color, true, () -> {
+            action.run();
+            closeDialog();
+        });
+    }
+
+    private void drawSendDialog(GuiGraphicsExtractor g, long waypointId, int mouseX, int mouseY) {
+        MenuData.Waypoint point = data.social().waypoints().stream().filter(w -> w.id() == waypointId).findFirst().orElse(null);
+        List<MenuData.Person> friends = data.social().friends();
+        int[] box = dialogBox(240, 40 + Math.min(8, friends.size()) * 18 + 24);
+        g.fill(box[0], box[1], box[0] + box[2], box[1] + box[3], 0xF0181B20);
+        g.outline(box[0], box[1], box[2], box[3], BORDER);
+        g.text(font, fit("\"" + (point == null ? "" : point.name()) + "\" 좌표를 누구에게 보낼까요?", box[2] - 20), box[0] + 10, box[1] + 8, TEXT, false);
+        int y = box[1] + 24;
+        for (MenuData.Person friend : friends.subList(0, Math.min(8, friends.size()))) {
+            g.fill(box[0] + 10, y + 7, box[0] + 14, y + 11, friend.online() ? GREEN : DIM);
+            g.text(font, fit(friend.name(), box[2] - 90), box[0] + 20, y + 4, TEXT, false);
+            button(g, "보내기", box[0] + box[2] - 10 - buttonWidth("보내기"), y + 1, mouseX, mouseY, true, GREEN, true, () -> {
+                JsonObject message = new JsonObject();
+                message.addProperty("t", "wp");
+                message.addProperty("a", "send");
+                message.addProperty("id", waypointId);
+                message.addProperty("target", friend.uuid());
+                PyundleKitClient.send(message);
+                closeDialog();
+            });
+            y += 18;
+        }
+        button(g, "닫기", box[0] + box[2] - 10 - buttonWidth("닫기"), box[1] + box[3] - 20, mouseX, mouseY, true, 0, true, this::closeDialog);
+    }
+
+    /** Post or edit an offer: up to 9 stacks from my inventory against up to 9 wanted items. */
+    private void drawPostDialog(GuiGraphicsExtractor g, long editId, int mouseX, int mouseY) {
+        MenuData.Offer editing = editId == 0 ? null : findOffer(editId);
+        int[] box = dialogBox(300, 210);
+        int bx = box[0];
+        int by = box[1];
+        g.fill(bx, by, bx + box[2], by + box[3], 0xF0181B20);
+        g.outline(bx, by, box[2], box[3], BORDER);
+        g.text(font, editing == null ? "제안 올리기" : "제안 고치기", bx + 8, by + 6, TEXT, false);
+
+        // give side: kept stacks of the offer, then picked inventory slots
+        g.text(font, "내놓는 물건", bx + 8, by + 20, MUTED, false);
+        var inventory = minecraft.player == null ? null : minecraft.player.getInventory();
+        int used = 0;
+        for (int i = 0; i < 9; i++) {
+            int sx = bx + 8 + (i % 3) * 19;
+            int sy = by + 31 + (i / 3) * 19;
+            g.fill(sx, sy, sx + 18, sy + 18, 0x1AFFFFFF);
+        }
+        if (editing != null) {
+            for (int i = 0; i < editing.give().size(); i++) {
+                if (!keepGive.get(i)) {
+                    continue;
+                }
+                int sx = bx + 8 + (used % 3) * 19;
+                int sy = by + 31 + (used / 3) * 19;
+                itemSlot(g, editing.give().get(i), sx + 1, sy + 1, 0, mouseX, mouseY);
+                int index = i;
+                dialogHits.add(new Hit(sx, sy, 18, 18, event -> keepGive.set(index, false)));
+                used++;
+            }
+        }
+        for (int slot : List.copyOf(postSlots)) {
+            if (inventory == null) {
+                break;
+            }
+            int sx = bx + 8 + (used % 3) * 19;
+            int sy = by + 31 + (used / 3) * 19;
+            ItemStack stack = inventory.getItem(slot);
+            g.item(stack, sx + 1, sy + 1);
+            g.itemDecorations(font, stack, sx + 1, sy + 1);
+            dialogHits.add(new Hit(sx, sy, 18, 18, event -> postSlots.remove(Integer.valueOf(slot))));
+            used++;
+        }
+        g.text(font, "내 인벤토리 (눌러서 올리기)", bx + 70, by + 20, DIM, false);
+        if (inventory != null) {
+            for (int slot = 0; slot < 36; slot++) {
+                int col = slot % 9;
+                int row = slot < 9 ? 3 : slot / 9 - 1;
+                int sx = bx + 70 + col * 9;
+                int sy = by + 31 + row * 9;
+                ItemStack stack = inventory.getItem(slot);
+                boolean picked = postSlots.contains(slot);
+                g.fill(sx, sy, sx + 8, sy + 8, picked ? 0x667EE08F : 0x1AFFFFFF);
+                if (!stack.isEmpty() && !picked) {
+                    g.pose().pushMatrix();
+                    g.pose().translate(sx, sy);
+                    g.pose().scale(0.5F, 0.5F);
+                    g.item(stack, 0, 0);
+                    g.pose().popMatrix();
+                    int fslot = slot;
+                    int count = used;
+                    if (count < 9) {
+                        dialogHits.add(new Hit(sx, sy, 8, 8, event -> postSlots.add(fslot)));
+                    }
+                    if (inside(mouseX, mouseY, sx, sy, 8, 8)) {
+                        g.setTooltipForNextFrame(font, Component.literal(stack.getHoverName().getString() + " ×" + stack.getCount()), mouseX, mouseY);
+                    }
+                }
+            }
+        }
+
+        // want side
+        int wx = bx + 158;
+        g.text(font, "원하는 물건", wx, by + 20, MUTED, false);
+        for (int i = 0; i < 9; i++) {
+            int sx = wx + (i % 3) * 19;
+            int sy = by + 31 + (i / 3) * 19;
+            g.fill(sx, sy, sx + 18, sy + 18, 0x1AFFFFFF);
+            if (i < postWant.size()) {
+                String[] want = postWant.get(i);
+                itemSlot(g, new MenuData.ItemView(want[0], Integer.parseInt(want[1]), "", false, "", 0L), sx + 1, sy + 1, 0, mouseX, mouseY);
+                int index = i;
+                dialogHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, event.button() == 1 ? -1 : event.hasShiftDown() ? 16 : 1)));
+                wheelHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, wheelDelta > 0 ? 1 : -1)));
+            }
+        }
+        g.text(font, fit("누르면 +1, Shift +16, 우클릭 -1, 휠", 134), wx + 60, by + 33, DIM, false);
+        g.text(font, fit("0개가 되면 빠짐", 134), wx + 60, by + 44, DIM, false);
+        // search results under the search box (placed in initTrade at wx, by + 92)
+        String query = wantQuery.trim().toLowerCase(Locale.ROOT);
+        if (!query.isEmpty() && postWant.size() < 9) {
+            int ry = by + 110;
+            int found = 0;
+            for (Item item : BuiltInRegistries.ITEM) {
+                if (item == Items.AIR) {
+                    continue;
+                }
+                ItemStack stack = new ItemStack(item);
+                String name = stack.getHoverName().getString();
+                String id = BuiltInRegistries.ITEM.getKey(item).toString();
+                if (!name.toLowerCase(Locale.ROOT).contains(query) && !id.contains(query)) {
+                    continue;
+                }
+                int sx = wx + (found % 7) * 19;
+                int sy = ry + (found / 7) * 19;
+                g.fill(sx, sy, sx + 18, sy + 18, inside(mouseX, mouseY, sx, sy, 18, 18) ? 0x47FFFFFF : 0x1AFFFFFF);
+                g.item(stack, sx + 1, sy + 1);
+                if (inside(mouseX, mouseY, sx, sy, 18, 18)) {
+                    g.setTooltipForNextFrame(font, Component.literal(name), mouseX, mouseY);
+                }
+                dialogHits.add(new Hit(sx, sy, 18, 18, event -> addWant(id)));
+                if (++found >= 21) {
+                    break;
+                }
+            }
+        }
+
+        int give = used;
+        boolean ok = give > 0 && !postWant.isEmpty();
+        int buttonY = by + box[3] - 20;
+        button(g, "취소", bx + box[2] - 10 - buttonWidth("취소"), buttonY, mouseX, mouseY, true, 0, true, this::closeDialog);
+        String label = editing == null ? "올리기" : "고치기";
+        button(g, label, bx + box[2] - 14 - buttonWidth("취소") - buttonWidth(label), buttonY, mouseX, mouseY, ok, GREEN, true, () -> submitPost(editing));
+        g.text(font, fit("올린 물건은 서버가 맡아 둡니다. 지우면 돌려받아요.", box[2] - 120), bx + 8, buttonY + 3, DIM, false);
+    }
+
+    private void changeWant(int index, int delta) {
+        String[] want = postWant.get(index);
+        int count = Integer.parseInt(want[1]) + delta;
+        if (count <= 0) {
+            postWant.remove(index);
+        } else {
+            want[1] = String.valueOf(Math.min(64 * 36, count));
+        }
+    }
+
+    private void addWant(String id) {
+        for (String[] want : postWant) {
+            if (want[0].equals(id)) {
+                want[1] = String.valueOf(Integer.parseInt(want[1]) + 1);
+                return;
+            }
+        }
+        if (postWant.size() < 9) {
+            postWant.add(new String[] {id, "1"});
+        }
+    }
+
+    private void submitPost(MenuData.Offer editing) {
+        var inventory = minecraft.player == null ? null : minecraft.player.getInventory();
+        if (inventory == null) {
+            return;
+        }
+        com.google.gson.JsonArray give = new com.google.gson.JsonArray();
+        for (int slot : postSlots) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            JsonObject item = new JsonObject();
+            item.addProperty("slot", slot);
+            item.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+            item.addProperty("n", stack.getCount());
+            give.add(item);
+        }
+        com.google.gson.JsonArray want = new com.google.gson.JsonArray();
+        for (String[] entry : postWant) {
+            JsonObject item = new JsonObject();
+            item.addProperty("id", entry[0]);
+            item.addProperty("n", Integer.parseInt(entry[1]));
+            want.add(item);
+        }
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "market");
+        message.add("want", want);
+        message.addProperty("refresh", "trade");
+        if (editing == null) {
+            message.addProperty("a", "post");
+            message.add("give", give);
+        } else {
+            message.addProperty("a", "edit");
+            message.addProperty("id", editing.id());
+            com.google.gson.JsonArray keep = new com.google.gson.JsonArray();
+            for (int i = 0; i < keepGive.size(); i++) {
+                if (keepGive.get(i)) {
+                    keep.add(i);
+                }
+            }
+            message.add("keep", keep);
+            message.add("add", give);
+        }
+        PyundleKitClient.send(message);
+        closeDialog();
+    }
+
+    private MenuData.Offer findOffer(long id) {
+        for (MenuData.Offer offer : data.market().offers()) {
+            if (offer.id() == id) {
+                return offer;
+            }
+        }
+        for (MenuData.Offer offer : data.market().mine()) {
+            if (offer.id() == id) {
+                return offer;
+            }
+        }
+        return null;
+    }
+
+    private static String shortVersion() {
+        String version = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("pyundlekit")
+            .map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("?");
+        String[] parts = version.split("\\.");
+        return (parts.length >= 2 ? parts[0] + "." + parts[1] : version) + "v";
+    }
+
     // ---------------------------------------------------------------- input
 
     @Override
@@ -849,6 +1740,23 @@ public final class PyundleMenuScreen extends Screen {
         }
         double mx = event.x();
         double my = event.y();
+        if (dialog != null) {
+            for (Hit hit : List.copyOf(dialogHits)) {
+                if (inside(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) {
+                    hit.action().accept(event);
+                    return true;
+                }
+            }
+            return true;
+        }
+        if (my >= contentY() - 2 && my < contentY() + contentHeight()) {
+            for (Hit hit : List.copyOf(hits)) {
+                if (inside(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) {
+                    hit.action().accept(event);
+                    return true;
+                }
+            }
+        }
         if (inside(mx, my, px + pw - 16, py + 3, 12, 12)) {
             onClose();
             return true;
@@ -900,6 +1808,16 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (dialog != null) {
+            for (Hit hit : List.copyOf(wheelHits)) {
+                if (inside(mouseX, mouseY, hit.x(), hit.y(), hit.w(), hit.h())) {
+                    wheelDelta = scrollY;
+                    hit.action().accept(null);
+                    return true;
+                }
+            }
+            return true;
+        }
         if (mouseX < px + tabW + 8) {
             tabScroll -= scrollY * 16;
             clampTabScroll();
@@ -933,18 +1851,9 @@ public final class PyundleMenuScreen extends Screen {
         }
         tab = id;
         scroll = 0;
+        dialog = null;
         rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
         rebuildWidgets();
-    }
-
-    private void share(String target) {
-        JsonObject message = new JsonObject();
-        message.addProperty("t", "share");
-        if (target != null) {
-            message.addProperty("target", target);
-        }
-        PyundleKitClient.send(message);
-        onClose();
     }
 
     private void sendNotice() {
@@ -970,6 +1879,9 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private static String mergedTab(String id) {
+        if ("online".equals(id)) {
+            return "friends";
+        }
         return "rules".equals(id) || "updates".equals(id) ? "intro" : id;
     }
 
@@ -1010,7 +1922,7 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private void clampScroll() {
-        if ("coords".equals(tab) || "admin".equals(tab)) {
+        if ("admin".equals(tab)) {
             scroll = 0;
             return;
         }
@@ -1064,12 +1976,21 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private void icon(GuiGraphicsExtractor g, MenuData.Achievement achievement, int x, int y) {
+        icon(g, achievement, x, y, true);
+    }
+
+    /** Locked achievements show a dark silhouette of the icon and a gray tier numeral. */
+    private void icon(GuiGraphicsExtractor g, MenuData.Achievement achievement, int x, int y, boolean unlocked) {
         String icon = achievement.icon();
         if (icon.startsWith("pyundle:")) {
             Identifier texture = Identifier.fromNamespaceAndPath("pyundlekit",
                 "textures/gui/achievement/" + icon.substring("pyundle:".length()) + ".png");
-            g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
-            tierNumeral(g, achievement.tier(), x, y);
+            if (unlocked) {
+                g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
+            } else {
+                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0F, 0F, 16, 16, 16, 16, 16, 16, 0xFF2A2E34);
+            }
+            tierNumeral(g, achievement.tier(), x, y, unlocked);
             return;
         }
         if (!icon.isEmpty()) {
@@ -1077,7 +1998,11 @@ public final class PyundleMenuScreen extends Screen {
             Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             if (item != null) {
                 g.item(new ItemStack(item), x, y);
-                tierNumeral(g, achievement.tier(), x, y);
+                if (!unlocked) {
+                    // items have no tint: cover them so only a dark shape remains
+                    g.fill(x, y, x + 16, y + 16, 0xE0202328);
+                }
+                tierNumeral(g, achievement.tier(), x, y, unlocked);
                 return;
             }
         }
@@ -1089,11 +2014,24 @@ public final class PyundleMenuScreen extends Screen {
 
     /** Tier of an achievement within its stat, drawn where an item's stack count goes. */
     private void tierNumeral(GuiGraphicsExtractor g, int tier, int x, int y) {
+        tierNumeral(g, tier, x, y, true);
+    }
+
+    private void tierNumeral(GuiGraphicsExtractor g, int tier, int x, int y, boolean unlocked) {
         if (tier <= 0) {
             return;
         }
         String text = tier <= NUMERALS.length ? NUMERALS[tier - 1] : Integer.toString(tier);
-        g.text(font, text, x + 17 - font.width(text), y + 9, 0xFFFFFFFF, true);
+        g.text(font, text, x + 17 - font.width(text), y + 9, unlocked ? 0xFFFFFFFF : 0xFF8A9099, true);
+    }
+
+    /** 2300 -> 2.3k, 15000 -> 15k. */
+    private static String compact(long value) {
+        if (value < 1000) {
+            return Long.toString(value);
+        }
+        double k = value / 1000.0;
+        return (k < 10 && value % 1000 != 0 ? String.format(Locale.ROOT, "%.1f", k) : Long.toString(Math.round(k))) + "k";
     }
 
     private static int tierColor(int points) {

@@ -25,6 +25,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ? new String[0] : System.getProperty("pyundlekit.test.tabTour").split(",");
     private static int testTourIndex;
     private static int testTourTicks;
+    private static int lastHurtTime;
 
     @Override
     public void onInitializeClient() {
@@ -35,7 +36,12 @@ public final class PyundleKitClient implements ClientModInitializer {
             context.client().execute(() -> handle(context.client(), payload.json())));
 
         ThirstHud.register();
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ThirstHud.setThirst(-1));
+        SocialHud.register();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ThirstHud.setThirst(-1);
+            SocialHud.clear();
+        });
+        ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (Boolean.getBoolean("pyundlekit.test.skipHello")) {
                 // Test only: act like a client without the mod.
@@ -72,8 +78,15 @@ public final class PyundleKitClient implements ClientModInitializer {
             }
             while (openMenuKey.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
-                    requestMenu(null);
+                    requestMenu(PyundleMenuScreen.reopenTab());
                 }
+            }
+            if (client.player != null) {
+                int hurt = client.player.hurtTime;
+                if (hurt > lastHurtTime && client.gui.screen() instanceof PyundleMenuScreen screen) {
+                    screen.closeByHit();
+                }
+                lastHurtTime = hurt;
             }
         });
     }
@@ -131,9 +144,22 @@ public final class PyundleKitClient implements ClientModInitializer {
             return;
         }
 
+        if ("people".equals(message.get("t").getAsString())) {
+            SocialHud.handle(message);
+            return;
+        }
+
         if ("menu".equals(message.get("t").getAsString())) {
             MenuData data = MenuData.parse(message);
             String tab = message.has("tab") ? message.get("tab").getAsString() : null;
+            boolean quiet = message.has("quiet") && message.get("quiet").getAsBoolean();
+            if (quiet) {
+                // a refresh after an action in the menu: never reopen a closed menu, keep tab and scroll
+                if (client.gui.screen() instanceof PyundleMenuScreen screen) {
+                    screen.refresh(data);
+                }
+                return;
+            }
             if (client.gui.screen() instanceof PyundleMenuScreen screen) {
                 screen.update(data, tab);
             } else {

@@ -22,6 +22,8 @@ public final class ClientSettings {
     public boolean achievementAlerts = true;
     public boolean shareAlerts = true;
     public boolean joinQuitAlerts = true;
+    /** 0.4.0 compass strip at the top of the screen. */
+    public boolean compassStrip = true;
     /** Set once the old End default of the menu key has been moved to M. */
     public boolean menuKeyFixed;
 

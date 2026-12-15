@@ -207,6 +207,11 @@ public final class MenuChannel implements PluginMessageListener {
 
     /** Opens (or refreshes) the menu on the client with a fresh snapshot. */
     public void sendMenu(Player player, String tab) {
+        sendMenu(player, tab, false);
+    }
+
+    /** quiet: only refresh a menu that is still open, keeping its tab and scroll. */
+    public void sendMenu(Player player, String tab, boolean quiet) {
         if (!hasMod(player)) {
             player.sendMessage(Component.text("편들 메뉴는 전용 모드가 있어야 열립니다.", NamedTextColor.GRAY));
             return;
@@ -217,6 +222,9 @@ public final class MenuChannel implements PluginMessageListener {
             snapshot.addProperty("t", "menu");
             if (tab != null) {
                 snapshot.addProperty("tab", tab);
+            }
+            if (quiet) {
+                snapshot.addProperty("quiet", true);
             }
             send(player, snapshot);
         } catch (SQLException exception) {
@@ -255,7 +263,7 @@ public final class MenuChannel implements PluginMessageListener {
             }
         }
         if (payload.has("refresh")) {
-            sendMenu(player, payload.get("refresh").getAsString());
+            sendMenu(player, payload.get("refresh").getAsString(), true);
         }
     }
 
