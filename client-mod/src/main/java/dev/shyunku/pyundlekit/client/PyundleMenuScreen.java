@@ -355,7 +355,7 @@ public final class PyundleMenuScreen extends Screen {
             }
         }).bounds(0, 0, 60, 18).build()));
         y += rowH;
-        settingRow(cx, y, cw, narrow, "사람별 볼륨, 그룹 대화방", List.of(Button.builder(Component.literal("보이스챗 화면"), button -> {
+        settingRow(cx, y, cw, narrow, "사람별 볼륨, 그룹 대화방", List.of(Button.builder(Component.literal("음성 채팅 화면"), button -> {
             Screen screen = VoiceChatBridge.mainScreen();
             if (screen != null) {
                 minecraft.setScreenAndShow(screen);

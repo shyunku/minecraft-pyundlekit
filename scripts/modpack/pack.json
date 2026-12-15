@@ -31,7 +31,7 @@
     },
     {
       "slug": "simple-voice-chat",
-      "name": "Simple Voice Chat",
+      "name": "음성 채팅",
       "version": "fabric-2.6.28+26.3",
       "filename": "voicechat-fabric-2.6.28+26.3.jar",
       "pattern": "voicechat-fabric-*.jar",
