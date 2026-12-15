@@ -46,7 +46,6 @@ public final class ThirstSettings {
     final Map<Material, Integer> foods;
     final int protectMinutes;
     final int starterBottles;
-    final int starterWaterRadius;
 
     private ThirstSettings(FileConfiguration config) {
         ConfigurationSection s = config.getConfigurationSection("thirst");
@@ -113,7 +112,6 @@ public final class ThirstSettings {
         foods = materials(s.getConfigurationSection("foods"), foodDefaults);
         protectMinutes = s.getInt("starter.halfDrainMinutes", 30);
         starterBottles = s.getInt("starter.waterBottles", 3);
-        starterWaterRadius = s.getInt("starter.waterRadius", 32);
     }
 
     public static ThirstSettings load(FileConfiguration config) {

@@ -34,9 +34,44 @@ public final class ThirstLiveTest implements FabricClientGameTest {
             }
         });
         context.setScreen(() -> null);
+        context.runOnClient(client -> client.getConnection().sendCommand("effect give @s resistance 120 4 true"));
         // New player: personal spawn, then the starter water check 10 s after joining.
         context.waitTicks(260);
         log(context, "joined");
+        context.runOnClient(client -> {
+            int boiled = 0;
+            for (int i = 0; i < client.player.getInventory().getContainerSize(); i++) {
+                var stack = client.player.getInventory().getItem(i);
+                if (stack.getHoverName().getString().equals("끓인 물")) {
+                    boiled += stack.getCount();
+                }
+            }
+            System.out.println("[THIRST] starter boiled water=" + boiled + " pos=" + client.player.blockPosition().toShortString());
+        });
+        if ("1".equals(System.getenv("PYUNDLE_THIRST_KILL"))) {
+            // Death and respawn must not give the starter water again.
+            cmd(context, "clear @s");
+            cmd(context, "kill @s");
+            context.waitTicks(40);
+            context.runOnClient(client -> client.player.respawn());
+            context.waitTicks(100);
+            context.setScreen(() -> null);
+            context.runOnClient(client -> {
+                int boiled = 0;
+                for (int i = 0; i < client.player.getInventory().getContainerSize(); i++) {
+                    if (client.player.getInventory().getItem(i).getHoverName().getString().equals("끓인 물")) {
+                        boiled += client.player.getInventory().getItem(i).getCount();
+                    }
+                }
+                System.out.println("[THIRST] after kill+respawn boiled water=" + boiled + " hp=" + client.player.getHealth());
+            });
+        }
+        if ("1".equals(System.getenv("PYUNDLE_THIRST_JOIN_ONLY"))) {
+            context.runOnClient(client -> client.disconnectWithProgressScreen());
+            context.waitFor(client -> client.level == null);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         context.takeScreenshot("thirst-01-joined");
 
         String me = context.computeOnClient(client -> client.player.getGameProfile().name());

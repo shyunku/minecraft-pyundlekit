@@ -600,7 +600,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
-                player.teleportAsync(assignedSpawn);
+                player.teleportAsync(assignedSpawn).thenAccept(moved -> Bukkit.getScheduler().runTask(this, () -> {
+                    if (thirstService != null) {
+                        thirstService.giveStarterWater(player);
+                    }
+                }));
                 player.setRespawnLocation(assignedSpawn, true);
             });
         }, 1L);

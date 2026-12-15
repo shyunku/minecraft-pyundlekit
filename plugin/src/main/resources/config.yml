@@ -115,7 +115,7 @@ thirst:
     beetroot: 1
     golden_apple: 1
     golden_carrot: 1
+  # New players: half drain for the first minutes, and boiled water once after the personal spawn teleport.
   starter:
     halfDrainMinutes: 30
     waterBottles: 3
-    waterRadius: 32

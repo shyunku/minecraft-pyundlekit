@@ -16,13 +16,11 @@ import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
-import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
@@ -74,6 +72,7 @@ public final class ThirstService implements Listener {
     private final NamespacedKey protectKey;
     private final NamespacedKey oasisKey;
     private final NamespacedKey boiledKey;
+    private final NamespacedKey starterKey;
     private final NamespacedKey recipeKey;
     private final Map<UUID, State> states = new HashMap<>();
     private long tick;
@@ -99,6 +98,7 @@ public final class ThirstService implements Listener {
         this.protectKey = new NamespacedKey(plugin, "thirst_protect");
         this.oasisKey = new NamespacedKey(plugin, "thirst_oasis");
         this.boiledKey = new NamespacedKey(plugin, "boiled_water");
+        this.starterKey = new NamespacedKey(plugin, "thirst_starter");
         this.recipeKey = new NamespacedKey(plugin, "boiled_water");
     }
 
@@ -165,8 +165,6 @@ public final class ThirstService implements Listener {
         if (!player.hasPlayedBefore()) {
             state.protectSeconds = settings.protectMinutes * 60;
             save(player);
-            // The personal spawn teleport happens shortly after joining; check for water there.
-            Bukkit.getScheduler().runTaskLater(plugin, () -> giveStarterWater(player), 200L);
         }
     }
 
@@ -543,28 +541,22 @@ public final class ThirstService implements Listener {
 
     // ---------------------------------------------------------------- items
 
-    private void giveStarterWater(Player player) {
-        if (!player.isOnline() || settings.starterBottles <= 0 || hasWaterNearby(player.getLocation(), settings.starterWaterRadius)) {
+    /**
+     * Called once the new player has been moved to their personal spawn. Gives boiled water
+     * (no stomach upset) exactly once per player, tracked in the player's data.
+     */
+    public void giveStarterWater(Player player) {
+        if (!settings.enabled || !player.isOnline() || settings.starterBottles <= 0) {
             return;
         }
-        Map<Integer, ItemStack> left = player.getInventory().addItem(waterBottle(settings.starterBottles));
-        left.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
-        player.sendMessage(Component.text("근처에 물이 없어서 물병 " + settings.starterBottles + "개를 받았습니다.", NamedTextColor.AQUA));
-    }
-
-    private static boolean hasWaterNearby(Location center, int radius) {
-        World world = center.getWorld();
-        int cx = center.getBlockX();
-        int cz = center.getBlockZ();
-        for (int x = cx - radius; x <= cx + radius; x += 2) {
-            for (int z = cz - radius; z <= cz + radius; z += 2) {
-                Block top = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING);
-                if (top.getType() == Material.WATER) {
-                    return true;
-                }
-            }
+        var data = player.getPersistentDataContainer();
+        if (data.has(starterKey, PersistentDataType.BYTE)) {
+            return;
         }
-        return false;
+        data.set(starterKey, PersistentDataType.BYTE, (byte) 1);
+        Map<Integer, ItemStack> left = player.getInventory().addItem(boiledWater(settings.starterBottles));
+        left.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        player.sendMessage(Component.text("목마를 때 마시라고 끓인 물 " + settings.starterBottles + "개를 받았습니다.", NamedTextColor.AQUA));
     }
 
     private boolean isBoiled(ItemStack item) {
