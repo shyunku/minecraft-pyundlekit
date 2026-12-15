@@ -283,6 +283,18 @@ public final class PyundleMenuScreen extends Screen {
             y += rowH;
         }
 
+        if (Boolean.TRUE.equals(VoiceChatBridge.onboarding())) {
+            // SVC keeps voice chat off until its first-run setup is done; the toggles below would do nothing.
+            settingRow(cx, y, cw, narrow, "처음 한 번 마이크·스피커 설정이 필요함", List.of(Button.builder(Component.literal("처음 설정"), button -> {
+                Screen screen = VoiceChatBridge.onboardingScreen(this);
+                if (screen != null) {
+                    minecraft.setScreenAndShow(screen);
+                }
+            }).bounds(0, 0, 60, 18).build()));
+            settingsBottom = y + rowH + 4;
+            return;
+        }
+
         Boolean mic = VoiceChatBridge.micOn();
         if (mic != null) {
             settingRow(cx, y, cw, narrow, "마이크", List.of(voiceToggle(mic, VoiceChatBridge::setMicOn)));

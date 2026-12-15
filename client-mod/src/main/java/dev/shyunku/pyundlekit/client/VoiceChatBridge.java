@@ -91,6 +91,28 @@ public final class VoiceChatBridge {
         return setStateFlag("setDisabled", !on);
     }
 
+    /**
+     * True until the player finishes SVC's first-run setup (microphone, speaker, talk key).
+     * Until then SVC keeps voice chat off and ignores the toggles; null when unknown.
+     */
+    public static Boolean onboarding() {
+        try {
+            return (Boolean) Class.forName(PKG + "gui.onboarding.OnboardingManager").getMethod("isOnboarding").invoke(null);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** SVC's first-run setup screen, returning to parent when done. */
+    public static Screen onboardingScreen(Screen parent) {
+        try {
+            return (Screen) Class.forName(PKG + "gui.onboarding.OnboardingManager")
+                .getMethod("getOnboardingScreen", Screen.class).invoke(null, parent);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return null;
+        }
+    }
+
     // ------------------------------------------------------------ client config
 
     private static Object configEntry(String name) {
