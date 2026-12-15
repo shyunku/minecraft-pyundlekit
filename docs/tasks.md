@@ -20,4 +20,4 @@
 | 13 | deployment/modpack-guide | 26.12.14 23:20 | 🔴 TODO |  | #11 | 모드팩 배포 안내 | 플레이어가 Fabric·모드팩을 설치해 접속하는 방법을 안내한다. |
 | 12 | deployment/voice-chat | 26.12.14 23:20 | 🔴 TODO |  | #11 | Simple Voice Chat 설치 | 서버·모드팩에 Simple Voice Chat을 넣고 UDP 24454를 열어 음성이 되는지 확인한다. |
 | 11 | deployment/rollout | 26.12.14 23:20 | 🔴 TODO |  | #7, #10 | 프로덕션 반영 | 사용자 OK 후 플러그인·데이터팩·모드팩을 프로덕션 서버에 반영한다. |
-| 10 | plugin/achievement | 26.12.15 19:58 | 🟣 VFY |  |  | 업적 개선 반영 | 사용자 검토 결과(docs/designs/achievements-review.html)대로 새 업적 155개 추가, 12개 삭제, 이름·수치·판정 수정을 반영하고 docs/achievement.md에 정리한다. 직접 설치한 블록은 채굴·벌목·파괴 집계에서 빠진다. 보이스 업적은 Simple Voice Chat이 있을 때만 집계된다. 남은 것: diamond_8 기준값. 확인할 것: 인게임 달성·메뉴 표시 |
+| 10 | plugin/achievement | 26.12.15 20:02 | 🟣 VFY |  |  | 업적 개선 반영 | 사용자 검토 결과(docs/designs/achievements-review.html)대로 새 업적 155개 추가, 13개 삭제, 이름·수치·판정 수정을 반영하고 docs/achievement.md에 정리한다. 직접 설치한 블록은 채굴·벌목·파괴 집계에서 빠진다. 보이스 업적은 Simple Voice Chat이 있을 때만 집계된다. 확인할 것: 인게임 달성·메뉴 표시 |

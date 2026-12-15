@@ -83,7 +83,6 @@ public final class AchievementDefs {
         add(defs, "diamond_5", "다이아 중독", "diamond_mine", 500, 2500);
         add(defs, "diamond_6", "다이아 부자", "diamond_mine", 1000, 5000);
         add(defs, "diamond_7", "Infinite Diamond", "diamond_mine", 3000, 12000);
-        add(defs, "diamond_8", "다이아의 신", "diamond_mine", 10000, 20000);
 
         add(defs, "emerald_1", "교환의 시작", "emerald_mine", 1, 50);
         add(defs, "emerald_2", "아직 에메하네요", "emerald_mine", 30, 250);

@@ -41,15 +41,15 @@ class AchievementDefsTest {
         assertEquals(5, AchievementDefs.DEFS.get("murder_witness").threshold());
         assertEquals(3, AchievementDefs.DEFS.get("greeter").threshold());
         assertEquals(400, AchievementDefs.DEFS.get("pvp_5").threshold());
-        assertEquals(10000, AchievementDefs.DEFS.get("diamond_8").threshold());
+        assertFalse(AchievementDefs.DEFS.containsKey("diamond_8"));
         assertTrue(AchievementDefs.DEFS.get("look_down_5min").hidden());
         assertTrue(AchievementDefs.DEFS.get("look_up_5min").hidden());
     }
 
     @Test
     void newAchievementsUseTheOwnerNames() {
-        // 286 before the review, 12 removed, 155 added.
-        assertEquals(286 - 12 + 155, AchievementDefs.DEFS.size());
+        // 286 before the review, 13 removed, 155 added.
+        assertEquals(286 - 13 + 155, AchievementDefs.DEFS.size());
         assertEquals("무겁네요..", AchievementDefs.DEFS.get("heavy_core").name());
         assertEquals("쉿, 정숙하세요", AchievementDefs.DEFS.get("ancient_city").name());
         assertEquals("THE END", AchievementDefs.DEFS.get("stronghold").name());
