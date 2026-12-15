@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>업적 랭킹 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1264x711 (1280x750 window, GUI scale 2): 1 GUI px = 2 css px */
+  .game { position: relative; width: 1264px; height: 711px; flex: none; overflow: hidden; background: linear-gradient(#41536b 0 45%, #3d4f33 45% 100%); }
+  .panel { position: absolute; left: 162px; top: 96px; width: 940px; height: 540px; background: rgba(16,18,22,.92); border: 2px solid rgba(255,255,255,.15); }
+  .hd { height: 36px; border-bottom: 2px solid rgba(255,255,255,.08); padding: 8px 16px; font-size: 16px; }
+  .hd span { color: #5f676f; margin-left: 10px; }
+  .tabs { position: absolute; left: 8px; top: 44px; width: 156px; }
+  .tab { height: 28px; padding: 4px 8px; font-size: 16px; color: #c9cfd6; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+  .tab i { width: 18px; height: 18px; display: inline-block; border-radius: 3px; flex: none; }
+  .tab.on { background: rgba(255,255,255,.18); color: #fff; }
+  .content { position: absolute; left: 180px; top: 48px; right: 16px; bottom: 12px; overflow: hidden; }
+  .title { font-size: 16px; margin-bottom: 8px; display: flex; gap: 10px; align-items: baseline; }
+  .title small { color: #9aa3ab; font-size: 14px; }
+  .card { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.06); padding: 8px 12px; margin-bottom: 8px; }
+  .lb-row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; font-size: 16px; border-bottom: 2px solid rgba(255,255,255,.04); }
+  .lb-row.me { background: rgba(255,207,77,.13); outline: 2px solid rgba(255,207,77,.45); }
+  .lb-row .rk { width: 40px; color: #ffcf4d; text-align: right; }
+  .lb-row .face { width: 24px; height: 24px; background: #8a6a3a; border: 2px solid #3a2a1a; flex: none; }
+  .lb-row .nm { flex: 1; }
+  .lb-row .ex { color: #9aa3ab; font-size: 14px; }
+  .lb-row .pt { width: 110px; text-align: right; }
+  .top3-1 .rk { color: #ffcf4d; } .top3-2 .rk { color: #d8dde3; } .top3-3 .rk { color: #d39a5c; }
+  .muted { color: #9aa3ab; } .gold { color: #ffcf4d; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .tile { height: 52px; background: rgba(255,255,255,.08); padding: 4px 8px 4px 48px; position: relative; font-size: 16px; }
+  .tile::before { content: ""; position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; background: #7c6a46; }
+  .tile .pt { position: absolute; right: 8px; bottom: 4px; color: #9aa3ab; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shownew .new { box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 260px; display: none; font-size: 13px; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="panel">
+    <div class="hd">편들 메뉴<span>Pyundle 0.2</span></div>
+    <div class="tabs cand" data-k="place" id="tabs"></div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보가 뜹니다. 고르면 바로 바뀌고, 고른 옵션 칸에 의견을 적을 수 있습니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+const PLAYERS = [
+  ["돌쇠", 24310, 21, "다이아 발견!"], ["조영훈", 18420, 14, "드래곤 처치"], ["길동", 12050, 9, "철분 보충"],
+  ["마당쇠", 12050, 11, "첫 삽질"], ["춘향", 9120, 6, "요리사"], ["몽룡", 3400, 4, "낚시꾼"], ["향단", 800, 2, "입문자"]
+];
+const ME = "조영훈";
+const OPTS = {
+  place: { title: "업적 랭킹 넣을 곳", list: [
+    { id: "old", name: "기존", old: true, desc: "랭킹 화면 없음 (홈에 내 순위·점수, 접속자 카드에 순위·점수만)" },
+    { id: "tab", name: "새 탭 '업적 랭킹'", rec: true, desc: "내 업적 바로 아래에 탭 추가, 전체 멤버 순위표" },
+    { id: "ach", name: "내 업적 탭 위쪽", desc: "업적 타일 위에 랭킹 TOP 5 + 내 순위 줄" },
+    { id: "home", name: "홈 탭 카드", desc: "홈에 랭킹 TOP 5 카드 (공지 옆)" },
+  ]},
+  row: { title: "랭킹 한 줄에 보일 것", list: [
+    { id: "basic", name: "순위 · 얼굴 · 이름 · 점수", desc: "가장 단순" },
+    { id: "count", name: "+ 달성 업적 개수", rec: true, desc: "점수 옆에 '업적 14개'" },
+    { id: "recent", name: "+ 개수 + 최근 달성", desc: "이름 옆에 최근에 깬 업적 이름" },
+  ]},
+  tie: { title: "점수 같을 때 순위", list: [
+    { id: "old", name: "기존", old: true, desc: "먼저 가입한 사람이 앞 (3위, 4위로 나뉨)" },
+    { id: "shared", name: "공동 순위", rec: true, desc: "둘 다 3위, 다음 사람은 5위" },
+    { id: "count", name: "달성 개수 많은 사람이 앞", desc: "그래도 같으면 공동 순위" },
+  ]},
+};
+const pick = { place: "tab", row: "count", tie: "shared" };
+const notes = {};
+function ranked() {
+  const list = PLAYERS.map(p => ({ name: p[0], score: p[1], count: p[2], recent: p[3] }));
+  if (pick.tie === "count") list.sort((a, b) => b.score - a.score || b.count - a.count);
+  else list.sort((a, b) => b.score - a.score);
+  list.forEach((p, i) => {
+    const prev = list[i - 1];
+    const same = prev && prev.score === p.score && (pick.tie === "shared" || (pick.tie === "count" && prev.count === p.count));
+    p.rank = pick.tie === "old" ? i + 1 : same ? prev.rank : i + 1;
+  });
+  return list;
+}
+function row(p) {
+  const ex = pick.row === "basic" ? "" : `<span class="ex">업적 ${p.count}개</span>`;
+  const rc = pick.row === "recent" ? `<span class="ex" style="margin-left:8px">최근: ${p.recent}</span>` : "";
+  return `<div class="lb-row ${p.name === ME ? "me" : ""} top3-${p.rank}"><span class="rk">${p.rank}위</span><span class="face"></span><span class="nm">${p.name}${rc}</span>${ex}<span class="pt">${p.score.toLocaleString()}점</span></div>`;
+}
+const TABS = [["홈","#d97a2b"],["내 업적","#3fa05a"],["통계","#8a5a2a"],["현재 접속자","#5a3a2a"],["좌표 공유","#b04040"],["서버 소개","#a06a3a"],["관리자","#7a5a3a"],["설정","#8a3030"]];
+function render() {
+  const list = ranked();
+  const tabs = [...TABS];
+  let active = pick.place === "tab" ? "업적 랭킹" : pick.place === "home" ? "홈" : "내 업적";
+  if (pick.place === "old") active = "홈";
+  if (pick.place === "tab") tabs.splice(2, 0, ["업적 랭킹", "#e0b030"]);
+  document.getElementById("tabs").innerHTML = tabs.map(([n, c]) => `<div class="tab ${n === active ? "on" : ""} ${n === "업적 랭킹" ? "new" : ""}"><i style="background:${c}"></i>${n}</div>`).join("");
+  const c = document.getElementById("content");
+  const meRow = list.find(p => p.name === ME);
+  if (pick.place === "tab") {
+    c.innerHTML = `<div class="title">업적 랭킹 <small>멤버 ${list.length}명 · 점수는 메뉴에서만 보입니다</small></div>
+      <div class="card new cand" data-k="row" style="padding:4px 0">${list.map(row).join("")}</div>`;
+  } else if (pick.place === "ach") {
+    c.innerHTML = `<div class="title">내 업적 <small>14 / 285</small></div>
+      <div class="card new cand" data-k="row" style="padding:4px 0">${list.slice(0, 5).map(row).join("")}${list.indexOf(meRow) >= 5 ? row(meRow) : ""}</div>
+      <div class="tiles"><div class="tile">다이아 발견!<div class="gold">최초 달성</div><span class="pt">200점</span></div><div class="tile">철분 보충<div style="color:#7ee08f">3등</div><span class="pt">20점</span></div><div class="tile">첫 삽질<div style="color:#7ee08f">7등</div><span class="pt">10점</span></div></div>`;
+  } else {
+    const top = pick.place === "home" ? `<div class="card new cand" data-k="row" style="padding:4px 0"><div class="muted" style="padding:4px 10px">업적 랭킹 TOP 5</div>${list.slice(0, 5).map(row).join("")}</div>` : "";
+    c.innerHTML = `<div class="title">홈</div>
+      <div class="card" style="display:flex;gap:12px;align-items:center"><span class="face" style="width:56px;height:56px;background:#8a6a3a;display:inline-block"></span>
+        <div style="flex:1;font-size:16px">${ME}<div class="muted">오버월드 · 플레이 42시간 15분</div></div>
+        <div style="text-align:right;font-size:16px"><div class="gold">${meRow.rank}위</div>${meRow.score.toLocaleString()}점</div></div>
+      <div class="grid2"><div class="card" style="font-size:16px">공지<div class="muted">공지가 없습니다.</div></div><div class="card" style="font-size:16px">최근 달성<div class="muted">다이아 발견! (+200)<br>철 장인 (+80)</div></div></div>${top}`;
+  }
+  bindCands();
+  renderNote();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { pick[k] = o.id; render(); const n = [...document.querySelectorAll(".orow.sel textarea")].find(t => t.closest(".item").querySelector("h3").textContent === g.title); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+function bindCands() {
+  document.querySelectorAll(".cand").forEach(el => el.onmousemove = e => {
+    if (!shift || ctip.contains(e.target)) return;
+    const k = el.dataset.k;
+    if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+    ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+      `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+    ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { pick[k] = o.dataset.id; ctip.style.display = "none"; render(); });
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 300) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 240) + "px";
+  });
+}
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[업적 랭킹 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+};
+render();
+</script>
+</body>
+</html>
