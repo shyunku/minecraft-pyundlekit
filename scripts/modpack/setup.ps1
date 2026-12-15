@@ -2,8 +2,16 @@
 # scripts/modpack/build.py embeds this script, the mod lock and the client mod jar
 # into one setup .bat file. Running the .bat again updates the mods and keeps user settings.
 #
-# Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running launcher and game checks)
-# and PYUNDLE_GAME_DIR (game folder).
+# Self-update: on start it asks the GitHub releases API for this repository's newest
+# pyundle-setup-<version>.bat. If that is newer, it downloads it to %TEMP%, runs it in a new
+# window and exits (exit code 10, the .bat header then closes without a pause). The new
+# installer replaces the copy the player had downloaded. Any failure there (offline, API limit)
+# just continues with this version.
+#
+# Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running launcher and game checks),
+# PYUNDLE_GAME_DIR (game folder), PYUNDLE_RELEASES_API + PYUNDLE_RELEASES_PREFIX (mock release
+# list and the download URL prefix it may use), PYUNDLE_NO_UPDATE=1 (skip the check) and
+# PYUNDLE_NO_PAUSE=1 (no pause at the end, update runs in this window).
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -23,6 +31,99 @@ function Get-Sha512([byte[]]$bytes) {
 
 function Write-Utf8NoBom($path, $text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
+}
+
+# ---- self-update ----
+$ReleasesApi = 'https://api.github.com/repos/shyunku/minecraft-pyundlekit/releases?per_page=30'
+$ReleasesPrefix = 'https://github.com/shyunku/minecraft-pyundlekit/releases/download/'
+if ($env:PYUNDLE_RELEASES_API) { $ReleasesApi = $env:PYUNDLE_RELEASES_API; $ReleasesPrefix = $env:PYUNDLE_RELEASES_PREFIX }
+
+function Get-Text($url, [int]$timeoutMs) {
+    $request = [Net.HttpWebRequest]::Create($url)
+    $request.UserAgent = 'pyundle-setup'
+    $request.Accept = 'application/vnd.github+json'
+    $request.Timeout = $timeoutMs
+    $request.ReadWriteTimeout = $timeoutMs
+    $response = $request.GetResponse()
+    try {
+        $reader = New-Object IO.StreamReader($response.GetResponseStream(), [Text.Encoding]::UTF8)
+        try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $response.Dispose() }
+}
+
+# Returns @{ Version; Url; Size; Sha256 } of the newest installer when it is newer than this one.
+function Find-NewerInstaller {
+    $current = [version]$Lock.packVersion
+    $best = $null
+    $releases = (Get-Text $ReleasesApi 8000) | ConvertFrom-Json
+    foreach ($release in @($releases)) {
+        if ($release.draft) { continue }
+        foreach ($asset in @($release.assets)) {
+            if ($asset.name -notmatch '^pyundle-setup-(\d+\.\d+\.\d+)\.bat$') { continue }
+            $version = [version]$Matches[1]
+            $url = [string]$asset.browser_download_url
+            # Only this repository's release files.
+            if (-not $ReleasesPrefix -or -not $url.StartsWith($ReleasesPrefix) -or $url.Contains('..')) { continue }
+            if ($version -le $current -or ($best -and $version -le $best.Version)) { continue }
+            $sha = $null
+            if ($asset.digest -and ([string]$asset.digest).StartsWith('sha256:')) { $sha = ([string]$asset.digest).Substring(7).ToLower() }
+            $best = @{ Version = $version; Url = $url; Size = [long]$asset.size; Sha256 = $sha; Name = [string]$asset.name }
+        }
+    }
+    return $best
+}
+
+function Start-SelfUpdate {
+    if ($env:PYUNDLE_UPDATED -eq '1' -or $env:PYUNDLE_NO_UPDATE -eq '1') { return }
+    try {
+        $newer = Find-NewerInstaller
+    } catch {
+        Say '  (업데이트 확인 못 함. 지금 버전으로 설치할게.)'
+        return
+    }
+    if (-not $newer) { return }
+    Say "  새 설치기 $($newer.Version) 있음. 받아서 그걸로 설치할게..."
+    try {
+        $client = New-Object Net.WebClient
+        $client.Headers.Add('User-Agent', 'pyundle-setup')
+        try { $bytes = $client.DownloadData($newer.Url) } finally { $client.Dispose() }
+        if ($newer.Size -gt 0 -and $bytes.Length -ne $newer.Size) { Fail 'size' }
+        if ($newer.Sha256) {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $hash = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '') } finally { $sha.Dispose() }
+            if ($hash -ne $newer.Sha256) { Fail 'hash' }
+        }
+        $folder = Join-Path $env:TEMP ('pyundle-setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $file = Join-Path $folder $newer.Name
+        [IO.File]::WriteAllBytes($file, $bytes)
+    } catch {
+        Say '  (새 설치기를 못 받았어. 지금 버전으로 설치할게.)'
+        return
+    }
+    $env:PYUNDLE_UPDATED = '1'
+    $env:PYUNDLE_UPDATE_ORIGIN = $env:PYUNDLE_SELF
+    if ($env:PYUNDLE_NO_PAUSE -eq '1') {
+        Start-Process -FilePath $env:ComSpec -ArgumentList '/c', "`"$file`"" -NoNewWindow -Wait
+    } else {
+        Start-Process -FilePath $env:ComSpec -ArgumentList '/c', "`"$file`""
+    }
+    exit 10
+}
+
+# After an update, put the new installer where the player keeps the old one.
+function Update-SavedInstaller {
+    $origin = $env:PYUNDLE_UPDATE_ORIGIN
+    if (-not $origin -or $env:PYUNDLE_UPDATED -ne '1') { return }
+    try {
+        if (-not (Test-Path $origin) -or (Split-Path $origin -Leaf) -notmatch '^pyundle-setup-[\d.]+\.bat$') { return }
+        $target = Join-Path (Split-Path $origin) (Split-Path $env:PYUNDLE_SELF -Leaf)
+        Copy-Item $env:PYUNDLE_SELF $target -Force
+        if ($target -ne $origin) { Remove-Item $origin -Force }
+        Say "  받아둔 설치기도 $(Split-Path $target -Leaf)(으)로 바꿔 둠. 다음엔 그거 실행하면 됨."
+    } catch {
+        Say '  (받아둔 설치기 파일은 못 바꿨어. 다음에 실행하면 다시 최신으로 받아 줌.)'
+    }
 }
 
 function Get-Download($url, $what) {
@@ -146,6 +247,7 @@ try {
     Say ''
     Say "  $($Lock.profile.name) 설치기 (모드팩 $($Lock.packVersion))"
     Say '  ----------------------------------------'
+    Start-SelfUpdate
 
     $mc = if ($env:PYUNDLE_MC_DIR) { $env:PYUNDLE_MC_DIR } else { Join-Path $env:APPDATA '.minecraft' }
     $game = if ($env:PYUNDLE_GAME_DIR) { $env:PYUNDLE_GAME_DIR } else { Join-Path $env:APPDATA $Lock.gameDirName }
@@ -219,7 +321,8 @@ try {
     Say '  설치 끝!'
     Say "  런처 켜고 플레이 버튼 옆 목록에서 '$profileName' 고른 다음 플레이 누르면 됨."
     Say "  게임 켜지면 멀티플레이에 '$($Lock.server.name)' 있음. M 키 = 편들 메뉴."
-    Say '  설치기는 처음 한 번만 실행하면 됨. 새 PC에 설치하거나 업데이트가 나오면 다시 실행해 줘.'
+    Say '  업데이트 나오면 이 설치기 다시 실행하면 알아서 최신으로 받아서 설치함.'
+    Update-SavedInstaller
     Say ''
     exit 0
 }

@@ -50,8 +50,10 @@ def main() -> None:
         "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$s=[IO.File]::ReadAllText($env:PYUNDLE_SELF,[Text.Encoding]::UTF8);"
         " $i=$s.IndexOf('#PS'+'-START'); & ([ScriptBlock]::Create($s.Substring($i)))\"",
         'set "PYUNDLE_RC=%errorlevel%"',
+        # 10: handed over to a newer installer in its own window.
+        'if "%PYUNDLE_RC%"=="10" exit /b 0',
         "echo.",
-        "pause",
+        "if not defined PYUNDLE_NO_PAUSE pause",
         "exit /b %PYUNDLE_RC%",
         "",
     ])
