@@ -48,6 +48,22 @@ public final class ThirstLiveTest implements FabricClientGameTest {
             }
             System.out.println("[THIRST] starter boiled water=" + boiled + " pos=" + client.player.blockPosition().toShortString());
         });
+        if ("1".equals(System.getenv("PYUNDLE_OLD_MOD"))) {
+            // Pretend to be an old mod: the server should kick us with the update message.
+            com.google.gson.JsonObject hello = new com.google.gson.JsonObject();
+            hello.addProperty("t", "hello");
+            hello.addProperty("v", "0.2.2");
+            context.runOnClient(client -> dev.shyunku.pyundlekit.client.PyundleKitClient.send(hello));
+            context.waitTicks(60);
+            context.runOnClient(client -> System.out.println("[THIRST] after old hello: connected=" + (client.level != null)));
+            context.takeScreenshot("thirst-10-old-mod-kick");
+            if (context.computeOnClient(client -> client.level != null)) {
+                context.runOnClient(client -> client.disconnectWithProgressScreen());
+                context.waitFor(client -> client.level == null);
+            }
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if ("1".equals(System.getenv("PYUNDLE_THIRST_KILL"))) {
             // Death and respawn must not give the starter water again.
             cmd(context, "clear @s");

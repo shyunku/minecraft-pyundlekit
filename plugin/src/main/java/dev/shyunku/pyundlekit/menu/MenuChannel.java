@@ -112,6 +112,54 @@ public final class MenuChannel implements PluginMessageListener {
         }, graceTicks);
     }
 
+    /** Old mods lack features the server relies on (e.g. the thirst HUD), so they are turned away. */
+    private void kickIfOutdated(Player player, String version) {
+        if (!plugin.getConfig().getBoolean("clientMod.required", true)) {
+            return;
+        }
+        String minVersion = plugin.getConfig().getString("clientMod.minVersion", "0.3.0");
+        if (minVersion == null || minVersion.isBlank() || compareVersions(version, minVersion) >= 0) {
+            return;
+        }
+        String message = plugin.getConfig().getString(
+            "clientMod.outdatedMessage",
+            "편들 모드 업데이트가 필요합니다. (현재 {version}, 필요 {min})\n설치기 {min}을 다시 실행한 뒤 접속해 주세요."
+        ).replace("{version}", version).replace("{min}", minVersion);
+        plugin.getLogger().info(player.getName() + " kicked: client mod " + version + " is older than " + minVersion);
+        player.kick(Component.text(message, NamedTextColor.YELLOW));
+    }
+
+    /** Compares dotted numeric versions; anything unparsable counts as oldest. */
+    static int compareVersions(String a, String b) {
+        int[] left = versionParts(a);
+        int[] right = versionParts(b);
+        for (int i = 0; i < Math.max(left.length, right.length); i++) {
+            int l = i < left.length ? left[i] : 0;
+            int r = i < right.length ? right[i] : 0;
+            if (l != r) {
+                return Integer.compare(l, r);
+            }
+        }
+        return 0;
+    }
+
+    private static int[] versionParts(String version) {
+        if (version == null) {
+            return new int[] {-1};
+        }
+        String core = version.trim().split("[-+ ]", 2)[0];
+        String[] pieces = core.split("\\.");
+        int[] parts = new int[pieces.length];
+        for (int i = 0; i < pieces.length; i++) {
+            try {
+                parts[i] = Integer.parseInt(pieces[i]);
+            } catch (NumberFormatException exception) {
+                return new int[] {-1};
+            }
+        }
+        return parts;
+    }
+
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
         if (!CHANNEL.equals(channel) || message.length > MAX_INCOMING_BYTES) {
@@ -134,6 +182,7 @@ public final class MenuChannel implements PluginMessageListener {
                 String version = payload.has("v") ? payload.get("v").getAsString() : "?";
                 modVersions.put(player.getUniqueId(), version);
                 plugin.getLogger().info(player.getName() + " joined with client mod " + version);
+                kickIfOutdated(player, version);
             }
             case "open" -> sendMenu(player, payload.has("tab") ? payload.get("tab").getAsString() : null);
             case "share" -> handleShare(player, payload);
