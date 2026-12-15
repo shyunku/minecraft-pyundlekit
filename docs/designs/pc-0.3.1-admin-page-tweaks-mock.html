@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>편들 관리자 페이지 수정 시안</title>
+<meta name="claude:search" content="Mock of tweaks to a Minecraft server admin page at desktop size: member detail popup, offline badge, dashboard height, achievement grid, swapped management columns and backup delete. A side note lets the viewer pick options, add comments and copy the result.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0c0f; color: #e9ecef; font: 14px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .app { --bg:#f5f6f8; --card:#fff; --ink:#15171a; --muted:#6b7280; --line:#e5e7eb; --side:#fff; --acc:#2563eb; --ok:#22c55e;
+    width: 1280px; height: 800px; flex: none; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden; border-radius: 6px; position: relative; }
+  .top { height: 56px; flex: none; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--side); }
+  .logo { font-weight: 800; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+  .logo i { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg,#4ade80,#16a34a); display: inline-block; }
+  .top .r { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 14px; align-items: center; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .side { width: 208px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 14px 12px; }
+  .side b { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; font-weight: 600; color: #374151; cursor: pointer; margin-bottom: 4px; }
+  .side b.on { background: var(--bg); color: var(--ink); }
+  .side b span { width: 16px; text-align: center; color: #6b7280; }
+  .main { flex: 1; padding: 22px 24px; overflow: auto; min-width: 0; display: flex; flex-direction: column; }
+  h1 { font-size: 20px; margin: 0 0 16px; display: flex; gap: 10px; align-items: baseline; }
+  h1 small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .grid { display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03); min-width: 0; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .big { font-size: 26px; font-weight: 800; } .big small { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; flex: none; }
+  .dot.off { background: #9ca3af; }
+  .face { width: 24px; height: 24px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 13px; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btn.p { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .btn.d { color: #dc2626; border-color: #fecaca; }
+  .btn.dd { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn.sm { padding: 4px 10px; font-size: 13px; }
+  input.in { border: 1px solid var(--line); background: #f9fafb; color: var(--ink); padding: 10px 12px; border-radius: 10px; font: inherit; }
+  .log { background: #050607; color: #4ade80; font: 12px/1.65 Consolas, monospace; border-radius: 12px; padding: 10px 14px; overflow: hidden; white-space: pre; }
+  .bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--acc); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: #f3f4f6; color: var(--muted); border: 1px solid var(--line); }
+  .off-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #fdecec; color: #d46a6a; font-weight: 600; }
+  .gold { color: #d97706; }
+  .mrow { cursor: pointer; border-radius: 10px; padding: 10px 8px; margin: 0 -8px; }
+  .mrow:hover { background: #f5f7fb; }
+  .modal { position: absolute; inset: 0; background: rgba(15,17,21,.38); display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; }
+  .tabs b { padding: 8px 12px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs b.on { color: var(--ink); border-color: var(--acc); }
+  .acard { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+  .acard .t { font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
+  .acard .t span { color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .chip { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+  .ac { position: absolute; left: 34px; right: 74px; bottom: 50px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; z-index: 3; }
+  .ac div { padding: 6px 10px; border-radius: 6px; font-family: Consolas, monospace; font-size: 13px; }
+  .ac div.on { background: #eef2ff; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 2px; cursor: help; }
+  body.shift .act { outline: 2px dashed #60a5fa; outline-offset: 2px; }
+  body.shownew .new { box-shadow: 0 0 0 3px #4ade80 !important; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; color: #e9ecef; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 280px; max-width: 360px; display: none; font-size: 13px; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; } .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; } .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>관리자 페이지 수정 시안입니다. 말해 준 8개는 다 넣었고, 정할 건 아래 3개입니다. 메뉴·멤버 줄·백업 삭제는 눌러 볼 수 있고(파란 점선), Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보를 고를 수 있습니다. 데이터는 예시입니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+{
+const OPTS = {
+  memberPopup: { title: "멤버 상세 팝업 안 구성", list: [
+    { id: "none", name: "기능 없음", desc: "줄마다 상세 버튼 → 상세 페이지로 이동", old: true },
+    { id: "tabs", name: "팝업 안에 탭 3개", desc: "정보(좌표·스폰·체력·관리자·표시 이름) / 통계 / 업적을 팝업 안에서 탭으로 바꿔 봄", rec: true },
+    { id: "single", name: "정보만 + 버튼", desc: "팝업엔 정보만, 아래 '통계 보기'·'업적 보기' 버튼을 누르면 지금처럼 페이지로 이동" }
+  ]},
+  achLayout: { title: "업적 화면 배치", list: [
+    { id: "none", name: "기존", desc: "왼쪽 랭킹, 오른쪽 업적별 달성을 줄 목록으로", old: true },
+    { id: "top", name: "랭킹 위 + 업적 그리드 아래 (4열)", desc: "랭킹은 위에 짧게, 업적 카드는 화면 전체 폭에 4열로", rec: true },
+    { id: "side", name: "랭킹 왼쪽 + 업적 그리드 오른쪽 (2열)", desc: "지금 배치 그대로, 오른쪽만 카드 2열로" }
+  ]},
+  backupDelete: { title: "백업 삭제 확인 방식", list: [
+    { id: "none", name: "기능 없음", desc: "삭제 버튼 없음", old: true },
+    { id: "modal", name: "확인 창", desc: "삭제 누르면 '이 백업 지울까? 되돌릴 수 없음' 창이 뜨고 한 번 더 눌러야 지워짐", rec: true },
+    { id: "twice", name: "두 번 누르기", desc: "삭제 누르면 그 자리 버튼이 빨간 '정말 삭제'로 바뀌고 3초 안에 한 번 더 눌러야 지워짐" }
+  ]}
+};
+const pick = { memberPopup: "tabs", achLayout: "top", backupDelete: "modal" };
+const notes = {};
+let page = "members", popupFor = null, ptab = "info", delFor = null, armed = null;
+const PAGES = [["dash","대시보드","◔"],["members","멤버","☺"],["ach","업적","☆"],["manage","관리","▣"],["backup","백업","⛁"]];
+const COLORS = ["#92400e","#0891b2","#9333ea","#92400e"];
+const P = [
+  { n: "감자", id: "Gamja_12", on: true, pos: "(-812, 64, 1201)", hp: "14 / 20", st: "접속 중", score: 7240, cnt: 18 },
+  { n: "션쿠", id: "shyunku412", on: true, pos: "(3324, 81, 3594)", hp: "20 / 20", st: "접속 중", op: true, score: 341, cnt: 2 },
+  { n: "두부", id: "tofu_kr", on: false, pos: "-", st: "마지막 접속 22시간 전", score: 195, cnt: 5 },
+  { n: "콩떡", id: "beanCake", on: false, pos: "-", st: "never", score: 0, cnt: 0 }
+];
+const face = (p, i) => `<span class="face" style="background:${COLORS[i % 4]}">${p.n[0]}</span>`;
+const LOG = `[23:00:33 INFO]: Done preparing level "world" (0.578s)
+[23:00:33 INFO]: [voicechat] Enabling voicechat v2.6.28
+[23:00:33 INFO]: [PyundleKit] Enabling PyundleKit v0.1.0
+[23:00:34 INFO]: Done (9.931s)! For help, type "help"
+[23:00:34 INFO]: [voicechat] Voice chat server started at port 24454
+[23:11:02 INFO]: 션쿠 joined the game
+[23:11:03 INFO]: [PyundleKit] 션쿠 joined with client mod 0.2.0
+[23:12:40 INFO]: [PyundleKit] 션쿠 업적 달성: 첫 발걸음
+[23:15:10 INFO]: 감자 joined the game
+[23:16:31 INFO]: <감자> ㅎㅇ
+[23:18:02 INFO]: [PyundleKit] 감자 업적 달성: 고독사
+[23:20:44 INFO]: <션쿠> 네더 가자
+[23:21:10 INFO]: 감자 issued server command: /home
+[23:22:51 INFO]: [PyundleKit] 감자 업적 달성: 사후세계`;
+const ACH = [["뉴비","3/4",75,40,"감자"],["고독사","3/4",75,60,"감자"],["알라후아크바르","2/4",50,20,"두부"],["살살 때려주세요","2/4",50,15,"감자"],["사후세계","1/4",25,100,"감자"],["첫 수확","1/4",25,10,"두부"],["심해와의 조우","1/4",25,150,"감자"],["집에 보내줘","1/4",25,60,"션쿠"],["같은 실수 반복하기","1/4",25,100,"감자"],["Hydrogen Baby","1/4",25,100,"감자"],["현실 부정","1/4",25,60,"두부"],["해저 피라미드","1/4",25,300,"감자"],["인생 첫 날개","1/4",25,500,"감자"],["창백한 정원","1/4",25,150,"션쿠"],["너무 멀리 왔어","1/4",25,800,"감자"],["버그 아니고 스끼린데","1/4",25,1,"두부"]];
+
+function dash() {
+  const c = [["접속자","2 <small>/ 20</small>"],["TPS","19.9"],["마크 메모리","5.1 <small>/ 8 GB</small>"],["최근 백업","23:41 <small>11.3 MB</small>"]];
+  return `<h1>대시보드</h1><div class="grid" style="grid-template-columns:repeat(4,1fr)">${c.map(([t, v]) => `<div class="card"><h3>${t}</h3><div class="big">${v}</div></div>`).join("")}</div>
+    <div class="grid new" style="grid-template-columns:1fr 1.5fr;margin-top:16px;flex:1;min-height:0;border-radius:14px">
+      <div class="card" style="display:flex;flex-direction:column"><h3>지금 접속자</h3>${P.filter(p => p.on).map((p, i) => `<div class="row">${face(p, i)}<b>${p.n}</b><span class="muted" style="margin-left:auto">${p.pos}</span></div>`).join("")}</div>
+      <div class="card" style="display:flex;flex-direction:column;min-height:0"><h3>최근 로그 <span class="muted">관리 탭에서 전체 보기</span></h3><div class="log" style="flex:1">${LOG}</div></div>
+    </div>`;
+}
+function members() {
+  return `<h1>멤버 <small>4명 · 접속 2명</small></h1>
+    <div class="card" style="display:flex;gap:8px;margin-bottom:16px;padding:12px"><input class="in" placeholder="마크 닉네임 (예: Gamja_12)" style="flex:1"><input class="in" placeholder="표시 이름 (예: 감자)" style="flex:1"><button class="btn p" style="opacity:.45">화이트리스트에 추가</button></div>
+    <div class="card" style="padding:8px 18px">${P.map((p, i) => `<div class="row ${pick.memberPopup === "none" ? "" : "mrow act new"}" data-m="${i}"><span class="dot ${p.on ? "" : "off"}"></span>${face(p, i)}<b style="width:90px">${p.n}</b>
+      <span class="muted" style="width:120px">${p.id}</span><span class="muted" style="width:150px">${p.pos}</span><span class="muted" style="width:80px">${p.hp ? "♥ " + p.hp : ""}</span>
+      <span style="flex:1">${p.st === "never" ? '<span class="off-badge new">미접속</span>' : `<span class="muted">${p.st}</span>`}</span>
+      ${p.op ? '<span class="tag">관리자</span>' : ""}${pick.memberPopup === "none" ? '<button class="btn">상세</button>' : ""}<button class="btn d" data-stop>화이트리스트 삭제</button></div>`).join("")}</div>`;
+}
+function memberModal() {
+  const i = popupFor, p = P[i];
+  const info = `<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div class="card" style="padding:12px"><h3>현재 위치</h3><b>${p.pos === "-" ? "알 수 없음" : "overworld " + p.pos}</b></div>
+      <div class="card" style="padding:12px"><h3>처음 스폰</h3><b>overworld (120, 70, -40)</b></div>
+      <div class="card" style="padding:12px"><h3>체력 · 배고픔</h3><b>${p.hp || "-"}</b></div>
+      <div class="card" style="padding:12px"><h3>관리자</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" ${p.op ? "checked" : ""}> 관리자 권한</label></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px"><input class="in" value="${p.n}" style="flex:1"><button class="btn">표시 이름 저장</button></div>`;
+  const stats = `<div class="grid" style="grid-template-columns:repeat(3,1fr);gap:10px">${[["플레이 시간","31시간 12분"],["죽은 횟수","14"],["걸은 거리","182 km"],["캔 블록","24,310"],["잡은 몹","1,204"],["점프","8,812"]].map(([a, b]) => `<div class="card" style="padding:12px"><h3>${a}</h3><b style="font-size:18px">${b}</b></div>`).join("")}</div>`;
+  const achs = `<div class="muted" style="margin-bottom:8px">${p.cnt} / 427 달성 · ${p.score.toLocaleString()}점</div>${ACH.slice(0, 6).map(a => `<div class="row"><b style="flex:1">${a[0]}</b><span class="muted">${a[3]}점</span><span class="muted" style="width:90px;text-align:right">12-15 23:12</span></div>`).join("")}`;
+  let body;
+  if (pick.memberPopup === "tabs") {
+    body = `<div class="tabs">${[["info","정보"],["stats","통계"],["ach","업적"]].map(([k, t]) => `<b class="${ptab === k ? "on" : ""}" data-t="${k}">${t}</b>`).join("")}</div><div style="height:330px;overflow:auto">${{ info, stats, ach: achs }[ptab]}</div>`;
+  } else {
+    body = `<div style="margin-top:10px">${info}</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn">통계 보기 →</button><button class="btn">업적 보기 →</button></div>`;
+  }
+  return `<div class="modal" id="mm"><div class="card new cand" data-k="memberPopup" style="width:620px;padding:20px 22px">
+    <div style="display:flex;align-items:center;gap:10px">${face(p, i)}<b style="font-size:18px">${p.n}</b><span class="muted">${p.id}</span>${p.on ? '<span class="dot"></span><span class="muted">접속 중</span>' : (p.st === "never" ? '<span class="off-badge">미접속</span>' : `<span class="muted">${p.st}</span>`)}<button class="btn sm" id="mx" style="margin-left:auto">닫기 ✕</button></div>
+    ${body}</div></div>`;
+}
+function ach() {
+  const rank = `<div class="card ${pick.achLayout === "top" ? "" : ""}"><h3>점수 랭킹 <span class="new" style="display:flex;gap:0;font-size:12px"><span style="width:70px;text-align:right">달성 개수</span><span style="width:80px;text-align:right">업적 점수</span></span></h3>
+    ${P.slice().sort((a, b) => b.score - a.score).map((p, i) => `<div class="row"><b style="width:18px" class="${i === 0 ? "gold" : ""}">${i + 1}</b>${face(p, P.indexOf(p))}<b>${p.n}</b><span class="muted" style="margin-left:auto;width:70px;text-align:right">${p.cnt}개</span><b style="width:80px;text-align:right">${p.score.toLocaleString()}</b></div>`).join("")}</div>`;
+  const cols = pick.achLayout === "top" ? 4 : 2;
+  const gridCards = ACH.map(a => `<div class="acard"><div class="t">${a[0]}<span>${a[3]}점</span></div><div class="bar"><i style="width:${a[2]}%"></i></div><div style="display:flex;justify-content:space-between"><span class="chip">${a[1]} 달성</span><span class="chip">최초 <b class="gold">${a[4]}</b></span></div></div>`).join("");
+  const listRows = ACH.map(a => `<div class="row" style="padding:8px 0"><b style="width:150px">${a[0]}</b><div class="bar" style="flex:1"><i style="width:${a[2]}%"></i></div><span class="muted" style="width:40px;text-align:right">${a[1]}</span><span class="muted" style="width:50px;text-align:right">${a[3]}점</span></div>`).join("");
+  const right = `<div class="card cand" data-k="achLayout"><h3>업적별 달성 <input class="in" placeholder="업적 검색" style="width:180px;padding:6px 10px"></h3>
+    ${pick.achLayout === "none" ? listRows : `<div class="grid new" style="grid-template-columns:repeat(${cols},1fr);gap:10px">${gridCards}</div>`}</div>`;
+  const wrap = pick.achLayout === "top" ? `<div class="grid">${rank}${right}</div>` : `<div class="grid" style="grid-template-columns:1fr 1.35fr;align-items:start">${rank}${right}</div>`;
+  return `<h1>업적 <small>달성된 업적 19 / 427</small></h1>${wrap}`;
+}
+function manage() {
+  const left = `<div class="grid new" style="align-content:start;border-radius:14px">
+    <div class="card"><h3 style="color:var(--ink)">서버 로그</h3><div class="log" style="height:330px">${LOG}</div></div>
+    <div class="card" style="position:relative"><h3 style="color:var(--ink)">명령 실행</h3>
+      <div class="muted" style="margin-bottom:8px">Tab으로 후보 완성, Enter로 실행</div>
+      <div class="ac new"><div class="on">difficulty hard</div><div>difficulty normal</div><div>difficulty easy</div><div>difficulty peaceful</div></div>
+      <div style="display:flex;gap:8px"><button class="btn" style="width:44px">/</button><input class="in" value="difficulty " style="flex:1"><button class="btn p">실행</button></div></div></div>`;
+  const right = `<div class="grid" style="align-content:start">
+    <div class="card"><h3 style="color:var(--ink)">공지 보내기</h3><div style="display:flex;gap:8px"><input class="in" placeholder="모두에게 보낼 공지" style="flex:1"><button class="btn p" style="opacity:.5">보내기</button></div></div>
+    <div class="card"><h3 style="color:var(--ink)">Difficulty</h3><select class="in" style="width:100%"><option>hard</option></select></div>
+    <div class="card"><h3 style="color:var(--ink)">Boolean Gamerules</h3>${[["keepInventory","사망 시 인벤토리 유지","OFF"],["pvp","PVP","OFF"],["doMobSpawning","몹 스폰","ON"]].map(g => `<div class="row"><div style="flex:1"><b>${g[0]}</b><div class="muted">${g[1]}</div></div><b class="muted">${g[2]}</b></div>`).join("")}</div></div>`;
+  return `<h1>관리</h1><div class="grid" style="grid-template-columns:1.15fr 1fr;align-items:start">${left}${right}</div>
+    <div class="muted" style="margin-top:8px">자동완성 목록은 입력 칸 위로 펼쳐져서 카드에 안 잘림</div>`;
+}
+function backup() {
+  const rows = [["12-15 23:41","11.3 MB","매시간"],["12-15 23:03","2.6 MB","매시간"],["12-15 22:00","2.5 MB","매시간"],["12-15","11.3 MB","하루 1개"],["12-14","2.1 MB","하루 1개"]];
+  return `<h1>백업</h1><div class="card"><h3>월드 백업 <button class="btn p">지금 백업</button></h3>
+    ${rows.map((r, i) => `<div class="row"><b style="width:130px">${r[0]}</b><span class="muted" style="width:80px">${r[1]}</span><span class="tag">${r[2]}</span><span style="margin-left:auto"></span>
+      ${pick.backupDelete === "none" ? "" : (armed === i ? `<button class="btn dd sm new cand act" data-k="backupDelete" data-del="${i}">정말 삭제</button>` : `<button class="btn d sm new cand act" data-k="backupDelete" data-del="${i}">삭제</button>`)}</div>`).join("")}
+    <div class="muted" style="margin-top:10px">매시간 자동 백업(사람이 있었을 때만), 최근 24개 + 하루 1개씩 7일 보관. 복원은 서버를 멈춰야 해서 SSH로만 함.</div></div>
+    ${delFor !== null ? `<div class="modal"><div class="card" style="width:400px;padding:20px"><b style="font-size:16px">이 백업 지울까?</b><p class="muted" style="margin:8px 0 16px">${rows[delFor][0]} (${rows[delFor][2]}, ${rows[delFor][1]})<br>지우면 되돌릴 수 없음. 원격 백업 사본은 그대로 남음.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="dc">취소</button><button class="btn dd" id="dc2">삭제</button></div></div></div>` : ""}`;
+}
+function render() {
+  const app = document.getElementById("app");
+  const view = { dash, members, ach, manage, backup }[page]();
+  app.innerHTML = `<div class="top"><div class="logo"><i></i>편들 관리자</div><div class="r"><span><span class="dot"></span> 서버 켜짐 · 2명</span><button class="btn sm">☾</button><button class="btn sm">로그아웃</button></div></div>
+    <div class="body"><nav class="side act">${PAGES.map(p => `<b class="${p[0] === page ? "on" : ""}" data-p="${p[0]}"><span>${p[2]}</span>${p[1]}</b>`).join("")}</nav><div class="main">${view}</div></div>
+    ${page === "members" && popupFor !== null && pick.memberPopup !== "none" ? memberModal() : ""}`;
+  app.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { page = b.dataset.p; popupFor = null; delFor = null; armed = null; render(); });
+  app.querySelectorAll("[data-m]").forEach(r => r.onclick = e => { if (e.target.closest("[data-stop]") || pick.memberPopup === "none") return; popupFor = +r.dataset.m; ptab = "info"; render(); });
+  const mm = document.getElementById("mm"); if (mm) mm.onclick = e => { if (e.target === mm) { popupFor = null; render(); } };
+  const mx = document.getElementById("mx"); if (mx) mx.onclick = () => { popupFor = null; render(); };
+  app.querySelectorAll("[data-t]").forEach(t => t.onclick = () => { ptab = t.dataset.t; render(); });
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.del;
+    if (pick.backupDelete === "modal") delFor = i;
+    else { if (armed === i) armed = null; else { armed = i; setTimeout(() => { if (armed === i) { armed = null; render(); } }, 3000); } }
+    render();
+  });
+  const dc = document.getElementById("dc"); if (dc) dc.onclick = () => { delFor = null; render(); };
+  const dc2 = document.getElementById("dc2"); if (dc2) dc2.onclick = () => { delFor = null; render(); };
+  bindCands();
+  renderNote();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item"; box.dataset.k = k;
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { choose(k, o.id); const t = document.querySelector(`.item[data-k="${k}"] .orow.sel textarea`); t && t.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+}
+function choose(k, id) {
+  pick[k] = id;
+  if (k === "memberPopup") { page = "members"; popupFor = id === "none" ? null : 0; ptab = "info"; }
+  if (k === "achLayout") page = "ach";
+  if (k === "backupDelete") { page = "backup"; delFor = null; armed = null; }
+  render();
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+function bindCands() {
+  document.querySelectorAll(".cand").forEach(el => el.onmousemove = e => {
+    if (!shift || ctip.contains(e.target)) return;
+    const own = e.target.closest(".cand"); if (own !== el) return;
+    const k = el.dataset.k;
+    if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+    ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+      `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+    ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { ctip.style.display = "none"; choose(k, o.dataset.id); });
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 370) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 260) + "px";
+  });
+}
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[관리자 페이지 수정 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }).catch(() => {});
+};
+render();
+}
+</script>
+</body>
+</html>
