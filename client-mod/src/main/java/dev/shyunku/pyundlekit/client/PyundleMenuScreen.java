@@ -30,6 +30,8 @@ public final class PyundleMenuScreen extends Screen {
     /** Oxanium for Latin and digits, Noto Sans KR for Hangul (see MenuFont). */
     private final net.minecraft.client.gui.Font ui = MenuFont.menu();
     private static final int PANEL_RGB = 0x101216;
+    private static final net.minecraft.network.chat.FontDescription SMALL_DIGITS =
+        new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", "small"));
     private static final int LOCKED_TEXT = 0xFF5F676F;
     private static final int POINTS_TEXT = 0xFF9AA3AB;
     private static final int PROGRESS_TEXT = 0xFF80878F;
@@ -776,8 +778,10 @@ public final class PyundleMenuScreen extends Screen {
                 g.text(ui, status, textX, ty + 15, achievement.first() ? GOLD : GREEN, false);
             } else if (achievement.goal() > 0) {
                 // counted ones: the count on line 2 and a very thin bar along the tile's bottom edge
-                String prog = compact(Math.min(achievement.prog(), achievement.goal())) + " / " + compact(achievement.goal());
-                g.text(ui, prog, textX, ty + 15, PROGRESS_TEXT, false);
+                // small Oxanium digits, so the count reads as a hint next to the name
+                Component prog = Component.literal(compact(Math.min(achievement.prog(), achievement.goal())) + "/" + compact(achievement.goal()))
+                    .withStyle(style -> style.withFont(SMALL_DIGITS));
+                g.text(ui, prog, textX, ty + 16, PROGRESS_TEXT, false);
                 double ratio = Math.min(1, achievement.prog() / (double) achievement.goal());
                 g.pose().pushMatrix();
                 g.pose().scale(0.5F, 0.5F);
