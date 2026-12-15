@@ -139,6 +139,11 @@ public final class MenuChannel implements PluginMessageListener {
             case "share" -> handleShare(player, payload);
             case "admin" -> handleAdmin(player, payload);
             case "prefs" -> handlePrefs(player, payload);
+            case "drink" -> {
+                if (plugin.getThirstService() != null) {
+                    plugin.getThirstService().tryHandDrink(player);
+                }
+            }
             default -> {
             }
         }
@@ -162,6 +167,18 @@ public final class MenuChannel implements PluginMessageListener {
             plugin.getLogger().warning("Failed to build menu for " + player.getName() + ": " + exception.getMessage());
             player.sendMessage(Component.text("메뉴를 불러오지 못했습니다.", NamedTextColor.RED));
         }
+    }
+
+    /** Sends the thirst value for the HUD (-1 hides it). Returns false when the player has no mod. */
+    public boolean sendThirst(Player player, int thirst) {
+        if (!hasMod(player)) {
+            return false;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("t", "thirst");
+        payload.addProperty("v", thirst);
+        send(player, payload);
+        return true;
     }
 
     private void send(Player player, JsonObject payload) {

@@ -180,6 +180,10 @@ public final class AchievementIcons {
         ids.put("days_100", "minecraft:knowledge_book"); // 100일 출석
         ids.put("days_365", "minecraft:knowledge_book"); // 1년 개근
         ids.put("home_base_100d", "minecraft:campfire"); // 터줏대감
+        ids.put("thirst_zero", "minecraft:sponge"); // 목이 탄다
+        ids.put("thirst_death", "minecraft:sandstone"); // 사막엔 물이 없어
+        ids.put("thirst_oasis", "minecraft:sugar_cane"); // 오아시스
+        ids.put("thirst_rain", "minecraft:blue_orchid"); // 하늘이 주신 선"물"
         return ids;
     }
 

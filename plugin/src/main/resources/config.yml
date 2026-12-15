@@ -34,3 +34,88 @@ menu:
     - "편들 서버는 HARD 난이도 야생 서버입니다."
     - "사람마다 다른 곳에서 시작하고, 업적으로 점수를 모읍니다."
     - "가까이 있는 사람과 음성 채팅을 할 수 있습니다. 메뉴의 음성 탭에서 설정합니다."
+
+# Thirst (0~20). Drains with activity like hunger (vanilla exhaustion values), about 1.4x faster.
+# Standing still costs nothing. Natural regeneration is handled by the plugin
+# (game rule naturalHealthRegeneration is turned off while this is enabled).
+thirst:
+  enabled: true
+  exhaustionPerPoint: 8.1
+  sprintWeight: 1.5
+  walkPerMeter: 0.007
+  sneakPerMeter: 0.007
+  hotBiomeMultiplier: 2.0
+  netherMultiplier: 3.0
+  zeroDamageSeconds: 4
+  regenThirstPer10Hp: 4
+  # Stomach upset from a river/sea water bottle: one roll, at most one level hits.
+  # tierChances[0] is level I, [1] level II, ... (default total 38%).
+  # Drinking a water block by hand uses the same table times handScale.
+  # Rain, boiled water and effectless potions never upset the stomach.
+  sick:
+    effect: hunger
+    seconds: 30
+    tierChances: [0.20, 0.10, 0.05, 0.02, 0.01]
+    handScale: 0.5
+  waterStackSize: 16
+  bands:
+    high: 15
+    mid: 7
+  # Seconds per 1 HP for thirst [high, mid, low(1+), 0]. 0 = no regeneration.
+  regen:
+    hungerLow: [0, 0, 0, 0]
+    hunger18: [4, 8, 0, 0]
+    hunger20: [0.5, 4, 0, 0]
+  drink:
+    waterBottle: 6
+    boiledWater: 10
+    hand: 1
+    rain: 1
+    rainSeconds: 30
+    # Other drinkable potions: with effects / awkward, mundane, thick (no stomach upset).
+    # Splash and lingering potions are thrown, not drunk, so they give nothing.
+    effectPotion: 2
+    plainPotion: 4
+  drinks:
+    melon_slice: 2
+    honey_bottle: 2
+    milk_bucket: 4
+    mushroom_stew: 3
+    rabbit_stew: 3
+    beetroot_soup: 3
+    suspicious_stew: 3
+    sweet_berries: 1
+    glow_berries: 1
+    ominous_bottle: 1
+  foods:
+    bread: -2
+    cookie: -2
+    dried_kelp: -2
+    baked_potato: -2
+    pumpkin_pie: -2
+    cooked_beef: -1
+    cooked_porkchop: -1
+    cooked_mutton: -1
+    cooked_chicken: -1
+    cooked_rabbit: -1
+    cooked_cod: -1
+    cooked_salmon: -1
+    beef: -1
+    porkchop: -1
+    mutton: -1
+    chicken: -1
+    rabbit: -1
+    cod: -1
+    salmon: -1
+    tropical_fish: -1
+    rotten_flesh: -2
+    # Juicy foods
+    apple: 1
+    carrot: 1
+    beetroot: 1
+    golden_apple: 1
+    golden_carrot: 1
+  starter:
+    halfDrainMinutes: 30
+    waterBottles: 3
+    waterRadius: 32

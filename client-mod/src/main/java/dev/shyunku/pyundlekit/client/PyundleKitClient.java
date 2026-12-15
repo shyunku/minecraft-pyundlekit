@@ -34,6 +34,8 @@ public final class PyundleKitClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(PyundlePayload.TYPE, (payload, context) ->
             context.client().execute(() -> handle(context.client(), payload.json())));
 
+        ThirstHud.register();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ThirstHud.setThirst(-1));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (Boolean.getBoolean("pyundlekit.test.skipHello")) {
                 // Test only: act like a client without the mod.
@@ -54,6 +56,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
+            ThirstHud.tick(client);
             if (testOpenTicks > 0 && client.player != null && client.player.isDeadOrDying()) {
                 // Test only: a test player that died stays on the death screen; respawn it.
                 client.player.respawn();
@@ -120,6 +123,11 @@ public final class PyundleKitClient implements ClientModInitializer {
     private static void handle(Minecraft client, String json) {
         JsonObject message = GSON.fromJson(json, JsonObject.class);
         if (message == null || !message.has("t")) {
+            return;
+        }
+
+        if ("thirst".equals(message.get("t").getAsString())) {
+            ThirstHud.setThirst(message.has("v") ? message.get("v").getAsInt() : -1);
             return;
         }
 

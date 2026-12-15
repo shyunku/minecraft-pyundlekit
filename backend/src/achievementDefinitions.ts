@@ -127,6 +127,10 @@ const statLabels: Record<string, string> = {
   consecutive_days: "연속 접속",
   weekend_6h: "주말 6시간 플레이",
   noob_death: "뉴비 사망",
+  thirst_zero: "갈증 0",
+  thirst_death: "갈증으로 사망",
+  thirst_oasis: "사막에서 버티기",
+  thirst_rain: "빗물로 채운 갈증",
   phoenix_count: "극적 생존",
   coward_count: "도주 판정",
   murder_witness: "살인 목격",
@@ -454,6 +458,10 @@ const achievementTemplates: Record<string, (n: number) => string> = {
   consecutive_days_30: (n) => `${fmt(n)}일 연속으로 서버에 접속하면 달성.`,
   weekend_6h: (_) => "같은 주말(토~일) 동안 6시간 이상 플레이하면 달성.",
   noob_death: (_) => "누적 플레이타임 3분 이내에 사망하면 달성.",
+  thirst_zero: (_) => "처음으로 갈증이 0이 되면 달성.",
+  thirst_death: (_) => "갈증 때문에 사망하면 달성.",
+  thirst_oasis: (_) => "사막·악지에서 갈증이 0이 되지 않고 1시간을 보내면 달성.",
+  thirst_rain: (n) => `비를 맞으며 하늘을 보고 마신 물로 갈증을 ${fmt(n)} 채우면 달성.`,
   phoenix: (n) => `빈사 상태에서 적을 처치하거나 극적으로 생존한 경험이 ${fmt(n)}번이면 달성.`,
   coward: (n) => `피해를 입은 직후 5초 이내에 로그아웃한 적이 ${fmt(n)}번 이상이면 달성.`,
   murder_witness: (n) => `다른 플레이어가 사망한 장면을 20블록 이내에서 ${fmt(n)}번 목격하면 달성.`,
@@ -558,14 +566,16 @@ function parseDefinitions(): AchievementDefinition[] {
 
   const source = readFileSync(defsPath, "utf8");
   const matches = source.matchAll(
-    /add\(defs,\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*([^,]+),\s*([^)]+)\);/g
+    /add\(defs,\s*"([^"]+)",\s*"((?:[^"\\]|\\.)+)",\s*"([^"]+)",\s*([^,]+),\s*([^)]+)\);/g
   );
 
   const definitions: AchievementDefinition[] = [];
   let order = 0;
 
   for (const match of matches) {
-    const [, id, name, statKey, thresholdExpr, pointsExpr] = match;
+    const [, id, rawName, statKey, thresholdExpr, pointsExpr] = match;
+    // Java string escapes such as \" in a name.
+    const name = rawName.replace(/\\(.)/g, "$1");
     if (id === "all_achievements") {
       continue;
     }

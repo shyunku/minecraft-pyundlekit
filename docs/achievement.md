@@ -382,6 +382,10 @@
 | ID | stat | threshold | points | 비고 |
 |----|------|-----------|--------|------|
 | `noob_death` | `noob_death` | 1 | 40 | [현실 시간] 누적 플레이타임 3분 이내에 사망하면 달성. |
+| `thirst_zero` | `thirst_zero` | 1 | 30 | 목이 탄다. 처음으로 갈증이 0이 되면 달성. |
+| `thirst_death` | `thirst_death` | 1 | 80 | 사막엔 물이 없어. 갈증 때문에 사망하면 달성. |
+| `thirst_oasis` | `thirst_oasis` | 1 | 300 | 오아시스. 사막·악지에서 갈증이 0이 되지 않고 1시간을 보내면 달성 (갈증이 0이 되면 처음부터). |
+| `thirst_rain` | `thirst_rain` | 50 | 200 | 하늘이 주신 선"물". 비를 맞으며 하늘을 보고 마신 물로 갈증을 50 채우면 달성. |
 | `coward` | `coward_count` | 5 | 80 | [현실 시간] 피해를 입은 직후 5초 이내에 로그아웃한 적이 5번 이상이면 달성. |
 | `murder_witness` | `murder_witness` | 5 | 200 | 다른 플레이어가 사망한 장면을 20블록 이내에서 5번 목격하면 달성. |
 | `beggar_death` | `beggar_death` | 1 | 40 | 인벤토리가 완전히 비어 있는 상태로 사망하면 달성. |

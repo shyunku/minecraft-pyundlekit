@@ -507,6 +507,12 @@ public final class AchievementDefs {
         add(defs, "powder_snow", "눈사람 체험", "powder_snow", 1L, 120, true);
         add(defs, "piglin_angry_gold", "금 갑옷이 필요해", "piglin_angry_gold", 1L, 100, true);
 
+        // 갈증
+        add(defs, "thirst_zero", "목이 탄다", "thirst_zero", 1L, 30);
+        add(defs, "thirst_death", "사막엔 물이 없어", "thirst_death", 1L, 80);
+        add(defs, "thirst_oasis", "오아시스", "thirst_oasis", 1L, 300);
+        add(defs, "thirst_rain", "하늘이 주신 선\"물\"", "thirst_rain", 50L, 200);
+
         // 장기 플레이
         add(defs, "days_30", "한 달 출석", "unique_days", 30L, 1000);
         add(defs, "days_100", "100일 출석", "unique_days", 100L, 4000);

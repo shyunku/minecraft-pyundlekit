@@ -18,6 +18,8 @@ import dev.shyunku.pyundlekit.menu.MenuChannel;
 import dev.shyunku.pyundlekit.server.ServerSettingsService;
 import dev.shyunku.pyundlekit.server.ServerStateSnapshot;
 import dev.shyunku.pyundlekit.spawn.InitialSpawnService;
+import dev.shyunku.pyundlekit.thirst.ThirstService;
+import dev.shyunku.pyundlekit.thirst.ThirstSettings;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -80,6 +82,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private LeaderboardService leaderboardService;
     private InitialSpawnService initialSpawnService;
     private MenuChannel menuChannel;
+    private ThirstService thirstService;
     private ServerSettingsService serverSettingsService;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
     private String kickReason;
@@ -116,6 +119,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (leaderboardService != null) {
             Bukkit.getScheduler().runTaskTimer(this, leaderboardService::refreshAll, 20L, 20L);
         }
+        thirstService = new ThirstService(this, ThirstSettings.load(getConfig()));
+        getServer().getPluginManager().registerEvents(thirstService, this);
+        thirstService.start();
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
         if (backendApiClient.isEnabled()) {
@@ -133,6 +139,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (thirstService != null) {
+            thirstService.stop();
+        }
         if (achievementService != null) {
             achievementService.shutdown();
         }
@@ -395,7 +404,26 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length >= 2 && args[0].equalsIgnoreCase("thirst") && thirstService != null) {
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) {
+                sender.sendMessage(Component.text("접속 중이 아닌 플레이어입니다: " + args[1], NamedTextColor.RED));
+                return true;
+            }
+            if (args.length >= 3) {
+                try {
+                    thirstService.setThirst(target, Integer.parseInt(args[2]));
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage(Component.text("숫자를 입력하세요: " + args[2], NamedTextColor.RED));
+                    return true;
+                }
+            }
+            sender.sendMessage(Component.text(args[1] + "의 갈증: " + thirstService.getThirst(target) + "/20", NamedTextColor.AQUA));
+            return true;
+        }
+
         sender.sendMessage(Component.text("/" + label + " name <플레이어> <표시 이름|reset>", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("/" + label + " thirst <플레이어> [0~20]", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " reload", NamedTextColor.YELLOW));
         return true;
     }
@@ -758,6 +786,18 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     public MemberDirectory getMemberDirectory() {
         return memberDirectory;
+    }
+
+    public AchievementService getAchievementService() {
+        return achievementService;
+    }
+
+    public MenuChannel getMenuChannel() {
+        return menuChannel;
+    }
+
+    public ThirstService getThirstService() {
+        return thirstService;
     }
 
     public ServerSettingsService getServerSettingsService() {
