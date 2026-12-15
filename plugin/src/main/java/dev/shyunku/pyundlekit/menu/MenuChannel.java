@@ -171,8 +171,9 @@ public final class MenuChannel implements PluginMessageListener {
     private JsonObject buildSnapshot(Player player) throws SQLException {
         String playerKey = plugin.getPlayerKey(player);
         // Points and ranking are shown only inside the menu, never on the game screen.
+        List<LeaderboardEntry> ranking = repository.getAllLeaderboardEntries();
         Map<String, LeaderboardEntry> board = new HashMap<>();
-        for (LeaderboardEntry entry : repository.getAllLeaderboardEntries()) {
+        for (LeaderboardEntry entry : ranking) {
             board.put(entry.playerKey(), entry);
         }
 
@@ -184,6 +185,7 @@ public final class MenuChannel implements PluginMessageListener {
         root.add("achievements", buildAchievements(playerKey));
         root.add("stats", buildStats(player, playerKey));
         root.add("online", buildOnline(board));
+        root.add("ranking", buildRanking(ranking));
         root.add("updates", buildUpdates());
         root.add("rules", stringArray(plugin.getConfig().getStringList("menu.rules")));
         root.add("intro", stringArray(plugin.getConfig().getStringList("menu.intro")));
@@ -335,6 +337,27 @@ public final class MenuChannel implements PluginMessageListener {
         online.add("offline", offline);
         online.addProperty("members", Math.max(Bukkit.getWhitelistedPlayers().size(), players.size()));
         return online;
+    }
+
+    /** Achievement ranking for the menu's ranking page: every member, ties share a rank. */
+    private JsonArray buildRanking(List<LeaderboardEntry> ranking) {
+        JsonArray array = new JsonArray();
+        for (LeaderboardEntry entry : ranking) {
+            JsonObject item = new JsonObject();
+            String displayName = null;
+            try {
+                displayName = plugin.getMemberDirectory().getDisplayName(UUID.fromString(entry.playerKey()));
+            } catch (IllegalArgumentException ignored) {
+                // Non-UUID keys keep the stored name.
+            }
+            item.addProperty("rank", entry.rank());
+            item.addProperty("name", displayName != null ? displayName : entry.playerName());
+            item.addProperty("uuid", entry.playerKey());
+            item.addProperty("score", entry.score());
+            item.addProperty("unlocked", entry.unlocked());
+            array.add(item);
+        }
+        return array;
     }
 
     private JsonArray buildUpdates() {

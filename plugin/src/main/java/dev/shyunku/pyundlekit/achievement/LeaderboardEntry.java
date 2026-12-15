@@ -4,6 +4,7 @@ public record LeaderboardEntry(
     int rank,
     String playerKey,
     String playerName,
-    long score
+    long score,
+    int unlocked
 ) {
 }

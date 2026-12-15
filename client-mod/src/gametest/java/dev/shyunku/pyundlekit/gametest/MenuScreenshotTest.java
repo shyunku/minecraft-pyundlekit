@@ -137,6 +137,12 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             offline,
             7,
             List.of(
+                new MenuData.RankEntry(1, "돌쇠", "00000000-0000-0000-0000-000000000001", 24310, 21),
+                new MenuData.RankEntry(2, "테스터", selfUuid, 18420, 14),
+                new MenuData.RankEntry(3, "길동", "00000000-0000-0000-0000-000000000003", 12050, 11),
+                new MenuData.RankEntry(4, "마당쇠", "00000000-0000-0000-0000-000000000002", 9120, 6)
+            ),
+            List.of(
                 new MenuData.Update("0.2", List.of("편들 메뉴가 전용 모드 화면으로 바뀌었습니다.", "M 키나 네더스타 우클릭으로 메뉴를 열 수 있습니다.")),
                 new MenuData.Update("0.1", List.of("편들 서버 키트가 적용되었습니다.", "업적, 리더보드, 개인 랜덤 스폰이 추가되었습니다."))
             ),

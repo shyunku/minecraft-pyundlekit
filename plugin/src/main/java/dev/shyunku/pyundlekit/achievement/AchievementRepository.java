@@ -343,8 +343,8 @@ public final class AchievementRepository implements Closeable {
         }
     }
 
-    // The leaderboard ranks by achievement points only. Activity points still
-    // accumulate in the "score" stat but are no longer shown or ranked.
+    // The leaderboard ranks by achievement points, then by unlocked count. Activity
+    // points still accumulate in the "score" stat but are no longer shown or ranked.
     public synchronized List<LeaderboardEntry> getTopLeaderboardEntries(int limit) throws SQLException {
         List<LeaderboardEntry> entries = new ArrayList<>();
 
@@ -354,20 +354,23 @@ public final class AchievementRepository implements Closeable {
                     player_profiles.player_key,
                     player_profiles.player_name,
                     COALESCE(player_score.stat_value, 0) AS score,
-                    ROW_NUMBER() OVER (
-                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
+                    COALESCE(player_score.unlock_count, 0) AS unlock_count,
+                    -- Points first, then unlocked count; full ties share a rank.
+                    RANK() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, COALESCE(player_score.unlock_count, 0) DESC
                     ) AS ranking
                 FROM player_profiles
                 LEFT JOIN (
-                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    SELECT player_key, SUM(awarded_points) AS stat_value,
+                        SUM(CASE WHEN achievement_id <> 'all_achievements' THEN 1 ELSE 0 END) AS unlock_count
                     FROM achievement_unlocks
                     GROUP BY player_key
                 ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
             )
-            SELECT ranking, player_key, player_name, score
+            SELECT ranking, player_key, player_name, score, unlock_count
             FROM ranked
-            ORDER BY ranking
+            ORDER BY ranking, player_name
             LIMIT ?
             """)) {
             statement.setInt(1, limit);
@@ -378,7 +381,8 @@ public final class AchievementRepository implements Closeable {
                         resultSet.getInt("ranking"),
                         resultSet.getString("player_key"),
                         resultSet.getString("player_name"),
-                        resultSet.getLong("score")
+                        resultSet.getLong("score"),
+                        resultSet.getInt("unlock_count")
                     ));
                 }
             }
@@ -396,20 +400,23 @@ public final class AchievementRepository implements Closeable {
                     player_profiles.player_key,
                     player_profiles.player_name,
                     COALESCE(player_score.stat_value, 0) AS score,
-                    ROW_NUMBER() OVER (
-                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.player_name ASC, player_profiles.first_joined_at ASC
+                    COALESCE(player_score.unlock_count, 0) AS unlock_count,
+                    -- Points first, then unlocked count; full ties share a rank.
+                    RANK() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, COALESCE(player_score.unlock_count, 0) DESC
                     ) AS ranking
                 FROM player_profiles
                 LEFT JOIN (
-                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    SELECT player_key, SUM(awarded_points) AS stat_value,
+                        SUM(CASE WHEN achievement_id <> 'all_achievements' THEN 1 ELSE 0 END) AS unlock_count
                     FROM achievement_unlocks
                     GROUP BY player_key
                 ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
             )
-            SELECT ranking, player_key, player_name, score
+            SELECT ranking, player_key, player_name, score, unlock_count
             FROM ranked
-            ORDER BY ranking
+            ORDER BY ranking, player_name
             """)) {
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
@@ -417,7 +424,8 @@ public final class AchievementRepository implements Closeable {
                         resultSet.getInt("ranking"),
                         resultSet.getString("player_key"),
                         resultSet.getString("player_name"),
-                        resultSet.getLong("score")
+                        resultSet.getLong("score"),
+                        resultSet.getInt("unlock_count")
                     ));
                 }
             }
@@ -433,18 +441,21 @@ public final class AchievementRepository implements Closeable {
                     player_profiles.player_key,
                     player_profiles.player_name,
                     COALESCE(player_score.stat_value, 0) AS score,
-                    ROW_NUMBER() OVER (
-                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, player_profiles.first_joined_at ASC, player_profiles.player_name ASC
+                    COALESCE(player_score.unlock_count, 0) AS unlock_count,
+                    -- Points first, then unlocked count; full ties share a rank.
+                    RANK() OVER (
+                        ORDER BY COALESCE(player_score.stat_value, 0) DESC, COALESCE(player_score.unlock_count, 0) DESC
                     ) AS ranking
                 FROM player_profiles
                 LEFT JOIN (
-                    SELECT player_key, SUM(awarded_points) AS stat_value
+                    SELECT player_key, SUM(awarded_points) AS stat_value,
+                        SUM(CASE WHEN achievement_id <> 'all_achievements' THEN 1 ELSE 0 END) AS unlock_count
                     FROM achievement_unlocks
                     GROUP BY player_key
                 ) AS player_score
                     ON player_score.player_key = player_profiles.player_key
             )
-            SELECT ranking, player_key, player_name, score
+            SELECT ranking, player_key, player_name, score, unlock_count
             FROM ranked
             WHERE player_key = ?
             LIMIT 1
@@ -460,7 +471,8 @@ public final class AchievementRepository implements Closeable {
                     resultSet.getInt("ranking"),
                     resultSet.getString("player_key"),
                     resultSet.getString("player_name"),
-                    resultSet.getLong("score")
+                    resultSet.getLong("score"),
+                        resultSet.getInt("unlock_count")
                 );
             }
         }

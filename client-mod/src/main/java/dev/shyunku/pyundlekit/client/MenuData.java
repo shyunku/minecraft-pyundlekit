@@ -18,6 +18,7 @@ public record MenuData(
     List<OnlinePlayer> online,
     List<OfflinePlayer> offline,
     int members,
+    List<RankEntry> ranking,
     List<Update> updates,
     List<String> rules,
     List<String> intro,
@@ -45,6 +46,10 @@ public record MenuData(
 
     public record OnlinePlayer(String name, String profile, String uuid, int rank, long score, String world,
                                int health, int maxHealth) {
+    }
+
+    /** One member on the achievement ranking page; equal points and count share a rank. */
+    public record RankEntry(int rank, String name, String uuid, long score, int unlocked) {
     }
 
     public record OfflinePlayer(String name, String profile, long lastSeen) {
@@ -98,6 +103,13 @@ public record MenuData(
             offline.add(new OfflinePlayer(str(item, "name"), str(item, "profile"), item.get("lastSeen").getAsLong()));
         }
 
+        List<RankEntry> ranking = new ArrayList<>();
+        for (JsonElement element : array(root, "ranking")) {
+            JsonObject item = element.getAsJsonObject();
+            ranking.add(new RankEntry(integer(item, "rank"), str(item, "name"), str(item, "uuid"),
+                lng(item, "score"), integer(item, "unlocked")));
+        }
+
         List<Update> updates = new ArrayList<>();
         for (JsonElement element : array(root, "updates")) {
             JsonObject item = element.getAsJsonObject();
@@ -117,6 +129,7 @@ public record MenuData(
             online,
             offline,
             integer(onlineRoot, "members"),
+            ranking,
             updates,
             strings(root, "rules"),
             strings(root, "intro"),

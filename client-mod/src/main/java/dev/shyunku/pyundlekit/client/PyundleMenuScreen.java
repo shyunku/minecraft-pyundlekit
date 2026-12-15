@@ -50,7 +50,7 @@ public final class PyundleMenuScreen extends Screen {
 
     private static final List<Tab> TABS = List.of(
         new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
-        new Tab("achievements", "내 업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
+        new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
         new Tab("stats", "통계", new ItemStack(Items.BOOK)),
         new Tab("online", "현재 접속자", new ItemStack(Items.PLAYER_HEAD)),
         new Tab("coords", "좌표 공유", new ItemStack(Items.COMPASS)),
@@ -69,6 +69,10 @@ public final class PyundleMenuScreen extends Screen {
     private String tab = "home";
     // Test switch pyundlekit.test.achievementFilter: 0 all, 1 unlocked, 2 locked.
     private int achievementFilter = Integer.getInteger("pyundlekit.test.achievementFilter", 0);
+    // Ranking sub-page inside the achievements tab (test switch: pyundlekit.test.rankingPage).
+    private boolean rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
+    private static final String RANKING_BUTTON = "랭킹 ▸";
+    private static final String BACK_BUTTON = "◂ 업적";
     private double scroll;
     private int contentHeight;
     private EditBox noticeBox;
@@ -354,7 +358,7 @@ public final class PyundleMenuScreen extends Screen {
         g.enableScissor(cx - 2, cy - 2, cx + cw + 2, cy + ch);
         int top = cy - (int) scroll;
         int bottom = switch (tab) {
-            case "achievements" -> drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
+            case "achievements" -> rankingPage ? drawRanking(g, cx, top, cw) : drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
             case "stats" -> drawStats(g, cx, top, cw);
             case "online" -> drawOnline(g, cx, top, cw);
             case "coords" -> drawCoords(g, cx, top, cw);
@@ -422,8 +426,9 @@ public final class PyundleMenuScreen extends Screen {
 
     private int drawAchievements(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
         MenuData.Me me = data.me();
-        g.text(font, "내 업적", x, y, TEXT, false);
-        g.text(font, me.unlocked() + " / " + me.total(), x + font.width("내 업적") + 6, y, MUTED, false);
+        g.text(font, "업적", x, y, TEXT, false);
+        g.text(font, me.unlocked() + " / " + me.total(), x + font.width("업적") + 6, y, MUTED, false);
+        smallButton(g, RANKING_BUTTON, x + w - smallButtonWidth(RANKING_BUTTON), y - 2, mouseX, mouseY);
         y += 13;
 
         String[] filters = {"전체", "달성", "미달성"};
@@ -506,6 +511,52 @@ public final class PyundleMenuScreen extends Screen {
         }
         int rows = (shown.size() + cols - 1) / cols;
         return y + rows * (tileH + gap);
+    }
+
+    /** Ranking page: every member by points, then unlocked count; my row is highlighted. */
+    private int drawRanking(GuiGraphicsExtractor g, int x, int y, int w) {
+        smallButton(g, BACK_BUTTON, x, y - 2, -1, -1);
+        int titleX = x + smallButtonWidth(BACK_BUTTON) + 6;
+        g.text(font, "업적 랭킹", titleX, y, TEXT, false);
+        g.text(font, "멤버 " + data.ranking().size() + "명", titleX + font.width("업적 랭킹") + 6, y, MUTED, false);
+        y += 15;
+        int rowH = 18;
+        String myUuid = data.me().uuid();
+        for (MenuData.RankEntry entry : data.ranking()) {
+            boolean mine = entry.uuid().equals(myUuid);
+            g.fill(x, y, x + w, y + rowH - 2, mine ? 0x33FFCF4D : CARD_BG);
+            if (mine) {
+                g.outline(x, y, w, rowH - 2, 0x80FFCF4D);
+            }
+            String rank = entry.rank() + "위";
+            int rankColor = entry.rank() == 1 ? GOLD : entry.rank() == 2 ? 0xFFD8DDE3 : entry.rank() == 3 ? 0xFFD39A5C : MUTED;
+            g.text(font, rank, x + 28 - font.width(rank), y + 4, rankColor, false);
+            face(g, entry.uuid(), x + 33, y + 3, 10);
+            String score = number(entry.score()) + "점";
+            String count = "업적 " + entry.unlocked() + "개";
+            int scoreX = x + w - 6 - font.width(score);
+            int countX = scoreX - 10 - font.width(count);
+            g.text(font, fit(entry.name(), countX - (x + 48) - 4), x + 48, y + 4, mine ? GOLD : TEXT, false);
+            g.text(font, count, countX, y + 4, MUTED, false);
+            g.text(font, score, scoreX, y + 4, TEXT, false);
+            y += rowH;
+        }
+        if (data.ranking().isEmpty()) {
+            g.text(font, "아직 랭킹이 없습니다.", x, y, MUTED, false);
+            y += 12;
+        }
+        return y;
+    }
+
+    private int smallButtonWidth(String label) {
+        return font.width(label) + 10;
+    }
+
+    private void smallButton(GuiGraphicsExtractor g, String label, int x, int y, int mouseX, int mouseY) {
+        int bw = smallButtonWidth(label);
+        boolean hover = inside(mouseX, mouseY, x, y, bw, 12);
+        g.fill(x, y, x + bw, y + 12, hover ? 0x47FFFFFF : 0x24FFFFFF);
+        g.text(font, label, x + 5, y + 2, TEXT, false);
     }
 
     private int drawStats(GuiGraphicsExtractor g, int x, int y, int w) {
@@ -690,7 +741,21 @@ public final class PyundleMenuScreen extends Screen {
             ty += tabH + 2;
         }
 
+        if ("achievements".equals(tab) && rankingPage) {
+            if (inside(mx, my, contentX(), contentY() - (int) scroll - 2, smallButtonWidth(BACK_BUTTON), 12)) {
+                rankingPage = false;
+                scroll = 0;
+                return true;
+            }
+            return false;
+        }
         if ("achievements".equals(tab)) {
+            int buttonX = contentX() + contentWidth() - smallButtonWidth(RANKING_BUTTON);
+            if (inside(mx, my, buttonX, contentY() - (int) scroll - 2, smallButtonWidth(RANKING_BUTTON), 12)) {
+                rankingPage = true;
+                scroll = 0;
+                return true;
+            }
             int chipX = contentX();
             int chipY = contentY() - (int) scroll + 13;
             String[] filters = {"전체", "달성", "미달성"};
@@ -725,6 +790,12 @@ public final class PyundleMenuScreen extends Screen {
             onClose();
             return true;
         }
+        // Esc on the ranking page goes back to the achievements list first.
+        if ("achievements".equals(tab) && rankingPage && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+            rankingPage = false;
+            scroll = 0;
+            return true;
+        }
         return super.keyPressed(event);
     }
 
@@ -736,6 +807,7 @@ public final class PyundleMenuScreen extends Screen {
         }
         tab = id;
         scroll = 0;
+        rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
         rebuildWidgets();
     }
 
