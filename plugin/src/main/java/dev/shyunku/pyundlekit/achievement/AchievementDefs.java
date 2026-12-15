@@ -513,6 +513,22 @@ public final class AchievementDefs {
         add(defs, "thirst_oasis", "오아시스", "thirst_oasis", 1L, 300);
         add(defs, "thirst_rain", "하늘이 주신 선\"물\"", "thirst_rain", 50L, 200);
 
+        // 거래 (이름은 임시)
+        add(defs, "direct_trade_1", "첫 거래", "direct_trade", 1L, 50);
+        add(defs, "direct_trade_10", "단골 손님", "direct_trade", 10L, 300);
+        add(defs, "market_sold_1", "첫 판매", "market_sold", 1L, 80);
+        add(defs, "market_sold_10", "장사꾼", "market_sold", 10L, 400);
+        add(defs, "market_bought_1", "첫 구매", "market_bought", 1L, 50);
+
+        // 평판 (이름은 임시)
+        add(defs, "rep_up_1", "첫 한 표", "rep_up_got", 1L, 50);
+        add(defs, "rep_high_10", "동네 유명인", "rep_high", 10L, 300);
+        add(defs, "rep_high_30", "마을 스타", "rep_high", 30L, 1000);
+        add(defs, "rep_down_1", "뭘 했길래", "rep_down_got", 1L, 10, true);
+        add(defs, "rep_low_10", "악명 높은", "rep_low", 10L, 10, true);
+        add(defs, "rep_low_30", "공공의 적", "rep_low", 30L, 10, true);
+        add(defs, "vote_cast_1", "민주 시민", "vote_cast", 1L, 30);
+
         // 장기 플레이
         add(defs, "days_30", "한 달 출석", "unique_days", 30L, 1000);
         add(defs, "days_100", "100일 출석", "unique_days", 100L, 4000);

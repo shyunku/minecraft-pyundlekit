@@ -184,6 +184,18 @@ public final class AchievementIcons {
         ids.put("thirst_death", "minecraft:sandstone"); // 사막엔 물이 없어
         ids.put("thirst_oasis", "minecraft:sugar_cane"); // 오아시스
         ids.put("thirst_rain", "minecraft:blue_orchid"); // 하늘이 주신 선"물"
+        ids.put("direct_trade_1", "minecraft:emerald");
+        ids.put("direct_trade_10", "minecraft:emerald_block");
+        ids.put("market_sold_1", "minecraft:chest");
+        ids.put("market_sold_10", "minecraft:barrel");
+        ids.put("market_bought_1", "minecraft:bundle");
+        ids.put("rep_up_1", "minecraft:sunflower");
+        ids.put("rep_high_10", "minecraft:golden_apple");
+        ids.put("rep_high_30", "minecraft:enchanted_golden_apple");
+        ids.put("rep_down_1", "minecraft:rotten_flesh");
+        ids.put("rep_low_10", "minecraft:poisonous_potato");
+        ids.put("rep_low_30", "minecraft:wither_skeleton_skull");
+        ids.put("vote_cast_1", "minecraft:writable_book");
         return ids;
     }
 

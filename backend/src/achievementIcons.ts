@@ -106,6 +106,11 @@ function urlFor(iconId: string): string | null {
   return url;
 }
 
+/** Texture URL for an item id such as "minecraft:diamond" (trade logs). */
+export function itemIconUrl(itemId: string) {
+  return urlFor(itemId);
+}
+
 export function achievementIconUrl(id: string, statKey: string) {
   const { fallback } = loadMapping();
   return urlFor(iconIdFor(id, statKey)) ?? urlFor(fallback);

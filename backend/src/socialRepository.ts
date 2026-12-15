@@ -1,0 +1,102 @@
+import { existsSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { itemIconUrl } from "./achievementIcons.js";
+
+// The plugin keeps friends, votes, the market and trade logs in its own SQLite file.
+const socialDbPath =
+  process.env.SOCIAL_DB_PATH
+  ?? `${process.env.MINECRAFT_DATA_PATH ?? "/minecraft-data"}/plugins/PyundleKit/social.sqlite3`;
+
+function withSocialDatabase<T>(handler: (database: DatabaseSync) => T, fallback: T): T {
+  if (!existsSync(socialDbPath)) {
+    return fallback;
+  }
+  const database = new DatabaseSync(socialDbPath, { readOnly: true });
+  try {
+    return handler(database);
+  } catch {
+    return fallback;
+  } finally {
+    database.close();
+  }
+}
+
+export type TradeItem = { id: string; n: number; name?: string; ench?: boolean; icon: string | null };
+
+export type TradeLogRecord = {
+  id: number;
+  kind: "direct" | "market";
+  at: number;
+  a: { uuid: string; name: string; items: TradeItem[] };
+  b: { uuid: string | null; name: string | null; items: TradeItem[] };
+  result: "pending" | "done" | "failed";
+  reason: string | null;
+  location: string | null;
+};
+
+type TradeRow = {
+  id: number;
+  kind: string;
+  at: number;
+  a_key: string;
+  a_name: string;
+  a_items: string;
+  b_key: string | null;
+  b_name: string | null;
+  b_items: string | null;
+  result: string;
+  reason: string | null;
+  location: string | null;
+};
+
+function parseItems(text: string | null): TradeItem[] {
+  if (!text) {
+    return [];
+  }
+  try {
+    const value = JSON.parse(text) as Array<{ id: string; n: number; name?: string; ench?: boolean }>;
+    return Array.isArray(value) ? value.map((item) => ({ id: item.id, n: item.n, name: item.name, ench: item.ench, icon: itemIconUrl(item.id) })) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function listTrades(limit = 500): TradeLogRecord[] {
+  return withSocialDatabase((database) => {
+    const rows = database
+      .prepare("SELECT id, kind, at, a_key, a_name, a_items, b_key, b_name, b_items, result, reason, location FROM trades ORDER BY at DESC LIMIT ?")
+      .all(limit) as TradeRow[];
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind === "market" ? "market" : "direct",
+      at: row.at,
+      a: { uuid: row.a_key, name: row.a_name, items: parseItems(row.a_items) },
+      b: { uuid: row.b_key, name: row.b_name, items: parseItems(row.b_items) },
+      result: row.result === "done" ? "done" : row.result === "failed" ? "failed" : "pending",
+      reason: row.reason,
+      location: row.location
+    }));
+  }, []);
+}
+
+export type ReputationRecord = {
+  score: number;
+  up: number;
+  down: number;
+  recent: Array<{ at: number; voter: string; value: number }>;
+};
+
+export function getReputation(uuid: string): ReputationRecord {
+  const key = uuid.toLowerCase();
+  return withSocialDatabase((database) => {
+    const totals = database
+      .prepare("SELECT SUM(CASE WHEN value > 0 THEN 1 ELSE 0 END) AS up, SUM(CASE WHEN value < 0 THEN 1 ELSE 0 END) AS down FROM votes WHERE target = ?")
+      .get(key) as { up: number | null; down: number | null } | undefined;
+    const recent = database
+      .prepare("SELECT at, voter, value FROM votes WHERE target = ? ORDER BY at DESC LIMIT 30")
+      .all(key) as Array<{ at: number; voter: string; value: number }>;
+    const up = totals?.up ?? 0;
+    const down = totals?.down ?? 0;
+    return { score: up - down, up, down, recent };
+  }, { score: 0, up: 0, down: 0, recent: [] });
+}

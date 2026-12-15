@@ -174,3 +174,23 @@ export type MemberStatisticsOverview = {
   };
   categories: MemberStatisticsCategory[];
 };
+
+export type TradeItem = { id: string; n: number; name?: string; ench?: boolean; icon: string | null };
+
+export type TradeLogItem = {
+  id: number;
+  kind: "direct" | "market";
+  at: number;
+  a: { uuid: string; name: string; items: TradeItem[] };
+  b: { uuid: string | null; name: string | null; items: TradeItem[] };
+  result: "pending" | "done" | "failed";
+  reason: string | null;
+  location: string | null;
+};
+
+export type MemberReputation = {
+  score: number;
+  up: number;
+  down: number;
+  recent: Array<{ at: number; voter: string; voterName: string; value: number }>;
+};

@@ -1,4 +1,4 @@
-import { Archive, Gauge, LogOut, Map as MapIcon, Moon, Star, Sun, TerminalSquare, Users } from "lucide-react";
+import { Archive, ArrowLeftRight, Gauge, LogOut, Map as MapIcon, Moon, Star, Sun, TerminalSquare, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Section } from "../navigation/routes";
 
@@ -8,6 +8,7 @@ const NAV: Array<{ id: Section; label: string; icon: typeof Gauge }> = [
   { id: "achievements", label: "업적", icon: Star },
   { id: "manage", label: "관리", icon: TerminalSquare },
   { id: "backup", label: "백업", icon: Archive },
+  { id: "trades", label: "거래", icon: ArrowLeftRight },
   { id: "map", label: "지도", icon: MapIcon }
 ];
 

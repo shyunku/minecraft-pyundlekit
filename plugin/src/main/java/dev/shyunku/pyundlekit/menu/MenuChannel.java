@@ -193,6 +193,7 @@ public final class MenuChannel implements PluginMessageListener {
             case "open" -> sendMenu(player, payload.has("tab") ? payload.get("tab").getAsString() : null);
             case "share" -> handleShare(player, payload);
             case "admin" -> handleAdmin(player, payload);
+            case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
             case "prefs" -> handlePrefs(player, payload);
             case "drink" -> {
                 if (plugin.getThirstService() != null) {
@@ -236,6 +237,33 @@ public final class MenuChannel implements PluginMessageListener {
         return true;
     }
 
+    /** 0.4.0 social actions; the menu is refreshed afterwards when the request asks for it. */
+    private void handleSocial(Player player, JsonObject payload) {
+        var social = plugin.getSocialService();
+        if (social == null || !plugin.isRegisteredPlayer(player)) {
+            return;
+        }
+        switch (payload.get("t").getAsString()) {
+            case "friend" -> social.handleFriend(player, payload);
+            case "vote" -> social.handleVote(player, payload);
+            case "hide" -> social.handleHide(player, payload);
+            case "wp" -> social.handleWaypoint(player, payload);
+            case "trade" -> plugin.getTradeService().handle(player, payload);
+            case "market" -> plugin.getMarketService().handle(player, payload);
+            case "inbox" -> social.deliverInbox(player, true);
+            default -> {
+            }
+        }
+        if (payload.has("refresh")) {
+            sendMenu(player, payload.get("refresh").getAsString());
+        }
+    }
+
+    /** Sends a payload as is (used for the live people push). */
+    public void sendRaw(Player player, JsonObject payload) {
+        send(player, payload);
+    }
+
     private void send(Player player, JsonObject payload) {
         player.sendPluginMessage(plugin, CHANNEL, encode(gson.toJson(payload)));
     }
@@ -258,6 +286,10 @@ public final class MenuChannel implements PluginMessageListener {
         root.add("stats", buildStats(player, playerKey));
         root.add("online", buildOnline(board));
         root.add("ranking", buildRanking(ranking));
+        if (plugin.getSocialService() != null) {
+            root.add("social", plugin.getSocialService().buildSnapshot(player));
+            root.add("market", plugin.getMarketService().buildSnapshot(player));
+        }
         root.add("updates", buildUpdates());
         root.add("rules", stringArray(plugin.getConfig().getStringList("menu.rules")));
         root.add("intro", stringArray(plugin.getConfig().getStringList("menu.intro")));
@@ -326,16 +358,19 @@ public final class MenuChannel implements PluginMessageListener {
                 if (entry.firstPlayerName() != null) {
                     item.addProperty("firstBy", entry.firstPlayerName());
                 }
-            } else if (discovered.contains(definition.id()) && !definition.hidden()) {
-                item.addProperty("state", 1);
-                item.addProperty("name", definition.name());
-                item.addProperty("points", definition.points());
             } else {
-                // Hidden achievements show no icon so the tile gives nothing away.
-                item.remove("icon");
-                item.remove("tier");
-                item.addProperty("state", 0);
+                // Locked: no name until I unlock it. state 1 = someone already did (no first bonus left).
+                item.addProperty("state", discovered.contains(definition.id()) ? 1 : 0);
                 item.addProperty("points", definition.points());
+                if (definition.hidden()) {
+                    // Hidden achievements show no icon, tier or progress so the tile gives nothing away.
+                    item.addProperty("hidden", true);
+                    item.remove("icon");
+                    item.remove("tier");
+                } else if (definition.threshold() > 1L) {
+                    item.addProperty("prog", Math.min(definition.threshold(), repository.getStat(playerKey, definition.statKey())));
+                    item.addProperty("goal", definition.threshold());
+                }
             }
             array.add(item);
         }

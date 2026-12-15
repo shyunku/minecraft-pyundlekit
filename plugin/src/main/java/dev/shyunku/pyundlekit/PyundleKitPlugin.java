@@ -82,6 +82,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private LeaderboardService leaderboardService;
     private InitialSpawnService initialSpawnService;
     private MenuChannel menuChannel;
+    private dev.shyunku.pyundlekit.social.SocialRepository socialRepository;
+    private dev.shyunku.pyundlekit.social.SocialService socialService;
+    private dev.shyunku.pyundlekit.social.TradeService tradeService;
+    private dev.shyunku.pyundlekit.social.MarketService marketService;
     private ThirstService thirstService;
     private ServerSettingsService serverSettingsService;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
@@ -124,6 +128,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         thirstService.start();
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
+        initializeSocial();
         if (backendApiClient.isEnabled()) {
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingServerActions, 20L, 10L);
@@ -137,8 +142,46 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    private void initializeSocial() {
+        ZoneId zoneId = ZoneId.of(getConfig().getString("achievementTimezone", "Asia/Seoul"));
+        try {
+            socialRepository = new dev.shyunku.pyundlekit.social.SocialRepository(getDataFolder().toPath().resolve("social.sqlite3"));
+            socialService = new dev.shyunku.pyundlekit.social.SocialService(this, socialRepository, zoneId);
+            tradeService = new dev.shyunku.pyundlekit.social.TradeService(this, socialService);
+            marketService = new dev.shyunku.pyundlekit.social.MarketService(this, socialService);
+            getServer().getPluginManager().registerEvents(socialService, this);
+            getServer().getPluginManager().registerEvents(tradeService, this);
+            socialService.start();
+            tradeService.start();
+        } catch (SQLException exception) {
+            getLogger().warning("Failed to initialize social repository: " + exception.getMessage());
+        }
+    }
+
+    public dev.shyunku.pyundlekit.social.SocialService getSocialService() {
+        return socialService;
+    }
+
+    public dev.shyunku.pyundlekit.social.TradeService getTradeService() {
+        return tradeService;
+    }
+
+    public dev.shyunku.pyundlekit.social.MarketService getMarketService() {
+        return marketService;
+    }
+
+    public boolean isMenuItemPublic(ItemStack itemStack) {
+        return isMenuItem(itemStack);
+    }
+
     @Override
     public void onDisable() {
+        if (tradeService != null) {
+            tradeService.shutdown();
+        }
+        if (socialRepository != null) {
+            socialRepository.close();
+        }
         if (thirstService != null) {
             thirstService.stop();
         }

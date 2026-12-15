@@ -58,6 +58,7 @@ import {
 } from "./serverState.js";
 import { initializeServerLogWatcher, listServerLogs } from "./serverLogRepository.js";
 import { readServerStatus } from "./serverStatus.js";
+import { getReputation, listTrades } from "./socialRepository.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 19135);
@@ -239,6 +240,19 @@ app.get("/api/roster/:uuid/statistics", (request, response) => {
     return;
   }
   response.json(overview);
+});
+
+app.get("/api/roster/:uuid/reputation", (request, response) => {
+  const reputation = getReputation(request.params.uuid);
+  const names = new Map(listRoster().map((entry) => [entry.uuid, entry.displayName ?? entry.name]));
+  response.json({
+    ...reputation,
+    recent: reputation.recent.map((vote) => ({ ...vote, voterName: names.get(vote.voter.toLowerCase()) ?? vote.voter }))
+  });
+});
+
+app.get("/api/trades", (_request, response) => {
+  response.json({ items: listTrades() });
 });
 
 app.get("/api/ranking", (_request, response) => {

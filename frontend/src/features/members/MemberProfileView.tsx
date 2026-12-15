@@ -4,7 +4,8 @@ import { PlayerAvatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import type { RosterMemberDetail } from "../../types";
+import { fetchMemberReputation } from "../../api";
+import type { MemberReputation, RosterMemberDetail } from "../../types";
 import { formatCoordinateTriplet, formatDate, formatScore, memberLabel } from "./formatters";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -116,6 +117,8 @@ export function MemberProfileView({
         </Card>
       </div>
 
+      <ReputationCard uuid={member.uuid} />
+
       <Card className="mt-3 p-4">
         <p className="mb-2 text-sm font-semibold text-muted-foreground">표시 이름</p>
         <div className="flex gap-2">
@@ -127,5 +130,55 @@ export function MemberProfileView({
         <p className="mt-2 text-xs text-muted-foreground">비우고 저장하면 마크 닉네임으로 돌아갑니다.</p>
       </Card>
     </div>
+  );
+}
+
+function ReputationCard({ uuid }: { uuid: string }) {
+  const [data, setData] = useState<MemberReputation | null>(null);
+
+  useEffect(() => {
+    setData(null);
+    fetchMemberReputation(uuid).then(setData).catch(() => setData({ score: 0, up: 0, down: 0, recent: [] }));
+  }, [uuid]);
+
+  if (!data) {
+    return null;
+  }
+  const sign = data.score > 0 ? "+" : "";
+  return (
+    <Card className="mt-3 p-4">
+      <div className="mb-2 flex items-baseline gap-3">
+        <span className="text-sm font-semibold text-muted-foreground">평판</span>
+        <span className={`text-lg font-bold ${data.score > 0 ? "text-emerald-500" : data.score < 0 ? "text-red-500" : ""}`}>
+          {sign}
+          {data.score}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          좋아요 {data.up} · 싫어요 {data.down}
+        </span>
+      </div>
+      {data.recent.length === 0 ? (
+        <p className="text-sm text-muted-foreground">받은 표가 없습니다.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b border-border">
+              <th className="py-1.5">시간</th>
+              <th className="py-1.5">누른 사람</th>
+              <th className="py-1.5">표</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.recent.map((vote, index) => (
+              <tr key={index} className="border-b border-border last:border-b-0">
+                <td className="py-1.5 text-muted-foreground">{new Date(vote.at).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                <td className="py-1.5 font-semibold">{vote.voterName}</td>
+                <td className="py-1.5">{vote.value > 0 ? "👍 좋아요" : "👎 싫어요"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
   );
 }

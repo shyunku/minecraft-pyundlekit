@@ -2,6 +2,8 @@ import type {
   AchievementDetailData,
   AchievementOverview,
   BackupList,
+  MemberReputation,
+  TradeLogItem,
   DashboardData,
   MemberAchievementOverview,
   MemberStatisticsOverview,
@@ -235,6 +237,14 @@ export async function updateOperator(uuid: string, operator: boolean) {
     `/api/roster/${encodeURIComponent(uuid)}/operator`,
     jsonInit("POST", { operator })
   );
+}
+
+export async function fetchTrades() {
+  return requestJson<{ items: TradeLogItem[] }>("/api/trades");
+}
+
+export async function fetchMemberReputation(uuid: string) {
+  return requestJson<MemberReputation>(`/api/roster/${uuid}/reputation`);
 }
 
 export async function fetchBackups() {
