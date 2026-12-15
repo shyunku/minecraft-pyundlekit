@@ -667,8 +667,47 @@ public final class PyundleMenuScreen extends Screen {
         g.text(font, score, x + w - 8 - font.width(score), y + 18, TEXT, false);
         y += cardH + 6;
 
+        y = drawRecentAlerts(g, x, y, w);
         // server intro, rules and update notes (the former intro tab)
+        y = sectionGap(g, x, y, w);
         return drawIntroPage(g, x, y, w);
+    }
+
+    /** Notifications that ran out on screen; opening one takes it off the list. */
+    private int drawRecentAlerts(GuiGraphicsExtractor g, int x, int y, int w) {
+        List<Toasts.Toast> list = Toasts.recent();
+        g.text(font, "최근 알림", x, y, MUTED, false);
+        g.text(font, "· 열면 사라짐", x + font.width("최근 알림") + 4, y, DIM, false);
+        y += 12;
+        if (list.isEmpty()) {
+            g.text(font, "남은 알림 없음", x, y, DIM, false);
+            return y + 12;
+        }
+        long now = System.currentTimeMillis();
+        for (Toasts.Toast toast : list) {
+            int rowH = 18;
+            card(g, x, y, w, rowH);
+            ItemStack icon = Toasts.stack(toast.icon());
+            if (!icon.isEmpty()) {
+                g.item(icon, x + 2, y + 1);
+            }
+            String go = Toasts.tabName(toast.tab()) + " 탭";
+            int goW = font.width(go) + 10;
+            String ago = ago(now - toast.at());
+            int agoX = x + w - 6 - goW - 6 - font.width(ago);
+            g.text(font, fit(toast.title(), agoX - x - 26), x + 22, y + 5, TEXT, false);
+            g.text(font, ago, agoX, y + 5, DIM, false);
+            int gx = x + w - 4 - goW;
+            g.fill(gx, y + 3, gx + goW, y + rowH - 3, 0x26FFFFFF);
+            g.text(font, go, gx + 5, y + 5, TEXT, false);
+            int rowY = y;
+            hits.add(new Hit(x, rowY, w, rowH, event -> {
+                Toasts.dropRecent(toast);
+                PyundleKitClient.requestMenu(toast.tab().isBlank() ? "home" : toast.tab());
+            }));
+            y += rowH + 3;
+        }
+        return y;
     }
 
     private int drawAchievements(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
@@ -2201,6 +2240,9 @@ public final class PyundleMenuScreen extends Screen {
 
     private static String ago(long millis) {
         long minutes = millis / 60000L;
+        if (minutes < 1) {
+            return "방금";
+        }
         if (minutes < 60) {
             return minutes + "분 전";
         }

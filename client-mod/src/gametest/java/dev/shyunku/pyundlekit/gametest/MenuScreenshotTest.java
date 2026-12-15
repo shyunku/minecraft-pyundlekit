@@ -44,6 +44,26 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("pyundle-menu-" + tab.replace(':', '-'));
             }
+            // notification cards: three queued, then the front one runs out into the home list
+            context.setScreen(() -> null);
+            context.runOnClient(client -> {
+                dev.shyunku.pyundlekit.client.Toasts.clear();
+                toast("minecraft:player_head", "민수님이 친구 추가 요청", "친구 탭에서 수락·거절", "friends");
+                toast("minecraft:compass", "길동님이 좌표를 보냄", "\"용암 호수\" 1234 12 -2210", "coords");
+                toast("minecraft:emerald", "익명님이 내 제안으로 거래함", "다이아몬드 ×5", "trade");
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("pyundle-toast-stack");
+            context.runOnClient(client -> dev.shyunku.pyundlekit.client.Toasts.testAge(8500));
+            context.waitTicks(5);
+            context.takeScreenshot("pyundle-toast-next");
+            context.runOnClient(client -> {
+                dev.shyunku.pyundlekit.client.Toasts.testAge(8500);
+                dev.shyunku.pyundlekit.client.Toasts.showing();
+            });
+            context.setScreen(() -> new PyundleMenuScreen(data, "home"));
+            context.waitTicks(3);
+            context.takeScreenshot("pyundle-menu-home-recent");
             // the long home page, further down
             for (int at : new int[] {180, 9999}) {
                 context.setScreen(() -> new PyundleMenuScreen(data, "home"));
@@ -180,6 +200,16 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             social(now),
             market(now)
         );
+    }
+
+    private static void toast(String icon, String title, String body, String tab) {
+        com.google.gson.JsonObject message = new com.google.gson.JsonObject();
+        message.addProperty("t", "toast");
+        message.addProperty("icon", icon);
+        message.addProperty("a", title);
+        message.addProperty("b", body);
+        message.addProperty("tab", tab);
+        dev.shyunku.pyundlekit.client.Toasts.handle(message);
     }
 
     private static MenuData.ItemView item(String id, int n) {

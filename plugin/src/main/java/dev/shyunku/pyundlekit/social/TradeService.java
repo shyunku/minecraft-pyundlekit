@@ -103,6 +103,9 @@ public final class TradeService implements Listener {
         }
         requests.put(player.getUniqueId(), Map.entry(target.getUniqueId(), System.currentTimeMillis() + REQUEST_MILLIS));
         player.sendActionBar(Component.text(name(target) + "님에게 거래 요청을 보냈어요", NamedTextColor.GREEN));
+        if (plugin.getMenuChannel() != null) {
+            plugin.getMenuChannel().toast(target, "minecraft:emerald", name(player) + "님이 거래를 요청함", "채팅 [수락]이나 조준 메뉴로", "trade");
+        }
         target.sendMessage(Component.text()
             .append(Component.text("[거래] ", NamedTextColor.AQUA))
             .append(Component.text(name(player), NamedTextColor.GOLD))

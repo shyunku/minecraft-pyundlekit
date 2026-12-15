@@ -189,6 +189,9 @@ public final class MarketService {
         }
         if (seller != null) {
             Player online = seller;
+            if (plugin.getMenuChannel() != null) {
+                plugin.getMenuChannel().toast(online, "minecraft:emerald", who + "님이 내 제안으로 거래함", giveText, "trade");
+            }
             online.sendMessage(Component.text()
                 .append(Component.text("[거래] ", NamedTextColor.AQUA))
                 .append(Component.text(text + " ", NamedTextColor.WHITE))

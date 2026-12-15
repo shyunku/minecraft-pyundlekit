@@ -84,6 +84,12 @@ public final class SocialService implements Listener {
 
     // ---------------------------------------------------------------- keys and names
 
+    private void toast(Player player, String icon, String title, String body, String tab) {
+        if (plugin.getMenuChannel() != null) {
+            plugin.getMenuChannel().toast(player, icon, title, body, tab);
+        }
+    }
+
     public static String key(Player player) {
         return player.getUniqueId().toString();
     }
@@ -156,6 +162,8 @@ public final class SocialService implements Listener {
                     if (fresh && !repository.areFriends(ka, kb)) {
                         a.sendMessage(meetLine(b));
                         b.sendMessage(meetLine(a));
+                        toast(a, "minecraft:player_head", plugin.getTrackedPlayerName(b) + "님을 처음 만남", "친구 탭에서 친구 추가 요청", "friends");
+                        toast(b, "minecraft:player_head", plugin.getTrackedPlayerName(a) + "님을 처음 만남", "친구 탭에서 친구 추가 요청", "friends");
                     }
                 } catch (SQLException exception) {
                     warn("record meeting", exception);
@@ -253,6 +261,7 @@ public final class SocialService implements Listener {
                 .append(Component.text(" "))
                 .append(button("[거절]", NamedTextColor.RED, audience -> handleFriend(other, action("deny", me))))
                 .build());
+            toast(other, "minecraft:player_head", myName + "님이 친구 추가 요청", "친구 탭에서 수락·거절", "friends");
         } else {
             repository.addNotice(target, myName + "님이 친구 추가 요청을 보냈습니다. 편들 메뉴 > 친구에서 수락할 수 있어요.", System.currentTimeMillis());
         }
@@ -273,6 +282,7 @@ public final class SocialService implements Listener {
             other.sendMessage(Component.text()
                 .append(Component.text(myName, NamedTextColor.GOLD))
                 .append(Component.text("님이 친구 추가 요청을 수락했습니다. 이제 서로 위치가 보여요.", NamedTextColor.GREEN)).build());
+            toast(other, "minecraft:player_head", myName + "님과 친구가 됨", "이제 서로 위치가 보여요", "friends");
         } else {
             repository.addNotice(from, myName + "님이 친구 추가 요청을 수락했습니다.", System.currentTimeMillis());
         }
@@ -420,6 +430,8 @@ public final class SocialService implements Listener {
         Player other = online(target);
         if (other != null && plugin.getMenuChannel() != null && plugin.getMenuChannel().wants(other, "share")) {
             long receivedId = repository.receivedWaypoints(target).stream().mapToLong(SocialRepository.Waypoint::id).max().orElse(0L);
+            toast(other, "minecraft:compass", plugin.getTrackedPlayerName(player) + "님이 좌표를 보냄",
+                "\"" + point.name() + "\" " + point.x() + " " + point.y() + " " + point.z(), "coords");
             other.sendMessage(Component.text()
                 .append(Component.text(plugin.getTrackedPlayerName(player), NamedTextColor.GOLD))
                 .append(Component.text("님이 \"" + point.name() + "\" 좌표를 보냈습니다: ", NamedTextColor.WHITE))

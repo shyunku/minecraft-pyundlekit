@@ -268,6 +268,23 @@ public final class MenuChannel implements PluginMessageListener {
     }
 
     /** Sends a payload as is (used for the live people push). */
+    /**
+     * A notification card for 0.4.0 clients (bottom right, 8 s, M opens the tab). The chat line is
+     * sent separately by the caller, so players without the mod still see it.
+     */
+    public void toast(Player player, String icon, String title, String body, String tab) {
+        if (player == null || !hasMod(player)) {
+            return;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("t", "toast");
+        payload.addProperty("icon", icon);
+        payload.addProperty("a", title);
+        payload.addProperty("b", body);
+        payload.addProperty("tab", tab);
+        send(player, payload);
+    }
+
     public void sendRaw(Player player, JsonObject payload) {
         send(player, payload);
     }

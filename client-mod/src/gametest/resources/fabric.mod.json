@@ -8,7 +8,8 @@
       "dev.shyunku.pyundlekit.gametest.MenuScreenshotTest",
       "dev.shyunku.pyundlekit.gametest.LiveServerTest",
       "dev.shyunku.pyundlekit.gametest.ThirstLiveTest",
-      "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest"
+      "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest",
+      "dev.shyunku.pyundlekit.gametest.SocialLiveTest"
     ]
   },
   "mixins": [

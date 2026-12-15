@@ -37,10 +37,12 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         ThirstHud.register();
         SocialHud.register();
+        Toasts.register();
         TestBot.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);
             SocialHud.clear();
+            Toasts.clear();
         });
         ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -80,7 +82,9 @@ public final class PyundleKitClient implements ClientModInitializer {
             }
             while (openMenuKey.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
-                    requestMenu(PyundleMenuScreen.reopenTab());
+                    // a notification on screen: M handles it (opens its tab) instead
+                    String toastTab = Toasts.takeFront();
+                    requestMenu(toastTab != null ? toastTab : PyundleMenuScreen.reopenTab());
                 }
             }
             if (client.player != null) {
@@ -143,6 +147,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("thirst".equals(message.get("t").getAsString())) {
             ThirstHud.setThirst(message.has("v") ? message.get("v").getAsInt() : -1);
+            return;
+        }
+
+        if ("toast".equals(message.get("t").getAsString())) {
+            Toasts.handle(message);
             return;
         }
 
