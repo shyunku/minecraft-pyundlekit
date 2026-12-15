@@ -21,12 +21,8 @@ services:
       MAX_PLAYERS: "${MC_MAX_PLAYERS}"
       ALLOW_FLIGHT: "${MC_ALLOW_FLIGHT}"
       ENABLE_WHITELIST: "${MC_ENABLE_WHITELIST}"
-      PLUGINS: |-
-        https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot
-        https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
     ports:
       - "25565:25565/tcp"
-      - "19132:19132/udp"
     volumes:
       - ./docker/data:/data
       - ./minecraft-assets/datapacks/pyundle-hide-advancements:/data/world/datapacks/pyundle-hide-advancements:ro
