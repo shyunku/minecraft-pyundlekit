@@ -33,7 +33,7 @@ class AchievementDefsTest {
         assertEquals("집에 보내줘", AchievementDefs.DEFS.get("spawn_death").name());
         assertEquals("전방주시하세요", AchievementDefs.DEFS.get("open_inventory_death").name());
         assertEquals("당직근무", AchievementDefs.DEFS.get("playtime_2").name());
-        assertEquals("전역이다!", AchievementDefs.DEFS.get("all_achievements").name());
+        assertEquals("명예의 전당", AchievementDefs.DEFS.get("all_achievements").name());
         assertEquals(2500, AchievementDefs.DEFS.get("trade_count_6").points());
         assertEquals(30, AchievementDefs.DEFS.get("wither_4").threshold());
         assertEquals(12000, AchievementDefs.DEFS.get("wither_4").points());

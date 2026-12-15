@@ -145,7 +145,7 @@ public final class AchievementDefs {
         add(defs, "death_6", "회색 화면", "death_count", 500, 1000);
         add(defs, "death_7", "죽음의 화신", "death_count", 1200, 2000);
 
-        add(defs, "death_fall", "I can fly!", "death_fall", 1, 20);
+        add(defs, "death_fall", "날 수 있을 줄 알았지", "death_fall", 1, 20);
         add(defs, "death_drown", "물고기가 되고 싶어", "death_drown", 1, 20);
         add(defs, "death_fire", "불장난", "death_fire", 1, 20);
         add(defs, "death_lava", "용암에서 수영을", "death_lava", 1, 30);
@@ -516,7 +516,7 @@ public final class AchievementDefs {
         add(defs, "playtime_500h", "편들 주민등록", "playtime", 1800000L, 8000);
         add(defs, "home_base_100d", "터줏대감", "home_base_100d", 1L, 1500);
 
-        add(defs, ALL_ACHIEVEMENTS_ID, "전역이다!", "all_achievements", 1, 30000);
+        add(defs, ALL_ACHIEVEMENTS_ID, "명예의 전당", "all_achievements", 1, 30000);
 
         return Map.copyOf(defs);
     }
