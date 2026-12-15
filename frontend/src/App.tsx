@@ -32,6 +32,7 @@ import { AchievementsPage } from "./features/achievements/AchievementsPage";
 import { MemberAchievementView } from "./features/achievements/MemberAchievementView";
 import { AdminLoginView } from "./features/auth/AdminLoginView";
 import { BackupView } from "./features/backup/BackupView";
+import { MapView } from "./features/map/MapView";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { AppShell } from "./features/layout/AppShell";
 import { ManageView } from "./features/manage/ManageView";
@@ -407,6 +408,9 @@ export default function App() {
           }}
         />
       );
+      break;
+    case "map":
+      page = <MapView />;
       break;
   }
 

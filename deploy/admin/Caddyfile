@@ -4,12 +4,26 @@ mc-pyundle-admin.shyunku.com {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
+		X-Frame-Options SAMEORIGIN
 		Referrer-Policy no-referrer
 	}
 	# Plugin endpoints have no login and are for the local plugin only.
 	handle /api/plugin/* {
 		respond 404
+	}
+	# Live map (BlueMap, bound to 127.0.0.1:8100) for logged-in admins only.
+	redir /map /map/ 308
+	handle_path /map/* {
+		forward_auth 127.0.0.1:19135 {
+			uri /api/auth/check
+			@denied status 401
+			handle_response @denied {
+				redir * / 302
+			}
+		}
+		reverse_proxy 127.0.0.1:8100 {
+			flush_interval -1
+		}
 	}
 	# Achievement icon textures (see mc-extract-icons).
 	handle /mc/* {

@@ -1,4 +1,4 @@
-export type Section = "dashboard" | "members" | "achievements" | "manage" | "backup";
+export type Section = "dashboard" | "members" | "achievements" | "manage" | "backup" | "map";
 
 export type AppRoute =
   | { section: "dashboard" }
@@ -9,7 +9,8 @@ export type AppRoute =
   | { section: "achievements" }
   | { section: "achievement-detail"; achievementId: string }
   | { section: "manage" }
-  | { section: "backup" };
+  | { section: "backup" }
+  | { section: "map" };
 
 const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
 
@@ -41,6 +42,9 @@ export function parseHashRoute(hash: string): AppRoute {
   if (first === "backup") {
     return { section: "backup" };
   }
+  if (first === "map") {
+    return { section: "map" };
+  }
   return { section: "dashboard" };
 }
 
@@ -64,6 +68,8 @@ export function buildHashRoute(route: AppRoute) {
       return "#/manage";
     case "backup":
       return "#/backup";
+    case "map":
+      return "#/map";
   }
 }
 

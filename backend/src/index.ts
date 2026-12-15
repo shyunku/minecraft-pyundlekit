@@ -156,6 +156,11 @@ app.post("/api/auth/login", (request, response) => {
   });
 });
 
+// Login check for other services behind the same domain (Caddy forward_auth for the live map).
+app.get("/api/auth/check", (request, response) => {
+  response.status(isAdminAuthConfigured() && readAdminSession(request) ? 204 : 401).end();
+});
+
 app.post("/api/auth/logout", (_request, response) => {
   clearAdminSession(response);
   response.json({
