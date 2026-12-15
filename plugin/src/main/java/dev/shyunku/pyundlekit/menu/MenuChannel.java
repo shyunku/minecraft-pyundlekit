@@ -126,7 +126,13 @@ public final class MenuChannel implements PluginMessageListener {
             "편들 모드 업데이트가 필요합니다. (현재 {version}, 필요 {min})\n설치기 {min}을 다시 실행한 뒤 접속해 주세요."
         ).replace("{version}", version).replace("{min}", minVersion);
         plugin.getLogger().info(player.getName() + " kicked: client mod " + version + " is older than " + minVersion);
-        player.kick(Component.text(message, NamedTextColor.YELLOW));
+        // The hello arrives while the join is still settling; kicking right away drops the
+        // connection before the client can show the reason, so wait a moment.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                player.kick(Component.text(message, NamedTextColor.YELLOW));
+            }
+        }, 20L);
     }
 
     /** Compares dotted numeric versions; anything unparsable counts as oldest. */
