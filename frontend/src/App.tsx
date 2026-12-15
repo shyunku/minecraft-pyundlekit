@@ -340,7 +340,6 @@ export default function App() {
           ranking={ranking}
           overview={achievements}
           onOpenMember={(uuid) => navigate({ section: "member-detail", uuid })}
-          onOpenAchievement={(achievementId) => navigate({ section: "achievement-detail", achievementId })}
         />
       );
       break;
