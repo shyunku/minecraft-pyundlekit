@@ -58,7 +58,7 @@ public final class PyundleMenuScreen extends Screen {
         new Tab("intro", "서버 소개", new ItemStack(Items.WRITABLE_BOOK)),
         new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK)),
         // shown only when Simple Voice Chat is installed (docs/designs/pc-0.2.0-voice-settings-mock.html)
-        new Tab("voice", "음성 설정", new ItemStack(Items.NOTE_BLOCK)),
+        new Tab("voice", "음성", new ItemStack(Items.NOTE_BLOCK)),
         new Tab("settings", "설정", new ItemStack(Items.COMPARATOR))
     );
 
@@ -67,6 +67,14 @@ public final class PyundleMenuScreen extends Screen {
     private final List<Object[]> settingsLabels = new ArrayList<>();
     private int settingsBottom;
     private String voiceStatus;
+    // TEMPORARY icon picker for the voice tab: the owner compares candidates in game.
+    // Remove it (and keep the chosen icon in TABS) once the icon is decided (task #25).
+    private static final List<ItemStack> VOICE_ICON_CANDIDATES = List.of(
+        new ItemStack(Items.NOTE_BLOCK), new ItemStack(Items.GOAT_HORN), new ItemStack(Items.BELL),
+        new ItemStack(Items.JUKEBOX), new ItemStack(Items.SCULK_SENSOR), new ItemStack(Items.ECHO_SHARD),
+        new ItemStack(Items.AMETHYST_SHARD), new ItemStack(Items.MUSIC_DISC_CAT));
+    private static int voiceIconIndex;
+    private int voiceIconPickerY = -1;
     private int voiceStatusY;
 
     private MenuData data;
@@ -271,6 +279,7 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private void initVoice(int cx, int cy, int cw) {
+        voiceIconPickerY = -1;
         boolean narrow = cw < 260;
         int rowH = narrow ? 34 : 22;
         int y = cy + 14;
@@ -350,6 +359,11 @@ public final class PyundleMenuScreen extends Screen {
             }
         }).bounds(0, 0, 70, 18).build()));
         y += rowH;
+
+        settingsLabels.add(new Object[] {"탭 아이콘 고르기 (임시, 고르면 왼쪽 탭에 바로 적용)", cx, y + 4, MUTED});
+        y += 14;
+        voiceIconPickerY = y;
+        y += 22;
         settingsBottom = y + 4;
     }
 
@@ -361,7 +375,15 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private int drawVoice(GuiGraphicsExtractor g, int x, int y, int w) {
-        int bottom = drawSettingRows(g, "음성 설정", null, x, y, w);
+        int bottom = drawSettingRows(g, "음성", null, x, y, w);
+        if (voiceIconPickerY >= 0) {
+            int iy = voiceIconPickerY + (y - contentY());
+            for (int i = 0; i < VOICE_ICON_CANDIDATES.size(); i++) {
+                int ix = x + i * 22;
+                g.fill(ix, iy, ix + 20, iy + 20, i == voiceIconIndex ? 0x66FFFFFF : CARD_BG);
+                g.fakeItem(VOICE_ICON_CANDIDATES.get(i), ix + 2, iy + 2);
+            }
+        }
         if (voiceStatus != null) {
             int dy = y - contentY();
             boolean on = "연결됨".equals(voiceStatus);
@@ -456,7 +478,7 @@ public final class PyundleMenuScreen extends Screen {
             g.pose().pushMatrix();
             g.pose().translate(px + 7, iconY);
             g.pose().scale(ICON / 16F, ICON / 16F);
-            g.fakeItem(item.icon(), 0, 0);
+            g.fakeItem("voice".equals(item.id()) ? VOICE_ICON_CANDIDATES.get(voiceIconIndex) : item.icon(), 0, 0);
             g.pose().popMatrix();
             g.text(font, fit(item.label(), tabW - 22), px + 9 + ICON + 2, ty + textDy, on ? 0xFFFFFFFF : 0xFFC9CFD6, false);
             ty += tabH + 2;
@@ -837,6 +859,15 @@ public final class PyundleMenuScreen extends Screen {
         }
         double mx = event.x();
         double my = event.y();
+        if ("voice".equals(tab) && voiceIconPickerY >= 0) {
+            int iy = voiceIconPickerY - (int) scroll;
+            for (int i = 0; i < VOICE_ICON_CANDIDATES.size(); i++) {
+                if (iy >= contentY() && inside(mx, my, contentX() + i * 22, iy, 20, 20)) {
+                    voiceIconIndex = i;
+                    return true;
+                }
+            }
+        }
         if (inside(mx, my, px + pw - 16, py + 3, 12, 12)) {
             onClose();
             return true;
