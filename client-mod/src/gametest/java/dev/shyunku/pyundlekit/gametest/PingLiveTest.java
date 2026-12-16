@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -87,11 +88,27 @@ public final class PingLiveTest implements FabricClientGameTest {
         expect(dropped != null && dropped.start() > water.start() && dropped.normal().y == 1,
             "a ping within half a second of the last is dropped (the floor stays, not the wall): " + dropped);
 
-        // my own ping shows at once, as "나"
-        context.runOnClient(Pings::fire);
-        context.waitTicks(2);
+        // my own ping through the real mouse input: Left Alt held + left click, on a grass block straight down
+        cmd(context, "tp @s 63.5 -60 29.5 0 90");
+        context.waitTicks(10);
+        boolean grabbed = context.computeOnClient(client -> client.mouseHandler.isMouseGrabbed());
+        System.out.println("[PingLiveTest] mouse grabbed: " + grabbed);
+        context.getInput().holdKey(InputConstants.KEY_LALT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().releaseKey(InputConstants.KEY_LALT);
+        context.waitTicks(5);
         Pings.Ping mine = context.computeOnClient(client -> Pings.active().get(client.player.getUUID().toString()));
-        expect(mine != null && "나".equals(mine.name()), "my own ping: " + mine);
+        expect(mine != null && "나".equals(mine.name()) && mine.normal().y == 1, "Alt + left click pings, my own ping shows as 나: " + mine);
+        boolean grass = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(63, -61, 29))
+            .is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK));
+        expect(grass, "Alt + left click does not break the block (creative)");
+        // a plain left click is not a ping
+        context.waitTicks(12);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(5);
+        Pings.Ping plain = context.computeOnClient(client -> Pings.active().get(client.player.getUUID().toString()));
+        expect(plain == null || mine != null && plain.start() == mine.start(), "a left click without Alt does not ping");
+        cmd(context, "setblock 63 -61 29 minecraft:grass_block");
 
         // not friends: nothing arrives
         context.waitTicks(20);

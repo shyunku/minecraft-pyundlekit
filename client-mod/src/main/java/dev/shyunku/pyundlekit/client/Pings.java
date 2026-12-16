@@ -72,9 +72,23 @@ public final class Pings {
         return Map.copyOf(pings);
     }
 
-    /** Whether this mouse button press is the ping input under the current setting. */
-    public static boolean isPingButton(int button, boolean altDown) {
-        return "wheel".equals(ClientSettings.get().pingKey) ? button == 2 : button == 0 && altDown;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("pyundlekit/ping");
+
+    /**
+     * Whether this mouse button press is the ping input under the current setting. Button numbers are the
+     * game's (SDL: left 1, middle 2), not GLFW's. Alt counts from the event's modifiers or, as a fallback,
+     * either Alt key held down.
+     */
+    public static boolean isPingButton(int button, boolean altMod) {
+        if ("wheel".equals(ClientSettings.get().pingKey)) {
+            return button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
+        }
+        return button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && (altMod || altHeld());
+    }
+
+    private static boolean altHeld() {
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LALT)
+            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RALT);
     }
 
     /** Marks the block under the crosshair. Called from the mouse handler with no screen open. */
@@ -86,6 +100,7 @@ public final class Pings {
         var camera = client.getCameraEntity() == null ? client.player : client.getCameraEntity();
         HitResult hit = camera.pick(RANGE, partial, true);
         if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) {
+            LOG.info("ping: nothing within {} blocks", (int) RANGE);
             client.player.sendOverlayMessage(Component.literal("너무 멀어요 (128칸까지)"));
             return;
         }
@@ -116,6 +131,7 @@ public final class Pings {
         message.addProperty("ny", normal.y);
         message.addProperty("nz", normal.z);
         PyundleKitClient.send(message);
+        LOG.info("ping sent at {} face {}", block.getBlockPos().toShortString(), dir);
     }
 
     /** A friend's ping from the server. */
@@ -128,6 +144,7 @@ public final class Pings {
         Vec3 at = new Vec3(message.get("x").getAsDouble(), message.get("y").getAsDouble(), message.get("z").getAsDouble());
         Vec3 normal = new Vec3(message.get("nx").getAsInt(), message.get("ny").getAsInt(), message.get("nz").getAsInt());
         String name = message.has("n") ? message.get("n").getAsString() : "?";
+        LOG.info("ping received from {}", name);
         add(client, new Ping(uuid, name, SocialHud.colorOf(uuid), at, normal, System.currentTimeMillis(), client.level));
     }
 

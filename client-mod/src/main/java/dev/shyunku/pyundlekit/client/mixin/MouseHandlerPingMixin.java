@@ -32,6 +32,7 @@ public abstract class MouseHandlerPingMixin {
             return;
         }
         if (action == 1) {
+            org.slf4j.LoggerFactory.getLogger("pyundlekit/ping").info("ping input: button {} mods {}", info.button(), info.modifiers());
             Pings.fire(minecraft);
         }
         ci.cancel();
