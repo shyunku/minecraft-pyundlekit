@@ -10,7 +10,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Name tags above players show the server's display name alone, instead of "[display] account". */
+/**
+ * Name tags above players show the server's display name alone, instead of "[display] account". Also
+ * tells the friend markers which players have a vanilla name tag this frame.
+ */
 @Mixin(EntityRenderer.class)
 public class EntityRendererNameMixin {
     @Inject(method = "getNameTag", at = @At("RETURN"), cancellable = true)
@@ -18,6 +21,8 @@ public class EntityRendererNameMixin {
         if (!(entity instanceof Player) || cir.getReturnValue() == null) {
             return;
         }
+        // only called when vanilla shows the tag this frame: the friend marker steps aside for it
+        SocialHud.noteNameTag(entity.getUUID().toString());
         String name = SocialHud.nameOf(entity.getUUID().toString());
         if (name != null) {
             cir.setReturnValue(Component.literal(name));

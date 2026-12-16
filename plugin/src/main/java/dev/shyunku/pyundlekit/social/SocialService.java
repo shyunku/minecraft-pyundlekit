@@ -385,17 +385,25 @@ public final class SocialService implements Listener {
 
     /** How far a ping can be from the pinger's eyes (the client casts 128 blocks; a little slack for movement). */
     public static final double PING_RANGE = 136;
-    /** At least this long between two pings of one player. */
-    public static final long PING_GAP_MILLIS = 500;
-    /** At most this many pings per player in {@link #PING_WINDOW_MILLIS}. */
-    public static final int PING_WINDOW_MAX = 10;
-    public static final long PING_WINDOW_MILLIS = 10_000;
+    /**
+     * At least this long between two pings of one player: only a guard against double clicks. A little
+     * shorter than the client's 100 ms so network jitter never drops a ping the pinger already sees.
+     */
+    public static final long PING_GAP_MILLIS = 80;
+    /**
+     * At most this many pings per player in {@link #PING_WINDOW_MILLIS}. The client keeps 8 per 30 s; the
+     * server window is a second shorter for the same reason as the gap.
+     */
+    public static final int PING_WINDOW_MAX = 8;
+    public static final long PING_WINDOW_MILLIS = 29_000;
     /** Recent ping times per player, newest last. */
     private final Map<UUID, java.util.ArrayDeque<Long>> pingTimes = new HashMap<>();
 
     /**
      * A location ping (#33): the spot the pinger's crosshair hit and the face's normal. Sent on to the
-     * pinger's friends in the same world, except friends the pinger hides their location from.
+     * pinger's friends in the same world, except friends the pinger hides their location from. With "e"
+     * (an entity's UUID) it is an entity ping: the entity must be in the pinger's world and in range, and
+     * the relayed spot becomes the top of the entity, for viewers that don't have it loaded.
      */
     public void handlePing(Player player, JsonObject payload) {
         double x = number(payload, "x");
@@ -416,6 +424,25 @@ public final class SocialService implements Listener {
         }
         // the normal is one of the six axes; anything else falls back to "up"
         int[] normal = axis(nx, ny, nz);
+        String entity = null;
+        if (payload.has("e")) {
+            org.bukkit.entity.Entity target;
+            try {
+                target = org.bukkit.Bukkit.getEntity(UUID.fromString(payload.get("e").getAsString()));
+            } catch (RuntimeException exception) {
+                return;
+            }
+            if (target == null || !target.getWorld().equals(player.getWorld()) || target.equals(player)
+                || eye.toVector().distance(target.getLocation().toVector()) > PING_RANGE) {
+                return;
+            }
+            entity = target.getUniqueId().toString();
+            org.bukkit.util.BoundingBox box = target.getBoundingBox();
+            x = box.getCenterX();
+            y = box.getMaxY();
+            z = box.getCenterZ();
+            normal = new int[] {0, 1, 0};
+        }
         String me = key(player);
         JsonObject out = new JsonObject();
         out.addProperty("t", "ping");
@@ -427,6 +454,9 @@ public final class SocialService implements Listener {
         out.addProperty("nx", normal[0]);
         out.addProperty("ny", normal[1]);
         out.addProperty("nz", normal[2]);
+        if (entity != null) {
+            out.addProperty("e", entity);
+        }
         try {
             Set<String> friends = repository.friends(me);
             Set<String> iHide = repository.hiddenFrom(me);
@@ -444,7 +474,7 @@ public final class SocialService implements Listener {
         }
     }
 
-    /** Rate limit: one ping per half second, ten per ten seconds. Records the ping when allowed. */
+    /** Rate limit: a double-click guard and eight per (about) thirty seconds. Records the ping when allowed. */
     boolean allowPing(UUID player, long now) {
         java.util.ArrayDeque<Long> times = pingTimes.computeIfAbsent(player, key -> new java.util.ArrayDeque<>());
         while (!times.isEmpty() && now - times.peekFirst() >= PING_WINDOW_MILLIS) {

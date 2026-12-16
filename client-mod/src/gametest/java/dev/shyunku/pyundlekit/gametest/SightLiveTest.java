@@ -14,7 +14,10 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 /**
  * The in-world friend marker hides only while the friend can really be seen: in the open and behind glass
  * it hides, behind a stone wall or under the floor it stays. Needs the TestBot "Minsu" as a friend (the
- * social live test makes them friends). Runs only when PYUNDLE_SIGHT_LIVE (host:port) is set; dev user op.
+ * social live test makes them friends). Then the three stages: near (12 blocks), vanilla draws the name
+ * tag and our marker is gone; far but in sight (80 blocks), name + distance without the dot; behind a
+ * stone wall out of vanilla's tag range, the dot too. Runs only when PYUNDLE_SIGHT_LIVE (host:port) is
+ * set; dev user op.
  */
 public final class SightLiveTest implements FabricClientGameTest {
     private static final String BOT = "Minsu";
@@ -53,6 +56,19 @@ public final class SightLiveTest implements FabricClientGameTest {
         cmd(context, "fill 46 -63 44 46 -62 44 minecraft:dirt");
         expect(context, "back in the open", true);
 
+        // the three stages
+        stage(context, "12 blocks in the open: vanilla name tag, no marker", 3);
+        cmd(context, "tp " + BOT + " 46 -60 112 180 0");
+        stage(context, "80 blocks in the open: name and distance, no dot", 2);
+        context.takeScreenshot("marker-stage2");
+        cmd(context, "fill 43 -60 100 49 -56 100 minecraft:stone");
+        stage(context, "80 blocks behind stone: dot, name and distance", 1);
+        context.takeScreenshot("marker-stage1");
+        cmd(context, "fill 43 -60 100 49 -56 100 air");
+        cmd(context, "tp " + BOT + " 46 -60 44 180 0");
+        stage(context, "back near: vanilla name tag again", 3);
+        context.takeScreenshot("marker-stage3");
+
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);
         context.setScreen(TitleScreen::new);
@@ -67,6 +83,15 @@ public final class SightLiveTest implements FabricClientGameTest {
         System.out.println("[SightLiveTest] " + where + ": seen=" + actual);
         if (actual != seen) {
             failures.add(where + ": expected seen=" + seen + " but was " + actual);
+        }
+    }
+
+    private void stage(ClientGameTestContext context, String where, int expected) {
+        context.waitTicks(30);
+        int actual = context.computeOnClient(client -> SocialHud.testVanillaNameTag(botId(client)) ? 3 : SocialHud.testInSight(botId(client)) ? 2 : 1);
+        System.out.println("[SightLiveTest] " + where + ": stage " + actual);
+        if (actual != expected) {
+            failures.add(where + ": expected stage " + expected + " but was " + actual);
         }
     }
 

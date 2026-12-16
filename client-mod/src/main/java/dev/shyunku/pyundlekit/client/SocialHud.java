@@ -185,7 +185,7 @@ public final class SocialHud {
         return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
     }
 
-    static int colorOf(String uuid) {
+    public static int colorOf(String uuid) {
         return COLORS[Math.floorMod(uuid.hashCode(), COLORS.length)];
     }
 
@@ -265,6 +265,31 @@ public final class SocialHud {
         if (stripVisible()) {
             strip(g, client, eye);
         }
+        frameNo++;
+    }
+
+    /**
+     * Frame number, counted at the end of each HUD pass. The level is extracted before the HUD in a frame,
+     * so a name tag noted with the current number is one vanilla draws this very frame.
+     */
+    private static long frameNo;
+    private static final java.util.Map<String, Long> nameTagFrame = new java.util.HashMap<>();
+
+    /** Called when vanilla puts a name tag over a player this frame (it passed culling and the tag distance). */
+    public static void noteNameTag(String uuid) {
+        nameTagFrame.put(uuid, frameNo);
+    }
+
+    /** Tests (between frames): whether vanilla drew this player's name tag in the last frame. */
+    public static boolean testVanillaNameTag(String uuid) {
+        Long frame = nameTagFrame.get(uuid);
+        return frame != null && frame >= frameNo - 1;
+    }
+
+    /** Whether vanilla draws this player's name tag this frame. */
+    public static boolean vanillaNameTag(String uuid) {
+        Long frame = nameTagFrame.get(uuid);
+        return frame != null && frame == frameNo;
     }
 
     /** Bearing like the strip: 0 = north, 90 = east. */
@@ -303,8 +328,12 @@ public final class SocialHud {
         return new int[] {(int) Math.round((ndc.x + 1) / 2 * w), (int) Math.round((1 - ndc.y) / 2 * h)};
     }
 
-    /** Name + distance over friends within 1000 blocks, and a flag over the guided waypoint. */
-    /** Per friend, how visible the in-world marker is (0 hidden, 1 shown); fades while they come into sight. */
+    /**
+     * Name + distance over friends within 1000 blocks, and a flag over the guided waypoint. Three stages
+     * per friend: far or out of sight, dot + name + distance; in sight but without vanilla's name tag yet,
+     * name + distance only; once vanilla draws their name tag (same frame, same rule), nothing of ours.
+     */
+    /** Per friend, how visible the dot is (0 hidden, 1 shown); fades while they come into sight. */
     private static final java.util.Map<String, Double> markerFade = new java.util.HashMap<>();
     private static long markerFadeAt = System.nanoTime();
     /** Seconds the marker takes to fade out or back in. */
@@ -327,14 +356,15 @@ public final class SocialHud {
             double fade = markerFade.getOrDefault(person.uuid(), 1.0);
             fade = inSight(client, person) ? Math.max(0, fade - step) : Math.min(1, fade + step);
             markerFade.put(person.uuid(), fade);
-            if (fade <= 0) {
+            // vanilla's own name tag is up: ours steps aside at once, with no overlap and no gap
+            if (vanillaNameTag(person.uuid())) {
                 continue;
             }
             int[] p = toScreen(client, g, at);
             if (p == null) {
                 continue;
             }
-            int a = alpha(fade);
+            int a = alpha(1);
             // the same size on screen at any distance, in the small strip name face
             String dist = distance(d) + "m";
             int nameW = font.width(styled(person.name(), NAME));
@@ -342,11 +372,15 @@ public final class SocialHud {
             double lw = nameW + 2 + distW;
             double left = p[0] - lw / 2;
             int color = colorOf(person.uuid());
-            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, alpha(fade * 0x70 / 255.0));
+            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, alpha(0x70 / 255.0));
             textF(g, font, person.name(), NAME, left + nameW / 2.0, p[1] - 8.6, a | 0xFFFFFF);
             textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, p[1] - 8.6, a | (color & 0xFFFFFF));
-            fillF(g, p[0] - 1.5, p[1] - 1, 3, 3, a);
-            fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, a | (color & 0xFFFFFF));
+            // the dot only while they can't be seen
+            if (fade > 0) {
+                int dot = alpha(fade);
+                fillF(g, p[0] - 1.5, p[1] - 1, 3, 3, dot);
+                fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, dot | (color & 0xFFFFFF));
+            }
         }
         if (nav != null && ClientSettings.get().navFlag) {
             Vec3 at = new Vec3(nav.x(), nav.y() + 1.5, nav.z());
