@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>편들 설치기 exe 시안</title>
+<meta name="claude:search" content="Mock of a Windows installer window for a Minecraft modpack: update check, start, progress with steps and log, waiting and error screens, and finish. A side note lets the viewer pick options, add comments and copy the result.">
+<style>
+  @font-face { font-family: "NotoKR"; src: url("assets/noto-sans-kr.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Oxa"; font-weight: 400; src: url("assets/oxanium-400.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
+  @font-face { font-family: "Oxa"; font-weight: 700; src: url("assets/oxanium-700.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2b3038; color: #e9ecef; font: 14px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .stage { flex: none; width: 820px; display: flex; align-items: flex-start; justify-content: center; padding-top: 40px;
+    background: radial-gradient(circle at 30% 20%, #4b6a8a 0, #23303f 60%, #1a222c 100%); border-radius: 8px; }
+  /* the installer window */
+  .win { font-family: "Oxa", "NotoKR", "Malgun Gothic", sans-serif; color: #e8ebef; background: rgba(18,20,26,.94); border: 1px solid #3a3f4a; border-radius: 8px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55); overflow: hidden; display: flex; flex-direction: column; }
+  .win.small { width: 640px; height: 440px; } .win.wide { width: 760px; height: 500px; }
+  .title { height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding-left: 10px; background: #0f1115; font-size: 12px; color: #c4c9d1; user-select: none; }
+  .title img { width: 16px; height: 16px; image-rendering: pixelated; }
+  .title .ctl { margin-left: auto; display: flex; }
+  .title .ctl span { width: 46px; height: 32px; display: grid; place-items: center; color: #aab; } .title .ctl span:last-child:hover { background: #c42b1c; color: #fff; }
+  .wbody { flex: 1; display: flex; min-height: 0; }
+  .rail { width: 190px; flex: none; background: rgba(255,255,255,.03); border-right: 1px solid #2a2e36; padding: 18px 14px; }
+  .rail .st { display: flex; gap: 8px; align-items: center; padding: 6px 4px; color: #7d8594; font-size: 13px; }
+  .rail .st i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #4a505c; flex: none; font-style: normal; font-size: 11px; display: grid; place-items: center; }
+  .rail .st.done { color: #b9c2cf; } .rail .st.done i { background: #3fbf6a; border-color: #3fbf6a; color: #0d1a12; }
+  .rail .st.now { color: #fff; font-weight: 700; } .rail .st.now i { border-color: #6cc4ff; }
+  .main { flex: 1; padding: 22px 26px 18px; display: flex; flex-direction: column; min-width: 0; }
+  .h { font-size: 20px; font-weight: 700; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .h img { width: 28px; height: 28px; image-rendering: pixelated; }
+  .sub { color: #9aa3b0; font-size: 13px; margin-bottom: 16px; }
+  .kv { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: 13px; margin-bottom: 14px; }
+  .kv b { color: #9aa3b0; font-weight: 400; }
+  .num { font-family: "Oxa", sans-serif; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 10px 12px; background: rgba(255,255,255,.04); border: 1px solid #2c313a; border-radius: 6px; }
+  .chk input { margin-top: 3px; accent-color: #6cc4ff; }
+  .chk small { color: #8d95a2; display: block; }
+  .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; }
+  .btn { font: inherit; font-size: 13px; padding: 8px 16px; border-radius: 6px; border: 1px solid #3a404b; background: #262a32; color: #e8ebef; cursor: pointer; }
+  .btn:hover { background: #2e333d; }
+  .btn.p { background: #2f7fd8; border-color: #2f7fd8; color: #fff; font-weight: 700; } .btn.p:hover { background: #3b8ee6; }
+  .btn.ghost { background: transparent; border-color: transparent; color: #9aa3b0; }
+  .steps { font-size: 13px; margin-bottom: 12px; }
+  .steps div { display: flex; gap: 8px; padding: 3px 0; color: #7d8594; }
+  .steps div.done { color: #b9c2cf; } .steps div.now { color: #fff; font-weight: 700; }
+  .steps div span { width: 16px; text-align: center; }
+  .bar { height: 8px; background: #262a32; border-radius: 4px; overflow: hidden; margin: 4px 0 6px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg,#2f7fd8,#6cc4ff); transition: width .3s; }
+  .barlbl { display: flex; justify-content: space-between; font-size: 12px; color: #9aa3b0; }
+  .logt { font-size: 12px; color: #9aa3b0; cursor: pointer; margin-top: 10px; user-select: none; }
+  .log { font-family: Consolas, "Oxa", monospace; font-size: 11.5px; line-height: 1.5; background: #0c0e12; border: 1px solid #23272f; border-radius: 6px; padding: 8px 10px; color: #a9b3c0; white-space: pre; overflow: auto; margin-top: 6px; flex: 1; min-height: 60px; }
+  .warn { border-left: 3px solid #f0b232; background: rgba(240,178,50,.08); padding: 10px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 12px; }
+  .err { border-left: 3px solid #e5534b; background: rgba(229,83,75,.08); padding: 10px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 12px; }
+  .ok { color: #3fbf6a; }
+  .tipbox { background: rgba(108,196,255,.08); border: 1px solid #2b4a63; border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  .kbd { font-family: "Oxa", sans-serif; font-size: 11px; border: 1px solid #555c68; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; color: #dfe3e8; }
+  .cmd { width: 640px; height: 440px; background: #0c0c0c; color: #cccccc; font: 14px/1.35 Consolas, "Malgun Gothic", monospace; padding: 8px; white-space: pre; overflow: hidden; }
+  .cmdtitle { height: 32px; display: flex; align-items: center; padding-left: 10px; font-size: 12px; background: #1f1f1f; color: #ccc; width: 640px; }
+  .cmdwrap { border: 1px solid #444; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  /* mock helpers */
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 3px; cursor: help; }
+  body.shift .act { outline: 2px dashed #60a5fa; outline-offset: 2px; }
+  body.shownew .new { box-shadow: 0 0 0 3px #4ade80 !important; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; color: #e9ecef; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 280px; max-width: 360px; display: none; font-size: 13px; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; } .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; } .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>창 안 버튼을 누르면 설치 흐름대로 넘어가고, 중간에 대기·오류 화면도 한 번씩 나옵니다(파란 점선). Shift를 누른 채 주황 점선 영역에 마우스를 올리면 후보를 고를 수 있습니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+{
+const OPTS = {
+  layout: { title: "창 크기·배치", list: [
+    { id: "none", name: "기존", desc: "검은 명령 프롬프트 창에 글자로 진행 상황이 나옴", old: true },
+    { id: "small", name: "작은 창 640×440, 한 칸", desc: "단계 목록을 본문 안에 넣음. 화면이 단순함", rec: true },
+    { id: "wide", name: "넓은 창 760×500, 왼쪽 단계 줄", desc: "왼쪽에 항상 단계(확인·설치·끝)가 보임. 설치 프로그램 느낌" }
+  ]},
+  importOpt: { title: "기존 마크 설정 가져오기", list: [
+    { id: "none", name: "기존", desc: "처음 설치 땐 말없이 가져오고, 재설치 땐 콘솔에서 y/N을 물음(기본 N)", old: true },
+    { id: "check", name: "시작 화면 체크박스", desc: "처음 설치는 체크된 채, 재설치는 꺼진 채로 보여 줌. 바꾸고 싶으면 체크만", rec: true },
+    { id: "auto", name: "묻지 않음", desc: "처음 설치만 가져오고 재설치 땐 안 가져옴. 화면에 안내 한 줄만" }
+  ]},
+  logOpt: { title: "자세한 기록(로그)", list: [
+    { id: "none", name: "기존", desc: "받는 모드 이름까지 전부 창에 글로 나옴", old: true },
+    { id: "fold", name: "접힘, 오류 나면 펼침", desc: "평소엔 단계와 진행 막대만. '자세히 보기'를 누르거나 오류가 나면 펼쳐짐", rec: true },
+    { id: "open", name: "항상 펼침", desc: "진행 막대 아래에 기록 창이 늘 보임" }
+  ]},
+  finishOpt: { title: "끝난 뒤", list: [
+    { id: "none", name: "기존", desc: "설치가 끝나면 런처가 저절로 열리고, 창은 아무 키나 누를 때까지 남음", old: true },
+    { id: "auto", name: "런처 자동 열기 + 닫기 버튼", desc: "지금처럼 런처는 알아서 열리고, 창엔 안내와 [닫기]만", rec: true },
+    { id: "button", name: "[런처 열기] 버튼", desc: "누를 때 런처를 엶. 안내를 읽고 직접 열게 함" }
+  ]},
+  updateOpt: { title: "새 설치기가 있을 때", list: [
+    { id: "none", name: "기존", desc: "알아서 새 설치기를 받아 그걸로 설치함", old: true },
+    { id: "auto", name: "알아서 받기 (화면에 표시만)", desc: "'새 버전 0.7 받는 중' 화면을 잠깐 보여 주고 그걸로 이어서 설치", rec: true },
+    { id: "ask", name: "물어보기", desc: "'새 버전 있음' 화면에서 [새 버전 받기]/[지금 버전으로 설치]를 고름" }
+  ]}
+};
+const pick = { layout: "small", importOpt: "check", logOpt: "fold", finishOpt: "auto", updateOpt: "auto" };
+const notes = {};
+const ICON = '<img src="assets/nether_star.png" onerror="this.onerror=null;this.src=\'../../wiki/docs/public/icons/nether_star.png\'">';
+const STEPS = ["Fabric 설치", "모드 받기", "서버 목록·게임 설정", "런처 프로필"];
+let screen = "update", step = 0, pct = 0, logOpen = false, sawWait = false, sawNet = false, reinstall = false, timer = null;
+const LOG_LINES = [
+  "편들 서버 (fabric-0.20.1-26.3) 설치기 0.6",
+  "업데이트 확인: 최신 버전임",
+  "[1/4] Fabric 설치 중...",
+  "      fabric-loader 0.20.1 (MC 26.3)",
+  "[2/4] 모드 받는 중...",
+  "      Fabric API 0.169.4+26.3",
+  "      편들 클라 모드 0.6.0",
+  "      음성 채팅 fabric-2.6.28+26.3",
+  "      Sodium mc26.3-0.9.4-fabric",
+  "      Lithium mc26.3-0.26.6-fabric",
+  "      FerriteCore 9.0.0-fabric",
+  "[3/4] 서버 목록이랑 기본 설정...",
+  "      서버 목록: 편들 서버 추가",
+  "      게임 설정: 기존 마크 설정 가져옴 (언어는 한국어로)",
+  "[4/4] 런처에 프로필 추가...",
+  "설치 끝!"
+];
+function logUntil() {
+  const n = screen === "done" ? LOG_LINES.length : [3, 11, 14, 15][step] || 2;
+  return LOG_LINES.slice(0, n).join("\n");
+}
+function rail() {
+  const idx = { update: 0, start: 0, progress: 1, wait: 1, net: 1, done: 2 }[screen];
+  const items = ["시작", "설치", "끝"];
+  return `<div class="rail new">${items.map((t, i) => `<div class="st ${i < idx ? "done" : i === idx ? "now" : ""}"><i>${i < idx ? "✓" : i + 1}</i>${t}</div>`).join("")}
+    <div style="margin-top:22px;font-size:11px;color:#6d7583">설치기 <span class="num">0.6</span></div></div>`;
+}
+function stepsList() {
+  return `<div class="steps">${STEPS.map((t, i) => {
+    const st = screen === "done" || i < step ? "done" : i === step ? "now" : "";
+    return `<div class="${st}"><span>${st === "done" ? '<b class="ok">✓</b>' : st === "now" ? "›" : "·"}</span>${t}</div>`;
+  }).join("")}</div>`;
+}
+function logBlock(force) {
+  if (pick.logOpt === "open" || force || logOpen) {
+    return `<div class="logt act" data-a="log">${pick.logOpt === "open" ? "자세히" : "자세히 접기 ▴"}</div><div class="log cand" data-k="logOpt">${logUntil()}</div>`;
+  }
+  return `<div class="logt act cand" data-k="logOpt" data-a="log">자세히 보기 ▾</div>`;
+}
+function view() {
+  if (screen === "update") {
+    if (pick.updateOpt === "ask") {
+      return `<div class="h">${ICON}새 설치기가 있어요</div><div class="sub">지금 설치기는 <span class="num">0.6</span>, 새 버전은 <span class="num">0.7</span>이에요.</div>
+        <div class="cand" data-k="updateOpt"><div class="kv"><b>새 버전</b><span class="num">0.7 (2026-12-20)</span><b>받는 곳</b><span>GitHub 릴리스</span></div>
+        <div class="tipbox">새 버전이 아니면 서버에 못 들어갈 수 있어요. 보통은 새 버전을 받으세요.</div></div>
+        <div class="foot"><button class="btn ghost act" data-a="start">지금 버전으로 설치</button><span style="flex:1"></span><button class="btn p act" data-a="start">새 버전 받기</button></div>`;
+    }
+    return `<div class="h">${ICON}업데이트 확인</div><div class="sub">새 설치기가 있는지 보고 있어요.</div>
+      <div class="cand" data-k="updateOpt"><div class="barlbl"><span>새 버전 <span class="num">0.7</span> 받는 중...</span><span class="num">62%</span></div><div class="bar"><i style="width:62%"></i></div>
+      <div style="font-size:12px;color:#8d95a2">받으면 새 설치기로 이어서 설치해요. 받아 둔 설치기 파일도 새 걸로 바꿔 둬요.</div></div>
+      <div class="foot"><span style="flex:1"></span><button class="btn act" data-a="start">(시안) 다 받음 →</button></div>`;
+  }
+  if (screen === "start") {
+    const imp = pick.importOpt === "check"
+      ? `<label class="chk cand new" data-k="importOpt"><input type="checkbox" ${reinstall ? "" : "checked"}><span>기존 마크 설정 가져오기<small>소리, 그래픽, 키 설정을 원래 마인크래프트에서 가져와요. ${reinstall ? "지금 쓰는 편들 설정은 백업해 둬요." : "언어는 한국어로 맞춰요."}</small></span></label>`
+      : `<div class="chk cand" data-k="importOpt" style="display:block;color:#9aa3b0">${reinstall ? "편들 설정은 그대로 둬요." : "처음 설치라 원래 마인크래프트의 소리·그래픽·키 설정을 가져와요(언어는 한국어)."}</div>`;
+    return `<div class="h">${ICON}편들 서버 설치기</div><div class="sub">${reinstall ? "이미 설치돼 있어요. 최신 버전으로 업데이트해요." : "편들 서버에 들어가는 데 필요한 걸 한 번에 설치해요."}</div>
+      <div class="kv"><b>서버 주소</b><span class="num">mc-pyundle.shyunku.com</span><b>게임 버전</b><span>Java <span class="num">26.3</span> + Fabric</span><b>설치할 곳</b><span class="num" style="color:#9aa3b0">%APPDATA%\\.minecraft-pyundle</span></div>
+      ${imp}
+      <div class="foot"><button class="btn ghost act" data-a="toggleRe">(시안) ${reinstall ? "처음 설치로 보기" : "재설치로 보기"}</button><span style="flex:1"></span><button class="btn p act" data-a="go">${reinstall ? "업데이트" : "설치"}</button></div>`;
+  }
+  if (screen === "progress") {
+    return `<div class="h">설치 중</div><div class="sub">끄지 말고 잠깐만 기다려 주세요.</div>
+      ${pick.layout === "small" ? stepsList() : ""}
+      <div class="barlbl"><span>${STEPS[step]}...</span><span class="num">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+      ${logBlock(false)}
+      <div class="foot"><span style="flex:1"></span><button class="btn act" data-a="next">(시안) 다음 단계 →</button></div>`;
+  }
+  if (screen === "wait") {
+    return `<div class="h">마인크래프트를 꺼 주세요</div><div class="sub">런처나 게임이 켜져 있으면 설정을 덮어쓸 수 있어요.</div>
+      <div class="warn">마인크래프트 런처(게임 포함)가 켜져 있어요. 완전히 끄면 저절로 이어서 설치해요.</div>
+      ${pick.layout === "small" ? stepsList() : ""}
+      <div class="foot"><button class="btn ghost act" data-a="cancel">설치 그만두기</button><span style="flex:1"></span><button class="btn p act" data-a="resume">다시 확인</button></div>`;
+  }
+  if (screen === "net") {
+    return `<div class="h">인터넷 연결을 확인해 주세요</div><div class="sub">모드를 받다가 끊겼어요.</div>
+      <div class="err">음성 채팅 모드를 받지 못했어요 (modrinth.com 연결 안 됨).</div>
+      ${logBlock(true)}
+      <div class="foot"><button class="btn ghost act" data-a="cancel">닫기</button><span style="flex:1"></span><button class="btn p act" data-a="retry">다시 시도</button></div>`;
+  }
+  if (screen === "done") {
+    const btns = pick.finishOpt === "button"
+      ? `<button class="btn ghost act" data-a="close">닫기</button><span style="flex:1"></span><button class="btn p act cand" data-k="finishOpt" data-a="close">런처 열기</button>`
+      : `<span class="cand" data-k="finishOpt" style="color:#9aa3b0;font-size:12px">런처를 여는 중이에요...</span><span style="flex:1"></span><button class="btn p act" data-a="close">닫기</button>`;
+    return `<div class="h"><span class="ok">✓</span> 설치 끝!</div><div class="sub">런처에서 <b>편들 서버</b> 프로필로 플레이를 누르면 게임이 켜지고 서버에 바로 들어가요(<span class="kbd">Esc</span>로 취소).</div>
+      ${pick.layout === "small" ? stepsList() : ""}
+      <div class="tipbox">설치기는 처음 한 번만 받으면 돼요. 업데이트가 나오면 <b>이 설치기를 다시 실행</b>하면 알아서 최신으로 받아요. 새 PC에서도 다시 실행하세요.<br><span class="kbd">Tab</span> 편들 메뉴</div>
+      <div class="foot">${btns}</div>`;
+  }
+}
+function cmdView() {
+  const lines = ["", "  편들 서버 (fabric-0.20.1-26.3) 설치기 (모드팩 0.6.0)", "  ----------------------------------------",
+    "  [1/4] Fabric 설치 중...", "  [2/4] 모드 받는 중...", "        Fabric API 0.169.4+26.3", "        편들 클라 모드 0.6.0", "        음성 채팅 fabric-2.6.28+26.3", "        Sodium mc26.3-0.9.4-fabric",
+    "  [3/4] 서버 목록이랑 기본 설정...", "        서버 목록: 편들 서버 추가", "        게임 설정: 기존 마크 설정 가져옴", "  [4/4] 런처에 프로필 추가...", "", "  설치 끝!",
+    "  런처에서 '편들 서버' 프로필로 플레이 누르면 게임 켜지고 서버에 바로 접속함.", "  Tab 키 = 편들 메뉴.", "", "  계속하려면 아무 키나 누르십시오 . . ."];
+  return `<div class="cmdwrap cand" data-k="layout"><div class="cmdtitle">C:\\WINDOWS\\system32\\cmd.exe</div><div class="cmd">${lines.join("\n")}</div></div>`;
+}
+function render() {
+  const stage = document.getElementById("stage");
+  if (pick.layout === "none") { stage.innerHTML = cmdView(); bindCands(); renderNote(); return; }
+  stage.innerHTML = `<div class="win ${pick.layout} new cand" data-k="layout"><div class="title">${ICON}<span>편들 서버 설치기</span><div class="ctl"><span>—</span><span>✕</span></div></div>
+    <div class="wbody">${pick.layout === "wide" ? rail() : ""}<div class="main">${view()}</div></div></div>`;
+  stage.querySelectorAll("[data-a]").forEach(b => b.onclick = e => { e.stopPropagation(); act(b.dataset.a); });
+  bindCands();
+  renderNote();
+}
+function act(a) {
+  if (a === "start") { screen = "start"; }
+  else if (a === "toggleRe") { reinstall = !reinstall; }
+  else if (a === "go") { screen = "progress"; step = 0; pct = 8; logOpen = false; sawWait = false; sawNet = false; }
+  else if (a === "log") { if (pick.logOpt !== "open") logOpen = !logOpen; }
+  else if (a === "next") {
+    if (step === 0 && !sawWait) { sawWait = true; screen = "wait"; }
+    else if (step === 1 && !sawNet) { sawNet = true; screen = "net"; }
+    else if (step < 3) { step++; pct = [8, 35, 80, 95][step]; }
+    else { screen = "done"; }
+  }
+  else if (a === "resume") { screen = "progress"; pct = 20; }
+  else if (a === "retry") { screen = "progress"; pct = 55; }
+  else if (a === "cancel" || a === "close") { screen = "update"; step = 0; }
+  render();
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, g] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item"; box.dataset.k = k;
+    box.innerHTML = `<h3>${g.title}</h3>`;
+    g.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { choose(k, o.id); const t = document.querySelector(`.item[data-k="${k}"] .orow.sel textarea`); t && t.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+}
+function choose(k, id) {
+  pick[k] = id;
+  if (k === "importOpt") screen = "start";
+  if (k === "logOpt") { screen = "progress"; step = Math.max(step, 1); pct = 35; sawWait = true; }
+  if (k === "finishOpt") screen = "done";
+  if (k === "updateOpt") screen = "update";
+  if (pick.layout === "none" && k !== "layout") pick.layout = "small";
+  render();
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+function bindCands() {
+  document.querySelectorAll(".cand").forEach(el => el.onmousemove = e => {
+    if (!shift || ctip.contains(e.target)) return;
+    const own = e.target.closest(".cand"); if (own !== el) return;
+    const k = el.dataset.k;
+    if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+    ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${OPTS[k].title}</div>` + OPTS[k].list.map(o =>
+      `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+    ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { ctip.style.display = "none"; choose(k, o.dataset.id); });
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 370) + "px"; ctip.style.top = Math.min(e.clientY + 4, innerHeight - 260) + "px";
+  });
+}
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[설치기 exe 시안 결과]"];
+  for (const [k, g] of Object.entries(OPTS)) {
+    const o = g.list.find(x => x.id === pick[k]);
+    out.push(`- ${g.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }).catch(() => {});
+};
+render();
+}
+</script>
+</body>
+</html>
