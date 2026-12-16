@@ -33,7 +33,7 @@ clientMod:
   graceSeconds: 10
   kickMessage: "편들 서버는 전용 모드팩이 필요합니다.\n디스코드 공지의 모드팩을 설치하고 다시 접속해 주세요."
   # Clients older than this are turned away ({version} = theirs, {min} = this value).
-  minVersion: "0.4.0"
+  minVersion: "0.4.2"
   outdatedMessage: "편들 모드 업데이트가 필요합니다. (현재 {version}, 필요 {min})\n설치기 {min}을 다시 실행한 뒤 접속해 주세요."
 
 # Text shown in the client menu.

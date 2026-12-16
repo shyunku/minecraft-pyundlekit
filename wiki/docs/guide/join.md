@@ -35,7 +35,7 @@
 ## 설치하기 (Windows, 공식 런처)
 
 1. 마인크래프트 런처를 **완전히 끕니다.**
-2. 설치기 [pyundle-setup-0.4.1.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.4.1-beta/pyundle-setup-0.4.1.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.4.1-beta))
+2. 설치기 [pyundle-setup-0.4.2.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.4.2-beta/pyundle-setup-0.4.2.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.4.2-beta))
    - 설치기는 실행할 때 더 새 버전이 있으면 알아서 받아 오므로, 이 링크가 최신이 아니어도 괜찮습니다.
    - 코드 서명을 하지 않은 파일이라 경고가 뜰 수 있습니다. 아래 [설치기가 막힐 때](#설치기가-막힐-때)를 보세요.
 3. "설치 끝!"이 뜨면 **런처가 저절로 열리고 "편들 서버 (fabric-…-26.3)" 프로필이 골라져 있습니다.** 플레이만 누르면 됩니다. (런처를 못 찾으면 직접 켜서 그 프로필로 플레이하세요.)

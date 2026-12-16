@@ -39,7 +39,7 @@ import org.joml.Vector4f;
 public final class Pings {
     private static final Identifier ID = Identifier.fromNamespaceAndPath("pyundlekit", "pings");
     public static final double RANGE = 128;
-    public static final long LIFE_MILLIS = 5000;
+    public static final long LIFE_MILLIS = 8000;
     private static final long FADE_IN_MILLIS = 150;
     private static final long FADE_OUT_MILLIS = 1000;
     /** How far from the face the pin's tip sits, in blocks. */
