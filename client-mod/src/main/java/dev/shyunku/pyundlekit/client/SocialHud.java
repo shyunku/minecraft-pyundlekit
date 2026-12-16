@@ -560,14 +560,13 @@ public final class SocialHud {
     private static final int AXIS_PLUS = 0x7EE08F;
     private static final int AXIS_MINUS = 0xFF8A8A;
 
-    /** An axis label such as "+X-Z": signs in their colors (+ green, - red), axis letters white. */
+    /** An axis label such as "+X-Z": each signed axis in its sign's color (+X green, -Z red). */
     private static void axisLabel(GuiGraphicsExtractor g, Font font, String text, double x, double y, int alpha) {
         double total = font.width(styled(text, DIR));
         double left = x - total / 2;
-        for (int i = 0; i < text.length(); i++) {
-            String piece = text.substring(i, i + 1);
-            char c = piece.charAt(0);
-            int rgb = c == '+' ? AXIS_PLUS : c == '-' ? AXIS_MINUS : 0xFFFFFF;
+        for (int i = 0; i + 1 < text.length(); i += 2) {
+            String piece = text.substring(i, i + 2);
+            int rgb = piece.charAt(0) == '+' ? AXIS_PLUS : AXIS_MINUS;
             double w = font.width(styled(piece, DIR));
             textF(g, font, piece, DIR, left + w / 2, y, alpha | rgb);
             left += w;
