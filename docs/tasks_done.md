@@ -2,6 +2,7 @@
 
 | Index | Tag | Updated | Status | Completed | Deps | 항목 | 완료 조건 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [45](tasks/0045.md) | modpack/prism | 26.12.17 07:27 | ⚫ CANCELED | 26.12.17 07:27 |  | Prism Launcher 통합 검토 | 키트가 Prism Launcher로 클릭 없이 접속하게 할지 정한다(0.7 후보). |
 | [33](tasks/0033.md) | plugin+client/ping | 26.12.17 06:20 | 🟢 DONE | 26.12.17 03:36 | #32 | 핑 기능 | 위치·엔티티 핑을 만들어 배포한다. |
 | [32](tasks/0032.md) | plugin+client/join-trade | 26.12.16 20:24 | 🟢 DONE | 26.12.16 20:24 |  | 합류·거래 (0.4.0) | 친구·좌표·거래·자유시장·알림(0.4.0)을 만들어 배포한다. |
 | [31](tasks/0031.md) | deployment/locator-bar | 26.12.16 03:34 | 🟢 DONE | 26.12.16 03:34 |  | 바닐라 위치 표시줄 끄기 | 실서버의 바닐라 위치 표시줄(locator_bar)을 끈다. | the_nether | the_end> run gamerule locator_bar true`. 0.4.0 구현 때 플러그인이 시작할 때 다시 false로 맞추게 한다. |
