@@ -28,6 +28,7 @@ public final class ThirstSettings {
     final double regenThirstPer10Hp;
     final double[] sickTierChances;
     final double handSickScale;
+    final double netherSickScale;
     final org.bukkit.potion.PotionEffectType sickEffect;
     final int sickSeconds;
     final int waterStackSize;
@@ -64,6 +65,7 @@ public final class ThirstSettings {
         regenThirstPer10Hp = s.getDouble("regenThirstPer10Hp", 4.0D);
         sickTierChances = tierChances(s, "sick.tierChances", new double[] {0.20, 0.10, 0.05, 0.02, 0.01});
         handSickScale = s.getDouble("sick.handScale", 0.5D);
+        netherSickScale = s.getDouble("sick.netherScale", 0.5D);
         sickEffect = org.bukkit.Registry.EFFECT.get(org.bukkit.NamespacedKey.minecraft(s.getString("sick.effect", "hunger").toLowerCase(Locale.ROOT)));
         sickSeconds = Math.max(1, s.getInt("sick.seconds", 30));
         waterStackSize = Math.max(1, Math.min(99, s.getInt("waterStackSize", 16)));

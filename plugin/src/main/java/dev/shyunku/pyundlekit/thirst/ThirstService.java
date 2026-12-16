@@ -481,6 +481,7 @@ public final class ThirstService implements Listener {
         if (scale <= 0 || settings.sickEffect == null) {
             return;
         }
+        scale = sickScale(scale, player.getWorld().getEnvironment() == World.Environment.NETHER, settings.netherSickScale);
         double roll = ThreadLocalRandom.current().nextDouble();
         double cumulative = 0;
         for (int tier = 0; tier < settings.sickTierChances.length; tier++) {
@@ -491,6 +492,11 @@ public final class ThirstService implements Listener {
                 return;
             }
         }
+    }
+
+    /** Water is hot in the Nether: every sick chance is scaled by netherScale there. */
+    static double sickScale(double scale, boolean inNether, double netherScale) {
+        return inNether ? scale * Math.max(0D, netherScale) : scale;
     }
 
     private static String roman(int n) {
