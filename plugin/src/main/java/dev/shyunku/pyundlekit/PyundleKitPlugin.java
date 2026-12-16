@@ -660,13 +660,16 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         Location assigned = initialSpawnService.getAssignedSpawn(playerKey);
         if (placedBeforeJoin.remove(player.getUniqueId()) && assigned != null) {
             // already standing there: only the respawn point and the starter water are left
+            initialSpawnService.markApplied(playerKey);
             player.setRespawnLocation(assigned, true);
             if (thirstService != null) {
                 thirstService.giveStarterWater(player);
             }
             return;
         }
-        if (assigned != null && player.hasPlayedBefore()) {
+        // A stored spawn the player was never moved to (they left or were kicked before the move) is applied
+        // on this join instead; once applied it is never applied again.
+        if (assigned != null && initialSpawnService.isApplied(playerKey)) {
             return;
         }
 
@@ -681,6 +684,12 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
                 }
 
                 player.teleportAsync(assignedSpawn).thenAccept(moved -> Bukkit.getScheduler().runTask(this, () -> {
+                    if (!moved) {
+                        getLogger().warning("Could not move " + player.getName() + " to their first spawn; trying again next join");
+                        return;
+                    }
+                    initialSpawnService.markApplied(playerKey);
+                    getLogger().info("Moved " + player.getName() + " to their first spawn after join");
                     if (thirstService != null) {
                         thirstService.giveStarterWater(player);
                     }

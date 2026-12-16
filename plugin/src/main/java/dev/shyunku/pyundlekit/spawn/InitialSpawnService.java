@@ -82,6 +82,22 @@ public final class InitialSpawnService {
     }
 
     /**
+     * Whether the player has actually been placed at their assigned spawn. Records written before this
+     * flag existed have no value and count as placed, so existing players are never moved again.
+     */
+    public boolean isApplied(String playerKey) {
+        return configuration.getBoolean("players." + playerKey + ".applied", true);
+    }
+
+    public void markApplied(String playerKey) {
+        String path = "players." + playerKey + ".applied";
+        if (configuration.isSet("players." + playerKey) && !configuration.getBoolean(path, true)) {
+            configuration.set(path, true);
+            write();
+        }
+    }
+
+    /**
      * Picks and stores a random safe spawn for the player if none is stored yet.
      * Candidate chunks are loaded asynchronously one at a time, so a far-away,
      * not-yet-generated area does not stall the main thread. The callback runs
@@ -193,7 +209,12 @@ public final class InitialSpawnService {
         configuration.set(basePath + ".z", location.getZ());
         configuration.set(basePath + ".yaw", location.getYaw());
         configuration.set(basePath + ".pitch", location.getPitch());
+        // not placed yet: the join that moves the player there sets it
+        configuration.set(basePath + ".applied", false);
+        write();
+    }
 
+    private void write() {
         try {
             configuration.save(file);
         } catch (IOException exception) {
