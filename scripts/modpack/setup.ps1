@@ -258,25 +258,58 @@ function Wait-GameClosed {
         [void](Read-Host '  ')
     }
 }
+# The game writes a lang line on every save, so en_us usually only means nobody picked a language.
+# Copied settings get Korean in that case; any other language someone chose stays.
+# Without a lang line the game starts in English, so one is added.
+# Folders set up before 0.6 may hold an imported en_us: that is switched once, marked by .pyundle-lang.
+function Test-LanguageMarked($target) { Test-Path (Join-Path (Split-Path $target) '.pyundle-lang') }
+function Set-LanguageMark($target) { Write-Utf8NoBom (Join-Path (Split-Path $target) '.pyundle-lang') "ko_kr`r`n" }
+function Set-KoreanLanguage($target, [switch]$ReplaceEnglish) {
+    if (-not (Test-Path $target)) { return $false }
+    $lines = @([IO.File]::ReadAllLines($target))
+    $index = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^lang:') { $index = $i; break } }
+    if ($index -lt 0) {
+        $lines += 'lang:ko_kr'
+    } elseif ($ReplaceEnglish -and $lines[$index] -match '^lang:\s*en_us\s*$') {
+        $lines[$index] = 'lang:ko_kr'
+    } else {
+        return $false
+    }
+    Write-Utf8NoBom $target (($lines -join "`r`n") + "`r`n")
+    return $true
+}
 function Import-GameOptions($source, $target) {
     if (-not (Test-Path $target)) {
         if (-not (Test-Path $source)) {
             Write-Utf8NoBom $target "lang:ko_kr`r`n"
+            Set-LanguageMark $target
             return '새로 만듦 (한국어)'
         }
         Wait-GameClosed
         Copy-Item $source $target
-        return '기존 마크 설정 가져옴'
+        Set-LanguageMark $target
+        $korean = Set-KoreanLanguage $target -ReplaceEnglish
+        return '기존 마크 설정 가져옴' + $(if ($korean) { ' (언어는 한국어로)' } else { '' })
     }
-    if (-not (Test-Path $source)) { return '그대로 둠' }
+    $once = -not (Test-LanguageMarked $target)
+    Set-LanguageMark $target
+    if (-not (Test-Path $source)) {
+        if (Set-KoreanLanguage $target -ReplaceEnglish:$once) { return '그대로 둠 (언어는 한국어로)' }
+        return '그대로 둠'
+    }
     Say ''
     $answer = Read-Host '  기존 마크 설정(소리/그래픽/키) 가져올까요? [y/N]'
-    if ($answer -notmatch '^\s*[yY]') { return '그대로 둠' }
+    if ($answer -notmatch '^\s*[yY]') {
+        if (Set-KoreanLanguage $target -ReplaceEnglish:$once) { return '그대로 둠 (언어는 한국어로)' }
+        return '그대로 둠'
+    }
     Wait-GameClosed
     $backup = "$target.pyundle-bak-$((Get-Date).ToString('yyyyMMdd-HHmmss'))"
     Copy-Item $target $backup
     Copy-Item $source $target -Force
-    return "기존 마크 설정 가져옴 (전에 쓰던 건 $(Split-Path $backup -Leaf)에 백업)"
+    $korean = Set-KoreanLanguage $target -ReplaceEnglish
+    return "기존 마크 설정 가져옴 (전에 쓰던 건 $(Split-Path $backup -Leaf)에 백업)" + $(if ($korean) { ', 언어는 한국어로' } else { '' })
 }
 
 try {
