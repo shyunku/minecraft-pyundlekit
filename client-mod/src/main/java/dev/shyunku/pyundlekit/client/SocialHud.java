@@ -31,7 +31,7 @@ public final class SocialHud {
 
     /** One other player as the server describes them. Position only for friends who show it to me. */
     public record Person(String uuid, String name, String rel, int rep, String req, boolean hide, boolean hasPos, double x, double y, double z) {
-        boolean friend() {
+        public boolean friend() {
             return "friend".equals(rel);
         }
     }
@@ -363,16 +363,72 @@ public final class SocialHud {
     }
 
     /** True once the friend's player is loaded nearby and drawn, so the world shows them and the marker goes away. */
+    /** Per friend: settled line-of-sight answer, the latest raw answer, how long it has held, when checked. */
+    private static final class Sight {
+        boolean visible;
+        boolean raw;
+        long rawSince;
+        long checkedAt;
+    }
+
+    private static final java.util.Map<String, Sight> sights = new java.util.HashMap<>();
+    /** Line of sight is checked this often per friend (about every 4 ticks), not every frame. */
+    private static final long SIGHT_CHECK_NANOS = 200_000_000L;
+    /** A new answer must hold this long before the marker follows it, so corners don't flicker. */
+    private static final long SIGHT_SETTLE_NANOS = 300_000_000L;
+
+    /**
+     * Whether the friend can actually be seen: rendered (loaded nearby), not invisible or spectating, and
+     * at least one of head, chest or feet reachable from my eyes through blocks' visual shapes. Glass,
+     * panes, bars and fluids don't block the view; full blocks and leaves do.
+     */
     private static boolean inSight(Minecraft client, Person person) {
-        if (client.level == null) {
+        long now = System.nanoTime();
+        Sight sight = sights.computeIfAbsent(person.uuid(), key -> new Sight());
+        if (now - sight.checkedAt >= SIGHT_CHECK_NANOS) {
+            sight.checkedAt = now;
+            boolean raw = rawSight(client, person);
+            if (raw != sight.raw) {
+                sight.raw = raw;
+                sight.rawSince = now;
+            }
+        }
+        if (sight.visible != sight.raw && now - sight.rawSince >= SIGHT_SETTLE_NANOS) {
+            sight.visible = sight.raw;
+        }
+        return sight.visible;
+    }
+
+    private static boolean rawSight(Minecraft client, Person person) {
+        if (client.level == null || client.player == null) {
             return false;
         }
         for (net.minecraft.world.entity.player.Player other : client.level.players()) {
-            if (other.getUUID().toString().equals(person.uuid())) {
-                return !other.isInvisible() && !other.isSpectator();
+            if (!other.getUUID().toString().equals(person.uuid())) {
+                continue;
             }
+            if (other.isInvisible() || other.isSpectator()) {
+                return false;
+            }
+            Vec3 from = client.player.getEyePosition();
+            double[] heights = {other.getEyeHeight(), other.getBbHeight() * 0.55, 0.2};
+            for (double height : heights) {
+                Vec3 to = other.position().add(0, height, 0);
+                var hit = client.level.clip(new net.minecraft.world.level.ClipContext(from, to,
+                    net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, client.player));
+                if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                    return true;
+                }
+            }
+            return false;
         }
         return false;
+    }
+
+    /** Tests: whether the marker treats this friend as seen. */
+    public static boolean testInSight(String uuid) {
+        Sight sight = sights.get(uuid);
+        return sight != null && sight.visible;
     }
 
     private static void flag(GuiGraphicsExtractor g, int x, int y, int color) {
@@ -475,7 +531,7 @@ public final class SocialHud {
         if (showNav) {
             double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
             if (Math.abs(rel) <= NAME_VIEW) {
-                String dist = distance(Math.hypot(nav.x() - eye.x, nav.z() - eye.z)) + "m";
+                String dist = distance(new Vec3(nav.x(), nav.y(), nav.z()).distanceTo(eye)) + "m";
                 tags.add(new Tag(center + rel * k, nav.name(), dist, NAV_COLOR, tagWidth(font, nav.name(), dist), true));
             }
         }
@@ -554,8 +610,9 @@ public final class SocialHud {
         }
     }
 
+    /** Straight-line (3D) distance, the same as the in-world marker. */
     private static double dist(Person person, Vec3 eye) {
-        return Math.hypot(person.x() - eye.x, person.z() - eye.z);
+        return Math.sqrt(Math.pow(person.x() - eye.x, 2) + Math.pow(person.y() - eye.y, 2) + Math.pow(person.z() - eye.z, 2));
     }
 
     private static double smooth(double v) {
