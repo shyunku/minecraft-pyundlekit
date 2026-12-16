@@ -37,6 +37,7 @@ public final class ReliefLiveTest implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "tp @s 0 -60 0 200 10");
         cmd(context, "time set noon");
+        cmd(context, "effect clear @s");
         cmd(context, "effect give @s minecraft:speed 1200 0");
         String me = context.computeOnClient(client -> client.getUser().getName());
         cmd(context, "pyundle relief " + me + " " + (29 * 60 + 47));

@@ -27,6 +27,14 @@ public final class AchievementToastLiveTest implements FabricClientGameTest {
         context.waitTicks(40);
         context.setScreen(() -> null);
         cmd(context, "gamemode survival");
+        // Achievements only count for players who join in survival, so join again.
+        context.runOnClient(Minecraft::disconnectWithProgressScreen);
+        context.waitFor(client -> client.level == null, 20 * 20);
+        context.runOnClient(client -> ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(address),
+            new ServerData("pyundle-test", address, ServerData.Type.OTHER), false, null));
+        context.waitFor(client -> client.player != null && client.level != null, 20 * 60);
+        context.waitTicks(40);
+        context.setScreen(() -> null);
         context.waitFor(client -> client.getConnection().getPlayerInfoIgnoreCase("Minsu") != null, 20 * 20);
         int before = context.computeOnClient(client -> AchievementToast.testShown());
         // Server path: the first vote unlocks "한 표 행사" (a server first after the test reset).
