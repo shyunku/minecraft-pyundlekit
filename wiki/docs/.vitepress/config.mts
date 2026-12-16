@@ -27,6 +27,7 @@ export default defineConfig({
         items: [
           { text: '서버 소개·접속', link: '/guide/join' },
           { text: '서버 개요 (바닐라와 다른 점)', link: '/guide/overview' },
+          { text: '셰이더 켜기 (선택)', link: '/guide/shaders' },
         ],
       },
       {
