@@ -402,6 +402,8 @@ public final class PyundleMenuScreen extends Screen {
         y += rowH;
         settingRow(cx, y, cw, narrow, "네더의 별 우클릭으로 메뉴 열기", List.of(toggle(settings.netherStar, value -> settings.netherStar = value, true)));
         y += rowH;
+        settingRow(cx, y, cw, narrow, "게임 켜면 바로 서버 접속", List.of(toggle(settings.autoConnect, value -> settings.autoConnect = value, false)));
+        y += rowH;
 
         List<net.minecraft.client.gui.components.AbstractWidget> sizes = new ArrayList<>();
         int sizeW = Math.max(24, Math.min(36, (cw - 12) / 4));

@@ -39,6 +39,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         SocialHud.register();
         Toasts.register();
         TestBot.register();
+        AutoConnect.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);
             SocialHud.clear();

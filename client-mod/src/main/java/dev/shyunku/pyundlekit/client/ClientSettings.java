@@ -31,6 +31,8 @@ public final class ClientSettings {
     public boolean friendMarkers = true;
     public boolean navFlag = true;
     public boolean aimMenu = true;
+    /** Join the server right after the game starts (title screen countdown, Esc cancels). */
+    public boolean autoConnect = true;
     /** Set once the old End default of the menu key has been moved to M. */
     public boolean menuKeyFixed;
     /** Set once the menu key has been moved from M to Tab (0.4.1). */
