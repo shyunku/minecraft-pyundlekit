@@ -2,6 +2,9 @@
 
 | Index | Tag | Updated | Status | Completed | Deps | 항목 | 완료 조건 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [31](tasks/0031.md) | deployment/locator-bar | 26.12.16 03:34 | 🟢 DONE | 26.12.16 03:34 |  | 바닐라 위치 표시줄 끄기 | 실서버의 바닐라 위치 표시줄(locator_bar)을 끈다. | the_nether | the_end> run gamerule locator_bar true`. 0.4.0 구현 때 플러그인이 시작할 때 다시 false로 맞추게 한다. |
+| 16 | docs/spec | 26.12.16 02:52 | 🟢 DONE | 26.12.16 02:52 |  | 기획서 갱신 | 확정된 내용을 0.3.0 기준으로 기획서에 반영한다. |
+| [12](tasks/0012.md) | deployment/voice-chat | 26.12.15 23:32 | 🟢 DONE | 26.12.15 23:32 | #11 | 음성 채팅 설치 | 서버·모드팩에 음성 채팅을 넣고 대화되는지 확인한다. |
 | 15 | deployment/difficulty | 26.12.15 23:07 | 🟢 DONE | 26.12.15 23:07 | #11 | HARD 난이도 적용 | 프로덕션 서버 난이도를 HARD로 적용하고 확인한다. |
 | 18 | plugin/sidebar-off | 26.12.15 00:05 | 🟢 DONE | 26.12.15 00:01 |  | 사이드바 랭킹 제거 | 인게임 오른쪽 랭킹 사이드바가 보이지 않고 랭킹은 메뉴 안에서만 보인다. |
 | 17 | client/launcher-mods | 26.12.15 00:05 | 🟢 DONE | 26.12.15 00:01 | #6 | 런처 클라 모드 미로드 수정 | 런처 Pyundle 프로필로 접속해도 모드 감지 킥 없이 플레이된다. |
