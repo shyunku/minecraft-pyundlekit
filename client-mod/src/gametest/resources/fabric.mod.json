@@ -20,7 +20,8 @@
       "dev.shyunku.pyundlekit.gametest.BottleLiveTest",
       "dev.shyunku.pyundlekit.gametest.AchievementToastLiveTest",
       "dev.shyunku.pyundlekit.gametest.MenuKeyLiveTest",
-      "dev.shyunku.pyundlekit.gametest.AutoConnectLiveTest"
+      "dev.shyunku.pyundlekit.gametest.AutoConnectLiveTest",
+      "dev.shyunku.pyundlekit.gametest.PingLiveTest"
     ]
   },
   "mixins": [

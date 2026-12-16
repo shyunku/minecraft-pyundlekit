@@ -381,6 +381,109 @@ public final class SocialService implements Listener {
         }
     }
 
+    // ---------------------------------------------------------------- pings
+
+    /** How far a ping can be from the pinger's eyes (the client casts 128 blocks; a little slack for movement). */
+    public static final double PING_RANGE = 136;
+    /** At least this long between two pings of one player. */
+    public static final long PING_GAP_MILLIS = 500;
+    /** At most this many pings per player in {@link #PING_WINDOW_MILLIS}. */
+    public static final int PING_WINDOW_MAX = 10;
+    public static final long PING_WINDOW_MILLIS = 10_000;
+    /** Recent ping times per player, newest last. */
+    private final Map<UUID, java.util.ArrayDeque<Long>> pingTimes = new HashMap<>();
+
+    /**
+     * A location ping (#33): the spot the pinger's crosshair hit and the face's normal. Sent on to the
+     * pinger's friends in the same world, except friends the pinger hides their location from.
+     */
+    public void handlePing(Player player, JsonObject payload) {
+        double x = number(payload, "x");
+        double y = number(payload, "y");
+        double z = number(payload, "z");
+        double nx = number(payload, "nx");
+        double ny = number(payload, "ny");
+        double nz = number(payload, "nz");
+        if (!Double.isFinite(x + y + z + nx + ny + nz) || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        Location eye = player.getEyeLocation();
+        if (eye.toVector().distance(new org.bukkit.util.Vector(x, y, z)) > PING_RANGE) {
+            return;
+        }
+        if (!allowPing(player.getUniqueId(), System.currentTimeMillis())) {
+            return;
+        }
+        // the normal is one of the six axes; anything else falls back to "up"
+        int[] normal = axis(nx, ny, nz);
+        String me = key(player);
+        JsonObject out = new JsonObject();
+        out.addProperty("t", "ping");
+        out.addProperty("u", me);
+        out.addProperty("n", plugin.getTrackedPlayerName(player));
+        out.addProperty("x", x);
+        out.addProperty("y", y);
+        out.addProperty("z", z);
+        out.addProperty("nx", normal[0]);
+        out.addProperty("ny", normal[1]);
+        out.addProperty("nz", normal[2]);
+        try {
+            Set<String> friends = repository.friends(me);
+            Set<String> iHide = repository.hiddenFrom(me);
+            for (String friend : friends) {
+                Player other = online(friend);
+                if (other == null || iHide.contains(friend) || !other.getWorld().equals(player.getWorld())) {
+                    continue;
+                }
+                if (plugin.getMenuChannel() != null && plugin.getMenuChannel().hasMod(other)) {
+                    plugin.getMenuChannel().sendRaw(other, out);
+                }
+            }
+        } catch (SQLException exception) {
+            warn("ping", exception);
+        }
+    }
+
+    /** Rate limit: one ping per half second, ten per ten seconds. Records the ping when allowed. */
+    boolean allowPing(UUID player, long now) {
+        java.util.ArrayDeque<Long> times = pingTimes.computeIfAbsent(player, key -> new java.util.ArrayDeque<>());
+        while (!times.isEmpty() && now - times.peekFirst() >= PING_WINDOW_MILLIS) {
+            times.pollFirst();
+        }
+        if (!times.isEmpty() && now - times.peekLast() < PING_GAP_MILLIS) {
+            return false;
+        }
+        if (times.size() >= PING_WINDOW_MAX) {
+            return false;
+        }
+        times.addLast(now);
+        return true;
+    }
+
+    private static int[] axis(double nx, double ny, double nz) {
+        double ax = Math.abs(nx);
+        double ay = Math.abs(ny);
+        double az = Math.abs(nz);
+        if (ax < 0.5 && ay < 0.5 && az < 0.5) {
+            return new int[] {0, 1, 0};
+        }
+        if (ax >= ay && ax >= az) {
+            return new int[] {nx > 0 ? 1 : -1, 0, 0};
+        }
+        if (ay >= az) {
+            return new int[] {0, ny > 0 ? 1 : -1, 0};
+        }
+        return new int[] {0, 0, nz > 0 ? 1 : -1};
+    }
+
+    private static double number(JsonObject payload, String key) {
+        try {
+            return payload.has(key) ? payload.get(key).getAsDouble() : Double.NaN;
+        } catch (RuntimeException exception) {
+            return Double.NaN;
+        }
+    }
+
     // ---------------------------------------------------------------- coordinates
 
     public void handleWaypoint(Player player, JsonObject payload) {

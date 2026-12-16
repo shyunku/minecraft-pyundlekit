@@ -46,6 +46,7 @@ export default defineConfig({
           { text: '위치 표시줄·친구 표시', link: '/social/locator' },
           { text: '좌표 저장·공유', link: '/social/waypoints' },
           { text: '조준 메뉴 (Shift)', link: '/social/aim-menu' },
+          { text: '핑 (위치 찍기)', link: '/social/ping' },
           { text: '거래·자유시장·받을 물건함', link: '/social/trade' },
           { text: '음성 채팅', link: '/social/voice' },
           { text: '알림', link: '/social/alerts' },

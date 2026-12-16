@@ -260,6 +260,12 @@ public final class MenuChannel implements PluginMessageListener {
             case "admin" -> handleAdmin(player, payload);
             case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
             case "prefs" -> handlePrefs(player, payload);
+            case "ping" -> {
+                // no menu refresh: pings are frequent and change nothing in the menu
+                if (plugin.getSocialService() != null && plugin.isRegisteredPlayer(player)) {
+                    plugin.getSocialService().handlePing(player, payload);
+                }
+            }
             case "drink" -> {
                 if (plugin.getThirstService() != null) {
                     plugin.getThirstService().tryHandDrink(player);

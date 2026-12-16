@@ -9,7 +9,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Test only: lets a second local client play the other side without anyone at its keyboard.
  * -Dpyundlekit.test.bot=true accepts friend requests, asks friends nearby to trade, puts one
- * stack into the trade window, and sends a trade request to whoever says "!거래" in chat. It confirms only when someone types "!확정" in chat, so a person can
+ * stack into the trade window, sends a trade request to whoever says "!거래" in chat, and pings where it
+ * looks when someone says "!핑". It confirms only when someone types "!확정" in chat, so a person can
  * test a one-sided confirm; -Dpyundlekit.test.bot.autoconfirm=true makes it confirm by itself a
  * second after the other side does (for the automated two-player test).
  */
@@ -37,6 +38,10 @@ public final class TestBot {
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> {
             if (message.getString().contains("!확정")) {
                 confirmAsked = true;
+            }
+            // "!핑" in chat: the bot pings where it looks (the ping live test turns it with /tp ... facing)
+            if (message.getString().contains("!핑") && Minecraft.getInstance().player != null) {
+                Pings.fire(Minecraft.getInstance());
             }
             // "!거래" in chat: the bot sends that player a trade request (to test the request card)
             if (message.getString().contains("!거래") && sender != null && Minecraft.getInstance().player != null

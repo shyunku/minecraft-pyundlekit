@@ -31,6 +31,12 @@ public final class ClientSettings {
     public boolean friendMarkers = true;
     public boolean navFlag = true;
     public boolean aimMenu = true;
+    /** #33 location pings: mine and friends' on screen. */
+    public boolean pingShow = true;
+    /** Ping input: "alt" (Alt + left click) or "wheel" (mouse wheel click). */
+    public String pingKey = "alt";
+    /** Ping sound volume in percent (0 = off). */
+    public int pingVolume = 70;
     /** Join the server right after the game starts (title screen countdown, Esc cancels). */
     public boolean autoConnect = true;
     /** Set once the old End default of the menu key has been moved to M. */
@@ -70,6 +76,10 @@ public final class ClientSettings {
             menuSize = "auto";
         }
         opacity = Math.max(30, Math.min(100, opacity));
+        if (!"wheel".equals(pingKey)) {
+            pingKey = "alt";
+        }
+        pingVolume = Math.max(0, Math.min(100, pingVolume));
     }
 
     public void save() {

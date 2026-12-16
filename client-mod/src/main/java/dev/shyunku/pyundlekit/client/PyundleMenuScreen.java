@@ -375,6 +375,8 @@ public final class PyundleMenuScreen extends Screen {
             y += rowH;
             settingRow(cx, y, cw, narrow, "조준 메뉴 (Shift를 누른 채 바라보기)", List.of(toggle(settings.aimMenu, value -> settings.aimMenu = value, false)));
             y += rowH;
+            settingRow(cx, y, cw, narrow, "핑 (내 핑과 친구 핑)", List.of(toggle(settings.pingShow, value -> settings.pingShow = value, false)));
+            y += rowH;
             settingsLabels.add(new Object[] {"끌 수 없음: 갈증 표시, 맞으면 메뉴 닫힘", cx, y + 4, DIM});
             settingsBottom = y + 18;
             return;
@@ -390,6 +392,21 @@ public final class PyundleMenuScreen extends Screen {
             y += rowH;
             settingRow(cx, y, cw, narrow, "길 안내 도착 알림", List.of(toggle(settings.navArriveAlerts, value -> settings.navArriveAlerts = value, true)));
             y += rowH;
+            var pingVolume = new net.minecraft.client.gui.components.AbstractSliderButton(0, 0, Math.min(100, cw), 18,
+                Component.literal(volumeLabel(settings.pingVolume)), settings.pingVolume / 100D) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(Component.literal(volumeLabel(ClientSettings.get().pingVolume)));
+                }
+
+                @Override
+                protected void applyValue() {
+                    ClientSettings.get().pingVolume = (int) Math.round(value * 100);
+                    ClientSettings.get().save();
+                }
+            };
+            settingRow(cx, y, cw, narrow, "핑 소리 크기", List.of(pingVolume));
+            y += rowH;
             settingsBottom = y + 4;
             return;
         }
@@ -399,6 +416,17 @@ public final class PyundleMenuScreen extends Screen {
             key == null ? Component.literal("M") : key.getTranslatedKeyMessage(),
             button -> minecraft.setScreenAndShow(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
             .bounds(0, 0, 60, 18).build()));
+        y += rowH;
+        List<net.minecraft.client.gui.components.AbstractWidget> pingKeys = new ArrayList<>();
+        for (String[] pingKey : new String[][] {{"alt", "Alt+좌클릭"}, {"wheel", "휠 클릭"}}) {
+            boolean current = pingKey[0].equals(settings.pingKey);
+            pingKeys.add(Button.builder(Component.literal(current ? "✔" + pingKey[1] : pingKey[1]), button -> {
+                settings.pingKey = pingKey[0];
+                settings.save();
+                rebuildWidgets();
+            }).bounds(0, 0, 64, 18).build());
+        }
+        settingRow(cx, y, cw, narrow, "핑 찍는 키", pingKeys);
         y += rowH;
         settingRow(cx, y, cw, narrow, "네더의 별 우클릭으로 메뉴 열기", List.of(toggle(settings.netherStar, value -> settings.netherStar = value, true)));
         y += rowH;
@@ -435,6 +463,10 @@ public final class PyundleMenuScreen extends Screen {
         y += rowH;
 
         settingsBottom = y + 4;
+    }
+
+    private static String volumeLabel(int volume) {
+        return volume == 0 ? "끔" : volume + "%";
     }
 
     private void initVoice(int cx, int cy, int cw) {

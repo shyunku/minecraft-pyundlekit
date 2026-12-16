@@ -37,12 +37,14 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         ThirstHud.register();
         SocialHud.register();
+        Pings.register();
         Toasts.register();
         TestBot.register();
         AutoConnect.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);
             SocialHud.clear();
+            Pings.clear();
             Toasts.clear();
         });
         ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
@@ -239,6 +241,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("achievement".equals(message.get("t").getAsString())) {
             AchievementToast.handle(message);
+            return;
+        }
+
+        if ("ping".equals(message.get("t").getAsString())) {
+            Pings.handle(message);
             return;
         }
 
