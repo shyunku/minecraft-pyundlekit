@@ -9,7 +9,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Test only: lets a second local client play the other side without anyone at its keyboard.
  * -Dpyundlekit.test.bot=true accepts friend requests, asks friends nearby to trade, puts one
- * stack into the trade window and confirms once the other side has confirmed.
+ * stack into the trade window. It confirms only when someone types "!확정" in chat, so a person can
+ * test a one-sided confirm; -Dpyundlekit.test.bot.autoconfirm=true makes it confirm by itself a
+ * second after the other side does (for the automated two-player test).
  */
 public final class TestBot {
     private static final boolean ON = Boolean.getBoolean("pyundlekit.test.bot");
@@ -17,6 +19,8 @@ public final class TestBot {
     private static boolean placed;
     private static boolean posted;
     private static String tradeFrom;
+    private static final boolean AUTO_CONFIRM = Boolean.getBoolean("pyundlekit.test.bot.autoconfirm");
+    private static boolean confirmAsked;
 
     /** Chat lines like "[거래] 영희님이 거래를 요청했습니다." make the bot ask back, which accepts. */
     public static void register() {
@@ -28,6 +32,11 @@ public final class TestBot {
             int at = text.indexOf("님이 거래를 요청했습니다");
             if (!overlay && text.startsWith("[거래] ") && at > 0) {
                 tradeFrom = text.substring("[거래] ".length(), at);
+            }
+        });
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> {
+            if (message.getString().contains("!확정")) {
+                confirmAsked = true;
             }
         });
     }
@@ -52,12 +61,14 @@ public final class TestBot {
             }
             ItemStack mine = menu.getSlot(37).getItem();
             ItemStack theirs = menu.getSlot(43).getItem();
-            if (isLime(theirs) && !isLime(mine)) {
+            if (!isLime(mine) && (confirmAsked || AUTO_CONFIRM && isLime(theirs))) {
                 click(client, menu.containerId, 45);
             }
+            confirmAsked = false;
             return;
         }
         placed = false;
+        confirmAsked = false;
         if (!posted && ticks > 400) {
             // put the first stack on the market for one dirt, so the market has someone else's offer
             for (int slot = 0; slot < 36; slot++) {

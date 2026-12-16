@@ -138,7 +138,20 @@ public final class SocialLiveTest implements FabricClientGameTest {
                     client.gameMode.handleContainerInput(s.getMenu().containerId, 45, 0, ContainerInput.PICKUP, client.player);
                 }
             });
-            context.waitTicks(20);
+            // only I confirmed: after 5 s the window is still open and the bot still shows not confirmed
+            context.waitTicks(100);
+            context.runOnClient(client -> {
+                if (!(client.gui.screen() instanceof AbstractContainerScreen<?> s) || !s.getTitle().getString().endsWith("와 거래")) {
+                    throw new AssertionError("trade finished with only one side confirmed");
+                }
+                if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getMenu().getSlot(43).getItem().getItem()).getPath().equals("lime_dye")) {
+                    throw new AssertionError("the partner shows confirmed without confirming");
+                }
+            });
+            scene(context, "12-trade-one-side", 0, c -> { });
+            // now the bot confirms on request, and the swap follows 3 s later
+            context.runOnClient(client -> client.player.connection.sendChat("!확정"));
+            context.waitTicks(40);
             scene(context, "12-trade-confirming", 0, c -> { });
             context.waitTicks(100);
             scene(context, "13-trade-done", 0, c -> { });
