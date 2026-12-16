@@ -20,3 +20,9 @@ backups/
 # local scratch
 .local/
 backend/bundle
+
+# wiki
+wiki/node_modules
+wiki/docs/.vitepress/dist
+wiki/docs/.vitepress/cache
+wiki/docs/public/shots

@@ -1,0 +1,14 @@
+{
+  "name": "pyundle-wiki",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "shots": "node scripts/copy-shots.mjs",
+    "dev": "node scripts/copy-shots.mjs && vitepress dev docs",
+    "build": "node scripts/copy-shots.mjs && vitepress build docs",
+    "preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

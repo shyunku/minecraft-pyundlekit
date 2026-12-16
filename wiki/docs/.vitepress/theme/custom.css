@@ -1,0 +1,47 @@
+/* Korean text: system Korean fonts first, keep words whole when wrapping. */
+:root {
+  --vp-font-family-base: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Inter', system-ui, sans-serif;
+  --vp-c-brand-1: #2f7fd8;
+  --vp-c-brand-2: #3b8ee6;
+  --vp-c-brand-3: #4a9bef;
+}
+
+.dark {
+  --vp-c-brand-1: #6cc4ff;
+  --vp-c-brand-2: #57b2f0;
+  --vp-c-brand-3: #4aa3e0;
+}
+
+.vp-doc p,
+.vp-doc li,
+.vp-doc td {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+
+/* Game captures get a soft frame. */
+.vp-doc img {
+  border-radius: 6px;
+  border: 1px solid var(--vp-c-divider);
+  margin: 12px 0 4px;
+}
+
+.vp-doc .caption {
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+  margin-top: 0;
+}
+
+.vp-doc kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border: 1px solid var(--vp-c-divider);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--vp-c-bg-soft);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.85em;
+  text-align: center;
+}
