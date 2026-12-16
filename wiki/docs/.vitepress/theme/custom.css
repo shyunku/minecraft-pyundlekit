@@ -193,3 +193,23 @@ img.mc,
 .custom-block.danger .custom-block-title::before {
   background-image: url('/icons/barrier.png');
 }
+
+/* Wide search button on desktop: show the "검색" label and the Ctrl K keys, not just the icon. */
+@media (min-width: 768px) {
+  .VPNavBarSearch {
+    flex-grow: 0;
+    padding-left: 24px;
+  }
+  .VPNavBarSearch .DocSearch-Button {
+    width: 280px;
+    justify-content: space-between;
+  }
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
+    display: inline-block;
+    flex: 1;
+    text-align: left;
+  }
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Keys {
+    display: flex;
+  }
+}

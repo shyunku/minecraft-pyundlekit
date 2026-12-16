@@ -71,6 +71,7 @@ export default defineConfig({
         items: [
           { text: mc('writable_book', '이용 수칙'), link: '/info/rules' },
           { text: mc('clock', '업데이트 내역'), link: '/info/changelog' },
+          { text: mc('map', '향후 계획'), link: '/info/roadmap' },
         ],
       },
     ],
@@ -106,7 +107,7 @@ export default defineConfig({
       },
     },
     footer: {
-      message: '편들 클라 모드·서버 플러그인 0.4.0 기준',
+      message: '편들 클라 모드·서버 플러그인 0.4.2 기준',
     },
   },
 })
