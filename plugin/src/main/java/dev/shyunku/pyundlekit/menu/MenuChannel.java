@@ -71,9 +71,13 @@ public final class MenuChannel implements PluginMessageListener {
         this.zoneId = zoneId;
     }
 
+    /** Open menus are refreshed this often anyway, for what changes without an event (play time, stats). */
+    static final long PERIODIC_REFRESH_TICKS = 20L * 20;
+
     public void register() {
         Bukkit.getMessenger().registerIncomingPluginChannel(plugin, CHANNEL, this);
         Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::menuChangedForAll, PERIODIC_REFRESH_TICKS, PERIODIC_REFRESH_TICKS);
     }
 
     public boolean hasMod(Player player) {

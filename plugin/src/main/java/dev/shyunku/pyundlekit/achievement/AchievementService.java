@@ -2325,6 +2325,10 @@ public final class AchievementService {
             announceUnlock(player, unlockResult);
             notifyAchievementUpdate(unlockResult.definition().id());
             repository.addStat(playerKey, "score", unlockResult.awardedPoints(), now);
+            // open menus show my count, rank and score, the achievement list and everyone's ranking
+            if (plugin.getMenuChannel() != null) {
+                plugin.getMenuChannel().menuChangedForAll();
+            }
 
             int unlockedCount = repository.getUnlockedCount(playerKey);
             if (unlockedCount >= AchievementDefs.getAllAchievementsRequiredCount()) {

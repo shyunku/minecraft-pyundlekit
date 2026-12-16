@@ -52,6 +52,15 @@ public final class TestBot {
                 request.addProperty("target", sender.id().toString());
                 PyundleKitClient.send(request);
             }
+            // "!좋아요" in chat: the bot gives that player a like (to test live menu refreshes)
+            if (message.getString().contains("!좋아요") && sender != null && Minecraft.getInstance().player != null
+                && !sender.id().equals(Minecraft.getInstance().player.getUUID())) {
+                JsonObject vote = new JsonObject();
+                vote.addProperty("t", "vote");
+                vote.addProperty("target", sender.id().toString());
+                vote.addProperty("v", 1);
+                PyundleKitClient.send(vote);
+            }
             // "!시장" in chat: the bot posts its dirt as a free market offer (to test live menu refreshes)
             if (message.getString().contains("!시장") && Minecraft.getInstance().player != null) {
                 var inventory = Minecraft.getInstance().player.getInventory();

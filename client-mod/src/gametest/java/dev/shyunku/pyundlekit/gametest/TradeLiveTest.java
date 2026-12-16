@@ -184,6 +184,32 @@ public final class TradeLiveTest implements FabricClientGameTest {
         } else {
             failures.add("trade 2 did not open");
         }
+        // ---- trade 3: my inventory changes while the window is open (/give, picking up an item)
+        context.waitTicks(60);
+        if (open(context)) {
+            cmd(context, "give @s minecraft:gold_ingot 5");
+            context.waitTicks(10);
+            synced(context, "after /give");
+            expectCount(context, "gold_ingot", 5, "a /give shows in my inventory rows at once");
+            cmd(context, "summon minecraft:item ~ ~ ~ {Item:{id:\"minecraft:emerald\",count:3},PickupDelay:0s}");
+            context.waitTicks(30);
+            synced(context, "after picking up");
+            expectCount(context, "emerald", 3, "a picked-up item shows in my inventory rows at once");
+            context.runOnClient(client -> client.player.closeContainer());
+            context.waitTicks(20);
+            context.runOnClient(client -> {
+                int gold = inventory(client, "gold_ingot");
+                int emerald = inventory(client, "emerald");
+                int iron = inventory(client, "iron_ingot");
+                System.out.println("[TradeLiveTest] after trade 3: gold " + gold + ", emerald " + emerald + ", iron " + iron);
+                if (gold != 5 || emerald != 3 || iron != MY_IRON + BOT_IRON) {
+                    failures.add("trade 3: after closing have " + gold + " gold, " + emerald + " emerald, " + iron + " iron");
+                }
+            });
+        } else {
+            failures.add("trade 3 did not open");
+        }
+
         context.setScreen(() -> null);
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);
@@ -212,6 +238,42 @@ public final class TradeLiveTest implements FabricClientGameTest {
             context.waitTicks(1);
         }
         return false;
+    }
+
+    /** The window's inventory rows match my real inventory slot for slot (54..80 = 9..35, 81..89 = hotbar). */
+    private void synced(ClientGameTestContext context, String step) {
+        context.runOnClient(client -> {
+            AbstractContainerMenu menu = menu(client);
+            if (menu == null) {
+                failures.add(step + ": trade window closed");
+                return;
+            }
+            for (int i = 0; i < 36; i++) {
+                int slot = i < 27 ? 54 + i : 81 + (i - 27);
+                int inv = i < 27 ? 9 + i : i - 27;
+                ItemStack shown = menu.getSlot(slot).getItem();
+                ItemStack real = client.player.getInventory().getItem(inv);
+                if (!ItemStack.matches(shown, real)) {
+                    failures.add(step + ": window slot " + slot + " shows " + shown + " but inventory slot " + inv + " has " + real);
+                }
+            }
+        });
+    }
+
+    private void expectCount(ClientGameTestContext context, String item, int want, String what) {
+        context.runOnClient(client -> {
+            AbstractContainerMenu menu = menu(client);
+            int shown = 0;
+            if (menu != null) {
+                for (int slot = 54; slot < menu.slots.size(); slot++) {
+                    shown += count(menu.getSlot(slot).getItem(), item);
+                }
+            }
+            System.out.println("[TradeLiveTest] " + what + ": " + shown + " " + item);
+            if (shown != want) {
+                failures.add(what + ": window shows " + shown + " " + item + ", want " + want);
+            }
+        });
     }
 
     private static AbstractContainerMenu menu(Minecraft client) {
