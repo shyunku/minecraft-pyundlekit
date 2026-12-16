@@ -520,14 +520,14 @@ public final class AchievementDefs {
         add(defs, "market_sold_10", "장사꾼", "market_sold", 10L, 400);
         add(defs, "market_bought_1", "첫 구매", "market_bought", 1L, 50);
 
-        // 평판 (이름은 임시)
-        add(defs, "rep_up_1", "첫 한 표", "rep_up_got", 1L, 50);
+        // 평판
+        add(defs, "rep_up_1", "추천 받는 사람", "rep_up_got", 1L, 50);
         add(defs, "rep_high_10", "동네 유명인", "rep_high", 10L, 300);
         add(defs, "rep_high_30", "마을 스타", "rep_high", 30L, 1000);
         add(defs, "rep_down_1", "뭘 했길래", "rep_down_got", 1L, 10, true);
-        add(defs, "rep_low_10", "악명 높은", "rep_low", 10L, 10, true);
+        add(defs, "rep_low_10", "블랙리스트", "rep_low", 10L, 10, true);
         add(defs, "rep_low_30", "공공의 적", "rep_low", 30L, 10, true);
-        add(defs, "vote_cast_1", "민주 시민", "vote_cast", 1L, 30);
+        add(defs, "vote_cast_1", "한 표 행사", "vote_cast", 1L, 30);
 
         // 장기 플레이
         add(defs, "days_30", "한 달 출석", "unique_days", 30L, 1000);

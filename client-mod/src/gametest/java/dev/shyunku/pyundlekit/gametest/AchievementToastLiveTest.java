@@ -10,7 +10,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 /**
- * My own unlocks show as top-right cards: a first vote on the TestBot "Minsu" unlocks "민주 시민" through the
+ * My own unlocks show as top-right cards: a first vote on the TestBot "Minsu" unlocks "한 표 행사" through the
  * server, then two more cards are added at once to check stacking. Runs only when PYUNDLE_ACH_LIVE (host:port)
  * is set and vote_cast_1, the vote_cast stat and today's votes were deleted from the test databases first.
  */
@@ -29,7 +29,7 @@ public final class AchievementToastLiveTest implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         context.waitFor(client -> client.getConnection().getPlayerInfoIgnoreCase("Minsu") != null, 20 * 20);
         int before = context.computeOnClient(client -> AchievementToast.testShown());
-        // Server path: the first vote unlocks "민주 시민" (a server first after the test reset).
+        // Server path: the first vote unlocks "한 표 행사" (a server first after the test reset).
         context.runOnClient(client -> {
             com.google.gson.JsonObject vote = new com.google.gson.JsonObject();
             vote.addProperty("t", "vote");
