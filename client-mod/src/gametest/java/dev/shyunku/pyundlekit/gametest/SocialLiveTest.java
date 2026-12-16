@@ -103,13 +103,18 @@ public final class SocialLiveTest implements FabricClientGameTest {
             sendWp(context, "nav", "id", "0");
         }
 
-        // aim menu: the bot right in front, hold Shift
-        cmd(context, "tp " + BOT + " 0 -60 3 180 0");
-        cmd(context, "tp @s 0 -60 0 0 0");
-        context.waitTicks(30);
+        // aim menu: the bot right in front, hold Shift (away from spawn, where someone else may be standing)
+        cmd(context, "tp " + BOT + " 20 -60 -17 180 0");
+        cmd(context, "tp @s 20 -60 -20 0 0");
+        context.waitTicks(80);
         context.getInput().holdKey(options -> options.keyShift);
         context.waitTicks(10);
         scene(context, "09-aim-menu", 0, c -> { });
+        String[] header = {""};
+        context.runOnClient(client -> header[0] = dev.shyunku.pyundlekit.client.SocialHud.aimHeader());
+        if (!header[0].startsWith("김민수 ")) {
+            throw new AssertionError("aim menu should show the bot's display name 김민수, got: " + header[0]);
+        }
         context.getInput().releaseKey(options -> options.keyShift);
 
         // direct trade: I ask, the bot asks back (accepts), both put items in and confirm

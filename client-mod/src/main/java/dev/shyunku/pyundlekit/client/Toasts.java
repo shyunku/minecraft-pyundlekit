@@ -111,7 +111,7 @@ public final class Toasts {
         if (queue.isEmpty() || client.player == null) {
             return;
         }
-        Font font = client.font;
+        Font font = MenuFont.menu();
         int sw = g.guiWidth();
         int sh = g.guiHeight();
         // vanilla subtitles take the bottom right corner when they are on

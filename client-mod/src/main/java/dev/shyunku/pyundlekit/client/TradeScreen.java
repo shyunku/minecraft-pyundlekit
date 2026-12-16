@@ -23,6 +23,9 @@ import net.minecraft.world.item.ItemStack;
  * checks them); the partner's 3x3 is look-only.
  */
 public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
+    /** Oxanium for Latin and digits, Noto Sans KR for Hangul, like the menu. */
+    private final net.minecraft.client.gui.Font ui = MenuFont.menu();
+
     // chest slot numbers, as the plugin's TradeService lays them out
     private static final int[] MINE = {9, 10, 11, 18, 19, 20, 27, 28, 29};
     private static final int[] THEIRS = {15, 16, 17, 24, 25, 26, 33, 34, 35};
@@ -101,10 +104,10 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.text(font, title, titleLabelX, titleLabelY, LABEL, false);
-        g.text(font, "나", 8, 25, LABEL, false);
-        g.text(font, other, imageWidth - 8 - font.width(other), 25, LABEL, false);
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
+        g.text(ui, title, titleLabelX, titleLabelY, LABEL, false);
+        g.text(ui, "나", 8, 25, LABEL, false);
+        g.text(ui, other, imageWidth - 8 - ui.width(other), 25, LABEL, false);
+        g.text(ui, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
     }
 
     @Override
@@ -149,8 +152,8 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
         boolean theirs = confirmed(THEIR_STATUS);
         String myText = mine ? "확정 ✓" : "고르는 중";
         String theirText = theirs ? "확정 ✓" : "고르는 중";
-        g.text(font, myText, x + 8, y + 93, mine ? OK : WAIT, false);
-        g.text(font, theirText, x + imageWidth - 8 - font.width(theirText), y + 93, theirs ? OK : WAIT, false);
+        g.text(ui, myText, x + 8, y + 93, mine ? OK : WAIT, false);
+        g.text(ui, theirText, x + imageWidth - 8 - ui.width(theirText), y + 93, theirs ? OK : WAIT, false);
         button(g, mine ? "확정함" : "확정", x + 7, y + 107, mine, mouseX, mouseY);
         button(g, "취소", x + 115, y + 107, false, mouseX, mouseY);
 
@@ -163,18 +166,18 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
             g.pose().pushMatrix();
             g.pose().translate(cx, y + 50);
             g.pose().scale(2F, 2F);
-            g.text(font, count, -font.width(count) / 2, 0, OK, false);
+            g.text(ui, count, -ui.width(count) / 2, 0, OK, false);
             g.pose().popMatrix();
-            g.centeredText(font, "초 뒤 교환", cx, y + 70, LABEL);
+            g.centeredText(ui, "초 뒤 교환", cx, y + 70, LABEL);
         } else {
             g.pose().pushMatrix();
             g.pose().translate(cx, y + 52);
             g.pose().scale(1.5F, 1.5F);
-            g.text(font, "⇄", -font.width("⇄") / 2, 0, LABEL, false);
+            g.text(ui, "⇄", -ui.width("⇄") / 2, 0, LABEL, false);
             g.pose().popMatrix();
             if (changedMark(center)) {
-                g.centeredText(font, "바뀌어서", cx, y + 68, 0xFFB33333);
-                g.centeredText(font, "확정 풀림", cx, y + 78, 0xFFB33333);
+                g.centeredText(ui, "바뀌어서", cx, y + 68, 0xFFB33333);
+                g.centeredText(ui, "확정 풀림", cx, y + 78, 0xFFB33333);
             }
         }
     }
@@ -198,6 +201,6 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
             g.fill(bx, by + h - 1, bx + w, by + h, hover ? 0xFF4E5A86 : 0xFF555555);
             g.fill(bx + w - 1, by, bx + w, by + h, hover ? 0xFF4E5A86 : 0xFF555555);
         }
-        g.text(font, label, bx + (w - font.width(label)) / 2, by + 5, off ? 0xFFA0A0A0 : 0xFFFFFFFF, !off);
+        g.text(ui, label, bx + (w - ui.width(label)) / 2, by + 5, off ? 0xFFA0A0A0 : 0xFFFFFFFF, !off);
     }
 }

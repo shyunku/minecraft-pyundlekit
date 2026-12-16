@@ -56,6 +56,13 @@ public final class SocialHud {
     private static String lockUuid;
 
     /** The aim menu row under the crosshair, or null (tests). */
+    private static String aimHeader = "";
+
+    /** The header line of the aim menu last drawn (for tests). */
+    public static String aimHeader() {
+        return aimHeader;
+    }
+
     public static String aimSelected() {
         return aimSelected;
     }
@@ -739,8 +746,9 @@ public final class SocialHud {
         if (p == null) {
             return;
         }
-        Font font = client.font;
+        Font font = MenuFont.menu();
         String header = person.name() + " · 평판 " + (person.rep() > 0 ? "+" : "") + person.rep();
+        aimHeader = header;
         int w = font.width(header) + 12;
         for (String[] item : items) {
             w = Math.max(w, font.width(item[1]) + 12 + font.width(" ◀ 우클릭"));

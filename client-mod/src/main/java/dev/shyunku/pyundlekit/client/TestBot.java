@@ -48,6 +48,12 @@ public final class TestBot {
         if (!ON || client.player == null || ++ticks % 20 != 0) {
             return;
         }
+        // a killed bot stays on the death screen and can't be teleported; come back at once
+        if (client.player.isDeadOrDying()) {
+            client.player.respawn();
+            client.gui.setScreen(null);
+            return;
+        }
         if (client.gui.screen() instanceof AbstractContainerScreen<?> screen && screen.getTitle().getString().endsWith("와 거래")) {
             var menu = screen.getMenu();
             if (!placed) {
