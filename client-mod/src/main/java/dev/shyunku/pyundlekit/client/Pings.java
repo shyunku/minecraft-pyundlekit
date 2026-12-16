@@ -140,7 +140,7 @@ public final class Pings {
         sightAt.remove(ping.uuid());
         int volume = ClientSettings.get().pingVolume;
         if (volume > 0) {
-            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.5F, volume / 100F));
+            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, volume / 100F));
         }
     }
 
