@@ -33,6 +33,8 @@ public final class ClientSettings {
     public boolean aimMenu = true;
     /** Set once the old End default of the menu key has been moved to M. */
     public boolean menuKeyFixed;
+    /** Set once the menu key has been moved from M to Tab (0.4.1). */
+    public boolean menuKeyTab;
 
     public static ClientSettings get() {
         if (instance == null) {

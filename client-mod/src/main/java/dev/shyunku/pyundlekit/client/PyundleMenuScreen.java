@@ -2091,7 +2091,9 @@ public final class PyundleMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!(getFocused() instanceof EditBox) && PyundleKitClient.isOpenMenuKey(event)) {
+        // The menu key closes the menu; in a text box only Tab does (a letter key types there).
+        if (PyundleKitClient.isOpenMenuKey(event)
+            && (!(getFocused() instanceof EditBox) || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_TAB)) {
             onClose();
             return true;
         }

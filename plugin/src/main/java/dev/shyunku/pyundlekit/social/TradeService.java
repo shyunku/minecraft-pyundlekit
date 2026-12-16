@@ -127,7 +127,7 @@ public final class TradeService implements Listener {
             act.addProperty("a", "accept");
             act.addProperty("from", player.getUniqueId().toString());
             plugin.getMenuChannel().toast(target, "minecraft:emerald", name(player) + "님이 거래를 요청함",
-                "M이나 채팅 [수락]으로 거래 시작", "trade", "수락", act);
+                "메뉴 키나 채팅 [수락]으로 거래 시작", "trade", "수락", act);
         }
         target.sendMessage(Component.text()
             .append(Component.text("[거래] ", NamedTextColor.AQUA))

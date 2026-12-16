@@ -62,11 +62,12 @@ public final class PyundleKitClient implements ClientModInitializer {
         openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.pyundlekit.open_menu",
             InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_M,
+            InputConstants.KEY_TAB,
             CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
+            moveMenuKeyToTab(client);
             moveVoiceMuteKey(client);
             ThirstHud.tick(client);
             TestBot.tick(client);
@@ -120,6 +121,44 @@ public final class PyundleKitClient implements ClientModInitializer {
         }
         settings.menuKeyFixed = true;
         settings.save();
+    }
+
+    /**
+     * 0.4.1: the menu moved from M to Tab and replaces the vanilla player list. Once, a menu key still on the
+     * old default M goes to Tab, and the player list key is unbound if it is on Tab. If our 0.4.0 move had put
+     * Simple Voice Chat's mute key on K, it goes back to its own default M, which is free again. Keys the
+     * player picked themselves are kept.
+     */
+    private static void moveMenuKeyToTab(Minecraft client) {
+        ClientSettings settings = ClientSettings.get();
+        if (settings.menuKeyTab || client.options == null) {
+            return;
+        }
+        boolean changed = false;
+        if ("key.keyboard.m".equals(openMenuKey.saveString())) {
+            openMenuKey.setKey(InputConstants.getKey("key.keyboard.tab"));
+            KeyMapping mute = voiceMuteKey(client);
+            if (mute != null && VOICE_MUTE_KEY.equals(mute.saveString())) {
+                mute.setKey(InputConstants.getKey("key.keyboard.m"));
+            }
+            changed = true;
+        }
+        if ("key.keyboard.tab".equals(client.options.keyPlayerList.saveString())) {
+            client.options.keyPlayerList.setKey(InputConstants.UNKNOWN);
+            changed = true;
+        }
+        if (changed) {
+            KeyMapping.resetMapping();
+            client.options.save();
+        }
+        settings.menuKeyTab = true;
+        settings.save();
+    }
+
+    /** Tests: run the 0.4.1 Tab migration again as on a first start with this version. */
+    public static void testMigrateMenuKey(Minecraft client) {
+        ClientSettings.get().menuKeyTab = false;
+        moveMenuKeyToTab(client);
     }
 
     /** Where Simple Voice Chat's mute key goes when it sits on the menu key: K, free in vanilla 26.3, SVC and this mod. */
