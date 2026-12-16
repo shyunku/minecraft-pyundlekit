@@ -273,6 +273,11 @@ public final class MenuChannel implements PluginMessageListener {
      * sent separately by the caller, so players without the mod still see it.
      */
     public void toast(Player player, String icon, String title, String body, String tab) {
+        toast(player, icon, title, body, tab, null, null);
+    }
+
+    /** A card whose M does {@code act} (sent back by the client as is) and whose keycap reads {@code key}. */
+    public void toast(Player player, String icon, String title, String body, String tab, String key, JsonObject act) {
         if (player == null || !hasMod(player)) {
             return;
         }
@@ -282,6 +287,12 @@ public final class MenuChannel implements PluginMessageListener {
         payload.addProperty("a", title);
         payload.addProperty("b", body);
         payload.addProperty("tab", tab);
+        if (key != null) {
+            payload.addProperty("key", key);
+        }
+        if (act != null) {
+            payload.add("act", act);
+        }
         send(player, payload);
     }
 

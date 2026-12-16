@@ -74,6 +74,21 @@ public final class TradeService implements Listener {
     // ---------------------------------------------------------------- requests
 
     public void handle(Player player, JsonObject payload) {
+        if ("accept".equals(SocialService.string(payload, "a"))) {
+            // M on the request card
+            Player requester;
+            try {
+                requester = Bukkit.getPlayer(UUID.fromString(SocialService.string(payload, "from")));
+            } catch (IllegalArgumentException exception) {
+                return;
+            }
+            if (requester == null) {
+                player.sendActionBar(Component.text("거래 요청이 끝났어요", NamedTextColor.GRAY));
+                return;
+            }
+            accept(player, requester);
+            return;
+        }
         if (!"request".equals(SocialService.string(payload, "a"))) {
             return;
         }
@@ -107,7 +122,12 @@ public final class TradeService implements Listener {
         requests.put(player.getUniqueId(), Map.entry(target.getUniqueId(), System.currentTimeMillis() + REQUEST_MILLIS));
         player.sendActionBar(Component.text(name(target) + "님에게 거래 요청을 보냈어요", NamedTextColor.GREEN));
         if (plugin.getMenuChannel() != null) {
-            plugin.getMenuChannel().toast(target, "minecraft:emerald", name(player) + "님이 거래를 요청함", "채팅 [수락]이나 조준 메뉴로", "trade");
+            JsonObject act = new JsonObject();
+            act.addProperty("t", "trade");
+            act.addProperty("a", "accept");
+            act.addProperty("from", player.getUniqueId().toString());
+            plugin.getMenuChannel().toast(target, "minecraft:emerald", name(player) + "님이 거래를 요청함",
+                "M이나 채팅 [수락]으로 거래 시작", "trade", "수락", act);
         }
         target.sendMessage(Component.text()
             .append(Component.text("[거래] ", NamedTextColor.AQUA))

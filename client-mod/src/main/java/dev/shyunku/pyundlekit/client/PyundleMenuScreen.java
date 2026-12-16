@@ -117,6 +117,10 @@ public final class PyundleMenuScreen extends Screen {
             settingsSub = tab.substring("settings:".length());
             tab = "settings";
         }
+        if (tab != null && tab.startsWith("trade:")) {
+            tradeView = tab.substring("trade:".length());
+            tab = "trade";
+        }
         statsPage = "stats".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
@@ -203,6 +207,10 @@ public final class PyundleMenuScreen extends Screen {
         } else if (tab != null && tab.startsWith("settings:")) {
             settingsSub = tab.substring("settings:".length());
             tab = "settings";
+        }
+        if (tab != null && tab.startsWith("trade:")) {
+            tradeView = tab.substring("trade:".length());
+            tab = "trade";
         }
         boolean stats = "stats".equals(tab);
         tab = mergedTab(tab);
@@ -709,7 +717,7 @@ public final class PyundleMenuScreen extends Screen {
             if (!icon.isEmpty()) {
                 g.item(icon, x + 2, y + 1);
             }
-            String go = Toasts.tabName(toast.tab()) + " 탭";
+            String go = toast.keyLabel();
             int goW = ui.width(go) + 10;
             String ago = ago(now - toast.at());
             int agoX = x + w - 6 - goW - 6 - ui.width(ago);
@@ -721,7 +729,7 @@ public final class PyundleMenuScreen extends Screen {
             int rowY = y;
             hits.add(new Hit(x, rowY, w, rowH, event -> {
                 Toasts.dropRecent(toast);
-                PyundleKitClient.requestMenu(toast.tab().isBlank() ? "home" : toast.tab());
+                toast.use();
             }));
             y += rowH + 3;
         }

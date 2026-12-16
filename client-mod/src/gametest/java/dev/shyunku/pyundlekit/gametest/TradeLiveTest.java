@@ -137,6 +137,35 @@ public final class TradeLiveTest implements FabricClientGameTest {
             failures.add("trade 1 did not open");
         }
 
+        // ---- the request card: the bot asks me, M on the card opens the trade window
+        context.waitTicks(60);
+        context.runOnClient(client -> dev.shyunku.pyundlekit.client.Toasts.clear());
+        context.runOnClient(client -> client.player.connection.sendChat("!거래"));
+        boolean carded = false;
+        for (int i = 0; i < 20 * 10 && !carded; i++) {
+            boolean[] ok = {false};
+            context.runOnClient(client -> ok[0] = dev.shyunku.pyundlekit.client.Toasts.queued().stream()
+                .anyMatch(t -> t.title().endsWith("님이 거래를 요청함") && t.keyLabel().equals("수락")));
+            carded = ok[0];
+            context.waitTicks(1);
+        }
+        if (!carded) {
+            failures.add("no trade request card with [M] 수락");
+        } else {
+            context.getInput().pressKey(options -> PyundleKitClient.openMenuKey());
+            boolean[] opened = {false};
+            for (int i = 0; i < 20 * 5 && !opened[0]; i++) {
+                context.runOnClient(client -> opened[0] = client.gui.screen() instanceof AbstractContainerScreen<?> s
+                    && s.getTitle().getString().endsWith("와 거래"));
+                context.waitTicks(1);
+            }
+            if (!opened[0]) {
+                failures.add("M on the request card did not open the trade window");
+            } else {
+                context.runOnClient(client -> client.player.closeContainer());
+            }
+        }
+
         // ---- trade 2: a plain swap still works
         context.waitTicks(60);
         if (open(context)) {

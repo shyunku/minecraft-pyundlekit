@@ -30,7 +30,23 @@ public final class Toasts {
     private static final int W = 160;
     private static final int H = 32;
 
-    public record Toast(String icon, String title, String body, String tab, long at) {
+    /**
+     * One card. M either sends {@code act} to the server (e.g. accept a trade request) or opens {@code tab}
+     * ("friends", "coords", "trade:inbox" ...). {@code key} is the label next to the keycap; empty means "&lt;tab&gt; 탭".
+     */
+    public record Toast(String icon, String title, String body, String tab, long at, String key, JsonObject act) {
+        public String keyLabel() {
+            return key.isBlank() ? tabName(tab) + " 탭" : key;
+        }
+
+        /** What M (or a click in the recent list) does. */
+        public void use() {
+            if (act != null) {
+                PyundleKitClient.send(act.deepCopy());
+            } else {
+                PyundleKitClient.requestMenu(tab.isBlank() ? "home" : tab);
+            }
+        }
     }
 
     private static final Deque<Toast> queue = new ArrayDeque<>();
@@ -46,7 +62,9 @@ public final class Toasts {
     }
 
     public static void handle(JsonObject message) {
-        Toast toast = new Toast(str(message, "icon"), str(message, "a"), str(message, "b"), str(message, "tab"), System.currentTimeMillis());
+        JsonObject act = message.has("act") && message.get("act").isJsonObject() ? message.getAsJsonObject("act") : null;
+        Toast toast = new Toast(str(message, "icon"), str(message, "a"), str(message, "b"), str(message, "tab"),
+            System.currentTimeMillis(), str(message, "key"), act);
         if (queue.isEmpty()) {
             frontSince = System.currentTimeMillis();
         }
@@ -72,15 +90,15 @@ public final class Toasts {
         recent.remove(toast);
     }
 
-    /** The tab of the card on screen, if any, taking it off the queue. Null when nothing shows. */
-    public static String takeFront() {
+    /** The card on screen, if any, taking it off the queue. Null when nothing shows. */
+    public static Toast takeFront() {
         expire();
         Toast front = queue.pollFirst();
         if (front == null) {
             return null;
         }
         frontSince = System.currentTimeMillis();
-        return front.tab().isBlank() ? "home" : front.tab();
+        return front;
     }
 
     /** Test hook: pretend the front card has been up for longer. */
@@ -118,7 +136,7 @@ public final class Toasts {
         int bottom = sh - 8 - (Boolean.TRUE.equals(client.options.showSubtitles().get()) ? 40 : 0);
         Toast front = queue.peekFirst();
         String key = keyName();
-        String tabName = tabName(front.tab());
+        String tabName = front.keyLabel();
         int keyW = font.width(key) + 6;
         int rightW = keyW + 3 + font.width(tabName);
         // grow to fit a long name instead of cutting the message, up to half the screen
@@ -161,6 +179,7 @@ public final class Toasts {
 
     public static String tabName(String tab) {
         return switch (tab == null ? "" : tab) {
+            case "trade:inbox" -> "받을 물건함";
             case "friends" -> "친구";
             case "coords" -> "좌표";
             case "trade" -> "거래";

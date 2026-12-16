@@ -709,7 +709,12 @@ public final class SocialService implements Listener {
                 people.add(Map.entry(friend, 0L));
             }
         }
-        people.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        // friend requests waiting for my answer first (the request card's M lands here), then latest met
+        people.sort((a, b) -> {
+            boolean ai = "in".equals(requests.get(a.getKey()));
+            boolean bi = "in".equals(requests.get(b.getKey()));
+            return ai != bi ? (ai ? -1 : 1) : Long.compare(b.getValue(), a.getValue());
+        });
         for (Map.Entry<String, Long> entry : people) {
             String other = entry.getKey();
             if (!isMember(other)) {

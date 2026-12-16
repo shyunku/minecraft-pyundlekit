@@ -84,9 +84,13 @@ public final class PyundleKitClient implements ClientModInitializer {
             }
             while (openMenuKey.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
-                    // a notification on screen: M handles it (opens its tab) instead
-                    String toastTab = Toasts.takeFront();
-                    requestMenu(toastTab != null ? toastTab : PyundleMenuScreen.reopenTab());
+                    // a notification on screen: M handles it (its action, or its tab) instead
+                    Toasts.Toast toast = Toasts.takeFront();
+                    if (toast != null) {
+                        toast.use();
+                    } else {
+                        requestMenu(PyundleMenuScreen.reopenTab());
+                    }
                 }
             }
             if (client.player != null) {
