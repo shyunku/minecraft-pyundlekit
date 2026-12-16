@@ -1,5 +1,5 @@
 {
-  "packVersion": "0.4.0",
+  "packVersion": "0.4.1",
   "minecraft": "26.3",
   "fabricLoader": "0.20.1",
   "gameDirName": ".minecraft-pyundle",
@@ -13,8 +13,8 @@
     "address": "mc-pyundle.shyunku.com"
   },
   "client": {
-    "path": "client-mod/build/libs/pyundlekit-client-0.4.0.jar",
-    "filename": "pyundlekit-client-0.4.0.jar",
+    "path": "client-mod/build/libs/pyundlekit-client-0.4.1.jar",
+    "filename": "pyundlekit-client-0.4.1.jar",
     "pattern": "pyundlekit-client-*.jar"
   },
   "mods": [
