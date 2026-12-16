@@ -8,7 +8,7 @@
 
 | Index | Tag | Updated | Status | Completed | Deps | 항목 | 완료 조건 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 42 | modpack/installer-exe | 26.12.17 06:50 | 🔴 TODO |  |  | 설치기 exe 실행기 | 논의부터 한다. 설치기를 .bat 대신 .exe 실행기로 바꾼다. 서명 안 된 exe는 SmartScreen·스마트 앱 컨트롤에 막힐 수 있으므로 코드 서명(유료 인증서) 여부도 같이 검토한다. |
+| 42 | modpack/installer-exe | 26.12.17 06:50 | 🔴 TODO |  |  | 설치기 exe 실행기 | 논의부터 한다. 설치기를 .bat 대신 .exe 실행기로 바꾼다. 코드 서명은 하지 않는다(유료, 12-17 사용자). SmartScreen·스마트 앱 컨트롤 경고는 위키 안내로 대응한다. |
 | 41 | plugin/currency | 26.12.17 01:50 | 🔴 TODO |  |  | 재화(골드) | 보류. 지금은 재화가 없는 편이 낫다는 결정이다. 다시 꺼낼 때 논의부터 한다. |
 | 40 | deployment/upgrade-26.4 | 26.12.17 01:50 | 🔴 TODO |  |  | 26.4 업그레이드 검토 | 당분간 26.3을 유지한다. Paper 26.4 정식과 음성 채팅·Sodium·Lithium·FerriteCore·Iris의 26.4판이 나오면 검토하고, 월드 초기화 시점과 맞추는 안을 정한다. |
 | 39 | plugin/events | 26.12.17 01:50 | 🔴 TODO |  |  | 이벤트 | 블러드문·운석·보스 레이드 같은 이벤트는 서버 오픈 이후에 기획한다. |
