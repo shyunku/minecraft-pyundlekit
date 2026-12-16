@@ -25,7 +25,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class Toasts {
     private static final Identifier ID = Identifier.fromNamespaceAndPath("pyundlekit", "toasts");
-    private static final long SHOW_MILLIS = 8000;
+    private static final long SHOW_MILLIS = 12000;
     private static final int RECENT_MAX = 10;
     private static final int W = 160;
     private static final int H = 32;

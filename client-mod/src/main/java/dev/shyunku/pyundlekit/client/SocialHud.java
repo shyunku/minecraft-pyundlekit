@@ -79,6 +79,16 @@ public final class SocialHud {
         });
     }
 
+    /** The name the server gives a player (display name, or the account name if none is set); null if unknown. */
+    public static String nameOf(String uuid) {
+        for (Person person : people) {
+            if (person.uuid().equals(uuid)) {
+                return person.name();
+            }
+        }
+        return null;
+    }
+
     public static List<Person> people() {
         return people;
     }
