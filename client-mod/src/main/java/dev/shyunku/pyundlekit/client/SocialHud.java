@@ -333,6 +333,8 @@ public final class SocialHud {
      * per friend: far or out of sight, dot + name + distance; in sight but without vanilla's name tag yet,
      * name + distance only; once vanilla draws their name tag (same frame, same rule), nothing of ours.
      */
+    /** The last drawn friend marker label's background {x, y, w, h} in GUI units (tests). */
+    public static volatile double[] lastMarkerBox;
     /** Per friend, how visible the dot is (0 hidden, 1 shown); fades while they come into sight. */
     private static final java.util.Map<String, Double> markerFade = new java.util.HashMap<>();
     private static long markerFadeAt = System.nanoTime();
@@ -372,9 +374,13 @@ public final class SocialHud {
             double lw = nameW + 2 + distW;
             double left = p[0] - lw / 2;
             int color = colorOf(person.uuid());
-            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, alpha(0x70 / 255.0));
-            textF(g, font, person.name(), NAME, left + nameW / 2.0, p[1] - 8.6, a | 0xFFFFFF);
-            textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, p[1] - 8.6, a | (color & 0xFFFFFF));
+            // the box on whole screen pixels, name and distance on one baseline in its middle by their glyphs
+            double boxTop = FontScale.snap(p[1] - 9.5);
+            InkMetrics.box(g, left - 2, boxTop, lw + 4, 7, alpha(0x70 / 255.0));
+            lastMarkerBox = new double[] {left - 2, boxTop, lw + 4, 7};
+            double emTop = InkMetrics.drawY(person.name() + dist, 6, boxTop, 7) - ASCENT * 6 + TTF_BASELINE;
+            textF(g, font, person.name(), NAME, left + nameW / 2.0, emTop, a | 0xFFFFFF);
+            textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, emTop, a | (color & 0xFFFFFF));
             // the dot only while they can't be seen
             if (fade > 0) {
                 int dot = alpha(fade);

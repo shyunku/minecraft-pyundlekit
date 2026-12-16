@@ -65,6 +65,8 @@ public final class Pings {
     private static long lastLimitNotice;
     /** The seconds the last limit notice gave (tests). */
     public static volatile long lastLimitSeconds;
+    /** The last drawn name label's background {x, y, w, h} in GUI units (tests). */
+    public static volatile double[] lastLabelBox;
     /** Time the last frame spent drawing pings, in nanoseconds (tests). */
     public static volatile long lastDrawNanos;
 
@@ -369,11 +371,14 @@ public final class Pings {
         Font font = client.font;
         Component label = Component.literal(ping.name()).withStyle(style -> style.withFont(NAME));
         int w = font.width(label);
-        fillF(g, lx - w / 2.0 - 2, ly - 4.5, w + 4, 7, alpha(alpha * 0x70 / 255.0));
+        // the box on whole screen pixels, the text in its middle by the glyphs' real height
+        double boxTop = FontScale.snap(ly - 4.5);
+        InkMetrics.box(g, lx - w / 2.0 - 2, boxTop, w + 4, 7, alpha(alpha * 0x70 / 255.0));
+        lastLabelBox = new double[] {lx - w / 2.0 - 2, boxTop, w + 4, 7};
         int color = alpha(Math.max(alpha, 28 / 255.0)) | rgb;
         if ((color >>> 24) >= 5) {
             g.pose().pushMatrix();
-            g.pose().translate((float) FontScale.snap(lx - w / 2.0), (float) FontScale.snap(ly - 4.5 + 0.79 * 6 - 7.25));
+            g.pose().translate((float) FontScale.snap(lx - w / 2.0), (float) InkMetrics.drawY(ping.name(), 6, boxTop, 7));
             g.text(font, label, 0, 0, color, false);
             g.pose().popMatrix();
         }

@@ -61,6 +61,7 @@ public final class SightLiveTest implements FabricClientGameTest {
         cmd(context, "tp " + BOT + " 46 -60 112 180 0");
         stage(context, "80 blocks in the open: name and distance, no dot", 2);
         context.takeScreenshot("marker-stage2");
+        LabelShots.shoot(context, "marker", () -> SocialHud.lastMarkerBox);
         cmd(context, "fill 43 -60 100 49 -56 100 minecraft:stone");
         stage(context, "80 blocks behind stone: dot, name and distance", 1);
         context.takeScreenshot("marker-stage1");

@@ -223,6 +223,14 @@ public final class PingLiveTest implements FabricClientGameTest {
         long seconds = context.computeOnClient(client -> Pings.lastLimitSeconds);
         expect(seconds >= 27 && seconds <= 30, "the limit notice gives the seconds left (" + seconds + ")");
 
+        // the name label at GUI scales 1 to 4 (my ping on the floor ahead)
+        cmd(context, "tp @s 63.5 -60 29.5 0 20");
+        context.waitTicks(5);
+        LabelShots.shoot(context, "ping", () -> Pings.lastLabelBox, () -> {
+            Pings.clear();
+            Pings.fire(net.minecraft.client.Minecraft.getInstance());
+        });
+
         // not friends: nothing arrives
         context.waitTicks(20);
         friend(context, "remove");
