@@ -107,7 +107,7 @@ export default defineConfig({
       },
     },
     footer: {
-      message: '편들 클라 모드·서버 플러그인 0.5 기준',
+      message: '편들 클라 모드·서버 플러그인 0.6 기준',
     },
   },
 })
