@@ -319,6 +319,8 @@ public final class PyundleMenuScreen extends Screen {
             y += rowH;
             settingRow(cx, y, cw, narrow, "접속·퇴장 알림", List.of(toggle(settings.joinQuitAlerts, value -> settings.joinQuitAlerts = value, true)));
             y += rowH;
+            settingRow(cx, y, cw, narrow, "길 안내 도착 알림", List.of(toggle(settings.navArriveAlerts, value -> settings.navArriveAlerts = value, true)));
+            y += rowH;
             settingsBottom = y + 4;
             return;
         }

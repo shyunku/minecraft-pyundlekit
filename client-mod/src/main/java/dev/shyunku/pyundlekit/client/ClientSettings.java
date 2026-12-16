@@ -22,6 +22,7 @@ public final class ClientSettings {
     public boolean achievementAlerts = true;
     public boolean shareAlerts = true;
     public boolean joinQuitAlerts = true;
+    public boolean navArriveAlerts = true;
     /** 0.4.0 compass strip at the top of the screen. */
     public boolean compassStrip = true;
     public boolean friendMarkers = true;
@@ -82,6 +83,7 @@ public final class ClientSettings {
         message.addProperty("achievement", achievementAlerts);
         message.addProperty("share", shareAlerts);
         message.addProperty("joinQuit", joinQuitAlerts);
+        message.addProperty("navArrive", navArriveAlerts);
         PyundleKitClient.send(message);
     }
 }

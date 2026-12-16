@@ -89,6 +89,11 @@ public final class SocialHud {
         return null;
     }
 
+    /** The guided waypoint, or null when no guide is on. */
+    public static Nav nav() {
+        return nav;
+    }
+
     public static List<Person> people() {
         return people;
     }

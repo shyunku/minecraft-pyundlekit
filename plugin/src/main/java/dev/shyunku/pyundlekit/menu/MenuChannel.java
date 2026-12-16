@@ -84,7 +84,7 @@ public final class MenuChannel implements PluginMessageListener {
 
     private void handlePrefs(Player player, JsonObject payload) {
         Map<String, Boolean> values = new HashMap<>();
-        for (String key : List.of("netherStar", "achievement", "share", "joinQuit")) {
+        for (String key : List.of("netherStar", "achievement", "share", "joinQuit", "navArrive")) {
             if (payload.has(key) && payload.get(key).isJsonPrimitive()) {
                 values.put(key, payload.get(key).getAsBoolean());
             }

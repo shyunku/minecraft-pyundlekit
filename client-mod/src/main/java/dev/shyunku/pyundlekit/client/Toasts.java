@@ -59,6 +59,11 @@ public final class Toasts {
     }
 
     /** Newest first. */
+    /** Toasts waiting or on screen, front first. */
+    public static List<Toast> queued() {
+        return List.copyOf(queue);
+    }
+
     public static List<Toast> recent() {
         return List.copyOf(recent);
     }

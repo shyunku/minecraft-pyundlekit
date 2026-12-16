@@ -11,7 +11,8 @@
       "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest",
       "dev.shyunku.pyundlekit.gametest.SocialLiveTest",
       "dev.shyunku.pyundlekit.gametest.TradeLiveTest",
-      "dev.shyunku.pyundlekit.gametest.NameLiveTest"
+      "dev.shyunku.pyundlekit.gametest.NameLiveTest",
+      "dev.shyunku.pyundlekit.gametest.NavLiveTest"
     ]
   },
   "mixins": [

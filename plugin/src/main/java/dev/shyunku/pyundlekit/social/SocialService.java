@@ -403,7 +403,10 @@ public final class SocialService implements Listener {
                         repository.setNavigation(me, null);
                     }
                 }
-                case "nav" -> repository.setNavigation(me, id > 0 && findWaypoint(me, id) != null ? id : null);
+                case "nav" -> {
+                    arriveHits.remove(me);
+                    repository.setNavigation(me, id > 0 && findWaypoint(me, id) != null ? id : null);
+                }
                 case "send" -> sendWaypoint(player, me, id, string(payload, "target"));
                 case "accept" -> acceptWaypoint(player, me, id);
                 case "discard" -> repository.deleteReceivedWaypoint(me, id);
@@ -613,6 +616,23 @@ public final class SocialService implements Listener {
         return payload;
     }
 
+    private static final double ARRIVE_RADIUS = 5;
+    private static final double ARRIVE_HEIGHT = 8;
+    /** Consecutive checks a player has been at their guide target. */
+    private final Map<String, Integer> arriveHits = new HashMap<>();
+
+    /** Ends the guide like a car navigation: a toast and one chat line, or just the action bar if the alert is off. */
+    private void arrived(Player player, SocialRepository.Waypoint point) {
+        String where = point.name() == null || point.name().isBlank()
+            ? point.x() + " " + point.y() + " " + point.z() : point.name();
+        if (plugin.getMenuChannel() != null && plugin.getMenuChannel().wants(player, "navArrive")) {
+            toast(player, "minecraft:compass", "도착: " + where, "길 안내를 껐어요", "coords");
+            player.sendMessage(Component.text("도착: " + where + " (길 안내를 껐어요)", NamedTextColor.GREEN));
+        } else {
+            player.sendActionBar(Component.text("도착: " + where + " (길 안내를 껐어요)", NamedTextColor.GREEN));
+        }
+    }
+
     /** The active guide target in the overworld; clears it when the player arrives. */
     private JsonObject navigationFor(Player viewer, String me) throws SQLException {
         Long navId = repository.navigation(me);
@@ -630,10 +650,16 @@ public final class SocialService implements Listener {
         Location at = viewer.getLocation();
         double dx = at.getX() - (point.x() + 0.5);
         double dz = at.getZ() - (point.z() + 0.5);
-        if (dx * dx + dz * dz < 9 && Math.abs(at.getY() - point.y()) < 6) {
-            repository.setNavigation(me, null);
-            viewer.sendActionBar(Component.text("'" + point.name() + "'에 도착했어요. 길 안내를 껐어요", NamedTextColor.GREEN));
-            return null;
+        // arrived: within 5 blocks across and 8 up or down, on two checks in a row so a flicker doesn't count
+        if (dx * dx + dz * dz <= ARRIVE_RADIUS * ARRIVE_RADIUS && Math.abs(at.getY() - point.y()) <= ARRIVE_HEIGHT) {
+            if (arriveHits.merge(me, 1, Integer::sum) >= 2) {
+                arriveHits.remove(me);
+                repository.setNavigation(me, null);
+                arrived(viewer, point);
+                return null;
+            }
+        } else {
+            arriveHits.remove(me);
         }
         JsonObject nav = new JsonObject();
         nav.addProperty("id", point.id());
