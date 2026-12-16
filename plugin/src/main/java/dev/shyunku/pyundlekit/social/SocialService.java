@@ -338,7 +338,7 @@ public final class SocialService implements Listener {
         }
         try {
             if (!repository.hasMet(me, target)) {
-                player.sendActionBar(Component.text("만난 적 있는 사람에게만 투표할 수 있어요", NamedTextColor.RED));
+                player.sendActionBar(Component.text("만난 적 있는 사람에게만 평가할 수 있어요", NamedTextColor.RED));
                 return;
             }
             if (nextVoteAt(me, target) > 0) {
