@@ -96,8 +96,8 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.runOnClient(client -> {
                 dev.shyunku.pyundlekit.client.Toasts.clear();
-                toast("minecraft:player_head", "민수님이 친구 추가 요청", "친구 탭에서 수락·거절", "friends");
                 toast("minecraft:compass", "가나다라마바사Abc님이 좌표를 보냄", "\"용암 호수\" 1234 12 -2210", "coords");
+                toast("minecraft:player_head", "민수님이 친구 추가 요청", "친구 탭에서 수락·거절", "friends");
                 toast("minecraft:emerald", "익명님이 내 제안으로 거래함", "다이아몬드 ×5", "trade");
             });
             context.waitTicks(5);
@@ -286,7 +286,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         }
         var menu = net.minecraft.world.inventory.ChestMenu.sixRows(0, client.player.getInventory(), box);
         return new dev.shyunku.pyundlekit.client.TradeScreen(menu, client.player.getInventory(),
-            net.minecraft.network.chat.Component.literal("민수와 거래"));
+            net.minecraft.network.chat.Component.literal("김민수와 거래"));
     }
 
     /** A friend at the strip's bearing b (0 = north, 90 = east) and distance d from (px, pz). */

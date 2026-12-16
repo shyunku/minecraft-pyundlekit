@@ -111,27 +111,30 @@ public final class Toasts {
         int sh = g.guiHeight();
         // vanilla subtitles take the bottom right corner when they are on
         int bottom = sh - 8 - (Boolean.TRUE.equals(client.options.showSubtitles().get()) ? 40 : 0);
-        int x = sw - W - 8;
-        int y = bottom - H;
-        if (queue.size() > 1) {
-            g.fill(x + 3, y + 3, x + W + 3, y + H + 3, 0xF0101216);
-            g.outline(x + 3, y + 3, W, H, 0xFF2A2E34);
-        }
         Toast front = queue.peekFirst();
-        g.fill(x, y, x + W, y + H, 0xF0181B20);
-        g.outline(x, y, W, H, 0xFF5A6068);
-        ItemStack icon = stack(front.icon());
-        if (!icon.isEmpty()) {
-            g.item(icon, x + 8, y + 8);
-        }
         String key = keyName();
         String tabName = tabName(front.tab());
         int keyW = font.width(key) + 6;
         int rightW = keyW + 3 + font.width(tabName);
-        int textW = W - 30 - rightW - 8;
+        // grow to fit a long name instead of cutting the message, up to half the screen
+        int need = 30 + Math.max(font.width(front.title()) + 6, font.width(front.body()) + 8 + rightW + 6);
+        int w = Math.max(W, Math.min(need, sw / 2 - 8));
+        int x = sw - w - 8;
+        int y = bottom - H;
+        if (queue.size() > 1) {
+            g.fill(x + 3, y + 3, x + w + 3, y + H + 3, 0xF0101216);
+            g.outline(x + 3, y + 3, w, H, 0xFF2A2E34);
+        }
+        g.fill(x, y, x + w, y + H, 0xF0181B20);
+        g.outline(x, y, w, H, 0xFF5A6068);
+        ItemStack icon = stack(front.icon());
+        if (!icon.isEmpty()) {
+            g.item(icon, x + 8, y + 8);
+        }
+        int textW = w - 30 - rightW - 8;
         g.text(font, fit(font, front.title(), textW + rightW + 2), x + 30, y + 7, 0xFFFFCF4D, false);
         g.text(font, fit(font, front.body(), textW), x + 30, y + 19, 0xFFE9ECEF, false);
-        int kx = x + W - 6 - rightW;
+        int kx = x + w - 6 - rightW;
         g.fill(kx, y + 17, kx + keyW, y + 28, 0xFF3B3F45);
         g.outline(kx, y + 17, keyW, 11, 0xFF9AA3AB);
         g.text(font, key, kx + 3, y + 19, 0xFFFFFFFF, false);
@@ -139,9 +142,9 @@ public final class Toasts {
         if (queue.size() > 1) {
             String more = "+" + (queue.size() - 1);
             int mw = font.width(more) + 6;
-            g.fill(x + W - mw, y - 10, x + W, y, 0xFF3B3B3B);
-            g.outline(x + W - mw, y - 10, mw, 10, 0xFF000000);
-            g.text(font, more, x + W - mw + 3, y - 9, 0xFFFFCF4D, false);
+            g.fill(x + w - mw, y - 10, x + w, y, 0xFF3B3B3B);
+            g.outline(x + w - mw, y - 10, mw, 10, 0xFF000000);
+            g.text(font, more, x + w - mw + 3, y - 9, 0xFFFFCF4D, false);
         }
     }
 
