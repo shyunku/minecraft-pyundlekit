@@ -282,8 +282,17 @@ public final class SocialHud {
     }
 
     /** Name + distance over friends within 1000 blocks, and a flag over the guided waypoint. */
+    /** Per friend, how visible the in-world marker is (0 hidden, 1 shown); fades while they come into sight. */
+    private static final java.util.Map<String, Double> markerFade = new java.util.HashMap<>();
+    private static long markerFadeAt = System.nanoTime();
+    /** Seconds the marker takes to fade out or back in. */
+    private static final double MARKER_FADE_SECONDS = 0.25;
+
     private static void markers(GuiGraphicsExtractor g, Minecraft client, Vec3 eye) {
         Font font = client.font;
+        long now = System.nanoTime();
+        double step = Math.min(1, (now - markerFadeAt) / 1e9 / MARKER_FADE_SECONDS);
+        markerFadeAt = now;
         for (Person person : drawn) {
             if (!person.friend() || !person.hasPos() || !ClientSettings.get().friendMarkers) {
                 continue;
@@ -293,10 +302,17 @@ public final class SocialHud {
             if (d > MARKER_RANGE || d < 6) {
                 continue;
             }
+            double fade = markerFade.getOrDefault(person.uuid(), 1.0);
+            fade = inSight(client, person) ? Math.max(0, fade - step) : Math.min(1, fade + step);
+            markerFade.put(person.uuid(), fade);
+            if (fade <= 0) {
+                continue;
+            }
             int[] p = toScreen(client, g, at);
             if (p == null) {
                 continue;
             }
+            int a = alpha(fade);
             // the same size on screen at any distance, in the small strip name face
             String dist = distance(d) + "m";
             int nameW = font.width(styled(person.name(), NAME));
@@ -304,11 +320,11 @@ public final class SocialHud {
             double lw = nameW + 2 + distW;
             double left = p[0] - lw / 2;
             int color = colorOf(person.uuid());
-            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, 0x70000000);
-            textF(g, font, person.name(), NAME, left + nameW / 2.0, p[1] - 8.6, 0xFFFFFFFF);
-            textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, p[1] - 8.6, color);
-            fillF(g, p[0] - 1.5, p[1] - 1, 3, 3, 0xFF000000);
-            fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, color);
+            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, alpha(fade * 0x70 / 255.0));
+            textF(g, font, person.name(), NAME, left + nameW / 2.0, p[1] - 8.6, a | 0xFFFFFF);
+            textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, p[1] - 8.6, a | (color & 0xFFFFFF));
+            fillF(g, p[0] - 1.5, p[1] - 1, 3, 3, a);
+            fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, a | (color & 0xFFFFFF));
         }
         if (nav != null && ClientSettings.get().navFlag) {
             Vec3 at = new Vec3(nav.x(), nav.y() + 1.5, nav.z());
@@ -322,6 +338,19 @@ public final class SocialHud {
                 flag(g, p[0] - 1, p[1] - 1, NAV_COLOR);
             }
         }
+    }
+
+    /** True once the friend's player is loaded nearby and drawn, so the world shows them and the marker goes away. */
+    private static boolean inSight(Minecraft client, Person person) {
+        if (client.level == null) {
+            return false;
+        }
+        for (net.minecraft.world.entity.player.Player other : client.level.players()) {
+            if (other.getUUID().toString().equals(person.uuid())) {
+                return !other.isInvisible() && !other.isSpectator();
+            }
+        }
+        return false;
     }
 
     private static void flag(GuiGraphicsExtractor g, int x, int y, int color) {
