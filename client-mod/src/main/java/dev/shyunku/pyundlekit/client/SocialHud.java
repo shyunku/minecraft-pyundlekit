@@ -442,25 +442,14 @@ public final class SocialHud {
                 behind |= Math.abs(x - tag.x()) <= tag.w() / 2 + 3;
             }
             double op = end * mid * (behind ? 0.2 : 1);
-            // the eight directions as game axes: north is -Z, east is +X
-            String dir = switch (ang) {
-                case 0 -> "-Z";
-                case 45 -> "+X-Z";
-                case 90 -> "+X";
-                case 135 -> "+X+Z";
-                case 180 -> "+Z";
-                case 225 -> "-X+Z";
-                case 270 -> "-X";
-                case 315 -> "-X-Z";
-                default -> null;
-            };
+            String dir = axisOf(ang);
             double len = dir != null ? TICK_LEN_DIR : TICK_LEN;
             fillF(g, x - 0.5, top, 1, len, alpha(end) | 0xFFFFFF);
             if (op < 0.02) {
                 continue;
             }
             if (dir != null) {
-                axisLabel(g, font, dir, x, top + len + 2, alpha(op));
+                axisLabel(g, font, dir, DIR, x, top + len + 2, alpha(op));
             } else {
                 textF(g, font, String.valueOf(ang), TICK, x, top + len + 4, alpha(op * 0.7) | 0xFFFFFF);
             }
@@ -469,7 +458,12 @@ public final class SocialHud {
         for (int row = 0; row < 4; row++) {
             fillF(g, center - 3.5 + row, top - 4 + row, 7 - row * 2, 1, 0xFFFFFFFF);
         }
-        textF(g, font, String.valueOf((int) Math.round(head) % 360), HEAD, center, top + 7, 0xFFFFFFFF);
+        int snapped = headingAxis(head);
+        if (snapped >= 0) {
+            axisLabel(g, font, axisOf(snapped), HEAD, center, top + 7, 0xFF000000);
+        } else {
+            textF(g, font, String.valueOf((int) Math.round(head) % 360), HEAD, center, top + 7, 0xFFFFFFFF);
+        }
 
         // arrows for friends, the nearest drawn last
         inside.sort(Comparator.comparingDouble(p -> -dist(p, eye)));
@@ -560,15 +554,51 @@ public final class SocialHud {
     private static final int AXIS_PLUS = 0x7EE08F;
     private static final int AXIS_MINUS = 0xFF8A8A;
 
+    /** The eight directions as game axes (north is -Z, east is +X); null for other angles. */
+    private static String axisOf(int ang) {
+        return switch (ang) {
+            case 0 -> "-Z";
+            case 45 -> "+X-Z";
+            case 90 -> "+X";
+            case 135 -> "+X+Z";
+            case 180 -> "+Z";
+            case 225 -> "-X+Z";
+            case 270 -> "-X";
+            case 315 -> "-X-Z";
+            default -> null;
+        };
+    }
+
+    /** Within this many degrees of one of the eight directions the heading shows its axis. */
+    private static final double HEAD_AXIS_RANGE = 10;
+    /** Extra degrees before leaving an axis again, so the label does not flicker at the edge. */
+    private static final double HEAD_AXIS_HYSTERESIS = 1;
+    private static int headAxis = -1;
+
+    /** The direction (0, 45, ... 315) the heading shows as an axis, or -1 to show the number. */
+    private static int headingAxis(double head) {
+        double h = ((head % 360) + 360) % 360;
+        if (headAxis >= 0) {
+            double d = Math.abs(((h - headAxis) % 360 + 540) % 360 - 180);
+            if (d <= HEAD_AXIS_RANGE + HEAD_AXIS_HYSTERESIS) {
+                return headAxis;
+            }
+        }
+        int near = (int) (Math.round(h / 45) * 45 % 360);
+        double d = Math.abs(((h - near) % 360 + 540) % 360 - 180);
+        headAxis = d <= HEAD_AXIS_RANGE ? near : -1;
+        return headAxis;
+    }
+
     /** An axis label such as "+X-Z": each signed axis in its sign's color (+X green, -Z red). */
-    private static void axisLabel(GuiGraphicsExtractor g, Font font, String text, double x, double y, int alpha) {
-        double total = font.width(styled(text, DIR));
+    private static void axisLabel(GuiGraphicsExtractor g, Font font, String text, FontDescription face, double x, double y, int alpha) {
+        double total = font.width(styled(text, face));
         double left = x - total / 2;
         for (int i = 0; i + 1 < text.length(); i += 2) {
             String piece = text.substring(i, i + 2);
             int rgb = piece.charAt(0) == '+' ? AXIS_PLUS : AXIS_MINUS;
-            double w = font.width(styled(piece, DIR));
-            textF(g, font, piece, DIR, left + w / 2, y, alpha | rgb);
+            double w = font.width(styled(piece, face));
+            textF(g, font, piece, face, left + w / 2, y, alpha | rgb);
             left += w;
         }
     }

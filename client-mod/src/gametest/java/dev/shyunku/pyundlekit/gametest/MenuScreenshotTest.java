@@ -83,6 +83,10 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             });
             context.waitTicks(5);
             context.takeScreenshot("pyundle-markers");
+            // heading within 10 degrees of a direction: the axis replaces the number
+            context.runOnClient(client -> client.player.setYRot(-133));
+            context.waitTicks(3);
+            context.takeScreenshot("pyundle-strip-axis");
             context.runOnClient(client -> {
                 client.options.guiScale().set(0);
                 client.resizeGui();
