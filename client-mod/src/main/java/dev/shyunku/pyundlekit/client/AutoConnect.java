@@ -111,6 +111,11 @@ public final class AutoConnect {
         }
     }
 
+    /** Tests: join the server (address() honours -Dpyundlekit.server) from the current screen. */
+    public static void testConnect(Minecraft client) {
+        connect(client, client.gui.screen());
+    }
+
     /** Tests: act as if the game had just started. */
     public static void testReset() {
         done = false;

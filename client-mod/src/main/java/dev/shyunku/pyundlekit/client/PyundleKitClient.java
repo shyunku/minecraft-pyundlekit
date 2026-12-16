@@ -42,6 +42,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         Toasts.register();
         TestBot.register();
         AutoConnect.register();
+        KitUpdate.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);
             SocialHud.clear();
@@ -235,6 +236,11 @@ public final class PyundleKitClient implements ClientModInitializer {
             if (message.has("r")) {
                 ThirstHud.setRelief(message.get("r").getAsInt());
             }
+            return;
+        }
+
+        if ("update".equals(message.get("t").getAsString())) {
+            KitUpdate.handle(message);
             return;
         }
 

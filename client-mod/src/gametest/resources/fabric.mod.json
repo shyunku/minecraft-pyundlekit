@@ -23,7 +23,8 @@
       "dev.shyunku.pyundlekit.gametest.AutoConnectLiveTest",
       "dev.shyunku.pyundlekit.gametest.PingLiveTest",
       "dev.shyunku.pyundlekit.gametest.MenuTabsLiveTest",
-      "dev.shyunku.pyundlekit.gametest.ReliefLiveTest"
+      "dev.shyunku.pyundlekit.gametest.ReliefLiveTest",
+      "dev.shyunku.pyundlekit.gametest.KitUpdateLiveTest"
     ]
   },
   "mixins": [

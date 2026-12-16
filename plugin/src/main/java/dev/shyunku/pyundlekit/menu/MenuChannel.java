@@ -184,16 +184,32 @@ public final class MenuChannel implements PluginMessageListener {
         }
         String message = plugin.getConfig().getString(
             "clientMod.outdatedMessage",
-            "편들 모드 업데이트가 필요합니다. (현재 {version}, 필요 {min})\n설치기 {min}을 다시 실행한 뒤 접속해 주세요."
-        ).replace("{version}", version).replace("{min}", minVersion);
+            "편들 모드가 예전 버전이라 접속할 수 없습니다. (필요한 버전: {min} 이상)\n예전에 받은 설치기를 다시 실행하면 자동으로 업데이트됩니다.\n설치기가 없다면 위키(mc-pyundle.shyunku.com)에서 '다운로드'로 새로 받으세요."
+        ).replace("{version}", version).replace("{min}", shortVersion(minVersion));
         plugin.getLogger().info(player.getName() + " kicked: client mod " + version + " is older than " + minVersion);
         // The hello arrives while the join is still settling; kicking right away drops the
         // connection before the client can show the reason, so wait a moment.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
-                player.kick(Component.text(message, NamedTextColor.YELLOW));
+                // 0.6+ mods start the kit the player installed with when this arrives before the kick.
+                // Sent here, not with the hello: by now the client has registered the channel. The client
+                // drops packets still queued when the connection closes, so the kick waits a little more.
+                JsonObject update = new JsonObject();
+                update.addProperty("t", "update");
+                update.addProperty("min", minVersion);
+                send(player, update);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline()) {
+                        player.kick(Component.text(message, NamedTextColor.YELLOW));
+                    }
+                }, 10L);
             }
         }, 20L);
+    }
+
+    /** 0.6.0 shows as 0.6: releases only count up the second number. */
+    static String shortVersion(String version) {
+        return version.trim().replaceFirst("^(\\d+\\.\\d+)\\.0$", "$1");
     }
 
     /** Compares dotted numeric versions; anything unparsable counts as oldest. */
