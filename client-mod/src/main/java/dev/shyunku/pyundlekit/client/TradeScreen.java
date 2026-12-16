@@ -168,7 +168,7 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
             g.pose().scale(2F, 2F);
             g.text(ui, count, -ui.width(count) / 2, 0, OK, false);
             g.pose().popMatrix();
-            g.centeredText(ui, "초 뒤 교환", cx, y + 70, LABEL);
+            g.text(ui, "초 뒤 교환", cx - ui.width("초 뒤 교환") / 2, y + 70, LABEL, false);
         } else {
             g.pose().pushMatrix();
             g.pose().translate(cx, y + 52);
