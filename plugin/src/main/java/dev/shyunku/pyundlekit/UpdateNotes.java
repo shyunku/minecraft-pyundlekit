@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.6v",
+            List.of(
+                "§f설치기가 창이 있는 \"편들 마크 서버 키트\"로 바뀌었습니다.",
+                "§f다음 업데이트부터는 서버가 업데이트되면 10초 뒤 키트가 알아서 업데이트하고 런처를 열어 줍니다.",
+                "§f네더에서는 물이 뜨거워져서 물 배탈 확률이 절반입니다.",
+                "§f핑을 찍은 몹이 사라지면 마지막으로 보인 자리에 핑이 남습니다."
+            )
+        ),
+        new VersionNote(
             "0.5v",
             List.of(
                 "§f편들 메뉴 키가 Tab으로 바뀌고 바닐라 플레이어 목록은 없어집니다. 음성 채팅 마이크 끄기는 다시 M입니다.",
