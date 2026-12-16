@@ -197,6 +197,11 @@ public final class PyundleKitClient implements ClientModInitializer {
             return;
         }
 
+        if ("achievement".equals(message.get("t").getAsString())) {
+            AchievementToast.handle(message);
+            return;
+        }
+
         if ("people".equals(message.get("t").getAsString())) {
             SocialHud.handle(message);
             return;

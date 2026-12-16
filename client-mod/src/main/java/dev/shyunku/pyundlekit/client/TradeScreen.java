@@ -176,8 +176,8 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
             g.text(ui, "⇄", -ui.width("⇄") / 2, 0, LABEL, false);
             g.pose().popMatrix();
             if (changedMark(center)) {
-                g.centeredText(ui, "바뀌어서", cx, y + 68, 0xFFB33333);
-                g.centeredText(ui, "확정 풀림", cx, y + 78, 0xFFB33333);
+                g.text(ui, "바뀌어서", cx - ui.width("바뀌어서") / 2, y + 68, 0xFFB33333, false);
+                g.text(ui, "확정 풀림", cx - ui.width("확정 풀림") / 2, y + 78, 0xFFB33333, false);
             }
         }
     }

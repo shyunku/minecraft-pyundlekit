@@ -380,7 +380,9 @@ public final class PyundleMenuScreen extends Screen {
             return;
         }
         if ("alerts".equals(settingsSub)) {
-            settingRow(cx, y, cw, narrow, "업적 달성 알림", List.of(toggle(settings.achievementAlerts, value -> settings.achievementAlerts = value, true)));
+            settingRow(cx, y, cw, narrow, "업적 달성 알림 (오른쪽 위)", List.of(toggle(settings.achievementToast, value -> settings.achievementToast = value, false)));
+            y += rowH;
+            settingRow(cx, y, cw, narrow, "다른 사람 최초 달성 알림 (채팅)", List.of(toggle(settings.achievementAlerts, value -> settings.achievementAlerts = value, true)));
             y += rowH;
             settingRow(cx, y, cw, narrow, "좌표 받을 때 알림", List.of(toggle(settings.shareAlerts, value -> settings.shareAlerts = value, true)));
             y += rowH;

@@ -133,9 +133,15 @@ public final class MenuChannel implements PluginMessageListener {
         return values == null || values.getOrDefault(key, true);
     }
 
+    /** Whether the client shows my own unlocks itself (0.4.1+ says so in its prefs); older clients get chat. */
+    public boolean showsAchievementToast(Player player) {
+        Map<String, Boolean> values = prefs.get(player.getUniqueId());
+        return values != null && Boolean.TRUE.equals(values.get("achievementToast"));
+    }
+
     private void handlePrefs(Player player, JsonObject payload) {
         Map<String, Boolean> values = new HashMap<>();
-        for (String key : List.of("netherStar", "achievement", "share", "joinQuit", "navArrive")) {
+        for (String key : List.of("netherStar", "achievement", "achievementToast", "share", "joinQuit", "navArrive")) {
             if (payload.has(key) && payload.get(key).isJsonPrimitive()) {
                 values.put(key, payload.get(key).getAsBoolean());
             }

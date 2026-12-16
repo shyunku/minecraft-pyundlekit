@@ -19,7 +19,10 @@ public final class ClientSettings {
     /** Panel background opacity in percent (30..100). */
     public int opacity = 90;
     public boolean netherStar = true;
+    /** Other players' server-first unlocks in chat. */
     public boolean achievementAlerts = true;
+    /** My own unlocks as a card at the top right (off: a chat line, as before 0.4.1). */
+    public boolean achievementToast = true;
     public boolean shareAlerts = true;
     public boolean joinQuitAlerts = true;
     public boolean navArriveAlerts = true;
@@ -81,6 +84,7 @@ public final class ClientSettings {
         message.addProperty("t", "prefs");
         message.addProperty("netherStar", netherStar);
         message.addProperty("achievement", achievementAlerts);
+        message.addProperty("achievementToast", true);
         message.addProperty("share", shareAlerts);
         message.addProperty("joinQuit", joinQuitAlerts);
         message.addProperty("navArrive", navArriveAlerts);

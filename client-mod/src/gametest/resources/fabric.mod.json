@@ -17,7 +17,8 @@
       "dev.shyunku.pyundlekit.gametest.HeartLiveTest",
       "dev.shyunku.pyundlekit.gametest.SightLiveTest",
       "dev.shyunku.pyundlekit.gametest.VoteLiveTest",
-      "dev.shyunku.pyundlekit.gametest.BottleLiveTest"
+      "dev.shyunku.pyundlekit.gametest.BottleLiveTest",
+      "dev.shyunku.pyundlekit.gametest.AchievementToastLiveTest"
     ]
   },
   "mixins": [

@@ -2338,6 +2338,8 @@ public final class AchievementService {
 
     private void announceUnlock(Player player, AchievementUnlockResult result) {
         Component achievementName = Component.text(result.definition().name(), NamedTextColor.GREEN);
+        dev.shyunku.pyundlekit.menu.MenuChannel menu = plugin.getMenuChannel();
+        boolean toast = menu != null && menu.showsAchievementToast(player);
 
         if (result.firstUnlock()) {
             Component playerName = Component.text(plugin.getTrackedPlayerName(player), NamedTextColor.GOLD);
@@ -2349,12 +2351,26 @@ public final class AchievementService {
                 .append(Component.text("최초로 달성", NamedTextColor.AQUA))
                 .append(Component.text("했습니다!", NamedTextColor.WHITE));
 
-            // Everyone else gets the server-wide announcement; the player gets a personal line below.
+            // Server-wide announcement. Without the toast the player gets their own chat line below instead.
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-                if (!onlinePlayer.equals(player) && plugin.wantsAlert(onlinePlayer, "achievement")) {
+                boolean self = onlinePlayer.equals(player);
+                if (self ? toast : plugin.wantsAlert(onlinePlayer, "achievement")) {
                     onlinePlayer.sendMessage(message);
                 }
             }
+        }
+
+        if (toast) {
+            // The client shows a card at the top right (or its own chat line if the player turned the card off).
+            com.google.gson.JsonObject payload = new com.google.gson.JsonObject();
+            payload.addProperty("t", "achievement");
+            payload.addProperty("icon", AchievementIcons.iconFor(result.definition()));
+            payload.addProperty("name", result.definition().name());
+            payload.addProperty("order", result.order());
+            payload.addProperty("first", result.firstUnlock());
+            menu.sendRaw(player, payload);
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, result.firstUnlock() ? 1.2F : 1.0F);
+            return;
         }
 
         // Personal line with the unlock order; no points in game (they are for the admin page only).
