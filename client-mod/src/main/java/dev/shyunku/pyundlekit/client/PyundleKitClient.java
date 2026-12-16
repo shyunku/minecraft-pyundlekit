@@ -67,6 +67,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
+            moveVoiceMuteKey(client);
             ThirstHud.tick(client);
             TestBot.tick(client);
             if (testOpenTicks > 0 && client.player != null && client.player.isDeadOrDying()) {
@@ -119,6 +120,41 @@ public final class PyundleKitClient implements ClientModInitializer {
         }
         settings.menuKeyFixed = true;
         settings.save();
+    }
+
+    /** Where Simple Voice Chat's mute key goes when it sits on the menu key: K, free in vanilla 26.3, SVC and this mod. */
+    public static final String VOICE_MUTE_KEY = "key.keyboard.k";
+
+    private static boolean voiceMuteKeyChecked;
+
+    /**
+     * Simple Voice Chat binds "mute microphone" to M, the same as the menu, so a first M press opened its
+     * microphone setup. Once per start, if both are still on that default M, move the mute key to K. Checked
+     * every start rather than once, because the installer can import an options.txt that puts M back. A key
+     * either one was moved to by the player is never touched.
+     */
+    private static void moveVoiceMuteKey(Minecraft client) {
+        if (voiceMuteKeyChecked || client.options == null) {
+            return;
+        }
+        voiceMuteKeyChecked = true;
+        KeyMapping mute = voiceMuteKey(client);
+        String m = InputConstants.getKey("key.keyboard.m").getName();
+        if (mute != null && m.equals(mute.saveString()) && m.equals(openMenuKey.saveString())) {
+            mute.setKey(InputConstants.getKey(VOICE_MUTE_KEY));
+            KeyMapping.resetMapping();
+            client.options.save();
+        }
+    }
+
+    /** Simple Voice Chat's "mute microphone" binding, or null without the mod. */
+    public static KeyMapping voiceMuteKey(Minecraft client) {
+        for (KeyMapping mapping : client.options.keyMappings) {
+            if ("key.mute_microphone".equals(mapping.getName())) {
+                return mapping;
+            }
+        }
+        return null;
     }
 
     public static KeyMapping openMenuKey() {

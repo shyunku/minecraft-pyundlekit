@@ -413,6 +413,13 @@ public final class PyundleMenuScreen extends Screen {
             settingRow(cx, y, cw, narrow, "마이크", List.of(voiceToggle(mic, VoiceChatBridge::setMicOn)));
             y += rowH;
         }
+        var muteKey = PyundleKitClient.voiceMuteKey(minecraft);
+        if (muteKey != null) {
+            settingRow(cx, y, cw, narrow, "마이크 끄기 키", List.of(Button.builder(muteKey.getTranslatedKeyMessage(),
+                button -> minecraft.setScreenAndShow(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+                .bounds(0, 0, 60, 18).build()));
+            y += rowH;
+        }
         Boolean sound = VoiceChatBridge.soundOn();
         if (sound != null) {
             settingRow(cx, y, cw, narrow, "다른 사람 목소리", List.of(voiceToggle(sound, VoiceChatBridge::setSoundOn)));
