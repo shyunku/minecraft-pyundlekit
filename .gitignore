@@ -27,3 +27,6 @@ wiki/docs/.vitepress/dist
 wiki/docs/.vitepress/cache
 wiki/docs/public/shots
 wiki/docs/public/icons
+
+scripts/kit/bin/
+scripts/kit/obj/

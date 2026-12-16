@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by scripts/modpack/build.py, which writes the pack lock and the client jar to $(KitPayload). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>pyundle-kit</AssemblyName>
+    <RootNamespace>PyundleKit</RootNamespace>
+    <ApplicationIcon>kit.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>PyundleKit.Program</StartupObject>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <Version>$(KitVersion)</Version>
+    <Product>편들 마크 서버 키트</Product>
+    <KitPayload Condition="'$(KitPayload)' == ''">$(MSBuildProjectDirectory)\..\..\.local\kit-payload</KitPayload>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="$(KitPayload)\lock.json" LogicalName="lock.json" />
+    <EmbeddedResource Include="$(KitPayload)\client.jar" LogicalName="client.jar" />
+    <Resource Include="star.png" />
+  </ItemGroup>
+</Project>
