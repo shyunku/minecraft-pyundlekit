@@ -1,6 +1,0 @@
-{
-  "providers": [
-    { "type": "ttf", "file": "pyundlekit:oxanium-400.ttf", "size": 6.5, "oversample": 4.0, "shift": [0.0, 0.0] },
-    { "type": "reference", "id": "minecraft:default" }
-  ]
-}

@@ -32,17 +32,17 @@ public final class PyundleMenuScreen extends Screen {
     private static final int PANEL_RGB = 0x101216;
     private static final net.minecraft.network.chat.FontDescription SMALL_DIGITS =
         new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", "small"));
-    private static final int LOCKED_TEXT = 0xFF5F676F;
-    private static final int POINTS_TEXT = 0xFF9AA3AB;
-    private static final int PROGRESS_TEXT = 0xFF80878F;
+    private static final int LOCKED_TEXT = 0xFF7D858D;
+    private static final int POINTS_TEXT = 0xFFAEB6BE;
+    private static final int PROGRESS_TEXT = 0xFF98A0A8;
     private static final int BORDER = 0x26FFFFFF;
     private static final int CARD_BG = 0x14FFFFFF;
     private static final int CARD_BORDER = 0x14FFFFFF;
     private static final int TAB_ON = 0x2EFFFFFF;
     private static final int TAB_HOVER = 0x14FFFFFF;
     private static final int TEXT = 0xFFE9ECEF;
-    private static final int MUTED = 0xFF9AA3AB;
-    private static final int DIM = 0xFF5F676F;
+    private static final int MUTED = 0xFFAEB6BE;
+    private static final int DIM = 0xFF878F97;
     private static final int ACCENT = 0xFF6CC4FF;
     private static final int GOLD = 0xFFFFCF4D;
     private static final int GREEN = 0xFF7EE08F;

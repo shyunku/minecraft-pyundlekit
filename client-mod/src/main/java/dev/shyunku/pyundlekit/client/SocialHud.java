@@ -547,7 +547,7 @@ public final class SocialHud {
         Component c = styled(text, face);
         g.pose().pushMatrix();
         double size = face == HEAD ? 9 : face == NAME ? 6 : 6.5;
-        g.pose().translate((float) (x - font.width(c) / 2.0), (float) (y + ASCENT * size - TTF_BASELINE));
+        g.pose().translate((float) FontScale.snap(x - font.width(c) / 2.0), (float) FontScale.snap(y + ASCENT * size - TTF_BASELINE));
         g.text(font, c, 0, 0, color, false);
         g.pose().popMatrix();
     }

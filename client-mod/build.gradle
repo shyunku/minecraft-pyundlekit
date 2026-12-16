@@ -38,6 +38,33 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+// The mod's ttf fonts are defined once in src/main/fontdefs and generated per GUI scale
+// (<name>_s<n>.json with oversample n), so glyphs are rasterized at the exact screen pixel
+// size and drawn 1:1. FontScale picks the variant for the current GUI scale at draw time.
+def fontDefsDir = file('src/main/fontdefs')
+def scaledFontsDir = layout.buildDirectory.dir('generated/scaledFonts')
+def generateScaledFonts = tasks.register('generateScaledFonts') {
+	def maxScale = 8
+	inputs.dir(fontDefsDir)
+	inputs.property('maxScale', maxScale)
+	outputs.dir(scaledFontsDir)
+	def defs = fontDefsDir
+	def outRoot = scaledFontsDir.get().asFile
+	doLast {
+		def out = new File(outRoot, 'assets/pyundlekit/font')
+		outRoot.deleteDir()
+		out.mkdirs()
+		defs.listFiles().findAll { it.name.endsWith('.json') }.each { def file ->
+			(1..maxScale).each { int scale ->
+				def json = new groovy.json.JsonSlurper().parse(file)
+				json.providers.findAll { it.type == 'ttf' }.each { it.oversample = scale as double }
+				new File(out, file.name.replace('.json', "_s${scale}.json")).setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)), 'UTF-8')
+			}
+		}
+	}
+}
+sourceSets.main.resources.srcDir(generateScaledFonts.map { scaledFontsDir.get().asFile })
+
 processResources {
 	def version = project.version
 	inputs.property "version", version
