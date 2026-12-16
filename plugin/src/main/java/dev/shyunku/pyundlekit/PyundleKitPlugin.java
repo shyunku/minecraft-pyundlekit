@@ -210,6 +210,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             menuChannel.scheduleModCheck(player);
         }
         announceRegisteredJoin(player, getTrackedPlayerName(player), firstJoin);
+        if (menuChannel != null) {
+            menuChannel.menuChangedForAll();
+        }
         notifyBackendPlayerEvent("join", player);
     }
 
@@ -229,11 +232,20 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         adminPlayers.remove(player.getUniqueId());
         if (menuChannel != null) {
             menuChannel.forget(player);
+            menuChannel.menuChangedForAll();
         }
         if (leaderboardService != null) {
             leaderboardService.clear(player);
         }
         scheduleOnlinePlayerSnapshotSync(2L);
+    }
+
+    /** Open menus show where online players and friends are. */
+    @EventHandler
+    public void onChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        if (menuChannel != null) {
+            menuChannel.menuChangedForAll();
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

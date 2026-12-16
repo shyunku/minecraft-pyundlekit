@@ -47,6 +47,33 @@ public final class TestBot {
                 request.addProperty("target", sender.id().toString());
                 PyundleKitClient.send(request);
             }
+            // "!시장" in chat: the bot posts its dirt as a free market offer (to test live menu refreshes)
+            if (message.getString().contains("!시장") && Minecraft.getInstance().player != null) {
+                var inventory = Minecraft.getInstance().player.getInventory();
+                for (int slot = 0; slot < 36; slot++) {
+                    var stack = inventory.getItem(slot);
+                    if (stack.is(net.minecraft.world.item.Items.DIRT)) {
+                        JsonObject post = new JsonObject();
+                        post.addProperty("t", "market");
+                        post.addProperty("a", "post");
+                        com.google.gson.JsonArray give = new com.google.gson.JsonArray();
+                        JsonObject item = new JsonObject();
+                        item.addProperty("slot", slot);
+                        item.addProperty("id", "minecraft:dirt");
+                        item.addProperty("n", stack.getCount());
+                        give.add(item);
+                        post.add("give", give);
+                        com.google.gson.JsonArray want = new com.google.gson.JsonArray();
+                        JsonObject wanted = new JsonObject();
+                        wanted.addProperty("id", "minecraft:apple");
+                        wanted.addProperty("n", 1);
+                        want.add(wanted);
+                        post.add("want", want);
+                        PyundleKitClient.send(post);
+                        break;
+                    }
+                }
+            }
         });
     }
 

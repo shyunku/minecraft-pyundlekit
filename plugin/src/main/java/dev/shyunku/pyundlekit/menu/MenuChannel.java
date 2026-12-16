@@ -56,6 +56,15 @@ public final class MenuChannel implements PluginMessageListener {
     /** Per-player client settings from the menu's settings tab (missing key = on). */
     private final Map<UUID, Map<String, Boolean>> prefs = new ConcurrentHashMap<>();
 
+    /** Client version that reports its menu open/closed and takes live refreshes. */
+    private static final String LIVE_MENU_VERSION = "0.4.1";
+    /** Coalesces live refreshes: at most one per player in this window. */
+    private static final long LIVE_REFRESH_TICKS = 8L;
+    /** Players with a live-capable client whose menu is on screen right now. */
+    private final java.util.Set<UUID> menuOpen = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> menuDirty = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.atomic.AtomicBoolean refreshScheduled = new java.util.concurrent.atomic.AtomicBoolean();
+
     public MenuChannel(PyundleKitPlugin plugin, AchievementRepository repository, ZoneId zoneId) {
         this.plugin = plugin;
         this.repository = repository;
@@ -73,7 +82,49 @@ public final class MenuChannel implements PluginMessageListener {
 
     public void forget(Player player) {
         modVersions.remove(player.getUniqueId());
+        menuOpen.remove(player.getUniqueId());
+        menuDirty.remove(player.getUniqueId());
         prefs.remove(player.getUniqueId());
+    }
+
+    private boolean liveMenu(Player player) {
+        String version = modVersions.get(player.getUniqueId());
+        return version != null && compareVersions(version, LIVE_MENU_VERSION) >= 0;
+    }
+
+    /**
+     * Something this player's open menu shows has changed (friends, offers, inbox, alerts...): refresh it
+     * shortly, keeping its tab, scroll and typed text. Clients before 0.4.1 refresh on reopen only.
+     */
+    public void menuChanged(Player player) {
+        if (player != null && menuOpen.contains(player.getUniqueId())) {
+            menuDirty.add(player.getUniqueId());
+            scheduleLiveRefresh();
+        }
+    }
+
+    /** Something every open menu may show has changed (online list, free market, reputation). */
+    public void menuChangedForAll() {
+        if (!menuOpen.isEmpty()) {
+            menuDirty.addAll(menuOpen);
+            scheduleLiveRefresh();
+        }
+    }
+
+    private void scheduleLiveRefresh() {
+        if (!refreshScheduled.compareAndSet(false, true)) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            refreshScheduled.set(false);
+            for (UUID id : List.copyOf(menuDirty)) {
+                menuDirty.remove(id);
+                Player player = Bukkit.getPlayer(id);
+                if (player != null && player.isOnline() && menuOpen.contains(id)) {
+                    sendMenu(player, null, true);
+                }
+            }
+        }, LIVE_REFRESH_TICKS);
     }
 
     /** Whether the player's client settings allow this (netherStar, achievement, share, joinQuit). */
@@ -191,6 +242,14 @@ public final class MenuChannel implements PluginMessageListener {
                 kickIfOutdated(player, version);
             }
             case "open" -> sendMenu(player, payload.has("tab") ? payload.get("tab").getAsString() : null);
+            case "menuState" -> {
+                if (payload.has("open") && payload.get("open").getAsBoolean() && liveMenu(player)) {
+                    menuOpen.add(player.getUniqueId());
+                } else {
+                    menuOpen.remove(player.getUniqueId());
+                    menuDirty.remove(player.getUniqueId());
+                }
+            }
             case "share" -> handleShare(player, payload);
             case "admin" -> handleAdmin(player, payload);
             case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
@@ -262,8 +321,11 @@ public final class MenuChannel implements PluginMessageListener {
             default -> {
             }
         }
+        // the actor gets the result right away; other open menus (offers, friends, reputation) follow
+        menuChangedForAll();
         if (payload.has("refresh")) {
             sendMenu(player, payload.get("refresh").getAsString(), true);
+            menuDirty.remove(player.getUniqueId());
         }
     }
 
@@ -294,6 +356,7 @@ public final class MenuChannel implements PluginMessageListener {
             payload.add("act", act);
         }
         send(player, payload);
+        menuChanged(player);
     }
 
     public void sendRaw(Player player, JsonObject payload) {

@@ -148,6 +148,23 @@ public final class PyundleMenuScreen extends Screen {
         return data;
     }
 
+    /** Tests: focus the free market search box as if it was clicked. */
+    public void testFocusSearch() {
+        if (searchBox != null) {
+            setFocused(searchBox);
+        }
+    }
+
+    /** Tests: the search box text and whether it still has focus. */
+    public String testSearchState() {
+        return searchBox == null ? "none" : searchBox.getValue() + (getFocused() == searchBox ? "|focused" : "|unfocused");
+    }
+
+    /** Tests: the visible tab, with the trade view (e.g. trade:market). */
+    public String testTab() {
+        return "trade".equals(tab) ? "trade:" + tradeView : tab;
+    }
+
     /** Tests: open a dialog (post, buy:<id>, send:<id>, ...) as if its button was pressed. */
     public void testOpenDialog(String which) {
         if ("post".equals(which)) {
@@ -192,12 +209,54 @@ public final class PyundleMenuScreen extends Screen {
         return problems;
     }
 
-    /** New data for the same tab: keeps scroll, an open dialog and typed text. */
+    /** New data for the same tab: keeps scroll, an open dialog, typed text and the focused text box. */
     public void refresh(MenuData data) {
         this.data = data;
         double keep = scroll;
+        String name = nameBox == null ? null : nameBox.getValue();
+        if (noticeBox != null) {
+            noticeDraft = noticeBox.getValue();
+        }
+        var focused = getFocused();
+        String focus = focused == null ? null
+            : focused == nameBox ? "name"
+            : focused == searchBox ? "search"
+            : focused == wantBox ? "want"
+            : focused == noticeBox ? "notice" : null;
         rebuildWidgets();
         scroll = keep;
+        if (name != null && nameBox != null) {
+            nameBox.setValue(name);
+        }
+        EditBox again = focus == null ? null : switch (focus) {
+            case "name" -> nameBox;
+            case "search" -> searchBox;
+            case "want" -> wantBox;
+            default -> noticeBox;
+        };
+        if (again != null) {
+            setFocused(again);
+        }
+    }
+
+    /** Tells the server whether the menu is on screen, so it can push changes while it is (0.4.1). */
+    @Override
+    public void added() {
+        super.added();
+        menuState(true);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        menuState(false);
+    }
+
+    private static void menuState(boolean open) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "menuState");
+        message.addProperty("open", open);
+        PyundleKitClient.send(message);
     }
 
     public void update(MenuData data, String tab) {

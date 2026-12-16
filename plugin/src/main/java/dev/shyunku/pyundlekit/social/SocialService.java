@@ -495,6 +495,9 @@ public final class SocialService implements Listener {
                 moved++;
             }
             if (moved > 0) {
+                if (plugin.getMenuChannel() != null) {
+                    plugin.getMenuChannel().menuChanged(player);
+                }
                 player.sendActionBar(Component.text("받을 물건함에서 " + moved + "개 묶음이 인벤토리에 들어왔어요", NamedTextColor.GREEN));
             } else if (tellIfFull) {
                 player.sendActionBar(Component.text("빈칸이 없어요. 인벤토리를 비우면 자동으로 들어가요", NamedTextColor.RED));
@@ -541,6 +544,9 @@ public final class SocialService implements Listener {
                     player.getWorld().dropItemNaturally(player.getLocation(), stack);
                 }
             }
+        }
+        if (boxed > 0 && player != null && plugin.getMenuChannel() != null) {
+            plugin.getMenuChannel().menuChanged(player);
         }
         return boxed;
     }
