@@ -950,7 +950,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             }
         }
 
-        if (!isMenuItem(inventory.getItem(MENU_SLOT))) {
+        if (isMenuItem(inventory.getItem(MENU_SLOT))) {
+            // refresh items handed out before the name changed
+            ItemStack fresh = createMenuItem();
+            if (!fresh.isSimilar(inventory.getItem(MENU_SLOT))) {
+                inventory.setItem(MENU_SLOT, fresh);
+            }
+        } else {
             ItemStack displaced = inventory.getItem(MENU_SLOT);
             inventory.setItem(MENU_SLOT, createMenuItem());
             if (displaced != null && !displaced.getType().isAir()) {
@@ -968,7 +974,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return itemStack;
         }
 
-        itemMeta.displayName(Component.text("편들 메뉴", NamedTextColor.AQUA));
+        // the shortcut is a keybind component, so it shows whatever key the player bound (M by default)
+        itemMeta.displayName(Component.text("편들 메뉴 ", NamedTextColor.AQUA)
+            .append(Component.text("(", NamedTextColor.GRAY))
+            .append(Component.keybind("key.pyundlekit.open_menu", NamedTextColor.GRAY))
+            .append(Component.text(")", NamedTextColor.GRAY)));
         itemMeta.getPersistentDataContainer().set(menuItemKey, PersistentDataType.BYTE, (byte) 1);
         itemStack.setItemMeta(itemMeta);
         return itemStack;
