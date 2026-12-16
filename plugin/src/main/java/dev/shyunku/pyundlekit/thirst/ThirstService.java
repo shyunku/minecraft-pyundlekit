@@ -354,7 +354,14 @@ public final class ThirstService implements Listener {
     }
 
     private void heal(Player player, State state, double hp, float hungerExhaustion) {
+        double before = player.getHealth();
         player.heal(hp, EntityRegainHealthEvent.RegainReason.SATIATED);
+        // This runs from the scheduler, before the entity tick. The client only blinks the hearts when the
+        // health packet raises its health, but the entity data sync would deliver the new value first, so
+        // send the health packet right away, as vanilla regeneration (inside the player tick) does.
+        if (player.getHealth() > before) {
+            player.sendHealthUpdate();
+        }
         player.setExhaustion(player.getExhaustion() + hungerExhaustion);
         double thirstPoints = hp * settings.regenThirstPer10Hp / 10.0D;
         drain(player, thirstPoints * settings.exhaustionPerPoint, false);
