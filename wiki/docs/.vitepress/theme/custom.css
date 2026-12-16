@@ -32,6 +32,15 @@ body {
   white-space: nowrap;
 }
 
+/* On phones a long first-column label wraps instead of squeezing the other columns. */
+@media (max-width: 640px) {
+  .vp-doc td:first-child,
+  .vp-doc th:first-child {
+    white-space: normal;
+    min-width: 6.5em;
+  }
+}
+
 /* Long hero and card lines split into even halves. */
 .VPHero .name,
 .VPHero .text,
@@ -54,15 +63,133 @@ body {
   margin-top: 0;
 }
 
+/* Keys look like keycaps. */
 .vp-doc kbd {
   display: inline-block;
-  min-width: 1.6em;
-  padding: 0 6px;
-  border: 1px solid var(--vp-c-divider);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--vp-c-bg-soft);
+  min-width: 1.9em;
+  margin: 0 1px;
+  padding: 1px 7px 0;
+  border: 1px solid #c3c8d0;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: linear-gradient(#ffffff, #eef0f3);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+  color: var(--vp-c-text-1);
   font-family: var(--vp-font-family-mono);
-  font-size: 0.85em;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.5;
   text-align: center;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.dark .vp-doc kbd {
+  border-color: #4a4f58;
+  background: linear-gradient(#3a3f47, #2c3036);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+/* Minecraft item icons (16px textures at 1x or 2x, never smoothed). */
+img.mc,
+.vp-doc img.mc {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 0;
+  border: 0;
+  border-radius: 0;
+  image-rendering: pixelated;
+  vertical-align: -2px;
+}
+
+.vp-doc h1 img.mc,
+.vp-doc h2 img.mc {
+  width: 32px;
+  height: 32px;
+  margin-right: 10px;
+  vertical-align: -5px;
+}
+
+.vp-doc h3 img.mc {
+  vertical-align: -1px;
+}
+
+/* Sidebar and prev/next links. */
+.VPSidebarItem .text img.mc,
+.VPDocFooter img.mc {
+  vertical-align: -3px;
+  margin-right: 8px;
+}
+
+/* A sidebar label that wraps keeps its second line under the text, not under the icon. */
+.VPSidebarItem .text:has(> img.mc) {
+  padding-left: 24px;
+  text-indent: -24px;
+}
+
+.VPFeature .icon img {
+  image-rendering: pixelated;
+}
+
+/* Step lists get number badges. */
+.vp-doc ol {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: step;
+}
+
+.vp-doc ol > li {
+  position: relative;
+  padding-left: 2.25em;
+  counter-increment: step;
+}
+
+.vp-doc ol > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.27em;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: 50%;
+  background: var(--vp-c-brand-1);
+  color: var(--vp-c-white);
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.65em;
+  text-align: center;
+}
+
+.dark .vp-doc ol > li::before {
+  color: #10151c;
+}
+
+/* Callouts carry an item icon before their title. */
+.custom-block .custom-block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-block .custom-block-title::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: center / 16px 16px no-repeat;
+  image-rendering: pixelated;
+}
+
+.custom-block.info .custom-block-title::before {
+  background-image: url('/icons/book.png');
+}
+
+.custom-block.tip .custom-block-title::before {
+  background-image: url('/icons/glowstone_dust.png');
+}
+
+.custom-block.warning .custom-block-title::before,
+.custom-block.danger .custom-block-title::before {
+  background-image: url('/icons/barrier.png');
 }

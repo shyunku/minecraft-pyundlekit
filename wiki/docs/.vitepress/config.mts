@@ -4,6 +4,10 @@ import { defineConfig } from 'vitepress'
 // For a subpath build, set WIKI_BASE, e.g. WIKI_BASE=/wiki/ pnpm build.
 const base = process.env.WIKI_BASE || '/'
 
+// Sidebar labels start with a Minecraft item icon (docs/public/icons, see scripts/copy-icons.mjs).
+const mc = (icon: string, text: string) =>
+  `<img class="mc" src="${base}icons/${icon}.png" alt="" aria-hidden="true" width="16" height="16">${text}`
+
 export default defineConfig({
   lang: 'ko-KR',
   title: '편들 위키',
@@ -14,6 +18,15 @@ export default defineConfig({
   head: [
     ['meta', { name: 'theme-color', content: '#3b82f6' }],
   ],
+  markdown: {
+    container: {
+      tipLabel: '팁',
+      infoLabel: '안내',
+      warningLabel: '주의',
+      dangerLabel: '위험',
+      detailsLabel: '자세히',
+    },
+  },
   themeConfig: {
     siteTitle: '편들 위키',
     nav: [
@@ -25,38 +38,38 @@ export default defineConfig({
       {
         text: '시작하기',
         items: [
-          { text: '서버 소개·접속', link: '/guide/join' },
-          { text: '서버 개요 (바닐라와 다른 점)', link: '/guide/overview' },
-          { text: '셰이더 켜기 (선택)', link: '/guide/shaders' },
+          { text: mc('oak_door', '서버 소개·접속'), link: '/guide/join' },
+          { text: mc('map', '서버 개요 (바닐라와 다른 점)'), link: '/guide/overview' },
+          { text: mc('amethyst_shard', '셰이더 켜기 (선택)'), link: '/guide/shaders' },
         ],
       },
       {
         text: '생존',
         items: [
-          { text: '생존 규칙', link: '/play/survival' },
-          { text: '갈증', link: '/play/thirst' },
-          { text: '업적', link: '/play/achievements' },
+          { text: mc('iron_sword', '생존 규칙'), link: '/play/survival' },
+          { text: mc('water_bottle', '갈증'), link: '/play/thirst' },
+          { text: mc('knowledge_book', '업적'), link: '/play/achievements' },
         ],
       },
       {
         text: '편들 모드 기능',
         items: [
-          { text: '편들 메뉴', link: '/social/menu' },
-          { text: '친구·만난 사람·평판', link: '/social/friends' },
-          { text: '위치 표시줄·친구 표시', link: '/social/locator' },
-          { text: '좌표 저장·공유', link: '/social/waypoints' },
-          { text: '조준 메뉴 (Shift)', link: '/social/aim-menu' },
-          { text: '핑 (위치 찍기)', link: '/social/ping' },
-          { text: '거래·자유시장·받을 물건함', link: '/social/trade' },
-          { text: '음성 채팅', link: '/social/voice' },
-          { text: '알림', link: '/social/alerts' },
+          { text: mc('nether_star', '편들 메뉴'), link: '/social/menu' },
+          { text: mc('player_head', '친구·만난 사람·평판'), link: '/social/friends' },
+          { text: mc('compass', '위치 표시줄·친구 표시'), link: '/social/locator' },
+          { text: mc('filled_map', '좌표 저장·공유'), link: '/social/waypoints' },
+          { text: mc('spyglass', '조준 메뉴 (Shift)'), link: '/social/aim-menu' },
+          { text: mc('spyglass', '핑 (위치 찍기)'), link: '/social/ping' },
+          { text: mc('emerald', '거래·자유시장·받을 물건함'), link: '/social/trade' },
+          { text: mc('note_block', '음성 채팅'), link: '/social/voice' },
+          { text: mc('bell', '알림'), link: '/social/alerts' },
         ],
       },
       {
         text: '안내',
         items: [
-          { text: '이용 수칙', link: '/info/rules' },
-          { text: '업데이트 내역', link: '/info/changelog' },
+          { text: mc('writable_book', '이용 수칙'), link: '/info/rules' },
+          { text: mc('clock', '업데이트 내역'), link: '/info/changelog' },
         ],
       },
     ],

@@ -21,6 +21,7 @@ pnpm build            # 결과: wiki/docs/.vitepress/dist/
 * base 경로는 기본 `/`이다. 도메인 루트에 올릴 때는 그대로 둔다.
 * 하위 경로(예: `https://example.com/wiki/`)에 올릴 때만 `WIKI_BASE=/wiki/ pnpm build`로 빌드한다.
 * 스크린샷 폴더를 다른 곳에 두었다면 `WIKI_SHOTS=<폴더> pnpm build`.
+* 아이템 아이콘도 리포에 넣지 않는다. 빌드할 때 `scripts/copy-icons.mjs`가 26.3 공식 클라이언트 jar에서 필요한 텍스처만 꺼내 `docs/public/icons/`(gitignore)에 둔다. jar는 `WIKI_MC_JAR`, 공식 런처의 `versions/26.3/26.3.jar`, Fabric Loom 캐시 순서로 찾고, 없으면 Mojang에서 받아 리포의 `.local/mc-jars/`에 둔다(sha1 확인). 그래도 없으면 아이콘 없이 빌드된다.
 
 ## 2. 파일 올리기 (인스턴스)
 
