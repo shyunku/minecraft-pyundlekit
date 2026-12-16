@@ -33,7 +33,7 @@
 ## 설치하기 (Windows, 공식 런처)
 
 1. 마인크래프트 런처를 **완전히 끕니다.**
-2. 설치기 [pyundle-setup-0.3.0.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.3.0-beta/pyundle-setup-0.3.0.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.3.0-beta))
+2. 설치기 [pyundle-setup-0.4.0.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.4.0-beta/pyundle-setup-0.4.0.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.4.0-beta))
    - 설치기는 실행할 때 더 새 버전이 있으면 알아서 받아 오므로, 이 링크가 최신이 아니어도 괜찮습니다.
    - 크롬이 "흔하지 않은 파일"이라며 막으면 다운로드 목록에서 **유지**를 누릅니다. 파란 Windows 경고창이 뜨면 **추가 정보** → **실행**을 누릅니다. 코드 서명을 하지 않은 파일이라 뜨는 경고입니다.
 3. "설치 끝!"이 뜨면 런처를 켜고 **"편들 서버 (fabric-…-26.3)"** 프로필을 골라 플레이합니다.

@@ -117,7 +117,7 @@ public final class MenuChannel implements PluginMessageListener {
         if (!plugin.getConfig().getBoolean("clientMod.required", true)) {
             return;
         }
-        String minVersion = plugin.getConfig().getString("clientMod.minVersion", "0.3.0");
+        String minVersion = plugin.getConfig().getString("clientMod.minVersion", "0.4.0");
         if (minVersion == null || minVersion.isBlank() || compareVersions(version, minVersion) >= 0) {
             return;
         }

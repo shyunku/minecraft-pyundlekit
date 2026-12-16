@@ -2,13 +2,13 @@
 
 플레이어가 편들 서버에 들어오는 데 필요한 클라이언트 모드 묶음과 배포 방법을 정리한다.
 
-## 구성 (0.3.0)
+## 구성 (0.4.0)
 
 | 모드 | 버전 | 받는 곳 | 라이선스 | 비고 |
 | --- | --- | --- | --- | --- |
 | Fabric Loader | 0.20.1 (MC 26.3) | Fabric meta | Apache-2.0 | 런처 프로필 버전 |
 | Fabric API | 0.169.4+26.3 | Modrinth | Apache-2.0 | |
-| 편들 클라 모드 (pyundlekit-client) | 0.3.0 | 설치기·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.3.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`) |
+| 편들 클라 모드 (pyundlekit-client) | 0.4.0 | 설치기·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.4.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`) |
 | Simple Voice Chat | fabric-2.6.28+26.3 (beta) | Modrinth | All Rights Reserved | 재배포 금지라 Modrinth에서 직접 받음. 26.3용은 아직 beta만 있음 |
 | Sodium | 0.9.4+mc26.3 | Modrinth | Polyform Shield 1.0.0 | 클라 전용 렌더링 최적화. 재배포 대신 Modrinth에서 받음 |
 | Lithium | 0.26.6+mc26.3 | Modrinth | LGPL-3.0 | 게임 로직 최적화 |
@@ -38,7 +38,7 @@
 * 내려받은 `.bat`는 Windows SmartScreen이나 브라우저가 경고할 수 있다. 코드 서명은 하지 않았다.
 * 테스트용 환경 변수: `PYUNDLE_MC_DIR`(런처 폴더, 지정하면 런처·게임 실행 확인을 건너뜀), `PYUNDLE_GAME_DIR`(게임 폴더), `PYUNDLE_RELEASES_API`·`PYUNDLE_RELEASES_PREFIX`(가짜 릴리스 목록과 허용할 다운로드 주소 앞부분), `PYUNDLE_NO_UPDATE=1`(업데이트 확인 안 함), `PYUNDLE_NO_PAUSE=1`(끝에 멈추지 않고 업데이트도 같은 창에서 실행).
 
-보이스챗 말하기 키는 설치기가 정하지 않는다. 처음 서버에 들어가 V를 누르면 Simple Voice Chat 첫 설정 화면에서 누르고 말하기·자동 감지와 키를 고른다.
+보이스챗 말하기 키는 설치기가 정하지 않는다. 처음 서버에 들어가 V를 누르면 Simple Voice Chat 첫 설정 화면에서 누르고 말하기·자동 감지와 키를 고른다. Simple Voice Chat의 마이크 끄기 기본 키 M은 편들 메뉴와 겹치므로, 편들 클라 모드(0.4.0부터)가 시작할 때 둘 다 M이면 마이크 끄기를 K로 옮긴다.
 
 ## 공지 초안
 
