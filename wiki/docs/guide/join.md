@@ -33,10 +33,11 @@
 ## 설치하기 (Windows, 공식 런처)
 
 1. 마인크래프트 런처를 **완전히 끕니다.**
-2. 설치기 [pyundle-setup-0.4.0.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.4.0-beta/pyundle-setup-0.4.0.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.4.0-beta))
+2. 설치기 [pyundle-setup-0.4.1.bat](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.4.1-beta/pyundle-setup-0.4.1.bat)을 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.4.1-beta))
    - 설치기는 실행할 때 더 새 버전이 있으면 알아서 받아 오므로, 이 링크가 최신이 아니어도 괜찮습니다.
    - 코드 서명을 하지 않은 파일이라 경고가 뜰 수 있습니다. 아래 [설치기가 막힐 때](#설치기가-막힐-때)를 보세요.
-3. "설치 끝!"이 뜨면 런처를 켜고 **"편들 서버 (fabric-…-26.3)"** 프로필을 골라 플레이합니다.
+3. "설치 끝!"이 뜨면 **런처가 저절로 열리고 "편들 서버 (fabric-…-26.3)" 프로필이 골라져 있습니다.** 플레이만 누르면 됩니다. (런처를 못 찾으면 직접 켜서 그 프로필로 플레이하세요.)
+4. 게임이 켜지면 3초 뒤 **편들 서버에 바로 접속**합니다. 접속하지 않으려면 그 사이에 <kbd>Esc</kbd>를 누르세요. 타이틀 화면 왼쪽 위 "편들 서버 접속" 버튼으로도 들어갈 수 있고, 자동 접속은 메뉴의 설정 > 일반에서 끌 수 있습니다.
 
 설치기가 해 주는 일:
 

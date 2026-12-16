@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- |
 | Fabric Loader | 0.20.1 (MC 26.3) | Fabric meta | Apache-2.0 | 런처 프로필 버전 |
 | Fabric API | 0.169.4+26.3 | Modrinth | Apache-2.0 | |
-| 편들 클라 모드 (pyundlekit-client) | 0.4.0 | 설치기·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.4.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`) |
+| 편들 클라 모드 (pyundlekit-client) | 0.4.1 | 설치기·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.4.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`) |
 | Simple Voice Chat | fabric-2.6.28+26.3 (beta) | Modrinth | All Rights Reserved | 재배포 금지라 Modrinth에서 직접 받음. 26.3용은 아직 beta만 있음 |
 | Sodium | 0.9.4+mc26.3 | Modrinth | Polyform Shield 1.0.0 | 클라 전용 렌더링 최적화. 재배포 대신 Modrinth에서 받음 |
 | Lithium | 0.26.6+mc26.3 | Modrinth | LGPL-3.0 | 게임 로직 최적화 |
@@ -28,6 +28,7 @@
 설치기 동작:
 
 * 관리자 권한이 필요 없다. 런처가 켜져 있으면 끄라고 안내하고 기다린다(런처가 꺼질 때 프로필 파일을 덮어쓰기 때문).
+* 끝나면(0.4.1부터) 공식 런처를 연다. 새 프로필이 lastUsed가 가장 최근이라 골라진 채로 열린다. MS Store/Xbox 앱 런처(`shell:AppsFolder\Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft`)를 먼저 찾고, 없으면 `MinecraftLauncher.exe`(Program Files (x86), Program Files, LocalAppData\Programs)를 찾는다. 못 찾으면 직접 켜라고 안내한다. 게임 실행과 로그인은 런처가 한다. 게임이 켜지면 클라 모드가 타이틀 화면에서 3초 뒤 서버에 접속한다(실행마다 한 번, Esc 취소, 설정 > 일반에서 끄기).
 * 설치기는 처음 한 번만 실행하면 된다. 새 PC에 설치하거나 업데이트가 나오면 다시 실행한다.
 * 자동 업데이트(0.3.0부터): 시작할 때 GitHub API `repos/shyunku/minecraft-pyundlekit/releases`(베타라 latest 대신 목록)에서 `pyundle-setup-<버전>.bat` 자산을 찾아 버전 번호가 가장 높은 것을 고른다. 자기보다 높으면 `%TEMP%`에 받아(크기·sha256 digest 확인, 이 리포 릴리스 다운로드 주소만 허용) 새 창에서 실행하고 지금 창은 닫힌다. 새 설치기는 설치를 마친 뒤 플레이어가 받아둔 설치기 파일을 새 이름의 최신 파일로 바꾼다. 업데이트로 실행된 설치기는 다시 확인하지 않는다(`PYUNDLE_UPDATED`). 오프라인·API 제한·다운로드 실패면 지금 버전으로 그대로 설치한다.
 * 다시 실행하면 업데이트로 동작한다. 설치기가 넣은 모드와 같은 모드의 예전 버전만 지우고, 사용자가 직접 넣은 모드·설정·월드·서버 목록은 그대로 둔다.

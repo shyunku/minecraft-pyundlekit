@@ -11,7 +11,8 @@
 # Test overrides: PYUNDLE_MC_DIR (launcher folder, also skips the running launcher and game checks),
 # PYUNDLE_GAME_DIR (game folder), PYUNDLE_RELEASES_API + PYUNDLE_RELEASES_PREFIX (mock release
 # list and the download URL prefix it may use), PYUNDLE_NO_UPDATE=1 (skip the check) and
-# PYUNDLE_NO_PAUSE=1 (no pause at the end, update runs in this window).
+# PYUNDLE_NO_PAUSE=1 (no pause at the end, update runs in this window) and PYUNDLE_LAUNCH_DRYRUN=1
+# (find the launcher but do not open it).
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -209,6 +210,41 @@ function Set-LauncherProfile($file, $versionId, $gameDir, $profileName) {
     Write-Utf8NoBom $file ($json | ConvertTo-Json -Depth 32)
 }
 
+# ---- open the official launcher ----
+# The new 편들 profile has the latest lastUsed, so the launcher opens with it selected. The game itself is
+# not started here (that needs the player's Microsoft sign-in); the client mod joins the server on start.
+function Find-Launcher {
+    $store = Get-AppxPackage -Name 'Microsoft.4297127D64EC6' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($store) { return @{ kind = 'store'; target = "shell:AppsFolder\$($store.PackageFamilyName)!Minecraft" } }
+    $paths = @(
+        (Join-Path ${env:ProgramFiles(x86)} 'Minecraft Launcher\MinecraftLauncher.exe'),
+        (Join-Path $env:ProgramFiles 'Minecraft Launcher\MinecraftLauncher.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Minecraft Launcher\MinecraftLauncher.exe')
+    )
+    foreach ($path in $paths) {
+        if ($path -and (Test-Path $path)) { return @{ kind = 'classic'; target = $path } }
+    }
+    return $null
+}
+function Open-Launcher {
+    $launcher = Find-Launcher
+    if (-not $launcher) {
+        Say '  런처를 못 찾아서 직접 켜야 함. 마인크래프트 런처 켜고 플레이 누르면 됨.'
+        return
+    }
+    if ($env:PYUNDLE_LAUNCH_DRYRUN) {
+        Say "  (테스트) 런처 열기 건너뜀: $($launcher.kind) $($launcher.target)"
+        return
+    }
+    try {
+        if ($launcher.kind -eq 'store') { Start-Process 'explorer.exe' $launcher.target }
+        else { Start-Process $launcher.target }
+        Say '  런처 여는 중... 편들 프로필이 골라져 있으니 플레이만 누르면 됨.'
+    } catch {
+        Say '  런처를 못 열어서 직접 켜야 함. 마인크래프트 런처 켜고 플레이 누르면 됨.'
+    }
+}
+
 # ---- settings import from the normal .minecraft folder ----
 function Wait-GameClosed {
     # The game writes options.txt when it quits, so it has to be closed before we copy.
@@ -319,10 +355,11 @@ try {
 
     Say ''
     Say '  설치 끝!'
-    Say "  런처 켜고 플레이 버튼 옆 목록에서 '$profileName' 고른 다음 플레이 누르면 됨."
-    Say "  게임 켜지면 멀티플레이에 '$($Lock.server.name)' 있음. M 키 = 편들 메뉴."
-    Say '  업데이트 나오면 이 설치기 다시 실행하면 알아서 최신으로 받아서 설치함.'
+    Say "  런처에서 '$profileName' 프로필로 플레이 누르면 게임 켜지고 서버에 바로 접속함 (ESC로 취소)."
+    Say '  Tab 키 = 편들 메뉴. 업데이트 나오면 이 설치기 다시 실행하면 알아서 최신으로 받아서 설치함.'
     Update-SavedInstaller
+    Say ''
+    Open-Launcher
     Say ''
     exit 0
 }
