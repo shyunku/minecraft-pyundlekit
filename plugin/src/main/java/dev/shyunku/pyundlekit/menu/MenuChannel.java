@@ -309,13 +309,15 @@ public final class MenuChannel implements PluginMessageListener {
     }
 
     /** Sends the thirst value for the HUD (-1 hides it). Returns false when the player has no mod. */
-    public boolean sendThirst(Player player, int thirst) {
+    /** relief: seconds left of the starter half drain ("갈증 완화"), counted down by the client while in survival. */
+    public boolean sendThirst(Player player, int thirst, int relief) {
         if (!hasMod(player)) {
             return false;
         }
         JsonObject payload = new JsonObject();
         payload.addProperty("t", "thirst");
         payload.addProperty("v", thirst);
+        payload.addProperty("r", Math.max(0, relief));
         send(player, payload);
         return true;
     }

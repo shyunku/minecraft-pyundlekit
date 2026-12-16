@@ -231,6 +231,9 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("thirst".equals(message.get("t").getAsString())) {
             ThirstHud.setThirst(message.has("v") ? message.get("v").getAsInt() : -1);
+            if (message.has("r")) {
+                ThirstHud.setRelief(message.get("r").getAsInt());
+            }
             return;
         }
 

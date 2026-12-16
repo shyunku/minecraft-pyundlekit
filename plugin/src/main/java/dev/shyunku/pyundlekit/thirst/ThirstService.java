@@ -87,6 +87,7 @@ public final class ThirstService implements Listener {
         int rainTimer;
         long handReadyAt;
         int sent = -1;
+        int sentRelief = -1;
         Location last;
     }
 
@@ -506,11 +507,15 @@ public final class ThirstService implements Listener {
     }
 
     private void sync(Player player, State state, boolean force) {
-        if (!force && state.sent == state.thirst) {
+        // the relief countdown is resent every 10 s (and when it ends) so the client's clock never drifts far
+        boolean relief = state.protectSeconds % 10 == 0 && state.protectSeconds != state.sentRelief;
+        if (!force && state.sent == state.thirst && !relief) {
             return;
         }
-        if (plugin.getMenuChannel() != null && plugin.getMenuChannel().sendThirst(player, active(player) ? state.thirst : -1)) {
+        if (plugin.getMenuChannel() != null
+            && plugin.getMenuChannel().sendThirst(player, active(player) ? state.thirst : -1, state.protectSeconds)) {
             state.sent = state.thirst;
+            state.sentRelief = state.protectSeconds;
         }
     }
 

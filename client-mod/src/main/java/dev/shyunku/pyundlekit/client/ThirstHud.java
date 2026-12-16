@@ -30,6 +30,8 @@ public final class ThirstHud {
     /** -1 = hidden (no value from the server, or not in survival). */
     private static int thirst = Integer.getInteger("pyundlekit.test.thirst", -1);
     private static int ticks;
+    /** Ticks left of the starter half drain ("갈증 완화"); the server resends it every 10 s. */
+    private static int reliefTicks = Integer.getInteger("pyundlekit.test.relief", 0) * 20;
     private static int drinkCooldown;
 
     private ThirstHud() {
@@ -47,6 +49,15 @@ public final class ThirstHud {
 
     public static void setThirst(int value) {
         thirst = value;
+    }
+
+    public static void setRelief(int seconds) {
+        reliefTicks = Math.max(0, seconds) * 20;
+    }
+
+    /** Ticks left of 갈증 완화 while it is counting (survival or adventure), else 0. */
+    public static int reliefTicks() {
+        return visible() ? reliefTicks : 0;
     }
 
     private static boolean visible() {
@@ -81,6 +92,10 @@ public final class ThirstHud {
      */
     public static void tick(Minecraft client) {
         ticks++;
+        // the server counts it down only while the thirst bar runs (survival or adventure, alive)
+        if (reliefTicks > 0 && visible() && client.player != null && client.player.isAlive()) {
+            reliefTicks--;
+        }
         if (drinkCooldown > 0) {
             drinkCooldown--;
         }
