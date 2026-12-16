@@ -297,14 +297,18 @@ public final class SocialHud {
             if (p == null) {
                 continue;
             }
-            String label = person.name() + " " + distance(d) + "m";
-            int lw = font.width(label);
+            // the same size on screen at any distance, in the small strip name face
+            String dist = distance(d) + "m";
+            int nameW = font.width(styled(person.name(), NAME));
+            int distW = font.width(styled(dist, NAME));
+            double lw = nameW + 2 + distW;
+            double left = p[0] - lw / 2;
             int color = colorOf(person.uuid());
-            g.fill(p[0] - lw / 2 - 3, p[1] - 14, p[0] + lw / 2 + 3, p[1] - 3, 0x70000000);
-            g.text(font, person.name(), p[0] - lw / 2, p[1] - 12, 0xFFFFFFFF, false);
-            g.text(font, distance(d) + "m", p[0] - lw / 2 + font.width(person.name() + " "), p[1] - 12, color, false);
-            g.fill(p[0] - 2, p[1] - 1, p[0] + 3, p[1] + 4, 0xFF000000);
-            g.fill(p[0] - 1, p[1], p[0] + 2, p[1] + 3, color);
+            fillF(g, left - 2, p[1] - 9.5, lw + 4, 7, 0x70000000);
+            textF(g, font, person.name(), NAME, left + nameW / 2.0, p[1] - 8.6, 0xFFFFFFFF);
+            textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, p[1] - 8.6, color);
+            fillF(g, p[0] - 1.5, p[1] - 1, 3, 3, 0xFF000000);
+            fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, color);
         }
         if (nav != null && ClientSettings.get().navFlag) {
             Vec3 at = new Vec3(nav.x(), nav.y() + 1.5, nav.z());
@@ -438,15 +442,16 @@ public final class SocialHud {
                 behind |= Math.abs(x - tag.x()) <= tag.w() / 2 + 3;
             }
             double op = end * mid * (behind ? 0.2 : 1);
+            // the eight directions as game axes: north is -Z, east is +X
             String dir = switch (ang) {
-                case 0 -> "N";
-                case 45 -> "NE";
-                case 90 -> "E";
-                case 135 -> "SE";
-                case 180 -> "S";
-                case 225 -> "SW";
-                case 270 -> "W";
-                case 315 -> "NW";
+                case 0 -> "-Z";
+                case 45 -> "+X-Z";
+                case 90 -> "+X";
+                case 135 -> "+X+Z";
+                case 180 -> "+Z";
+                case 225 -> "-X+Z";
+                case 270 -> "-X";
+                case 315 -> "-X-Z";
                 default -> null;
             };
             double len = dir != null ? TICK_LEN_DIR : TICK_LEN;
@@ -455,7 +460,7 @@ public final class SocialHud {
                 continue;
             }
             if (dir != null) {
-                textF(g, font, dir, DIR, x, top + len + 2, alpha(op) | (ang == 0 ? 0xFFD84D : 0xFFFFFF));
+                axisLabel(g, font, dir, x, top + len + 2, alpha(op));
             } else {
                 textF(g, font, String.valueOf(ang), TICK, x, top + len + 4, alpha(op * 0.7) | 0xFFFFFF);
             }
@@ -550,6 +555,23 @@ public final class SocialHud {
         g.pose().translate((float) FontScale.snap(x - font.width(c) / 2.0), (float) FontScale.snap(y + ASCENT * size - TTF_BASELINE));
         g.text(font, c, 0, 0, color, false);
         g.pose().popMatrix();
+    }
+
+    private static final int AXIS_PLUS = 0x7EE08F;
+    private static final int AXIS_MINUS = 0xFF8A8A;
+
+    /** An axis label such as "+X-Z": signs in their colors (+ green, - red), axis letters white. */
+    private static void axisLabel(GuiGraphicsExtractor g, Font font, String text, double x, double y, int alpha) {
+        double total = font.width(styled(text, DIR));
+        double left = x - total / 2;
+        for (int i = 0; i < text.length(); i++) {
+            String piece = text.substring(i, i + 1);
+            char c = piece.charAt(0);
+            int rgb = c == '+' ? AXIS_PLUS : c == '-' ? AXIS_MINUS : 0xFFFFFF;
+            double w = font.width(styled(piece, DIR));
+            textF(g, font, piece, DIR, left + w / 2, y, alpha | rgb);
+            left += w;
+        }
     }
 
     /** Oxanium's ascent per em: the mock puts the baseline this far below the em box top. */

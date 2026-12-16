@@ -7,7 +7,7 @@ import { Input } from "../../components/ui/input";
 import type { TradeItem, TradeLogItem } from "../../types";
 import { PageTitle } from "../layout/AppShell";
 
-const KIND = { all: "전체", direct: "직접", market: "시장" } as const;
+const KIND = { all: "전체", direct: "직접", market: "자유시장" } as const;
 const RESULT = { all: "전체", pending: "대기", done: "체결", failed: "결렬" } as const;
 const RESULT_CLASS = {
   pending: "text-amber-500",
@@ -84,7 +84,7 @@ export function TradesView() {
 
   return (
     <div>
-      <PageTitle note="직접 거래와 시장 제안 기록 · 최근 500건">거래</PageTitle>
+      <PageTitle note="직접 거래와 자유시장 제안 기록 · 최근 500건">거래</PageTitle>
       <Card className="mb-3 flex flex-wrap items-center gap-3 p-3">
         <Segment label="방식" options={KIND} value={kind} onChange={setKind} />
         <Segment label="결과" options={RESULT} value={result} onChange={setResult} />

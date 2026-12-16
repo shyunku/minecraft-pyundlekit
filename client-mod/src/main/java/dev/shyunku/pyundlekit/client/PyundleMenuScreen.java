@@ -280,7 +280,7 @@ public final class PyundleMenuScreen extends Screen {
                 }
             }
             case "settings" -> {
-                if ("voice".equals(settingsSub) && isVoiceAvailable()) {
+                if ("voice".equals(settingsSub)) {
                     initVoice(cx, cy + SUB_H, cw);
                 } else {
                     initSettings(cx, cy + SUB_H, cw);
@@ -369,6 +369,15 @@ public final class PyundleMenuScreen extends Screen {
         int rowH = narrow ? 34 : 22;
         int y = cy + 14;
 
+        if (!isVoiceAvailable()) {
+            // the tab stays so players know where voice settings live; without the mod only the status shows
+            voiceStatus = "음성 채팅 연결 안 됨";
+            voiceStatusY = y + 5;
+            settingsLabels.add(new Object[] {"상태", cx, y + 5, TEXT});
+            settingsLabels.add(new Object[] {"음성 채팅 모드(Simple Voice Chat)를 설치하면 여기서 마이크·소리를 설정할 수 있음", cx, y + rowH + 5, MUTED});
+            settingsBottom = y + rowH * 2 + 4;
+            return;
+        }
         Boolean connected = VoiceChatBridge.connected();
         voiceStatus = connected == null ? null : connected ? "연결됨" : "연결 안 됨";
         voiceStatusY = y + 5;
@@ -516,9 +525,7 @@ public final class PyundleMenuScreen extends Screen {
     private int drawSettings(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
         List<String[]> subs = new ArrayList<>(List.of(new String[] {"general", "일반"}, new String[] {"hud", "화면 표시"},
             new String[] {"alerts", "알림"}));
-        if (isVoiceAvailable()) {
-            subs.add(new String[] {"voice", "음성"});
-        }
+        subs.add(new String[] {"voice", "음성"});
         int sx = x;
         int sy = y + 13;
         for (String[] sub : subs) {
@@ -537,7 +544,7 @@ public final class PyundleMenuScreen extends Screen {
             sx += sw + 2;
         }
         g.fill(x, sy + 13, x + w, sy + 14, 0x1AFFFFFF);
-        if ("voice".equals(settingsSub) && isVoiceAvailable()) {
+        if ("voice".equals(settingsSub)) {
             return drawVoice(g, x, y, w, "설정");
         }
         return drawSettingRows(g, "설정", "이 컴퓨터에만 저장됨", x, y, w);
@@ -1363,7 +1370,7 @@ public final class PyundleMenuScreen extends Screen {
         g.text(ui, "거래", x, y, TEXT, false);
         y += 13;
         long mineOpen = market.mine().stream().filter(o -> "open".equals(o.status())).count();
-        String[][] chips = {{"market", "시장"}, {"mine", "내 제안 " + mineOpen}, {"inbox", "받을 물건함 " + social.inbox().size()}};
+        String[][] chips = {{"market", "자유시장"}, {"mine", "내 제안 " + mineOpen}, {"inbox", "받을 물건함 " + social.inbox().size()}};
         int chipX = x;
         for (String[] chip : chips) {
             int chipW = ui.width(chip[1]) + 10;

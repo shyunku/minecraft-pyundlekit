@@ -50,7 +50,7 @@ public final class MarketService {
             }
         } catch (SQLException | RuntimeException exception) {
             plugin.getLogger().warning("Market action failed for " + player.getName() + ": " + exception);
-            player.sendActionBar(Component.text("시장 처리 중 문제가 생겼어요", NamedTextColor.RED));
+            player.sendActionBar(Component.text("자유시장 처리 중 문제가 생겼어요", NamedTextColor.RED));
         }
     }
 
@@ -82,7 +82,7 @@ public final class MarketService {
         List<ItemStack> give = takeSlots(player, slots);
         long id = repo().addOffer(me, encode(give), ItemCodec.views(give).toString(), ItemCodec.wantJson(wants).toString(), System.currentTimeMillis());
         repo().logTrade("market", System.currentTimeMillis(), me, plugin.getTrackedPlayerName(player), ItemCodec.views(give).toString(),
-            null, null, ItemCodec.wantJson(wants).toString(), "pending", null, "시장", id);
+            null, null, ItemCodec.wantJson(wants).toString(), "pending", null, "자유시장", id);
         player.sendActionBar(Component.text("제안을 올렸어요", NamedTextColor.GREEN));
     }
 
@@ -170,7 +170,7 @@ public final class MarketService {
 
         player.sendMessage(Component.text()
             .append(Component.text("[거래] ", NamedTextColor.AQUA))
-            .append(Component.text("시장에서 거래했어요. " + (boxed > 0
+            .append(Component.text("자유시장에서 거래했어요. " + (boxed > 0
                 ? "인벤토리가 꽉 차서 " + boxed + "개 묶음은 받을 물건함으로 갔어요" : "받은 물건은 인벤토리로"), NamedTextColor.GREEN))
             .build());
         if (plugin.getAchievementService() != null) {

@@ -16,7 +16,12 @@
     "centerIn": 3,
     "centerOut": 27,
     "arrow": 7,
-    "nameView": 45
+    "nameView": 45,
+    "label": "axis",
+    "signMode": "sign",
+    "plusColor": "#7ee08f",
+    "minusColor": "#ff8a8a",
+    "northHi": "off"
   },
   "text": {
     "tick": { "font": "Oxanium", "size": 6.5, "weight": 400, "ls": 0.25, "color": "#ffffff", "op": 0.7, "shadow": false, "gap": 4 },

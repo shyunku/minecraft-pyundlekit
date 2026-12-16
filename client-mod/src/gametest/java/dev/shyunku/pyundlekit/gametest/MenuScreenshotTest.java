@@ -70,6 +70,19 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             });
             context.waitTicks(5);
             context.takeScreenshot("pyundle-strip");
+            // friends in view: the on-screen marker (name, distance, dot) near and far
+            context.runOnClient(client -> {
+                double px = client.player.getX();
+                double pz = client.player.getZ();
+                com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+                list.add(friend("00000000-0000-0000-0000-000000000003", "몽룡", px, pz, 328, 40));
+                list.add(friend("00000000-0000-0000-0000-000000000004", "향단", px, pz, 352, 800));
+                com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+                m.add("list", list);
+                dev.shyunku.pyundlekit.client.SocialHud.handle(m);
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("pyundle-markers");
             context.runOnClient(client -> {
                 client.options.guiScale().set(0);
                 client.resizeGui();
