@@ -125,7 +125,7 @@ public final class SocialLiveTest implements FabricClientGameTest {
                     var menu = s.getMenu();
                     for (int slot = 54; slot < menu.slots.size(); slot++) {
                         if (!menu.getSlot(slot).getItem().isEmpty()) {
-                            client.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.PICKUP, client.player);
+                            client.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, client.player);
                             break;
                         }
                     }
@@ -198,11 +198,11 @@ public final class SocialLiveTest implements FabricClientGameTest {
     }
 
     private static boolean botVisible(Minecraft client) {
-        return SocialHud.people().stream().anyMatch(p -> BOT.equalsIgnoreCase(p.name()));
+        return !botId(client).isEmpty() && SocialHud.people().stream().anyMatch(p -> p.uuid().equals(botId(client)));
     }
 
     private static String botUuid() {
-        return SocialHud.people().stream().filter(p -> BOT.equalsIgnoreCase(p.name())).map(SocialHud.Person::uuid).findFirst().orElse("");
+        return botId(Minecraft.getInstance());
     }
 
     private static void cmd(ClientGameTestContext context, String command) {
@@ -250,5 +250,11 @@ public final class SocialLiveTest implements FabricClientGameTest {
             context.waitTicks(wait);
         }
         context.takeScreenshot("social-" + name);
+    }
+
+    /** The bot by its account name; its display name may be anything (e.g. Korean). */
+    private static String botId(Minecraft client) {
+        var info = client.getConnection() == null ? null : client.getConnection().getPlayerInfoIgnoreCase(BOT);
+        return info == null ? "" : info.getProfile().id().toString();
     }
 }

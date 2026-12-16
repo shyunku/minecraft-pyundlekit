@@ -42,3 +42,27 @@ mc-pyundle-admin.shyunku.com {
 		file_server
 	}
 }
+
+# Player wiki (static VitePress build, see wiki/DEPLOY.md). Same host name as the game address,
+# which stays DNS only in Cloudflare; Caddy gets the certificate itself.
+mc-pyundle.shyunku.com {
+	root * /var/www/pyundle-wiki
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		# a friends' server wiki: keep it out of search engines (remove this line to allow indexing)
+		X-Robots-Tag "noindex, nofollow"
+	}
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@shots path /shots/*
+	header @shots Cache-Control "public, max-age=86400"
+	try_files {path} {path}.html {path}/index.html
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}

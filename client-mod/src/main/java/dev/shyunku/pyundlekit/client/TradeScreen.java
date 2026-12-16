@@ -19,7 +19,8 @@ import net.minecraft.world.item.ItemStack;
  * agreed layout: my 3x3 on the left, theirs on the right, status and a confirm / cancel button
  * under each, the countdown in the middle and the player inventory below, in the vanilla style.
  * The chest's filler slots are neither drawn nor clickable; the button areas are the chest's
- * confirm / cancel slots, so a click goes to the server exactly as before.
+ * confirm / cancel slots. My 3x3 and the inventory below take every vanilla click (the server
+ * checks them); the partner's 3x3 is look-only.
  */
 public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
     // chest slot numbers, as the plugin's TradeService lays them out
@@ -30,6 +31,7 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
     private static final int THEIR_STATUS = 43;
     private static final Set<Integer> CONFIRM = Set.of(45, 46, 47);
     private static final Set<Integer> CANCEL = Set.of(51, 52, 53);
+    private static final Set<Integer> THEIRS_SET = Set.of(15, 16, 17, 24, 25, 26, 33, 34, 35);
     private static final Set<Integer> ITEM_SLOTS = Set.of(9, 10, 11, 18, 19, 20, 27, 28, 29, 15, 16, 17, 24, 25, 26, 33, 34, 35);
 
     private static final int PANEL = 0xFFC6C6C6;
@@ -115,6 +117,10 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
     @Override
     protected void slotClicked(Slot slot, int slotId, int button, ContainerInput input) {
         if (slot != null && !functional(slot) && !CONFIRM.contains(slot.index) && !CANCEL.contains(slot.index)) {
+            return;
+        }
+        // the partner's 3x3 is look-only; the server refuses it too
+        if (slot != null && THEIRS_SET.contains(slot.index)) {
             return;
         }
         super.slotClicked(slot, slotId, button, input);

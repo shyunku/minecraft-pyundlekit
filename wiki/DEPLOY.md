@@ -118,3 +118,33 @@ sudo systemctl reload caddy     # reload만. minecraft 서비스는 건드리지
 * Caddyfile에서 위키 블록을 지우고 `sudo systemctl reload caddy`.
 * Cloudflare에서 위키 하위 도메인 레코드를 지운다.
 * `/srv/pyundle-wiki`를 지운다.
+
+
+## 현재 배포 상태 (2026-12-16)
+
+* 운영자가 C안(게임 주소 그대로)을 골랐다. `https://mc-pyundle.shyunku.com`에서 위키가 열린다. Cloudflare 레코드는 DNS only(회색 구름) 그대로이고, 인증서는 Caddy가 Let's Encrypt에서 받는다.
+* 웹 루트는 `/var/www/pyundle-wiki`(root 소유, 모두 읽기)이다. 이전 버전은 `/var/www/pyundle-wiki.prev-<시각>`으로 남는다.
+* 사이트 블록은 리포의 `deploy/admin/Caddyfile`에 관리자 페이지 블록과 함께 있다. 관리자 페이지 설치 스크립트가 이 파일을 그대로 설치하므로 위키 블록도 같이 유지된다.
+* 검색 엔진에 안 올라가도록 `X-Robots-Tag: noindex, nofollow` 헤더를 붙였다. 허용하려면 Caddyfile에서 그 줄을 지우고 Caddy를 reload한다.
+
+## 다시 배포하기
+
+정적 파일만 바뀔 때는 Caddy reload가 필요 없다.
+
+```bash
+cd wiki && pnpm build && cd docs/.vitepress/dist && tar czf /tmp/wiki-dist.tgz . && cd -
+scp /tmp/wiki-dist.tgz <ssh-host>:/tmp/
+ssh <ssh-host> 'set -e; S=$(date +%Y%m%d-%H%M%S); sudo rm -rf /var/www/pyundle-wiki.new; sudo mkdir -p /var/www/pyundle-wiki.new;
+  sudo tar xzf /tmp/wiki-dist.tgz -C /var/www/pyundle-wiki.new; sudo chown -R root:root /var/www/pyundle-wiki.new;
+  sudo chmod -R u=rwX,go=rX /var/www/pyundle-wiki.new; sudo mv /var/www/pyundle-wiki /var/www/pyundle-wiki.prev-$S;
+  sudo mv /var/www/pyundle-wiki.new /var/www/pyundle-wiki'
+```
+
+Caddyfile을 바꿀 때는 먼저 검사하고 통과할 때만 바꾼다.
+
+```bash
+scp deploy/admin/Caddyfile <ssh-host>:/tmp/Caddyfile
+ssh <ssh-host> 'sudo caddy validate --config /tmp/Caddyfile --adapter caddyfile && sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%Y%m%d-%H%M%S) && sudo install -m 644 /tmp/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy'
+```
+
+되돌리기: `/var/www/pyundle-wiki.prev-<시각>`을 `/var/www/pyundle-wiki`로 되돌리고, Caddyfile은 `/etc/caddy/Caddyfile.bak-<시각>`을 다시 설치한 뒤 reload한다.

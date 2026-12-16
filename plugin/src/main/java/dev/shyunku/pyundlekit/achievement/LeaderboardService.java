@@ -179,8 +179,9 @@ public final class LeaderboardService {
                 team = scoreboard.registerNewTeam(teamName);
             }
 
-            // Bedrock/Geyser name tags keep the original profile name, so prefix the registered name instead.
-            team.prefix(Component.text("[" + registeredName + "] ", NamedTextColor.AQUA));
+            // No prefix: the client mod draws the display name on name tags itself, and a prefix would
+            // also show up in death messages next to the replaced name.
+            team.prefix(Component.empty());
             team.suffix(Component.empty());
 
             String entry = onlinePlayer.getName();

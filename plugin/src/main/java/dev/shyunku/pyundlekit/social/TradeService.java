@@ -36,7 +36,10 @@ import org.bukkit.scheduler.BukkitTask;
  * Face-to-face trades: a request, then a shared 6-row window where each side puts up to 3×3 stacks.
  * When both confirm, the swap happens 3 seconds later. Any change unconfirms both; a hit, leaving,
  * going over 16 blocks or closing the window cancels and returns everything.
- * Items always stay in the session's arrays (never in the window), so the window is only a view.
+ * Each side's own 3×3 in its window works like a vanilla container (pick up, place, split, shift-click,
+ * drag, double-click, number keys, offhand swap); everything else in the window is locked. After every
+ * allowed change the window's 3×3 is copied into the session's arrays, which are what gets swapped or
+ * returned, and both windows are redrawn from them.
  */
 public final class TradeService implements Listener {
     public static final int RANGE = 16;
@@ -180,6 +183,15 @@ public final class TradeService implements Listener {
         }
 
         void render() {
+            // take any change still sitting in a window first, so redrawing never undoes or repeats it
+            if (!over && pull()) {
+                if (a.confirmed || b.confirmed || countdown != null) {
+                    changed = true;
+                }
+                a.confirmed = false;
+                b.confirmed = false;
+                stopCountdown();
+            }
             for (Side side : new Side[] {a, b}) {
                 Side other = other(side);
                 Inventory view = side.view;
@@ -200,8 +212,8 @@ public final class TradeService implements Listener {
                 } else {
                     view.setItem(CENTER, label(Material.PAPER, "⇄", null,
                         changed ? List.of(Component.text("바뀌어서 확정 풀림", NamedTextColor.RED)) : List.of(
-                            Component.text("내 인벤토리 물건을 누르면 왼쪽에 올라감", NamedTextColor.GRAY),
-                            Component.text("올린 물건을 누르면 내려옴", NamedTextColor.GRAY))));
+                            Component.text("내 물건을 집어서 왼쪽 3×3에 놓으면 올라감", NamedTextColor.GRAY),
+                            Component.text("쉬프트 클릭·드래그도 됨", NamedTextColor.GRAY))));
                 }
                 view.setItem(MY_STATUS, status(side.confirmed));
                 view.setItem(THEIR_STATUS, status(other.confirmed));
@@ -214,6 +226,43 @@ public final class TradeService implements Listener {
                 ItemStack cancel = label(Material.RED_STAINED_GLASS_PANE, "취소", NamedTextColor.RED, null);
                 for (int slot : CANCEL) {
                     view.setItem(slot, cancel);
+                }
+            }
+        }
+
+        /** Copies each window's own 3×3 into the arrays; true if anything changed. */
+        boolean pull() {
+            boolean changed = false;
+            for (Side side : new Side[] {a, b}) {
+                if (side.view == null) {
+                    continue;
+                }
+                for (int i = 0; i < 9; i++) {
+                    ItemStack now = side.view.getItem(MINE[i]);
+                    if (now != null && now.getType().isAir()) {
+                        now = null;
+                    }
+                    if (!java.util.Objects.equals(now, side.items[i])) {
+                        side.items[i] = now == null ? null : now.clone();
+                        changed = true;
+                    }
+                }
+            }
+            return changed;
+        }
+
+        /** After a click or drag went through: take the new 3×3s, unconfirm on change, redraw both. */
+        void sync() {
+            if (over) {
+                return;
+            }
+            if (pull()) {
+                unconfirm();
+            }
+            render();
+            for (Side side : new Side[] {a, b}) {
+                if (side.player.isOnline()) {
+                    side.player.updateInventory();
                 }
             }
         }
@@ -259,6 +308,12 @@ public final class TradeService implements Listener {
             if (over) {
                 return;
             }
+            if (pull()) {
+                // something moved in the last tick: no swap, both confirm again
+                unconfirm();
+                render();
+                return;
+            }
             if (!near(a.player, b.player)) {
                 cancel("16칸 벗어남", null);
                 return;
@@ -284,6 +339,7 @@ public final class TradeService implements Listener {
             if (over) {
                 return;
             }
+            pull();
             over = true;
             List<ItemStack> backA = a.list();
             List<ItemStack> backB = b.list();
@@ -313,6 +369,10 @@ public final class TradeService implements Listener {
             for (Side side : new Side[] {a, b}) {
                 for (int i = 0; i < 9; i++) {
                     side.items[i] = null;
+                    if (side.view != null) {
+                        // the arrays were handed out; nothing may stay in the window to be taken again
+                        side.view.setItem(MINE[i], null);
+                    }
                 }
             }
         }
@@ -378,66 +438,180 @@ public final class TradeService implements Listener {
         if (!(event.getView().getTopInventory().getHolder() instanceof Session session) || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        event.setCancelled(true);
         if (session.over) {
+            event.setCancelled(true);
             return;
         }
         Side side = session.side(player);
         int raw = event.getRawSlot();
-        if (raw >= 54) {
-            // Bottom inventory: put the clicked stack up.
-            if (event.getClickedInventory() == null || event.getClickedInventory() != player.getInventory()) {
-                return;
-            }
-            int slot = event.getSlot();
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack == null || stack.getType().isAir() || isMenuItem(stack)) {
-                return;
-            }
-            for (int i = 0; i < 9; i++) {
-                if (side.items[i] == null) {
-                    side.items[i] = stack.clone();
-                    player.getInventory().setItem(slot, null);
-                    session.unconfirm();
-                    session.render();
-                    return;
-                }
-            }
-            player.sendActionBar(Component.text("9칸까지 올릴 수 있어요", NamedTextColor.RED));
-            return;
-        }
-        for (int i = 0; i < 9; i++) {
-            if (MINE[i] == raw && side.items[i] != null) {
-                ItemStack back = side.items[i];
-                if (!SocialService.fits(player, back)) {
-                    player.sendActionBar(Component.text("인벤토리에 빈칸이 없어요", NamedTextColor.RED));
-                    return;
-                }
-                side.items[i] = null;
-                player.getInventory().addItem(back);
-                session.unconfirm();
-                session.render();
-                return;
-            }
-        }
         for (int slot : CONFIRM) {
             if (slot == raw) {
+                event.setCancelled(true);
                 session.confirm(side);
                 return;
             }
         }
         for (int slot : CANCEL) {
             if (slot == raw) {
+                event.setCancelled(true);
                 session.cancel(name(player) + "님이 취소함", "취소");
                 return;
             }
         }
+        boolean mine = isMine(raw);
+        boolean bottom = raw >= 54;
+        boolean outside = raw < 0;
+        if (event.isCancelled()) {
+            // another guard (the menu item) already refused it
+            return;
+        }
+        switch (event.getClick()) {
+            case LEFT, RIGHT -> {
+                if (!mine && !bottom && !outside) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+            case SHIFT_LEFT, SHIFT_RIGHT -> {
+                if (bottom) {
+                    // vanilla would also fill the partner's empty slots; put it into my 3×3 only
+                    event.setCancelled(true);
+                    moveUp(player, side, event.getSlot(), event.getClickedInventory());
+                } else if (!mine) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+            case DOUBLE_CLICK -> {
+                // vanilla would collect from the partner's 3×3 and the locked slots too
+                event.setCancelled(true);
+                if (mine || bottom) {
+                    collect(player, side, event.getView());
+                }
+            }
+            case NUMBER_KEY, SWAP_OFFHAND -> {
+                if (!mine && !bottom) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+            case DROP, CONTROL_DROP -> {
+                if (!bottom) {
+                    // items in the trade can't leave it by dropping
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+            case WINDOW_BORDER_LEFT, WINDOW_BORDER_RIGHT -> {
+                // throwing the cursor stack out is fine: it is already off the 3×3
+            }
+            default -> {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        Bukkit.getScheduler().runTask(plugin, session::sync);
+    }
+
+    private static boolean isMine(int raw) {
+        for (int slot : MINE) {
+            if (slot == raw) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Shift-click from my inventory: merge into my 3×3, then fill its first empty slot. */
+    private void moveUp(Player player, Side side, int slot, Inventory clicked) {
+        if (clicked != player.getInventory()) {
+            return;
+        }
+        ItemStack stack = clicked.getItem(slot);
+        if (stack == null || stack.getType().isAir() || isMenuItem(stack)) {
+            return;
+        }
+        ItemStack left = stack.clone();
+        for (int raw : MINE) {
+            ItemStack there = side.view.getItem(raw);
+            if (there != null && there.isSimilar(left) && there.getAmount() < there.getMaxStackSize()) {
+                int move = Math.min(left.getAmount(), there.getMaxStackSize() - there.getAmount());
+                there.setAmount(there.getAmount() + move);
+                side.view.setItem(raw, there);
+                left.setAmount(left.getAmount() - move);
+                if (left.getAmount() == 0) {
+                    break;
+                }
+            }
+        }
+        if (left.getAmount() > 0) {
+            for (int raw : MINE) {
+                ItemStack there = side.view.getItem(raw);
+                if (there == null || there.getType().isAir()) {
+                    side.view.setItem(raw, left);
+                    left = null;
+                    break;
+                }
+            }
+        }
+        if (left != null && left.getAmount() > 0 && left.getAmount() == stack.getAmount()) {
+            player.sendActionBar(Component.text("9칸이 다 찼어요", NamedTextColor.RED));
+        }
+        clicked.setItem(slot, left == null || left.getAmount() == 0 ? null : left);
+    }
+
+    /** Double-click: fill the cursor from my 3×3 and my inventory only. */
+    private void collect(Player player, Side side, org.bukkit.inventory.InventoryView view) {
+        ItemStack cursor = view.getCursor();
+        if (cursor == null || cursor.getType().isAir() || isMenuItem(cursor)) {
+            return;
+        }
+        int max = cursor.getMaxStackSize();
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        for (int pass = 0; pass < 2 && cursor.getAmount() < max; pass++) {
+            for (int raw : MINE) {
+                cursor = take(cursor, max, side.view, raw, pass == 0);
+            }
+            for (int slot = 0; slot < storage.length; slot++) {
+                if (!isMenuItem(player.getInventory().getItem(slot))) {
+                    cursor = take(cursor, max, player.getInventory(), slot, pass == 0);
+                }
+            }
+        }
+        view.setCursor(cursor);
+    }
+
+    /** Vanilla takes partial stacks first, then full ones. */
+    private static ItemStack take(ItemStack cursor, int max, Inventory from, int slot, boolean partialOnly) {
+        ItemStack there = from.getItem(slot);
+        if (cursor.getAmount() >= max || there == null || !there.isSimilar(cursor)
+            || partialOnly && there.getAmount() >= there.getMaxStackSize()) {
+            return cursor;
+        }
+        int move = Math.min(there.getAmount(), max - cursor.getAmount());
+        cursor.setAmount(cursor.getAmount() + move);
+        there.setAmount(there.getAmount() - move);
+        from.setItem(slot, there.getAmount() == 0 ? null : there);
+        return cursor;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof Session) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof Session session)) {
+            return;
+        }
+        if (session.over) {
             event.setCancelled(true);
+            return;
+        }
+        for (int raw : event.getRawSlots()) {
+            if (raw < 54 && !isMine(raw)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (!event.isCancelled()) {
+            Bukkit.getScheduler().runTask(plugin, session::sync);
         }
     }
 

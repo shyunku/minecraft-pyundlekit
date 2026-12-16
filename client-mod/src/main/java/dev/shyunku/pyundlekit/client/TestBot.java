@@ -53,7 +53,7 @@ public final class TestBot {
             if (!placed) {
                 for (int slot = 54; slot < menu.slots.size(); slot++) {
                     if (!menu.getSlot(slot).getItem().isEmpty()) {
-                        click(client, menu.containerId, slot);
+                        client.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, client.player);
                         placed = true;
                         break;
                     }
