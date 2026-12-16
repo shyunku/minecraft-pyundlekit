@@ -10,7 +10,7 @@ const mc = (icon: string, text: string) =>
 
 export default defineConfig({
   lang: 'ko-KR',
-  title: '편들 위키',
+  title: '편들 마크 위키',
   description: '편들(Pyundle) 마인크래프트 서버 플레이어 안내서',
   base,
   cleanUrls: false,
@@ -28,9 +28,9 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    siteTitle: '편들 위키',
+    siteTitle: '편들 마크 위키',
     nav: [
-      { text: '처음 오셨나요?', link: '/guide/join' },
+      { text: '다운로드', link: '/guide/install' },
       { text: '서버 개요', link: '/guide/overview' },
       { text: '업데이트 내역', link: '/info/changelog' },
     ],
@@ -40,6 +40,7 @@ export default defineConfig({
         items: [
           { text: mc('oak_door', '서버 소개·접속'), link: '/guide/join' },
           { text: mc('map', '서버 개요 (바닐라와 다른 점)'), link: '/guide/overview' },
+          { text: mc('bundle', '설치·다운로드'), link: '/guide/install' },
           { text: mc('amethyst_shard', '셰이더 켜기 (선택)'), link: '/guide/shaders' },
         ],
       },

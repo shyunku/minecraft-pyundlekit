@@ -136,7 +136,7 @@ sudo systemctl reload caddy     # reload만. minecraft 서비스는 건드리지
 wiki/deploy.sh <ssh-host> -i <키 파일>
 ```
 
-* 새 릴리스가 나오면 `docs/guide/join.md`의 설치기 링크 두 개(릴리스 태그와 `pyundle-setup-<버전>.bat`)를 새 버전으로 바꾼 뒤 배포한다. 릴리스가 모두 prerelease라 `releases/latest`는 404가 나고, 파일 이름에 버전이 들어가므로 고정 주소를 쓸 수 없다. 설치기가 실행할 때 최신 버전을 받아 오므로 조금 늦어도 문제는 없다.
+* 새 릴리스가 나오면 `docs/guide/install.md`의 설치기 링크 두 개(릴리스 태그와 `pyundle-setup-<버전>.bat`)를 새 버전으로 바꾼 뒤 배포한다. 릴리스가 모두 prerelease라 `releases/latest`는 404가 나고, 파일 이름에 버전이 들어가므로 고정 주소를 쓸 수 없다. 설치기가 실행할 때 최신 버전을 받아 오므로 조금 늦어도 문제는 없다.
 
 Caddyfile을 바꿀 때는 먼저 검사하고 통과할 때만 바꾼다.
 

@@ -2,16 +2,16 @@
 layout: home
 
 hero:
-  name: 편들 위키
+  name: 편들 마크 위키
   text: 편들 서버 플레이어 안내서
   tagline: 바닐라 마인크래프트와 무엇이 다른지, 메뉴와 기능을 어떻게 쓰는지 한곳에 정리했습니다.
   actions:
     - theme: brand
-      text: 처음 오셨나요?
-      link: /guide/join
+      text: 다운로드
+      link: /guide/install
     - theme: alt
-      text: 바닐라와 다른 점
-      link: /guide/overview
+      text: 서버 소개
+      link: /guide/join
 
 features:
   - icon: { src: /icons/iron_sword.png, width: 32, height: 32 }
@@ -51,6 +51,6 @@ features:
 | 메뉴 열기 | <kbd>Tab</kbd> 또는 9번 칸 <Mc i="nether_star" />네더의 별 우클릭 |
 | 이 위키 기준 | 편들 클라 모드·서버 플러그인 0.4.2 |
 
-- 처음이라면 [서버 소개·접속](/guide/join)에서 설치부터 시작하세요.
-- 설치기가 막히면(크롬 "흔하지 않은 파일", 파란 Windows 경고창, 스마트 앱 컨트롤) [설치기가 막힐 때](/guide/join#설치기가-막힐-때)를 보세요.
+- 처음이라면 [설치·다운로드](/guide/install)에서 설치부터 시작하세요.
+- 설치기가 막히면(크롬 "흔하지 않은 파일", 파란 Windows 경고창, 스마트 앱 컨트롤) [설치기가 막힐 때](/guide/install#설치기가-막힐-때)를 보세요.
 - 바닐라와 무엇이 다른지 빠르게 보고 싶다면 [서버 개요](/guide/overview)를 보세요.
