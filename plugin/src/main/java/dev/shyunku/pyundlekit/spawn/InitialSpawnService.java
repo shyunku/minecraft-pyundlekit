@@ -101,6 +101,27 @@ public final class InitialSpawnService {
         tryCandidate(playerKey, world, world.getSpawnLocation(), 0, callback);
     }
 
+    /**
+     * Blocking variant for the pre-join spawn event (which runs off the main thread): picks the spawn on
+     * the main thread with async chunk loads and waits up to {@code timeoutMillis}. Null on timeout or error.
+     */
+    public Location assignBeforeJoin(String playerKey, long timeoutMillis) {
+        java.util.concurrent.CompletableFuture<Location> result = new java.util.concurrent.CompletableFuture<>();
+        Bukkit.getScheduler().runTask(plugin, () -> assignInitialSpawnIfAbsent(playerKey, result::complete));
+        try {
+            return result.get(timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException exception) {
+            plugin.getLogger().warning("Picking the first spawn took over " + timeoutMillis + " ms; teleporting after join instead");
+            return null;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (java.util.concurrent.ExecutionException exception) {
+            plugin.getLogger().warning("Picking the first spawn failed: " + exception.getMessage());
+            return null;
+        }
+    }
+
     private void tryCandidate(String playerKey, World world, Location worldSpawn, int attempt, Consumer<Location> callback) {
         if (attempt >= MAX_ATTEMPTS) {
             Location fallback = worldSpawn.clone().add(0.5D, 0D, 0.5D);

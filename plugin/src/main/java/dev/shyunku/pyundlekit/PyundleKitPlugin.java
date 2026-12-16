@@ -623,13 +623,50 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /** New players already placed at their random spawn before entering the world. */
+    private final java.util.Set<java.util.UUID> placedBeforeJoin = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A new player enters the world at their random spawn directly, so nobody sees them at the world spawn
+     * and then jump. The client stays on the terrain loading screen meanwhile. Runs off the main thread.
+     */
+    @EventHandler
+    public void onSpawnLocation(io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent event) {
+        if (initialSpawnService == null || !event.isNewPlayer()) {
+            return;
+        }
+        java.util.UUID id = event.getConnection().getProfile().getId();
+        if (id == null) {
+            return;
+        }
+        long started = System.nanoTime();
+        Location spawn = initialSpawnService.assignBeforeJoin(id.toString(), FIRST_SPAWN_TIMEOUT_MILLIS);
+        if (spawn != null) {
+            event.setSpawnLocation(spawn);
+            placedBeforeJoin.add(id);
+            getLogger().info("First spawn for " + event.getConnection().getProfile().getName() + " picked in "
+                + (System.nanoTime() - started) / 1_000_000 + " ms");
+        }
+    }
+
+    private static final long FIRST_SPAWN_TIMEOUT_MILLIS = 15_000L;
+
     private void scheduleInitialSpawnAssignment(Player player) {
         if (initialSpawnService == null) {
             return;
         }
 
         String playerKey = getPlayerKey(player);
-        if (initialSpawnService.getAssignedSpawn(playerKey) != null) {
+        Location assigned = initialSpawnService.getAssignedSpawn(playerKey);
+        if (placedBeforeJoin.remove(player.getUniqueId()) && assigned != null) {
+            // already standing there: only the respawn point and the starter water are left
+            player.setRespawnLocation(assigned, true);
+            if (thirstService != null) {
+                thirstService.giveStarterWater(player);
+            }
+            return;
+        }
+        if (assigned != null && player.hasPlayedBefore()) {
             return;
         }
 
