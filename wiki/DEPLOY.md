@@ -129,16 +129,13 @@ sudo systemctl reload caddy     # reload만. minecraft 서비스는 건드리지
 
 ## 다시 배포하기
 
-정적 파일만 바뀔 때는 Caddy reload가 필요 없다.
+정적 파일만 바뀔 때는 Caddy reload가 필요 없다. `wiki/deploy.sh`가 빌드, 복사, 교체를 한 번에 한다.
 
 ```bash
-cd wiki && pnpm build && cd docs/.vitepress/dist && tar czf /tmp/wiki-dist.tgz . && cd -
-scp /tmp/wiki-dist.tgz <ssh-host>:/tmp/
-ssh <ssh-host> 'set -e; S=$(date +%Y%m%d-%H%M%S); sudo rm -rf /var/www/pyundle-wiki.new; sudo mkdir -p /var/www/pyundle-wiki.new;
-  sudo tar xzf /tmp/wiki-dist.tgz -C /var/www/pyundle-wiki.new; sudo chown -R root:root /var/www/pyundle-wiki.new;
-  sudo chmod -R u=rwX,go=rX /var/www/pyundle-wiki.new; sudo mv /var/www/pyundle-wiki /var/www/pyundle-wiki.prev-$S;
-  sudo mv /var/www/pyundle-wiki.new /var/www/pyundle-wiki'
+wiki/deploy.sh <ssh-host> -i <키 파일>
 ```
+
+* 새 릴리스가 나오면 `docs/guide/join.md`의 설치기 링크 두 개(릴리스 태그와 `pyundle-setup-<버전>.bat`)를 새 버전으로 바꾼 뒤 배포한다. 릴리스가 모두 prerelease라 `releases/latest`는 404가 나고, 파일 이름에 버전이 들어가므로 고정 주소를 쓸 수 없다. 설치기가 실행할 때 최신 버전을 받아 오므로 조금 늦어도 문제는 없다.
 
 Caddyfile을 바꿀 때는 먼저 검사하고 통과할 때만 바꾼다.
 

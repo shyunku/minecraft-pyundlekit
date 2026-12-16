@@ -12,12 +12,33 @@
   --vp-c-brand-3: #4aa3e0;
 }
 
+/* Korean wraps between words everywhere (hero, cards, sidebar, tables), never between syllables.
+   break-word rather than anywhere: anywhere lets table columns shrink to one syllable wide. */
+html,
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 .vp-doc p,
 .vp-doc li,
 .vp-doc td {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
   line-height: 1.8;
+}
+
+/* Short labels in the first column of a table never wrap. */
+.vp-doc td:first-child,
+.vp-doc th:first-child {
+  white-space: nowrap;
+}
+
+/* Long hero and card lines split into even halves. */
+.VPHero .name,
+.VPHero .text,
+.VPHero .tagline,
+.VPFeature .title,
+.VPFeature .details {
+  text-wrap: balance;
 }
 
 /* Game captures get a soft frame. */
