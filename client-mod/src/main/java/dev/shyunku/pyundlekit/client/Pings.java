@@ -266,7 +266,8 @@ public final class Pings {
         float partial = delta.getGameTimeDeltaPartialTick(true);
         Vec3 eye = client.player.getEyePosition(partial);
         frame = frameMatrix(client);
-        for (Ping ping : pings.values()) {
+        for (Map.Entry<String, Ping> entry : pings.entrySet()) {
+            Ping ping = entry.getValue();
             if (ping.level() != client.level) {
                 continue;
             }
@@ -276,6 +277,11 @@ public final class Pings {
                 alpha = Math.max(0, (LIFE_MILLIS - age) / (double) FADE_OUT_MILLIS);
             }
             Ping shown = following(client, ping, partial);
+            if (shown != ping) {
+                // remember where the entity was, so a ping whose entity vanishes (a bee into its hive,
+                // a mob killed or unloaded) stays where it was last seen, not where it was pinged
+                entry.setValue(shown);
+            }
             if (!visible(client, shown, eye, now)) {
                 alpha *= OCCLUDED_ALPHA;
             }

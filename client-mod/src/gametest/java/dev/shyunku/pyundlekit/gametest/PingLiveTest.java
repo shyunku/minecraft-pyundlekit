@@ -115,6 +115,19 @@ public final class PingLiveTest implements FabricClientGameTest {
             "the ping follows the moved pig: " + java.util.Arrays.toString(follow));
         shot(context, "ping-pig-moved");
 
+        // the pig goes away (like a bee into its hive): the ping stays where the pig was last, not where it was pinged
+        cmd(context, "kill @e[type=minecraft:pig,x=66,y=-60,z=36,distance=..2]");
+        context.waitTicks(40);
+        double[] gone = context.computeOnClient(client -> {
+            Pings.Ping ping = Pings.active().get(botId(client));
+            return ping == null ? null : new double[] {Pings.shownAt(ping).x, Pings.shownAt(ping).z, Pings.entityLoaded(ping) ? 1 : 0};
+        });
+        expect(gone != null && gone[2] == 0 && Math.abs(gone[0] - 66.5) < 0.1 && Math.abs(gone[1] - 36.5) < 0.1,
+            "a ping whose entity is gone stays where the entity was last seen: " + java.util.Arrays.toString(gone));
+        shot(context, "ping-pig-gone");
+        cmd(context, "summon minecraft:pig 66.5 -60 36.5 {NoAI:1b,Silent:1b}");
+        context.waitTicks(5);
+
         // an entity this client doesn't have: a location ping where the server saw it
         context.runOnClient(client -> {
             JsonObject message = new JsonObject();
