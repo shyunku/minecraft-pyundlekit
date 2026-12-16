@@ -43,13 +43,13 @@ public final class InitialSpawnService {
     private final File file;
     private final YamlConfiguration configuration;
     private final Random random = new Random();
-    private final int minDistance;
-    private final int maxDistance;
+    private final SpawnSlots slots;
+    /** Spots picked for players whose safe ground is still being looked for, so two joins don't share one. */
+    private final java.util.List<SpawnSlots.Spot> pending = new java.util.ArrayList<>();
 
-    public InitialSpawnService(JavaPlugin plugin, int minDistance, int maxDistance) {
+    public InitialSpawnService(JavaPlugin plugin, SpawnSlots slots) {
         this.plugin = plugin;
-        this.minDistance = Math.max(0, minDistance);
-        this.maxDistance = Math.max(this.minDistance + 1, maxDistance);
+        this.slots = slots;
         plugin.getDataFolder().mkdirs();
         this.file = new File(plugin.getDataFolder(), "spawn-points.yml");
         this.configuration = YamlConfiguration.loadConfiguration(file);
@@ -114,7 +114,48 @@ public final class InitialSpawnService {
             .filter(candidate -> candidate.getEnvironment() == World.Environment.NORMAL)
             .findFirst()
             .orElse(Bukkit.getWorlds().getFirst());
-        tryCandidate(playerKey, world, world.getSpawnLocation(), 0, callback);
+        Location worldSpawn = world.getSpawnLocation();
+        SpawnSlots.Spot center = new SpawnSlots.Spot(worldSpawn.getBlockX(), worldSpawn.getBlockZ());
+        java.util.List<SpawnSlots.Spot> spots = spotsOf(world, center);
+        java.util.List<SpawnSlots.Spot> used = spawnsIn(world);
+        used.addAll(pending);
+        SpawnSlots.Spot target = slots.next(center, spots, used, random);
+        pending.add(target);
+        plugin.getLogger().info("First spawn target for " + playerKey + ": " + Math.round(target.x()) + ", " + Math.round(target.z())
+            + " (" + used.size() + " spawns so far)");
+        tryCandidate(playerKey, world, worldSpawn, target, 0, location -> {
+            pending.remove(target);
+            callback.accept(location);
+        });
+    }
+
+    /** The world's spots, drawn and stored the first time they are needed. */
+    private java.util.List<SpawnSlots.Spot> spotsOf(World world, SpawnSlots.Spot center) {
+        String path = "slots." + world.getName();
+        java.util.List<SpawnSlots.Spot> spots = SpawnSlots.read(configuration.getStringList(path));
+        if (spots.isEmpty()) {
+            spots = slots.layout(center, random);
+            configuration.set(path, SpawnSlots.write(spots));
+            write();
+            plugin.getLogger().info("Drew " + spots.size() + " first spawn spots for " + world.getName() + ": " + SpawnSlots.write(spots));
+        }
+        return spots;
+    }
+
+    /** Every first spawn already given out in this world. */
+    private java.util.List<SpawnSlots.Spot> spawnsIn(World world) {
+        java.util.List<SpawnSlots.Spot> spawns = new java.util.ArrayList<>();
+        var players = configuration.getConfigurationSection("players");
+        if (players == null) {
+            return spawns;
+        }
+        for (String key : players.getKeys(false)) {
+            String base = "players." + key;
+            if (world.getName().equals(configuration.getString(base + ".world"))) {
+                spawns.add(new SpawnSlots.Spot(configuration.getDouble(base + ".x"), configuration.getDouble(base + ".z")));
+            }
+        }
+        return spawns;
     }
 
     /**
@@ -138,7 +179,11 @@ public final class InitialSpawnService {
         }
     }
 
-    private void tryCandidate(String playerKey, World world, Location worldSpawn, int attempt, Consumer<Location> callback) {
+    /**
+     * Looks for safe ground (no water, lava or sea) at the target, then at random points around it in a
+     * search circle that doubles every 16 misses (32 blocks up to 1024).
+     */
+    private void tryCandidate(String playerKey, World world, Location worldSpawn, SpawnSlots.Spot target, int attempt, Consumer<Location> callback) {
         if (attempt >= MAX_ATTEMPTS) {
             Location fallback = worldSpawn.clone().add(0.5D, 0D, 0.5D);
             fallback.setPitch(0F);
@@ -147,10 +192,11 @@ public final class InitialSpawnService {
             return;
         }
 
+        double search = attempt == 0 ? 0 : Math.min(1024, 32 * Math.pow(2, attempt / 16));
         double angle = random.nextDouble() * Math.PI * 2D;
-        double radius = minDistance + (random.nextDouble() * (maxDistance - minDistance));
-        int x = worldSpawn.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
-        int z = worldSpawn.getBlockZ() + (int) Math.round(Math.sin(angle) * radius);
+        double radius = Math.sqrt(random.nextDouble()) * search;
+        int x = (int) Math.round(target.x() + Math.cos(angle) * radius);
+        int z = (int) Math.round(target.z() + Math.sin(angle) * radius);
 
         world.getChunkAtAsync(x >> 4, z >> 4, true).thenAccept(chunk -> {
             Block highestBlock = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
@@ -163,10 +209,10 @@ public final class InitialSpawnService {
                 return;
             }
 
-            tryCandidate(playerKey, world, worldSpawn, attempt + 1, callback);
+            tryCandidate(playerKey, world, worldSpawn, target, attempt + 1, callback);
         }).exceptionally(throwable -> {
             plugin.getLogger().warning("Failed to load spawn candidate chunk: " + throwable.getMessage());
-            Bukkit.getScheduler().runTask(plugin, () -> tryCandidate(playerKey, world, worldSpawn, attempt + 1, callback));
+            Bukkit.getScheduler().runTask(plugin, () -> tryCandidate(playerKey, world, worldSpawn, target, attempt + 1, callback));
             return null;
         });
     }

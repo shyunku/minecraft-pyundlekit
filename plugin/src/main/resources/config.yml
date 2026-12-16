@@ -5,10 +5,20 @@ backend:
 
 kickReason: "관리자에 의해 퇴장되었습니다."
 
-# Per-player random first spawn, measured from the world spawn.
+# Per-player random first spawn, measured from the world spawn. Each world gets `slots` spots drawn once
+# inside `radius`, at least `slotDistance` apart (stored in spawn-points.yml); new players get a random
+# free one. After that the circle grows as radius * sqrt(players / slots), up to maxRadius (0 = no cap),
+# and the spot farthest from all spawns is used. Spawns already given out are never moved.
 spawn:
+  radius: 3000
+  slots: 8
+  slotDistance: 1500
   minDistance: 300
-  maxDistance: 5000
+  maxRadius: 0
+
+# Share of the players in a world that must sleep to skip the night (game rule
+# players_sleeping_percentage, set on every start). -1 leaves the game rule alone.
+sleepingPercentage: 50
 
 achievementDatabase: "achievements.sqlite3"
 achievementTimezone: "Asia/Seoul"

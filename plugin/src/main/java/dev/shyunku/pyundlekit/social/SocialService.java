@@ -64,8 +64,13 @@ public final class SocialService implements Listener {
 
     public void start() {
         // The vanilla locator bar shows everyone; ours shows friends only.
+        // Night skips once this share of the players in the world sleeps (config sleepingPercentage, -1 = leave it).
+        int sleeping = plugin.getConfig().getInt("sleepingPercentage", 50);
         for (World world : Bukkit.getWorlds()) {
             world.setGameRule(GameRule.LOCATOR_BAR, false);
+            if (sleeping >= 0) {
+                world.setGameRule(GameRule.PLAYERS_SLEEPING_PERCENTAGE, sleeping);
+            }
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
     }

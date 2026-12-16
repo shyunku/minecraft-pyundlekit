@@ -102,11 +102,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         this.memberDirectory = new MemberDirectory(this);
         this.kickReason = getConfig().getString("kickReason", "관리자에 의해 퇴장되었습니다.");
         this.menuItemKey = new NamespacedKey(this, "menu_item");
-        this.initialSpawnService = new InitialSpawnService(
-            this,
-            getConfig().getInt("spawn.minDistance", 300),
-            getConfig().getInt("spawn.maxDistance", 5000)
-        );
+        this.initialSpawnService = new InitialSpawnService(this, new dev.shyunku.pyundlekit.spawn.SpawnSlots(
+            getConfig().getDouble("spawn.radius", 3000),
+            getConfig().getInt("spawn.slots", 8),
+            getConfig().getDouble("spawn.slotDistance", 1500),
+            getConfig().getDouble("spawn.minDistance", 300),
+            getConfig().getDouble("spawn.maxRadius", 0)
+        ));
         initializeAchievements();
         getServer().getPluginManager().registerEvents(this, this);
         if (achievementService != null) {
