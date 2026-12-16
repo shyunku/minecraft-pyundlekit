@@ -55,7 +55,7 @@ public record MenuData(
     public record Waypoint(long id, String name, int x, int y, int z, String from) {
     }
 
-    public record Social(int rep, int votesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints,
+    public record Social(int rep, int dislikesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints,
                          int waypointMax, List<Waypoint> received, long nav, List<ItemView> inbox) {
         static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of());
     }
@@ -181,7 +181,7 @@ public record MenuData(
         for (JsonElement element : array(social, "received")) {
             received.add(waypoint(element.getAsJsonObject()));
         }
-        return new Social(integer(social, "rep"), integer(social, "votesLeft"), people(social, "friends"), people(social, "met"),
+        return new Social(integer(social, "rep"), social.has("dislikesLeft") ? integer(social, "dislikesLeft") : 3, people(social, "friends"), people(social, "met"),
             waypoints, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"));
     }
 

@@ -41,7 +41,8 @@ import org.bukkit.inventory.ItemStack;
 public final class SocialService implements Listener {
     public static final int MEET_RANGE = 10;
     public static final int MAX_WAYPOINTS = 50;
-    private static final int VOTE_COOLDOWN_DAYS = 7;
+    /** Dislikes a player can give per day; likes are unlimited, but each person gets one vote a day. */
+    public static final int DAILY_DISLIKES = 3;
     private static final int NAME_MAX = 24;
 
     private final PyundleKitPlugin plugin;
@@ -307,16 +308,25 @@ public final class SocialService implements Listener {
 
     // ---------------------------------------------------------------- reputation
 
-    /** Votes the player can still cast today (0 or 1). */
-    public int votesLeft(String voter) throws SQLException {
-        return repository.votedOn(voter, today()) ? 0 : 1;
+    /**
+     * Kept for 0.4.0 clients, which grey out both buttons at 0: likes have no daily total any more, so this
+     * stays 1 and the per-person limit comes through voteAt.
+     */
+    public int votesLeft(String voter) {
+        return 1;
     }
 
-    /** Epoch ms when the voter may vote on target again; 0 if now. */
+    /** Dislikes the voter can still give today (0 to 3). */
+    public int dislikesLeft(String voter) throws SQLException {
+        return Math.max(0, DAILY_DISLIKES - repository.votesOn(voter, today(), -1));
+    }
+
+    /** Epoch ms when the voter may vote on target again (next midnight after a vote today); 0 if now. */
     private long nextVoteAt(String voter, String target) throws SQLException {
-        long last = repository.lastVote(voter, target);
-        long next = last + Duration.ofDays(VOTE_COOLDOWN_DAYS).toMillis();
-        return last > 0 && next > System.currentTimeMillis() ? next : 0L;
+        if (!repository.votedOn(voter, target, today())) {
+            return 0L;
+        }
+        return LocalDate.now(zoneId).plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
     }
 
     public void handleVote(Player player, JsonObject payload) {
@@ -331,12 +341,12 @@ public final class SocialService implements Listener {
                 player.sendActionBar(Component.text("만난 적 있는 사람에게만 투표할 수 있어요", NamedTextColor.RED));
                 return;
             }
-            if (votesLeft(me) == 0) {
-                player.sendActionBar(Component.text("오늘 투표는 끝났어요. 내일 다시", NamedTextColor.RED));
+            if (nextVoteAt(me, target) > 0) {
+                player.sendActionBar(Component.text("같은 사람에게는 하루에 한 번만 누를 수 있어요. 내일 다시", NamedTextColor.RED));
                 return;
             }
-            if (nextVoteAt(me, target) > 0) {
-                player.sendActionBar(Component.text("같은 사람에게는 7일에 한 번만 투표할 수 있어요", NamedTextColor.RED));
+            if (value < 0 && dislikesLeft(me) == 0) {
+                player.sendActionBar(Component.text("싫어요는 하루에 " + DAILY_DISLIKES + "번까지예요. 내일 다시", NamedTextColor.RED));
                 return;
             }
             repository.addVote(me, target, value, today(), System.currentTimeMillis());
@@ -706,6 +716,7 @@ public final class SocialService implements Listener {
         JsonObject social = new JsonObject();
         social.addProperty("rep", reputation.getOrDefault(me, 0));
         social.addProperty("votesLeft", votesLeft(me));
+        social.addProperty("dislikesLeft", dislikesLeft(me));
 
         JsonArray friendRows = new JsonArray();
         JsonArray metRows = new JsonArray();

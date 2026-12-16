@@ -245,6 +245,23 @@ public final class SocialRepository implements Closeable {
         return exists("SELECT 1 FROM votes WHERE voter = ? AND day = ?", voter, day);
     }
 
+    public synchronized boolean votedOn(String voter, String target, String day) throws SQLException {
+        return exists("SELECT 1 FROM votes WHERE voter = ? AND target = ? AND day = ?", voter, target, day);
+    }
+
+    /** How many votes of this value (1 or -1) the voter cast on that day. */
+    public synchronized int votesOn(String voter, String day, int value) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "SELECT COUNT(*) FROM votes WHERE voter = ? AND day = ? AND value = ?")) {
+            statement.setString(1, voter);
+            statement.setString(2, day);
+            statement.setInt(3, value);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     /** The voter's latest vote time for this target, or 0. */
     public synchronized long lastVote(String voter, String target) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT MAX(at) FROM votes WHERE voter = ? AND target = ?")) {

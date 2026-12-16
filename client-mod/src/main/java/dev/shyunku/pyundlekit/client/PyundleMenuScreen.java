@@ -1215,11 +1215,11 @@ public final class PyundleMenuScreen extends Screen {
         }
     }
 
-    /** 👍 and 👎 buttons; disabled after today's vote or within 7 days of voting on this person. */
+    /** 👍 and 👎 buttons: one vote per person a day, and at most three 👎 a day. */
     private int voteButtons(GuiGraphicsExtractor g, MenuData.Person person, int x, int y, int mouseX, int mouseY) {
-        boolean can = data.social().votesLeft() > 0 && person.voteAt() == 0;
         for (int i = 0; i < 2; i++) {
             boolean up = i == 0;
+            boolean can = person.voteAt() == 0 && (up || data.social().dislikesLeft() > 0);
             int bx = x + i * 15;
             boolean hover = inside(mouseX, mouseY, bx, y, 14, 14) && dialog == null;
             g.fill(bx, y, bx + 14, y + 14, !can ? 0x12FFFFFF : hover ? 0x47FFFFFF : 0x26FFFFFF);
@@ -1227,8 +1227,8 @@ public final class PyundleMenuScreen extends Screen {
             if (can) {
                 hits.add(new Hit(bx, y, 14, 14, event -> sendVote(person.uuid(), up)));
             } else if (hover) {
-                String why = person.voteAt() > 0 ? "같은 사람은 7일에 한 번 · " + DAY.format(java.time.Instant.ofEpochMilli(person.voteAt())) + "부터"
-                    : "오늘 투표 끝 · 내일 다시";
+                String why = person.voteAt() > 0 ? "같은 사람은 하루에 한 번 · 내일 다시"
+                    : "싫어요는 하루 3번까지 · 내일 다시";
                 g.setTooltipForNextFrame(ui, Component.literal(why), mouseX, mouseY);
             }
         }
@@ -1270,7 +1270,7 @@ public final class PyundleMenuScreen extends Screen {
         MenuData.Social social = data.social();
         g.text(ui, "친구", x, y, TEXT, false);
         g.text(ui, social.friends().size() + "명", x + ui.width("친구") + 6, y, MUTED, false);
-        String votes = social.votesLeft() > 0 ? "오늘 남은 투표 " + social.votesLeft() : "오늘 투표 끝 · 내일 다시";
+        String votes = "오늘 남은 싫어요 " + social.dislikesLeft();
         g.text(ui, votes, x + w - ui.width(votes), y, MUTED, false);
         y += 14;
         if (social.friends().isEmpty()) {
