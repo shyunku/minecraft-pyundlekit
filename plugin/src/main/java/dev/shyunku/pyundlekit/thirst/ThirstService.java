@@ -146,6 +146,19 @@ public final class ThirstService implements Listener {
         sync(player, state, true);
     }
 
+    /** Seconds left of the starter half drain (갈증 완화). */
+    public int getRelief(Player player) {
+        return state(player).protectSeconds;
+    }
+
+    /** Admin/test: set the seconds left of the starter half drain. */
+    public void setRelief(Player player, int seconds) {
+        State state = state(player);
+        state.protectSeconds = Math.max(0, seconds);
+        save(player);
+        sync(player, state, true);
+    }
+
     // ---------------------------------------------------------------- events
 
     @EventHandler

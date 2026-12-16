@@ -36,6 +36,7 @@ public final class PyundleKitClient implements ClientModInitializer {
             context.client().execute(() -> handle(context.client(), payload.json())));
 
         ThirstHud.register();
+        ThirstRelief.register();
         SocialHud.register();
         Pings.register();
         Toasts.register();

@@ -479,7 +479,26 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length >= 2 && args[0].equalsIgnoreCase("relief") && thirstService != null) {
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) {
+                sender.sendMessage(Component.text("접속 중이 아닌 플레이어입니다: " + args[1], NamedTextColor.RED));
+                return true;
+            }
+            if (args.length >= 3) {
+                try {
+                    thirstService.setRelief(target, Integer.parseInt(args[2]));
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage(Component.text("초를 숫자로 입력하세요: " + args[2], NamedTextColor.RED));
+                    return true;
+                }
+            }
+            sender.sendMessage(Component.text(args[1] + "의 갈증 완화: " + thirstService.getRelief(target) + "초 남음", NamedTextColor.AQUA));
+            return true;
+        }
+
         sender.sendMessage(Component.text("/" + label + " name <플레이어> <표시 이름|reset>", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("/" + label + " relief <플레이어> [초]", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " thirst <플레이어> [0~20]", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " reload", NamedTextColor.YELLOW));
         return true;

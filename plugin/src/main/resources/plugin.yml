@@ -7,7 +7,7 @@ softdepend: [voicechat]
 commands:
   pyundle:
     description: Pyundle admin commands.
-    usage: /pyundle <name|reload>
+    usage: /pyundle <name|thirst|relief|reload>
     permission: pyundlekit.admin
 permissions:
   pyundlekit.admin:
