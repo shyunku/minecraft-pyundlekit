@@ -4,6 +4,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
@@ -28,7 +29,7 @@ public final class OreService implements Listener {
         this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.0046);
         var cfg = plugin.getConfig();
         this.recipes = new OreRecipes(cfg.getInt("ores.adamantite.fragmentsPerIngot", 9));
-        blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 4));
+        blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 5));
     }
 
     public void enable() {
@@ -131,12 +132,50 @@ public final class OreService implements Listener {
         report(sender, world, "adamantite_spear", new org.bukkit.inventory.ItemStack[] {N, N, AI, N, S, N, S, N, N});
         report(sender, world, "adamantite_chestplate", new org.bukkit.inventory.ItemStack[] {AI, N, AI, AI, AI, AI, AI, AI, AI});
         report(sender, world, "guard: netherite ingot from astrite ingots (expect nothing)", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, G, G, G, G, N});
+        long burnable = OreItems.defs().keySet().stream().filter(id -> !OreItems.create(id, 1).hasData(DataComponentTypes.DAMAGE_RESISTANT)).count();
+        sender.sendMessage(Component.text("[ore selftest] items without fire/lava resistance: " + burnable, NamedTextColor.AQUA));
+        lavaTest(sender);
         sender.sendMessage(Component.text("recipes: " + recipes.keys().size() + ", missing: "
             + recipes.keys().stream().filter(k -> Bukkit.getRecipe(k) == null).toList(), NamedTextColor.GREEN));
     }
 
+    /** Drops an Adamantite fragment into lava in the Nether and checks it is still there 5 seconds later. */
+    private void lavaTest(CommandSender sender) {
+        World nether = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == World.Environment.NETHER).findFirst().orElse(null);
+        if (nether == null) {
+            return;
+        }
+        org.bukkit.block.Block pool = nether.getBlockAt(0, 100, 0);
+        pool.getChunk().addPluginChunkTicket(plugin); // keep it loaded and ticking for the 5 seconds
+        org.bukkit.block.data.BlockData[] old = new org.bukkit.block.data.BlockData[2];
+        old[0] = pool.getBlockData();
+        old[1] = pool.getRelative(0, -1, 0).getBlockData();
+        pool.getRelative(0, -1, 0).setType(Material.NETHERRACK, false);
+        pool.setType(Material.LAVA, false);
+        org.bukkit.entity.Item item = nether.dropItem(pool.getLocation().add(0.5, 0.2, 0.5), OreItems.create("adamantite_fragment", 3));
+        item.setVelocity(new org.bukkit.util.Vector());
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            boolean alive = item.isValid() && !item.isDead();
+            sender.sendMessage(Component.text("[ore selftest] fragment in lava after 5 s: " + (alive ? "still there" : "burned")
+                + " (fire ticks " + item.getFireTicks() + ", in lava " + item.isInLava() + ")",
+                alive ? NamedTextColor.AQUA : NamedTextColor.RED));
+            item.remove();
+            pool.setBlockData(old[0], false);
+            pool.getRelative(0, -1, 0).setBlockData(old[1], false);
+            pool.getChunk().removePluginChunkTicket(plugin);
+        }, 100L);
+    }
+
     private static void report(CommandSender sender, World world, String what, org.bukkit.inventory.ItemStack[] matrix) {
-        var result = Bukkit.craftItemResult(matrix, world, sender instanceof Player p ? p : null).getResult();
+        org.bukkit.inventory.ItemStack result;
+        if (sender instanceof Player p) {
+            result = Bukkit.craftItemResult(matrix, world, p).getResult();
+        } else {
+            // from the console there is no player, so the recipe is matched without the crafting guards
+            org.bukkit.inventory.Recipe recipe = Bukkit.getCraftingRecipe(matrix, world);
+            result = recipe == null ? null : recipe.getResult();
+            what += " (console, no guards)";
+        }
         String got = result == null || result.getType().isAir() ? "nothing"
             : (OreItems.id(result) != null ? OreItems.id(result) : result.getType().getKey().getKey()) + " x" + result.getAmount();
         sender.sendMessage(Component.text("[ore selftest] " + what + " -> " + got, NamedTextColor.AQUA));

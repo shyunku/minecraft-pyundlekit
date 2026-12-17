@@ -143,5 +143,5 @@ ores:
   adamantite:
     chance: 0.0046
     dropMin: 2
-    dropMax: 4
+    dropMax: 5
     fragmentsPerIngot: 9
