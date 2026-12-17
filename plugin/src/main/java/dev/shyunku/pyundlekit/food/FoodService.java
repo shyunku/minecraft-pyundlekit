@@ -178,6 +178,8 @@ public final class FoodService implements Listener {
                 if (args[2].equalsIgnoreCase("all")) {
                     give.add(items.pot(1));
                     settings.foods.values().forEach(d -> give.add(items.create(d, n)));
+                } else if (args[2].equalsIgnoreCase("boiled_water")) {
+                    give.add(thirst.boiledWater(n));
                 } else if (args[2].equalsIgnoreCase(FoodItems.POT)) {
                     give.add(items.pot(n));
                 } else if (settings.foods.containsKey(args[2])) {
