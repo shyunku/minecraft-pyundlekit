@@ -136,7 +136,12 @@ thirst:
     halfDrainMinutes: 30
     waterBottles: 3
 
-# New ores (#34). Chance that a netherrack block under a lava source (Y <= 28) becomes Adamantite ore.
+# New ores (#34). Chance that a netherrack block under a lava source (Y <= 28) starts an Adamantite
+# ore cluster of 1-3 blocks (1.85 on average); 0.009 gives about 125% of the ancient debris.
+# Each ore drops dropMin-dropMax fragments (Fortune does not apply); fragmentsPerIngot make one ingot.
 ores:
   adamantite:
-    chance: 0.011
+    chance: 0.009
+    dropMin: 2
+    dropMax: 4
+    fragmentsPerIngot: 9

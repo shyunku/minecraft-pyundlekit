@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "pyundlekit:astrite"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "pyundlekit:astrite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "pyundlekit:astrite"
+      }
+    ]
+  }
+}

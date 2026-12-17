@@ -22,7 +22,7 @@ import org.bukkit.inventory.view.AnvilView;
 
 /**
  * Keeps our items out of vanilla recipes (their base items are netherite items), repairs our gear with our
- * ingots in the anvil, and keeps Mending off Lunite gear.
+ * ingots in the anvil, and keeps Mending off Astrite gear.
  */
 public final class OreGuards implements Listener {
     private final List<NamespacedKey> recipeKeys;
@@ -71,7 +71,7 @@ public final class OreGuards implements Listener {
             }
             return;
         }
-        // diamond gear has more durability than Lunite gear: keep the same share of wear
+        // diamond gear has more durability than Astrite gear: keep the same share of wear
         if (base != null) {
             Integer damage = base.getData(DataComponentTypes.DAMAGE);
             Integer baseMax = base.getData(DataComponentTypes.MAX_DAMAGE);
@@ -116,7 +116,7 @@ public final class OreGuards implements Listener {
             return;
         }
         ItemStack result = event.getResult();
-        if (leftDef != null && leftDef.mat() == OreItems.Mat.LUNITE && result != null && hasMending(result)) {
+        if (leftDef != null && leftDef.mat() == OreItems.Mat.ASTRITE && result != null && hasMending(result)) {
             event.setResult(null);
         }
     }

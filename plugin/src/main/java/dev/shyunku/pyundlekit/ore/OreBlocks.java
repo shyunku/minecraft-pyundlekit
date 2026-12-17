@@ -49,11 +49,19 @@ public final class OreBlocks implements Listener {
 
     private final Map<String, Spec> byId = new HashMap<>();
     private final Map<UUID, Double> applied = new HashMap<>();
+    private int oreDropMin = 2;
+    private int oreDropMax = 4;
+
+    /** How many items an ore drops (uniform, inclusive); Fortune does not change it. */
+    public void setOreDrops(int min, int max) {
+        this.oreDropMin = Math.max(1, min);
+        this.oreDropMax = Math.max(this.oreDropMin, max);
+    }
 
     public OreBlocks() {
         String off = "[north=false,east=false,south=false,west=false,up=false,down=false]";
-        add(new Spec("adamantite_ore", Bukkit.createBlockData("minecraft:petrified_oak_slab[type=double,waterlogged=false]"), 50f, 5, "raw_adamantite", true));
-        add(new Spec("lunite_block", Bukkit.createBlockData("minecraft:mushroom_stem" + off), 50f, 3, "lunite_block", false));
+        add(new Spec("adamantite_ore", Bukkit.createBlockData("minecraft:petrified_oak_slab[type=double,waterlogged=false]"), 50f, 4, "adamantite_fragment", true));
+        add(new Spec("astrite_block", Bukkit.createBlockData("minecraft:mushroom_stem" + off), 50f, 3, "astrite_block", false));
         add(new Spec("adamantite_block", Bukkit.createBlockData("minecraft:brown_mushroom_block" + off), 50f, 3, "adamantite_block", false));
         add(new Spec("meteor_block", Bukkit.createBlockData("minecraft:red_mushroom_block" + off), 12f, 4, "meteor_block", false));
     }
@@ -163,7 +171,8 @@ public final class OreBlocks implements Listener {
         }
         if (OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) >= spec.minTier()) {
             Block block = event.getBlock();
-            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), OreItems.create(spec.drop(), 1));
+            block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), OreItems.create(spec.drop(), spec.ore()
+                ? java.util.concurrent.ThreadLocalRandom.current().nextInt(oreDropMin, oreDropMax + 1) : 1));
         }
     }
 

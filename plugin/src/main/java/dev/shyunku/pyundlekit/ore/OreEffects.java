@@ -35,8 +35,8 @@ public final class OreEffects implements Listener {
     /** Scoreboard tag that elite mobs (#36) will carry. */
     public static final String ELITE_TAG = "pyundle_elite";
     private static final Set<EntityType> BOSSES = Set.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN, EntityType.WARDEN);
-    private static final NamespacedKey SET_SPEED = new NamespacedKey(OreItems.NS, "lunite_set_speed");
-    private static final NamespacedKey SET_FALL = new NamespacedKey(OreItems.NS, "lunite_set_fall");
+    private static final NamespacedKey SET_SPEED = new NamespacedKey(OreItems.NS, "astrite_set_speed");
+    private static final NamespacedKey SET_FALL = new NamespacedKey(OreItems.NS, "astrite_set_fall");
 
     private final Plugin plugin;
     private final Tag<DamageType> bypassesArmor;
@@ -61,10 +61,10 @@ public final class OreEffects implements Listener {
         return armor.length == 4;
     }
 
-    // ---------- Lunite armor: speed and fall damage ----------
+    // ---------- Astrite armor: speed and fall damage ----------
 
     public void refresh(Player player) {
-        boolean on = fullSet(player, OreItems.Mat.LUNITE);
+        boolean on = fullSet(player, OreItems.Mat.ASTRITE);
         set(player.getAttribute(Attribute.MOVEMENT_SPEED), SET_SPEED, on, 0.10, AttributeModifier.Operation.ADD_SCALAR);
         set(player.getAttribute(Attribute.FALL_DAMAGE_MULTIPLIER), SET_FALL, on, -0.20, AttributeModifier.Operation.ADD_NUMBER);
     }
@@ -111,7 +111,7 @@ public final class OreEffects implements Listener {
         }
     }
 
-    // ---------- Lunite weapons and armor thorns ----------
+    // ---------- Astrite weapons and armor thorns ----------
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
@@ -122,7 +122,7 @@ public final class OreEffects implements Listener {
         if (event.getDamager() instanceof Player attacker
             && (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK || cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             OreItems.Def weapon = OreItems.def(attacker.getInventory().getItemInMainHand());
-            if (weapon != null && weapon.mat() == OreItems.Mat.LUNITE && OreItems.WEAPONS.contains(weapon.part())) {
+            if (weapon != null && weapon.mat() == OreItems.Mat.ASTRITE && OreItems.WEAPONS.contains(weapon.part())) {
                 double bonus = 0;
                 if (BOSSES.contains(victim.getType()) || victim.getScoreboardTags().contains(ELITE_TAG)) {
                     bonus += 0.20;
@@ -146,7 +146,7 @@ public final class OreEffects implements Listener {
         if (event.getDamager() instanceof Player attacker
             && (event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             OreItems.Def weapon = OreItems.def(attacker.getInventory().getItemInMainHand());
-            if (weapon != null && weapon.mat() == OreItems.Mat.LUNITE && OreItems.WEAPONS.contains(weapon.part())) {
+            if (weapon != null && weapon.mat() == OreItems.Mat.ASTRITE && OreItems.WEAPONS.contains(weapon.part())) {
                 double dealt = Math.min(event.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
                 AttributeInstance max = attacker.getAttribute(Attribute.MAX_HEALTH);
                 if (dealt > 0 && max != null) {
@@ -154,8 +154,8 @@ public final class OreEffects implements Listener {
                 }
             }
         }
-        // Lunite armor set: 10% chance to hurt the attacker for 2
-        if (reflecting || !(victim instanceof Player wearer) || !fullSet(wearer, OreItems.Mat.LUNITE)) {
+        // Astrite armor set: 10% chance to hurt the attacker for 2
+        if (reflecting || !(victim instanceof Player wearer) || !fullSet(wearer, OreItems.Mat.ASTRITE)) {
             return;
         }
         LivingEntity source = event.getDamager() instanceof LivingEntity living ? living

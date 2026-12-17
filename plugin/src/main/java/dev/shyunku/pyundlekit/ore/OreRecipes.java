@@ -7,7 +7,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.BlastingRecipe;
-import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
@@ -31,6 +30,12 @@ public final class OreRecipes {
         "boots", new String[] {"I I", "I I"});
 
     private final List<NamespacedKey> keys = new ArrayList<>();
+    private final int fragmentsPerIngot;
+
+    /** fragmentsPerIngot: Adamantite fragments in the crafting grid for one ingot (1-9). */
+    public OreRecipes(int fragmentsPerIngot) {
+        this.fragmentsPerIngot = Math.max(1, Math.min(9, fragmentsPerIngot));
+    }
 
     public List<NamespacedKey> keys() {
         return keys;
@@ -56,33 +61,36 @@ public final class OreRecipes {
     }
 
     public void registerAll() {
-        // Lunite
-        add(new BlastingRecipe(key("lunite_fragment_from_blasting"), item("lunite_fragment", 1), ours("meteor_block"), 2f, 100));
-        ShapelessRecipe ingot = new ShapelessRecipe(key("lunite_ingot"), item("lunite_ingot", 1));
+        // Astrite
+        add(new BlastingRecipe(key("astrite_fragment_from_blasting"), item("astrite_fragment", 1), ours("meteor_block"), 2f, 100));
+        ShapelessRecipe ingot = new ShapelessRecipe(key("astrite_ingot"), item("astrite_ingot", 1));
         for (int i = 0; i < 3; i++) {
-            ingot.addIngredient(ours("lunite_fragment"));
+            ingot.addIngredient(ours("astrite_fragment"));
         }
         for (int i = 0; i < 6; i++) {
             ingot.addIngredient(new RecipeChoice.MaterialChoice(Material.GOLD_INGOT));
         }
         add(ingot);
-        storage("lunite");
+        storage("astrite");
         for (String part : OreItems.TOOLS) {
             smith(part);
         }
         for (String part : OreItems.ARMOR) {
             smith(part);
         }
-        ShapedRecipe dup = new ShapedRecipe(key("lunite_upgrade_smithing_template"), item("lunite_upgrade_smithing_template", 2));
+        ShapedRecipe dup = new ShapedRecipe(key("astrite_upgrade_smithing_template"), item("astrite_upgrade_smithing_template", 2));
         dup.shape("DTD", "DFD", "DDD");
         dup.setIngredient('D', Material.DIAMOND);
-        dup.setIngredient('T', ours("lunite_upgrade_smithing_template"));
-        dup.setIngredient('F', ours("lunite_fragment"));
+        dup.setIngredient('T', ours("astrite_upgrade_smithing_template"));
+        dup.setIngredient('F', ours("astrite_fragment"));
         add(dup);
 
         // Adamantite
-        add(new FurnaceRecipe(key("adamantite_ingot_from_smelting"), item("adamantite_ingot", 1), ours("raw_adamantite"), 2f, 200));
-        add(new BlastingRecipe(key("adamantite_ingot_from_blasting"), item("adamantite_ingot", 1), ours("raw_adamantite"), 2f, 100));
+        ShapelessRecipe adaIngot = new ShapelessRecipe(key("adamantite_ingot"), item("adamantite_ingot", 1));
+        for (int i = 0; i < fragmentsPerIngot; i++) {
+            adaIngot.addIngredient(ours("adamantite_fragment"));
+        }
+        add(adaIngot);
         storage("adamantite");
         for (Map.Entry<String, String[]> e : TOOL_SHAPES.entrySet()) {
             shaped("adamantite_" + e.getKey(), e.getValue(), true);
@@ -103,10 +111,10 @@ public final class OreRecipes {
     }
 
     private void smith(String part) {
-        add(new SmithingTransformRecipe(key("lunite_" + part + "_smithing"), item("lunite_" + part, 1),
-            ours("lunite_upgrade_smithing_template"),
+        add(new SmithingTransformRecipe(key("astrite_" + part + "_smithing"), item("astrite_" + part, 1),
+            ours("astrite_upgrade_smithing_template"),
             new RecipeChoice.MaterialChoice(Material.valueOf("DIAMOND_" + part.toUpperCase())),
-            ours("lunite_ingot"), true));
+            ours("astrite_ingot"), true));
     }
 
     private void shaped(String id, String[] shape, boolean stick) {

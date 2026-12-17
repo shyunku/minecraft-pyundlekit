@@ -251,7 +251,7 @@
     },
     {
       "apply": {
-        "model": "pyundlekit:block/lunite_block"
+        "model": "pyundlekit:block/astrite_block"
       },
       "when": {
         "north": "false",

@@ -1,4 +1,4 @@
-"""Builds the Lunite / Adamantite textures and client models for the client mod.
+"""Builds the Astrite / Adamantite textures and client models for the client mod.
 
 The pictures follow the confirmed mock (#34.2): vanilla netherite pictures recolored
 with our palettes. The vanilla pictures are read from the Minecraft client jar given
@@ -28,7 +28,9 @@ TOOLS = ["pickaxe", "sword", "spear", "axe", "shovel", "hoe"]
 ARMOR = ["helmet", "chestplate", "leggings", "boots"]
 SPIKES = {"pickaxe": 4, "sword": 3, "spear": 2, "axe": 3, "shovel": 2, "hoe": 2, "helmet": 1, "chestplate": 1, "leggings": 1, "boots": 1}
 VAN_FOR = {"fragment": "netherite_scrap", "ingot": "netherite_ingot", "template": "netherite_upgrade_smithing_template",
-           "block": "block/netherite_block", "raw": "raw_gold"}
+           "block": "block/netherite_block", "afrag": "netherite_scrap"}
+# Adamantite ore spots and fragment: crimson, so the ore stands apart from nether gold ore
+CRIMSON = ["#4a0610", "#8f0f22", "#d0203a", "#ff5a6a", "#ffb3b8"]
 TRIMS = ["quartz", "iron", "netherite", "redstone", "copper", "gold", "emerald", "diamond", "lapis", "amethyst", "resin"]
 
 
@@ -201,6 +203,18 @@ def build(jar, mat, name, src_name, dia_name=None):
             k = min(2, rank * 3 // max(1, len(levels)))
             o[i] = hx(blue[k]) + [255]
 
+    if mat == "ada" and name in ("ore", "afrag") and tint:
+        lo, hi = rmn, rmx
+        for i in tint:
+            t = (hsv(*d[i][:3])["lum"] - lo) / max(0.01, hi - lo)
+            if name == "ore":
+                o[i] = hx(CRIMSON[min(4, int(t * 5))]) + [255]
+            else:
+                u = min(3.999, t * 4)
+                a, b = hx(CRIMSON[int(u)]), hx(CRIMSON[int(u) + 1])
+                f = u - int(u)
+                o[i] = [round(a[j] + (b[j] - a[j]) * f) for j in range(3)] + [255]
+
     if name in ARMOR and name != "boots":
         xs = [i % w for i in range(n) if d[i][3] > 0]
         mn, mx = min(xs), max(xs)
@@ -276,7 +290,8 @@ def model(rel, obj):
 
 def main():
     jar = Jar(sys.argv[1])
-    mats = {"lun": "lunite", "ada": "adamantite"}
+    armor_over(jar)
+    mats = {"lun": "astrite", "ada": "adamantite"}
     for mat, word in mats.items():
         # tools
         for t in TOOLS:
@@ -316,9 +331,9 @@ def main():
         # materials
         flat = {"ingot": f"{word}_ingot"}
         if mat == "lun":
-            flat.update({"fragment": "lunite_fragment", "template": "lunite_upgrade_smithing_template"})
+            flat.update({"fragment": "astrite_fragment", "template": "astrite_upgrade_smithing_template"})
         else:
-            flat.update({"raw": "raw_adamantite"})
+            flat.update({"afrag": "adamantite_fragment"})
         for kind, iid in flat.items():
             save(build(jar, mat, kind, VAN_FOR[kind]), f"item/{iid}.png")
             model(f"item/{iid}", {"parent": "minecraft:item/generated", "textures": {"layer0": f"pyundlekit:item/{iid}"}})
@@ -340,10 +355,28 @@ def main():
         "type=bottom": {"model": "minecraft:block/petrified_oak_slab"},
         "type=double": {"model": "pyundlekit:block/adamantite_ore"},
         "type=top": {"model": "minecraft:block/petrified_oak_slab_top"}}})
-    for block, inside_model, ours in (("mushroom_stem", "mushroom_stem", "lunite_block"),
+    for block, inside_model, ours in (("mushroom_stem", "mushroom_stem", "astrite_block"),
                                       ("brown_mushroom_block", "brown_mushroom_block", "adamantite_block"),
                                       ("red_mushroom_block", "red_mushroom_block", "meteor_block")):
         jdump(mc / f"{block}.json", mushroom_states(jar, block, ours))
+
+
+def armor_over(jar):
+    """Gold armor icons drawn over the vanilla row for armor above 20 (half: the grey right side is left out)."""
+    gold = {(0xe6, 0xe7, 0xf2): "#fff3a0", (0xb8, 0xb9, 0xc4): "#f2c230", (0x69, 0x6a, 0x70): "#a8781a"}
+    for kind in ("full", "half"):
+        src = jar.tex(f"gui/sprites/hud/armor_{kind}")
+        px = []
+        for r, g, b, a in src.getdata():
+            if a == 0 or (r, g, b) == (0x3d, 0x3d, 0x3d):
+                px.append((0, 0, 0, 0))
+            elif (r, g, b) in gold:
+                px.append(tuple(hx(gold[(r, g, b)])) + (255,))
+            else:
+                px.append((r, g, b, a))
+        out = Image.new("RGBA", src.size)
+        out.putdata(px)
+        save(out, f"gui/sprites/hud/armor_over_{kind}.png")
 
 
 def mushroom_states(jar, block, ours):

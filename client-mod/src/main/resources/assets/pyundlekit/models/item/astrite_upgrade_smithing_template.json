@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "pyundlekit:item/astrite_upgrade_smithing_template"
+  }
+}

@@ -23,12 +23,12 @@ import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Lunite and Adamantite items (#34). Values follow docs/tasks/0034.md. */
+/** Astrite and Adamantite items (#34). Values follow docs/tasks/0034.md. */
 public final class OreItems {
     public static final String NS = "pyundlekit";
     public static final NamespacedKey ID_KEY = new NamespacedKey(NS, "item");
 
-    public enum Mat { LUNITE, ADAMANTITE }
+    public enum Mat { ASTRITE, ADAMANTITE }
 
     public enum Kind { MATERIAL, BLOCK, TOOL, ARMOR }
 
@@ -41,9 +41,9 @@ public final class OreItems {
         "helmet", "투구", "chestplate", "흉갑", "leggings", "레깅스", "boots", "부츠");
     public static final List<String> TOOLS = List.of("pickaxe", "sword", "spear", "axe", "shovel", "hoe");
     public static final List<String> ARMOR = List.of("helmet", "chestplate", "leggings", "boots");
-    /** Tools whose block reach grows with Lunite (weapons excluded). */
+    /** Tools whose block reach grows with Astrite (weapons excluded). */
     public static final List<String> MINING_TOOLS = List.of("pickaxe", "axe", "shovel", "hoe");
-    /** Melee weapons that carry the Lunite weapon effects. */
+    /** Melee weapons that carry the Astrite weapon effects. */
     public static final List<String> WEAPONS = List.of("sword", "spear", "axe");
 
     // [attack damage, attack speed] as shown in the tooltip
@@ -62,18 +62,18 @@ public final class OreItems {
     private static final Map<String, Def> DEFS = new LinkedHashMap<>();
 
     static {
-        add("meteor_block", "운석 블록", Kind.BLOCK, Mat.LUNITE, null);
-        add("lunite_fragment", "루나이트 파편", Kind.MATERIAL, Mat.LUNITE, null);
-        add("lunite_ingot", "루나이트 주괴", Kind.MATERIAL, Mat.LUNITE, null);
-        add("lunite_block", "루나이트 블록", Kind.BLOCK, Mat.LUNITE, null);
-        add("lunite_upgrade_smithing_template", "루나이트 강화 형판", Kind.MATERIAL, Mat.LUNITE, null);
+        add("meteor_block", "운석 블록", Kind.BLOCK, Mat.ASTRITE, null);
+        add("astrite_fragment", "아스트라이트 파편", Kind.MATERIAL, Mat.ASTRITE, null);
+        add("astrite_ingot", "아스트라이트 주괴", Kind.MATERIAL, Mat.ASTRITE, null);
+        add("astrite_block", "아스트라이트 블록", Kind.BLOCK, Mat.ASTRITE, null);
+        add("astrite_upgrade_smithing_template", "아스트라이트 강화 형판", Kind.MATERIAL, Mat.ASTRITE, null);
         add("adamantite_ore", "아다만타이트 광석", Kind.BLOCK, Mat.ADAMANTITE, null);
-        add("raw_adamantite", "아다만타이트 원석", Kind.MATERIAL, Mat.ADAMANTITE, null);
+        add("adamantite_fragment", "아다만타이트 조각", Kind.MATERIAL, Mat.ADAMANTITE, null);
         add("adamantite_ingot", "아다만타이트 주괴", Kind.MATERIAL, Mat.ADAMANTITE, null);
         add("adamantite_block", "아다만타이트 블록", Kind.BLOCK, Mat.ADAMANTITE, null);
         for (Mat mat : Mat.values()) {
             String word = word(mat);
-            String ko = mat == Mat.LUNITE ? "루나이트 " : "아다만타이트 ";
+            String ko = mat == Mat.ASTRITE ? "아스트라이트 " : "아다만타이트 ";
             for (String t : TOOLS) {
                 DEFS.put(word + "_" + t, new Def(word + "_" + t, ko + KO.get(t), Material.valueOf("NETHERITE_" + t.toUpperCase()), Kind.TOOL, mat, t));
             }
@@ -91,7 +91,7 @@ public final class OreItems {
     }
 
     public static String word(Mat mat) {
-        return mat == Mat.LUNITE ? "lunite" : "adamantite";
+        return mat == Mat.ASTRITE ? "astrite" : "adamantite";
     }
 
     public static Map<String, Def> defs() {
@@ -129,14 +129,14 @@ public final class OreItems {
             default -> {
             }
         }
-        if (id.equals("lunite_upgrade_smithing_template")) {
+        if (id.equals("astrite_upgrade_smithing_template")) {
             stack.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
-                plain("루나이트 강화", NamedTextColor.GRAY),
+                plain("아스트라이트 강화", NamedTextColor.GRAY),
                 Component.empty(),
                 plain("적용 대상:", NamedTextColor.GRAY),
                 plain(" 다이아몬드 장비", NamedTextColor.BLUE),
                 plain("재료:", NamedTextColor.GRAY),
-                plain(" 루나이트 주괴", NamedTextColor.BLUE))));
+                plain(" 아스트라이트 주괴", NamedTextColor.BLUE))));
         }
         return stack;
     }
@@ -146,7 +146,7 @@ public final class OreItems {
     }
 
     private static void tool(ItemStack stack, Def def) {
-        boolean lun = def.mat() == Mat.LUNITE;
+        boolean lun = def.mat() == Mat.ASTRITE;
         double[] stat = (lun ? LUN_TOOL : ADA_TOOL).get(def.part());
         stack.setData(DataComponentTypes.MAX_DAMAGE, lun ? 540 : 3200);
         stack.unsetData(DataComponentTypes.REPAIRABLE);
@@ -157,7 +157,7 @@ public final class OreItems {
             .addModifier(Attribute.ATTACK_SPEED, new AttributeModifier(NamespacedKey.minecraft("base_attack_speed"), stat[1] - 4,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
         if (lun && MINING_TOOLS.contains(def.part())) {
-            attrs.addModifier(Attribute.BLOCK_INTERACTION_RANGE, new AttributeModifier(new NamespacedKey(NS, "lunite_reach"), 1,
+            attrs.addModifier(Attribute.BLOCK_INTERACTION_RANGE, new AttributeModifier(new NamespacedKey(NS, "astrite_reach"), 1,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND));
         }
         stack.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, attrs.build());
@@ -180,7 +180,7 @@ public final class OreItems {
     }
 
     private static void armor(ItemStack stack, Def def) {
-        boolean lun = def.mat() == Mat.LUNITE;
+        boolean lun = def.mat() == Mat.ASTRITE;
         int[] stat = (lun ? LUN_ARMOR : ADA_ARMOR).get(def.part());
         EquipmentSlotGroup group = switch (def.part()) {
             case "helmet" -> EquipmentSlotGroup.HEAD;
@@ -213,14 +213,14 @@ public final class OreItems {
         }
     }
 
-    /** Mining tier of a held pickaxe: 0 wood/gold .. 4 netherite, 5 Lunite, 6 Adamantite; -1 when not a pickaxe. */
+    /** Mining tier of a held pickaxe: 0 wood/gold .. 4 netherite, 5 Astrite, 6 Adamantite; -1 when not a pickaxe. */
     public static int pickaxeTier(ItemStack stack) {
         Def def = def(stack);
         if (def != null) {
             if (!def.isPickaxe()) {
                 return -1;
             }
-            return def.mat() == Mat.LUNITE ? 5 : 6;
+            return def.mat() == Mat.ASTRITE ? 5 : 6;
         }
         if (stack == null) {
             return -1;

@@ -20,12 +20,15 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class OreService implements Listener {
     private final JavaPlugin plugin;
     private final OreBlocks blocks = new OreBlocks();
-    private final OreRecipes recipes = new OreRecipes();
+    private final OreRecipes recipes;
     private final double chance;
 
     public OreService(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.011);
+        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.009);
+        var cfg = plugin.getConfig();
+        this.recipes = new OreRecipes(cfg.getInt("ores.adamantite.fragmentsPerIngot", 9));
+        blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 4));
     }
 
     public void enable() {
@@ -87,7 +90,7 @@ public final class OreService implements Listener {
             }
             case "place" -> {
                 if (!(sender instanceof Player player) || args.length < 3 || blocks.spec(args[2]) == null) {
-                    sender.sendMessage(Component.text("블록: adamantite_ore, lunite_block, adamantite_block, meteor_block", NamedTextColor.YELLOW));
+                    sender.sendMessage(Component.text("블록: adamantite_ore, astrite_block, adamantite_block, meteor_block", NamedTextColor.YELLOW));
                     return true;
                 }
                 Block target = player.getTargetBlockExact(8);
@@ -109,22 +112,25 @@ public final class OreService implements Listener {
     /** Crafts a few recipes through the server's crafting logic and prints what came out. */
     private void selftest(CommandSender sender) {
         World world = Bukkit.getWorlds().get(0);
-        org.bukkit.inventory.ItemStack F = OreItems.create("lunite_fragment", 1);
+        org.bukkit.inventory.ItemStack F = OreItems.create("astrite_fragment", 1);
         org.bukkit.inventory.ItemStack G = new org.bukkit.inventory.ItemStack(Material.GOLD_INGOT);
-        org.bukkit.inventory.ItemStack LI = OreItems.create("lunite_ingot", 1);
+        org.bukkit.inventory.ItemStack LI = OreItems.create("astrite_ingot", 1);
         org.bukkit.inventory.ItemStack AI = OreItems.create("adamantite_ingot", 1);
         org.bukkit.inventory.ItemStack S = new org.bukkit.inventory.ItemStack(Material.STICK);
         org.bukkit.inventory.ItemStack D = new org.bukkit.inventory.ItemStack(Material.DIAMOND);
-        org.bukkit.inventory.ItemStack T = OreItems.create("lunite_upgrade_smithing_template", 1);
+        org.bukkit.inventory.ItemStack T = OreItems.create("astrite_upgrade_smithing_template", 1);
         org.bukkit.inventory.ItemStack N = null;
-        report(sender, world, "lunite_ingot", new org.bukkit.inventory.ItemStack[] {F, G, F, G, F, G, G, G, G});
-        report(sender, world, "lunite_block", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, LI, LI, LI, LI, LI});
-        report(sender, world, "lunite_ingot x9", new org.bukkit.inventory.ItemStack[] {N, N, N, N, OreItems.create("lunite_block", 1), N, N, N, N});
+        report(sender, world, "astrite_ingot", new org.bukkit.inventory.ItemStack[] {F, G, F, G, F, G, G, G, G});
+        report(sender, world, "astrite_block", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, LI, LI, LI, LI, LI});
+        report(sender, world, "astrite_ingot x9", new org.bukkit.inventory.ItemStack[] {N, N, N, N, OreItems.create("astrite_block", 1), N, N, N, N});
         report(sender, world, "template x2", new org.bukkit.inventory.ItemStack[] {D, T, D, D, F, D, D, D, D});
+        org.bukkit.inventory.ItemStack AF = OreItems.create("adamantite_fragment", 1);
+        report(sender, world, "adamantite_ingot from 9 fragments", new org.bukkit.inventory.ItemStack[] {AF, AF, AF, AF, AF, AF, AF, AF, AF});
+        report(sender, world, "8 fragments (expect nothing)", new org.bukkit.inventory.ItemStack[] {AF, AF, AF, AF, AF, AF, AF, AF, N});
         report(sender, world, "adamantite_pickaxe", new org.bukkit.inventory.ItemStack[] {AI, AI, AI, N, S, N, N, S, N});
         report(sender, world, "adamantite_spear", new org.bukkit.inventory.ItemStack[] {N, N, AI, N, S, N, S, N, N});
         report(sender, world, "adamantite_chestplate", new org.bukkit.inventory.ItemStack[] {AI, N, AI, AI, AI, AI, AI, AI, AI});
-        report(sender, world, "guard: netherite ingot from lunite ingots (expect nothing)", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, G, G, G, G, N});
+        report(sender, world, "guard: netherite ingot from astrite ingots (expect nothing)", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, G, G, G, G, N});
         sender.sendMessage(Component.text("recipes: " + recipes.keys().size() + ", missing: "
             + recipes.keys().stream().filter(k -> Bukkit.getRecipe(k) == null).toList(), NamedTextColor.GREEN));
     }
@@ -147,6 +153,7 @@ public final class OreService implements Listener {
         AtomicInteger ore = new AtomicInteger();
         AtomicInteger chunks = new AtomicInteger();
         AtomicInteger spots = new AtomicInteger();
+        java.util.Set<Long> orePos = java.util.concurrent.ConcurrentHashMap.newKeySet();
         var oreData = blocks.spec("adamantite_ore").carrier();
         CompletableFuture<?>[] all = new CompletableFuture<?>[(2 * radius + 1) * (2 * radius + 1)];
         int i = 0;
@@ -154,19 +161,56 @@ public final class OreService implements Listener {
             for (int cz = centerZ - radius; cz <= centerZ + radius; cz++) {
                 all[i++] = nether.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> {
                     chunks.incrementAndGet();
-                    tally(chunk, oreData, debris, ore, spots);
+                    tally(chunk, oreData, debris, ore, spots, orePos);
                 });
             }
         }
         sender.sendMessage(Component.text("청크 " + all.length + "개를 세는 중...", NamedTextColor.GRAY));
-        CompletableFuture.allOf(all).thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> sender.sendMessage(Component.text(
-            String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 후보 자리 %d, 75%%에 맞는 확률 %.4f)",
-                chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
-                spots.get(), spots.get() == 0 ? 0.0 : 0.75 * debris.get() / spots.get()),
-            NamedTextColor.GREEN))));
+        CompletableFuture.allOf(all).thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> {
+            int[] sizes = clusterSizes(orePos);
+            sender.sendMessage(Component.text(
+                String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 후보 자리 %d, 125%%에 맞는 확률 %.4f)",
+                    chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
+                    spots.get(), spots.get() == 0 ? 0.0 : 1.25 * debris.get() / spots.get() / OreGen.MEAN_CLUSTER),
+                NamedTextColor.GREEN));
+            sender.sendMessage(Component.text(String.format("덩어리 크기: 1개 %d, 2개 %d, 3개 %d, 4개 이상(붙어 생긴 것) %d",
+                sizes[1], sizes[2], sizes[3], sizes[0]), NamedTextColor.GREEN));
+        }));
     }
 
-    private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore, AtomicInteger spots) {
+    private static long key(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    /** Sizes of touching ore groups (6 directions): index 1-3 count groups of that size, index 0 groups of 4 or more. */
+    private static int[] clusterSizes(java.util.Set<Long> pos) {
+        int[] out = new int[4];
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (long start : pos) {
+            if (!seen.add(start)) {
+                continue;
+            }
+            java.util.ArrayDeque<Long> q = new java.util.ArrayDeque<>(java.util.List.of(start));
+            int n = 0;
+            while (!q.isEmpty()) {
+                long k = q.poll();
+                n++;
+                int x = (int) (k >> 38), z = (int) ((k << 26) >> 38), y = (int) (k & 0xFFF);
+                x = (x << 6) >> 6;
+                for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                    long nk = key(x + d[0], y + d[1], z + d[2]);
+                    if (pos.contains(nk) && seen.add(nk)) {
+                        q.add(nk);
+                    }
+                }
+            }
+            out[n >= 4 ? 0 : n]++;
+        }
+        return out;
+    }
+
+    private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore, AtomicInteger spots,
+        java.util.Set<Long> orePos) {
         World world = chunk.getWorld();
         var snap = chunk.getChunkSnapshot(false, false, false);
         for (int x = 0; x < 16; x++) {
@@ -177,7 +221,7 @@ public final class OreService implements Listener {
                         debris.incrementAndGet();
                     } else if (type == Material.PETRIFIED_OAK_SLAB && snap.getBlockData(x, y, z).equals(oreData)) {
                         ore.incrementAndGet();
-                        spots.incrementAndGet();
+                        orePos.add(key((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
                     } else if (type == Material.NETHERRACK && y <= OreGen.MAX_Y && y + 1 < 128
                         && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled lv
                         && snap.getBlockType(x, y + 1, z) == Material.LAVA && lv.getLevel() == 0) {
