@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>조리 냄비 화면 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1280x720, GUI scale 2: 1 GUI px = 2 css px */
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: rgba(16,16,16,.75) linear-gradient(#5a7fae 0 52%, #4d6e3b 52% 100%); }
+  .game::after { content: ""; position: absolute; inset: 0; background: rgba(16,16,16,.72); pointer-events: none; }
+  .gui { position: absolute; left: 464px; top: 194px; width: 352px; height: 332px; z-index: 1; }
+  .gui canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+  .gui .t { position: absolute; font: 15px/1 "Malgun Gothic", sans-serif; color: #404040; }
+  .gui .num { position: absolute; font: 700 14px/1 "Malgun Gothic", sans-serif; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+  .hit { position: absolute; z-index: 2; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shownew .gui { box-shadow: 0 0 0 3px #7ee08f, 0 0 14px #7ee08f; }
+  .lbl { position: absolute; left: 12px; top: 10px; z-index: 3; font-size: 15px; color: #fff; background: rgba(0,0,0,.45); padding: 4px 8px; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 280px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="lbl" id="lbl"></div>
+  <div class="gui" id="gui">
+    <canvas id="cv" width="176" height="166" style="width:352px;height:332px"></canvas>
+    <div class="t" style="left:16px;top:12px">조리 냄비</div>
+    <div class="t" style="left:16px;top:146px">인벤토리</div>
+    <div id="labels"></div>
+    <div class="hit clk" id="heatHit"></div>
+    <div class="hit clk" id="waterHit"></div>
+    <div class="hit cand" data-k="gauge" id="gaugeHit"></div>
+    <div class="hit cand" data-k="progress" id="progHit"></div>
+    <div class="hit cand" data-k="cont" id="contHit"></div>
+  </div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선에 마우스를 올리면 후보가 뜨고, 파란 점선(불꽃, 물 칸)을 누르면 열원·남은 물 예시가 바뀝니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const STEW = new Image(); STEW.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5ElEQVR4nGNgGAUUA0Zsgvba3P+xiR+8+hVDPSM2jX++sDHICXEzaPJwgMUzJ9sw5CXuYXj26z2GQUzImqXYBBnWLA1lWBuI0Hz9yw+w5knzXRhWugoygNTIizLBXciC7IJH776CFYM0gzSCAEgjCPxdsIdh1lkOhkfv3qJ4gQWZY2bwj+HRq7cMOx9BbAe5ZHruEbBhIMMlpN4y/Of4y8DwDUcYGChy/nfUY8MWfgyPXv1ieP7uL8PTd38YHr7+B9fHiK4Q5j8TFXYGOTE2uOYzd36C2ciasRrAgGYQDKBrHEYAACZaWUXytwtXAAAAAElFTkSuQmCC";
+const OPTS = {
+  cont: { title: "그릇·병 칸 위치", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "그릇·병 칸 없이 재료 칸에 같이 넣음 (재료 칸이 4개 필요)" },
+    { id: "under", name: "화살표 아래", rec: true, desc: "화로의 연료 칸 자리처럼 화살표 밑. 물 칸과 같은 줄" },
+    { id: "above", name: "화살표 위", desc: "재료 줄과 같은 높이, 화살표 위" },
+    { id: "result", name: "결과 칸 오른쪽", desc: "결과 칸 옆에 붙임. 화살표 주변이 비어 깔끔" },
+  ]},
+  gauge: { title: "남은 물 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "남은 물을 안 보여 줌" },
+    { id: "bar", name: "세로 막대", rec: true, desc: "물 칸 왼쪽에 파란 막대. 다 쓰면 비어 보임" },
+    { id: "num", name: "숫자", desc: "물 칸 오른쪽에 '8/12' 처럼 남은 횟수" },
+    { id: "drops", name: "물방울 12개", desc: "물 칸 오른쪽에 물방울 2줄, 쓸 때마다 하나씩 꺼짐" },
+  ]},
+  progress: { title: "조리 진행 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "진행 상황 없이 다 되면 결과 칸에 생김" },
+    { id: "arrow", name: "화살표", rec: true, desc: "화로·훈연기와 같은 흰 화살표가 차오름" },
+    { id: "bubble", name: "끓는 거품", desc: "화살표 대신 거품이 위로 차오름 (양조기 비슷)" },
+  ]},
+};
+const pick = { cont: "under", gauge: "bar", progress: "arrow" };
+const notes = {};
+let heat = true, water = 8, prog = 0.55;
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+function panel() {
+  px(0, 0, 176, 166, "#c6c6c6");
+  px(0, 0, 176, 1, "#000"); px(0, 165, 176, 1, "#000"); px(0, 0, 1, 166, "#000"); px(175, 0, 1, 166, "#000");
+  px(1, 1, 174, 2, "#fff"); px(1, 1, 2, 164, "#fff");
+  px(173, 3, 2, 162, "#555"); px(3, 163, 172, 2, "#555");
+}
+function slot(x, y, big) {
+  const s = big ? 26 : 18, o = big ? 5 : 1;
+  px(x - o, y - o, s, s, "#8b8b8b");
+  px(x - o, y - o, s - 1, 1, "#373737"); px(x - o, y - o, 1, s - 1, "#373737");
+  px(x - o + 1, y - o + s - 1, s - 1, 1, "#fff"); px(x - o + s - 1, y - o + 1, 1, s - 1, "#fff");
+}
+function flame(x, y, lit) {
+  const F = ["0000000100000", "0000001100000", "0000011110000", "0000111111000", "0001112211000", "0011122221100", "0011222222100", "0112223222110", "0112233322110", "0122333332210", "0122333332210", "0012333332100", "0001222221000"];
+  const pal = lit ? { 1: "#e3511c", 2: "#f7a12d", 3: "#fde26a" } : { 1: "#9d9d9d", 2: "#9d9d9d", 3: "#9d9d9d" };
+  F.forEach((r, j) => [...r].forEach((v, i) => { if (v !== "0") px(x + i, y + j, 1, 1, lit ? pal[v] : (v === "1" ? "#8b8b8b" : "#9d9d9d")); }));
+}
+function arrow(x, y, p) {
+  const A = ["0000000000000001000000", "0000000000000001100000", "0000000000000001110000", "1111111111111111111000", "1111111111111111111100", "1111111111111111111000", "0000000000000001110000", "0000000000000001100000", "0000000000000001000000"];
+  A.forEach((r, j) => [...r].forEach((v, i) => { if (v === "1") px(x + i, y + j + 4, 1, 1, i < p * 22 ? "#fff" : "#8b8b8b"); }));
+}
+function bubbles(x, y, p) {
+  const B = [[2, 1], [6, 3], [4, 6], [8, 8], [1, 10], [5, 12], [9, 14]];
+  px(x, y, 12, 18, "#8b8b8b");
+  B.forEach(([bx, by]) => { const on = (18 - by) / 18 < p; px(x + bx, y + by, 2, 2, on ? "#cfe9ff" : "#9d9d9d"); });
+}
+function drop(x, y, on) {
+  const D = ["00100", "01110", "11111", "11111", "01110"];
+  D.forEach((r, j) => [...r].forEach((v, i) => { if (v === "1") px(x + i, y + j, 1, 1, on ? "#3f76e4" : "#8b8b8b"); }));
+}
+const POS = { ing: [[30, 17], [48, 17], [66, 17]], water: [48, 53], result: [124, 35], arrow: [89, 34] };
+function contPos() {
+  return { under: [92, 53], above: [92, 17], result: [154, 35] }[pick.cont];
+}
+function draw() {
+  g.clearRect(0, 0, 176, 166);
+  panel();
+  POS.ing.forEach(([x, y]) => slot(x, y));
+  slot(...POS.water);
+  flame(49, 36, heat);
+  const cp = contPos(); if (cp) slot(...cp);
+  slot(...POS.result, true);
+  if (STEW.complete) g.drawImage(STEW, 124, 35);
+  if (pick.progress === "arrow") arrow(89, 30, heat ? prog : 0);
+  else if (pick.progress === "bubble") bubbles(95, 32, heat ? prog : 0);
+  // gauge
+  const L = document.getElementById("labels"); L.innerHTML = "";
+  if (pick.gauge === "bar") { px(38, 52, 6, 18, "#373737"); const h = Math.round(16 * water / 12); px(39, 53 + 16 - h, 4, h, "#3f76e4"); }
+  if (pick.gauge === "num") L.innerHTML = `<div class="num" style="left:${68 * 2}px;top:${57 * 2}px">${water}/12</div>`;
+  if (pick.gauge === "drops") for (let i = 0; i < 12; i++) drop(68 + (i % 6) * 6, 53 + Math.floor(i / 6) * 8, i < water);
+  // player inventory
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) slot(8 + c * 18, 84 + r * 18);
+  for (let c = 0; c < 9; c++) slot(8 + c * 18, 142);
+  // hit areas
+  const S = (id, x, y, w, h, show = true) => Object.assign(document.getElementById(id).style, { left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px", height: h * 2 + "px", display: show ? "block" : "none" });
+  S("heatHit", 48, 35, 15, 15);
+  S("waterHit", 47, 52, 18, 18);
+  const gz = { none: [32, 52, 12, 18], bar: [37, 51, 8, 20], num: [67, 54, 26, 12], drops: [67, 52, 36, 15] }[pick.gauge];
+  S("gaugeHit", ...gz);
+  S("progHit", 88, 31, 26, 20);
+  const c2 = cp || [92, 53];
+  S("contHit", c2[0] - 1, c2[1] - 1, 18, 18);
+  document.getElementById("lbl").textContent = `열원 ${heat ? "있음" : "없음"} · 남은 물 ${water}/12 · 소고기 스튜 조리 중`;
+}
+STEW.onload = draw;
+function render() { draw(); renderNote(); }
+function renderNote() {
+  const list = document.getElementById("noteList");
+  const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.nk : null;
+  list.innerHTML = "";
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${gr.title}</h3>`;
+    gr.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" data-nk="${k}:${o.id}" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { pick[k] = o.id; render(); const n = document.querySelector(`textarea[data-nk="${k}:${o.id}"]`); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+  if (focusKey) { const n = document.querySelector(`textarea[data-nk="${focusKey}"]`); n && n.focus(); }
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+document.getElementById("heatHit").addEventListener("click", () => { if (shift) { heat = !heat; draw(); } });
+document.getElementById("waterHit").addEventListener("click", () => { if (shift) { water = water <= 0 ? 12 : water - 3; if (water < 0) water = 0; draw(); } });
+function showTip(k, e) {
+  const gr = OPTS[k];
+  ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${gr.title}</div>` + gr.list.map(o =>
+    `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+  ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { pick[k] = o.dataset.id; render(); ctip.style.display = "none"; });
+  if (ctip.style.display !== "block" || ctip.dataset.k !== k) {
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 300) + "px"; ctip.style.top = Math.max(8, Math.min(e.clientY + 4, innerHeight - 260)) + "px";
+  }
+}
+document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove", e => { if (shift) showTip(el.dataset.k, e); }));
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[조리 냄비 화면 시안 결과]"];
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const o = gr.list.find(x => x.id === pick[k]);
+    out.push(`- ${gr.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+};
+let t0 = performance.now();
+setInterval(() => { if (heat) { prog = ((performance.now() - t0) / 5000) % 1; draw(); } }, 100);
+render();
+</script>
+</body>
+</html>
