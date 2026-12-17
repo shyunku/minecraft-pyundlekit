@@ -21,7 +21,8 @@ import net.minecraft.world.item.component.CustomModelData;
  * screen draws that menu in the agreed layout out of the vanilla furnace GUI pieces (so resource
  * packs carry over): three ingredient slots, arrow and the large result slot in one row, the flame
  * and the water slot under the middle ingredient with a water bar beside it, and the bowl/bottle
- * slot under the result. The chest slot numbers match the plugin's CookingPots.
+ * slot under the result, level with the water slot and joined to it by a plain second arrow. The
+ * chest slot numbers match the plugin's CookingPots.
  */
 public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
     public static final String TITLE = "조리 냄비";
@@ -32,13 +33,14 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
     // chest slot -> item corner in this screen
     private static final Map<Integer, int[]> POS = Map.of(
         1, new int[] {26, 17}, 2, new int[] {44, 17}, 3, new int[] {62, 17},
-        16, new int[] {124, 17}, 20, new int[] {44, 53}, 23, new int[] {124, 44});
+        16, new int[] {124, 17}, 20, new int[] {44, 53}, 23, new int[] {124, 53});
     private static final int PROGRESS = 13;
     private static final int RESULT = 16;
     private static final int FLAME_X = 45;
     private static final int FLAME_Y = 36;
     private static final int ARROW_X = 86;
     private static final int ARROW_Y = 17;
+    private static final int LOWER_Y = 53;
 
     public PotScreen(ChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 166);
@@ -91,6 +93,7 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
         }
         bg(g, 56, 36, 14, 14, FLAME_X - 1, FLAME_Y - 1);
         bg(g, 79, 34, 24, 17, ARROW_X, ARROW_Y);
+        bg(g, 79, 34, 24, 17, ARROW_X, LOWER_Y); // water row arrow: decoration only, never fills
 
         float progress = 0;
         float water = 0;
