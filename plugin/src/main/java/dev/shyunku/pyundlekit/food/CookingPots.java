@@ -74,7 +74,9 @@ public final class CookingPots implements Listener {
     public static final int GAUGE = 19;
     public static final int WATER = 20;
     public static final int CONTAINER = 23;
-    private static final Set<Integer> FUNCTIONAL = Set.of(1, 2, 3, RESULT, WATER, CONTAINER);
+    /** Used-up buckets and bottles come out here (take only). */
+    public static final int EMPTIES = 24;
+    private static final Set<Integer> FUNCTIONAL = Set.of(1, 2, 3, RESULT, WATER, CONTAINER, EMPTIES);
     private static final String KEY_PREFIX = "pot_";
 
     private final JavaPlugin plugin;
@@ -192,7 +194,7 @@ public final class CookingPots implements Listener {
         PersistentDataContainer data = chunk.getAdapterContext().newPersistentDataContainer();
         ItemStack[] stored = new ItemStack[FUNCTIONAL.size()];
         int i = 0;
-        for (int slot : new int[] {1, 2, 3, RESULT, WATER, CONTAINER}) {
+        for (int slot : new int[] {1, 2, 3, RESULT, WATER, CONTAINER, EMPTIES}) {
             ItemStack s = pot.slot(slot);
             stored[i++] = s == null ? ItemStack.empty() : s;
         }
@@ -227,7 +229,7 @@ public final class CookingPots implements Listener {
             byte[] bytes = data.get(new NamespacedKey(OreItems.NS, "items"), PersistentDataType.BYTE_ARRAY);
             if (bytes != null) {
                 ItemStack[] stored = ItemStack.deserializeItemsFromBytes(bytes);
-                int[] slots = {1, 2, 3, RESULT, WATER, CONTAINER};
+                int[] slots = {1, 2, 3, RESULT, WATER, CONTAINER, EMPTIES};
                 for (int i = 0; i < slots.length && i < stored.length; i++) {
                     pot.inventory.setItem(slots[i], stored[i] == null || stored[i].getType().isAir() ? null : stored[i]);
                 }
@@ -421,19 +423,15 @@ public final class CookingPots implements Listener {
         if (in == null) {
             return;
         }
-        if (in.getType() == Material.WATER_BUCKET && pot.water + settings.bucketUses <= settings.waterMax) {
+        if (in.getType() == Material.WATER_BUCKET && pot.water + settings.bucketUses <= settings.waterMax && fitsEmpties(pot, Material.BUCKET)) {
             pot.water += settings.bucketUses;
-            pot.inventory.setItem(WATER, new ItemStack(Material.BUCKET));
+            takeOne(pot, WATER, in);
+            addEmpty(pot, new ItemStack(Material.BUCKET));
             pot.world.playSound(pot.center(), Sound.ITEM_BUCKET_EMPTY, SoundCategory.BLOCKS, 0.6f, 1f);
-        } else if (isWaterBottle(in) && pot.water + settings.bottleUses <= settings.waterMax) {
+        } else if (isWaterBottle(in) && pot.water + settings.bottleUses <= settings.waterMax && fitsEmpties(pot, Material.GLASS_BOTTLE)) {
             pot.water += settings.bottleUses;
-            if (in.getAmount() == 1) {
-                pot.inventory.setItem(WATER, new ItemStack(Material.GLASS_BOTTLE));
-            } else {
-                in.setAmount(in.getAmount() - 1);
-                pot.inventory.setItem(WATER, in);
-                giveBack(pot, new ItemStack(Material.GLASS_BOTTLE));
-            }
+            takeOne(pot, WATER, in);
+            addEmpty(pot, new ItemStack(Material.GLASS_BOTTLE));
             pot.world.playSound(pot.center(), Sound.ITEM_BOTTLE_EMPTY, SoundCategory.BLOCKS, 0.6f, 1f);
         }
     }
@@ -550,14 +548,10 @@ public final class CookingPots implements Listener {
             ItemStack s = ing[pick[n]];
             Material remain = s.getType().getCraftingRemainingItem();
             int count = def.ingredients().get(n).count();
-            if (s.getAmount() > count) {
-                s.setAmount(s.getAmount() - count);
-                pot.inventory.setItem(slot, s);
-                if (remain != null) {
-                    leftovers.add(new ItemStack(remain, count));
-                }
-            } else {
-                pot.inventory.setItem(slot, remain == null ? null : new ItemStack(remain, count));
+            s.setAmount(s.getAmount() - count);
+            pot.inventory.setItem(slot, s.getAmount() <= 0 ? null : s);
+            if (remain != null) {
+                leftovers.add(new ItemStack(remain, count));
             }
         }
         if (def.container() != FoodSettings.Container.NONE) {
@@ -575,25 +569,39 @@ public final class CookingPots implements Listener {
             result.setAmount(result.getAmount() + def.count());
             pot.inventory.setItem(RESULT, result);
         }
-        leftovers.forEach(s -> giveBack(pot, s));
+        leftovers.forEach(s -> addEmpty(pot, s));
         pot.made++;
         pot.xp += settings.potXp;
         pot.world.playSound(pot.center(), Sound.BLOCK_BREWING_STAND_BREW, SoundCategory.BLOCKS, 0.5f, 1.2f);
     }
 
-    /** Empty buckets and bottles: into the container slot when they fit there, else popped out on top. */
-    private void giveBack(Pot pot, ItemStack stack) {
-        ItemStack c = pot.slot(CONTAINER);
-        if (c == null) {
-            pot.inventory.setItem(CONTAINER, stack);
+    private static void takeOne(Pot pot, int slot, ItemStack in) {
+        in.setAmount(in.getAmount() - 1);
+        pot.inventory.setItem(slot, in.getAmount() <= 0 ? null : in);
+    }
+
+    private boolean fitsEmpties(Pot pot, Material type) {
+        ItemStack e = pot.slot(EMPTIES);
+        return e == null || (e.isSimilar(new ItemStack(type)) && e.getAmount() < e.getMaxStackSize());
+    }
+
+    /** Used-up buckets and bottles into the empties slot; popped out on top only if that is full of something else. */
+    private void addEmpty(Pot pot, ItemStack stack) {
+        ItemStack e = pot.slot(EMPTIES);
+        if (e == null) {
+            pot.inventory.setItem(EMPTIES, stack);
             return;
         }
-        if (c.isSimilar(stack) && c.getAmount() + stack.getAmount() <= c.getMaxStackSize()) {
-            c.setAmount(c.getAmount() + stack.getAmount());
-            pot.inventory.setItem(CONTAINER, c);
-            return;
+        if (e.isSimilar(stack)) {
+            int room = e.getMaxStackSize() - e.getAmount();
+            int move = Math.min(room, stack.getAmount());
+            e.setAmount(e.getAmount() + move);
+            pot.inventory.setItem(EMPTIES, e);
+            stack.setAmount(stack.getAmount() - move);
         }
-        pot.world.dropItem(pot.center().add(0, 0.5, 0), stack);
+        if (stack.getAmount() > 0) {
+            pot.world.dropItem(pot.center().add(0, 0.5, 0), stack);
+        }
     }
 
     private void releaseXp(Pot pot, Location at) {
@@ -759,7 +767,7 @@ public final class CookingPots implements Listener {
                 cursor = off;
             }
         }
-        if (placing && (raw == RESULT || (raw == WATER && !isWaterInput(cursor)) || (raw == CONTAINER && !isContainerInput(cursor)))) {
+        if (placing && (raw == RESULT || raw == EMPTIES || (raw == WATER && !isWaterInput(cursor)) || (raw == CONTAINER && !isContainerInput(cursor)))) {
             event.setCancelled(true);
             return;
         }
@@ -877,7 +885,7 @@ public final class CookingPots implements Listener {
         if (!(hopperBlock.getState(false) instanceof org.bukkit.block.Hopper hopper)) {
             return;
         }
-        int[] order = {RESULT, WATER};
+        int[] order = {RESULT, EMPTIES, WATER};
         for (int slot : order) {
             ItemStack s = pot.slot(slot);
             if (s == null || (slot == WATER && isWaterInput(s))) {

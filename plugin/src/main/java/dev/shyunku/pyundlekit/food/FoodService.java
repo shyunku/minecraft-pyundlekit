@@ -259,8 +259,8 @@ public final class FoodService implements Listener {
             pot.inventory.setItem(CookingPots.CONTAINER, new ItemStack(Material.BOWL, 2));
             pots.runTicks(pot, 20 * 10 * 3 + 5);
             say(sender, "beef stew x3 needs 3 bowls, 2 given -> result " + name(pot.slot(CookingPots.RESULT))
-                + ", water " + pot.water + ", water slot " + name(pot.slot(CookingPots.WATER)) + ", beef left " + name(pot.slot(1)), true);
-            for (int s : new int[] {1, 2, 3, CookingPots.RESULT, CookingPots.CONTAINER}) {
+                + ", water " + pot.water + ", water slot " + name(pot.slot(CookingPots.WATER)) + ", empties " + name(pot.slot(CookingPots.EMPTIES)) + ", beef left " + name(pot.slot(1)), true);
+            for (int s : new int[] {1, 2, 3, CookingPots.RESULT, CookingPots.CONTAINER, CookingPots.EMPTIES}) {
                 pot.inventory.setItem(s, null);
             }
             pot.inventory.setItem(1, new ItemStack(Material.MILK_BUCKET));
@@ -269,9 +269,9 @@ public final class FoodService implements Listener {
             pot.inventory.setItem(CookingPots.CONTAINER, new ItemStack(Material.GLASS_BOTTLE, 3));
             int water = pot.water;
             pots.runTicks(pot, 20 * 10 + 5);
-            say(sender, "hot chocolate -> " + name(pot.slot(CookingPots.RESULT)) + ", milk slot " + name(pot.slot(1))
+            say(sender, "hot chocolate -> " + name(pot.slot(CookingPots.RESULT)) + ", milk slot " + name(pot.slot(1)) + ", empties " + name(pot.slot(CookingPots.EMPTIES))
                 + ", water used " + (water - pot.water) + " (expect 0)", true);
-            for (int s : new int[] {1, 2, 3, CookingPots.RESULT, CookingPots.CONTAINER}) {
+            for (int s : new int[] {1, 2, 3, CookingPots.RESULT, CookingPots.CONTAINER, CookingPots.EMPTIES}) {
                 pot.inventory.setItem(s, null);
             }
             pot.inventory.setItem(1, new ItemStack(Material.APPLE));

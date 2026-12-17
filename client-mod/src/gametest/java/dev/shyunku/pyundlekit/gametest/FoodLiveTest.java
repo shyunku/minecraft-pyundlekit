@@ -146,9 +146,10 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.takeScreenshot("food-screen-cooking");
         context.waitTicks(20 * 26);
         String result = slot(context, 16);
-        System.out.println("[FoodLiveTest] pot result after 31 s: " + result + ", water slot " + slot(context, 20) + ", bowls " + slot(context, 23));
+        System.out.println("[FoodLiveTest] pot result after 31 s: " + result + ", water slot " + slot(context, 20) + ", empties " + slot(context, 24) + ", bowls " + slot(context, 23));
         check(result.startsWith("소고기 스튜 x3"), "three beef stews in the result slot, got " + result);
-        check(slot(context, 20).contains("Bucket") || slot(context, 20).contains("양동이"), "empty bucket back in the water slot, got " + slot(context, 20));
+        check(slot(context, 24).startsWith("Bucket") && slot(context, 20).equals("empty") && slot(context, 23).equals("empty"),
+            "empty bucket in the empties slot (not water or bowl slot), got " + slot(context, 24) + " / " + slot(context, 20) + " / " + slot(context, 23));
         context.takeScreenshot("food-screen-done");
         int xpBefore = context.computeOnClient(client -> client.player.totalExperience);
         context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId,
@@ -246,7 +247,7 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.waitTicks(20);
         openAt(context, 64, -59, 31); // registers the pot (opens its screen)
         context.waitTicks(20 * 4);
-        String ing = slot(context, 1) + " / " + slot(context, 2) + " / " + slot(context, 3) + " | bowls " + slot(context, 23) + " | water " + slot(context, 20);
+        String ing = slot(context, 1) + " / " + slot(context, 2) + " / " + slot(context, 3) + " | bowls " + slot(context, 23) + " | water " + slot(context, 20) + " | empties " + slot(context, 24);
         System.out.println("[FoodLiveTest] after hoppers: " + ing);
         check(!slot(context, 23).equals("empty"), "side hopper put bowls in");
         context.waitTicks(20 * 12);

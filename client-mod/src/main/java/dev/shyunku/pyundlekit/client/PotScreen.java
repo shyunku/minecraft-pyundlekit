@@ -14,15 +14,18 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.CustomModelData;
 
 /**
  * The cooking pot window (#44). The server runs the pot as a 27-slot chest titled "조리 냄비"; this
  * screen draws that menu in the agreed layout out of the vanilla furnace GUI pieces (so resource
- * packs carry over): three ingredient slots, arrow and the large result slot in one row, the flame
- * and the water slot under the middle ingredient with a water bar beside it, and the bowl/bottle
- * slot under the result, level with the water slot and joined to it by a plain second arrow. The
- * chest slot numbers match the plugin's CookingPots.
+ * packs carry over): the bowl/bottle slot a little apart on the left, three ingredient slots, arrow
+ * and the large result slot in one row; the flame and the water slot under the middle ingredient with
+ * a water bar beside it, and a small arrow to the take-only slot for used-up buckets and bottles.
+ * Empty input slots show a faint hint. The chest slot numbers match the plugin's CookingPots.
  */
 public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
     public static final String TITLE = "조리 냄비";
@@ -32,15 +35,22 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
 
     // chest slot -> item corner in this screen
     private static final Map<Integer, int[]> POS = Map.of(
-        1, new int[] {26, 17}, 2, new int[] {44, 17}, 3, new int[] {62, 17},
-        16, new int[] {124, 17}, 20, new int[] {44, 53}, 23, new int[] {124, 53});
+        1, new int[] {34, 17}, 2, new int[] {52, 17}, 3, new int[] {70, 17},
+        16, new int[] {124, 17}, 20, new int[] {52, 53}, 23, new int[] {10, 17}, 24, new int[] {88, 53});
+    private static final int WATER = 20;
+    private static final int CONTAINER = 23;
+    private static final int EMPTIES = 24;
     private static final int PROGRESS = 13;
     private static final int RESULT = 16;
-    private static final int FLAME_X = 45;
+    private static final int FLAME_X = 53;
     private static final int FLAME_Y = 36;
-    private static final int ARROW_X = 86;
+    private static final int ARROW_X = 94;
     private static final int ARROW_Y = 17;
-    private static final int LOWER_Y = 53;
+    // made per screen: the class loads at mod start, before items exist
+    private final ItemStack hintBucket = new ItemStack(Items.WATER_BUCKET);
+    private final ItemStack hintBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
+    private final ItemStack hintBowl = new ItemStack(Items.BOWL);
+    private final ItemStack hintEmpty = new ItemStack(Items.BUCKET);
 
     public PotScreen(ChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 166);
@@ -93,7 +103,19 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
         }
         bg(g, 56, 36, 14, 14, FLAME_X - 1, FLAME_Y - 1);
         bg(g, 79, 34, 24, 17, ARROW_X, ARROW_Y);
-        bg(g, 79, 34, 24, 17, ARROW_X, LOWER_Y); // water row arrow: decoration only, never fills
+        // water slot -> empties slot: a small plain arrow
+        g.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 72, topPos + 57, 79, 34, 12, 9, 24, 17, 256, 256);
+        // faint hints in empty slots (water bucket and water bottle take turns, like the smithing table)
+        hint(g, WATER, (System.currentTimeMillis() / 1500) % 2 == 0 ? hintBucket : hintBottle);
+        hint(g, CONTAINER, hintBowl);
+        hint(g, EMPTIES, hintEmpty);
+        g.nextStratum();
+        for (int slot : new int[] {WATER, CONTAINER, EMPTIES}) {
+            if (menu.getSlot(slot).getItem().isEmpty()) {
+                int[] p = POS.get(slot);
+                g.fill(leftPos + p[0], topPos + p[1], leftPos + p[0] + 16, topPos + p[1] + 16, 0xB08B8B8B);
+            }
+        }
 
         float progress = 0;
         float water = 0;
@@ -114,7 +136,7 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, BURN, 24, 16, 0, 0, leftPos + ARROW_X, topPos + ARROW_Y, w, 16);
         }
         // water bar: a sunken 4x16 well left of the water slot
-        int bx = leftPos + 36;
+        int bx = leftPos + 44;
         int by = topPos + 53;
         g.fill(bx - 1, by - 1, bx + 5, by + 17, 0xFF373737);
         g.fill(bx, by, bx + 5, by + 17, 0xFFFFFFFF);
@@ -126,6 +148,13 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
         }
     }
 
+    private void hint(GuiGraphicsExtractor g, int slot, ItemStack icon) {
+        if (menu.getSlot(slot).getItem().isEmpty()) {
+            int[] p = POS.get(slot);
+            g.fakeItem(icon, leftPos + p[0], topPos + p[1]);
+        }
+    }
+
     @Override
     protected void extractTooltip(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         super.extractTooltip(g, mouseX, mouseY);
@@ -133,7 +162,7 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
             int rx = mouseX - leftPos;
             int ry = mouseY - topPos;
             ItemStack info = null;
-            if (rx >= 35 && rx < 41 && ry >= 52 && ry < 70) {
+            if (rx >= 43 && rx < 49 && ry >= 52 && ry < 70) {
                 info = menu.getSlot(19).getItem();
             } else if (rx >= ARROW_X && rx < ARROW_X + 24 && ry >= ARROW_Y && ry < ARROW_Y + 16) {
                 info = menu.getSlot(PROGRESS).getItem();
