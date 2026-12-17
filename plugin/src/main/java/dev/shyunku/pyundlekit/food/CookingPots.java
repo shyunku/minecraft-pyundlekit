@@ -82,6 +82,8 @@ public final class CookingPots implements Listener {
     private final FoodItems items;
     private final ThirstService thirst;
     private final BlockData carrier = Bukkit.createBlockData("minecraft:petrified_oak_slab[type=bottom,waterlogged=false]");
+    /** The same pot drawn with short legs reaching down onto a campfire below (a top petrified oak slab). */
+    private final BlockData lifted = Bukkit.createBlockData("minecraft:petrified_oak_slab[type=top,waterlogged=false]");
     private final Map<String, Pot> pots = new HashMap<>();
     private long tick;
     /** Tick each player last placed a pot (or kept holding the button after), so placing does not open it. */
@@ -94,6 +96,7 @@ public final class CookingPots implements Listener {
         this.thirst = thirst;
         // pickaxe block like a cauldron; this class drops the pot itself
         blocks.register(new OreBlocks.Spec(FoodItems.POT, carrier, 2f, 0, null, false));
+        blocks.register(new OreBlocks.Spec(FoodItems.POT + "_lifted", lifted, 2f, 0, null, false));
     }
 
     // ---------------------------------------------------------------- pot state
@@ -151,7 +154,17 @@ public final class CookingPots implements Listener {
     }
 
     public boolean isPot(Block block) {
-        return block.getType() == Material.PETRIFIED_OAK_SLAB && block.getBlockData().equals(carrier);
+        if (block.getType() != Material.PETRIFIED_OAK_SLAB) {
+            return false;
+        }
+        BlockData data = block.getBlockData();
+        return data.equals(carrier) || data.equals(lifted);
+    }
+
+    /** Legs over a campfire, flat on anything else. */
+    private BlockData carrierFor(Block block) {
+        Material below = block.getRelative(BlockFace.DOWN).getType();
+        return below == Material.CAMPFIRE || below == Material.SOUL_CAMPFIRE ? lifted : carrier;
     }
 
     public Pot pot(Block block) {
@@ -164,7 +177,7 @@ public final class CookingPots implements Listener {
     }
 
     public void place(Block block) {
-        block.setBlockData(carrier, false);
+        block.setBlockData(carrierFor(block), false);
         pot(block);
     }
 
@@ -283,6 +296,13 @@ public final class CookingPots implements Listener {
             if (!isPot(pot.block())) {
                 pots.remove(key(pot.block()));
                 continue;
+            }
+            if (tick % 10 == 0) {
+                Block block = pot.block();
+                BlockData want = carrierFor(block);
+                if (!block.getBlockData().equals(want)) {
+                    block.setBlockData(want, false);
+                }
             }
             step(pot);
             if (hopperTick) {
@@ -602,7 +622,7 @@ public final class CookingPots implements Listener {
             }
         }
         BlockState before = target.getState();
-        target.setBlockData(carrier, false);
+        target.setBlockData(carrierFor(target), false);
         BlockPlaceEvent placeEvent = new BlockPlaceEvent(target, before, clicked, hand, player, true, EquipmentSlot.HAND);
         Bukkit.getPluginManager().callEvent(placeEvent);
         if (placeEvent.isCancelled() || !placeEvent.canBuild()) {

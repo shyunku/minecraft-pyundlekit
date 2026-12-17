@@ -7,7 +7,7 @@
       "model": "pyundlekit:block/adamantite_ore"
     },
     "type=top": {
-      "model": "minecraft:block/petrified_oak_slab_top"
+      "model": "pyundlekit:block/cooking_pot_lifted"
     }
   }
 }

@@ -84,6 +84,9 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.runOnClient(client -> client.player.closeContainer());
         context.waitTicks(10);
+        String state = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(64, -59, 30)).toString());
+        System.out.println("[FoodLiveTest] pot on campfire state " + state);
+        check(state.contains("type=top"), "pot on a campfire uses the legs model");
         boolean placed = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(64, -59, 30))
             .toString().contains("petrified_oak_slab"));
         check(placed, "placing the pot item on the campfire");
