@@ -296,10 +296,20 @@ public final class CookingPots implements Listener {
                 continue;
             }
             if (!isPot(pot.block())) {
+                for (HumanEntity viewer : new ArrayList<>(pot.inventory.getViewers())) {
+                    viewer.closeInventory();
+                }
                 pots.remove(key(pot.block()));
                 continue;
             }
             if (tick % 10 == 0) {
+                // like a vanilla container: the screen closes when its viewer walks away or is in another world
+                Location c = pot.center();
+                for (HumanEntity viewer : new ArrayList<>(pot.inventory.getViewers())) {
+                    if (!viewer.getWorld().equals(pot.world) || viewer.getLocation().distanceSquared(c) > 64) {
+                        viewer.closeInventory();
+                    }
+                }
                 Block block = pot.block();
                 BlockData want = carrierFor(block);
                 if (!block.getBlockData().equals(want)) {
@@ -724,6 +734,12 @@ public final class CookingPots implements Listener {
         target.getWorld().playSound(target.getLocation().add(0.5, 0.5, 0.5), Sound.BLOCK_METAL_PLACE, SoundCategory.BLOCKS, 1f, 0.9f);
     }
 
+    /**
+     * Everything works as in a vanilla container (clicks outside the window, drops, double-click collect, number
+     * keys, creative clone and so on); only these are stopped: touching the hidden filler slots, putting anything
+     * into the result or empties slot, and putting the wrong thing into the water or bowl slot. Shift-click from
+     * the player's inventory is routed by hand, since vanilla would fill the first free chest slot.
+     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder(false) instanceof Pot pot)) {
@@ -732,15 +748,26 @@ public final class CookingPots implements Listener {
         int raw = event.getRawSlot();
         InventoryAction action = event.getAction();
         if (action == InventoryAction.COLLECT_TO_CURSOR) {
-            event.setCancelled(true);
+            ItemStack r = pot.slot(RESULT);
+            if (r != null && r.isSimilar(event.getCursor())) {
+                Location at = event.getWhoClicked().getLocation();
+                Bukkit.getScheduler().runTask(plugin, () -> releaseXp(pot, at));
+            }
             return;
         }
+        if (raw < 0) {
+            return; // outside the window: vanilla drop
+        }
         if (raw >= 27) {
-            if (event.isShiftClick()) {
+            if (event.isShiftClick() && action == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
                 event.setCancelled(true);
                 ItemStack moving = event.getCurrentItem();
                 if (moving != null && !moving.getType().isAir()) {
-                    event.setCurrentItem(route(pot, moving, true, true));
+                    ItemStack rest = route(pot, moving, true, true);
+                    if (rest != null && rest.getAmount() == moving.getAmount()) {
+                        rest = acrossInventory(event.getWhoClicked().getInventory(), event.getSlot(), rest);
+                    }
+                    event.setCurrentItem(rest);
                 }
             }
             return;
@@ -771,10 +798,74 @@ public final class CookingPots implements Listener {
             event.setCancelled(true);
             return;
         }
+        if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+            // like the furnace: main inventory from the top first, then the hotbar (a chest would go hotbar-last-first)
+            event.setCancelled(true);
+            ItemStack moving = event.getCurrentItem();
+            if (moving == null || moving.getType().isAir()) {
+                return;
+            }
+            ItemStack rest = intoPlayer(event.getWhoClicked().getInventory(), moving);
+            pot.inventory.setItem(raw, rest);
+            if (raw == RESULT && (rest == null || rest.getAmount() < moving.getAmount())) {
+                Location at = event.getWhoClicked().getLocation();
+                Bukkit.getScheduler().runTask(plugin, () -> releaseXp(pot, at));
+            }
+            return;
+        }
         if (raw == RESULT && pot.slot(RESULT) != null) {
             Location at = event.getWhoClicked().getLocation();
             Bukkit.getScheduler().runTask(plugin, () -> releaseXp(pot, at));
         }
+    }
+
+    /** Furnace order for shift-click out: merge into main inventory then hotbar, then the first empty slot the same way. */
+    private static ItemStack intoPlayer(org.bukkit.inventory.PlayerInventory inv, ItemStack moving) {
+        int[] order = new int[36];
+        for (int i = 0; i < 27; i++) {
+            order[i] = 9 + i;
+        }
+        for (int i = 0; i < 9; i++) {
+            order[27 + i] = i;
+        }
+        ItemStack rest = moving.clone();
+        for (int i : order) {
+            ItemStack s = inv.getItem(i);
+            if (rest.getAmount() > 0 && s != null && s.isSimilar(rest) && s.getAmount() < s.getMaxStackSize()) {
+                int n = Math.min(s.getMaxStackSize() - s.getAmount(), rest.getAmount());
+                s.setAmount(s.getAmount() + n);
+                rest.setAmount(rest.getAmount() - n);
+            }
+        }
+        for (int i : order) {
+            ItemStack s = inv.getItem(i);
+            if (rest.getAmount() > 0 && (s == null || s.getType().isAir())) {
+                inv.setItem(i, rest.clone());
+                rest.setAmount(0);
+            }
+        }
+        return rest.getAmount() <= 0 ? null : rest;
+    }
+
+    /** Vanilla shift-click when the container takes nothing: hotbar to main inventory and back. */
+    private static ItemStack acrossInventory(org.bukkit.inventory.PlayerInventory inv, int from, ItemStack moving) {
+        int start = from < 9 ? 9 : 0;
+        int end = from < 9 ? 36 : 9;
+        ItemStack rest = moving.clone();
+        for (int pass = 0; pass < 2 && rest.getAmount() > 0; pass++) {
+            for (int i = start; i < end && rest.getAmount() > 0; i++) {
+                ItemStack s = inv.getItem(i);
+                if (pass == 0 && s != null && s.isSimilar(rest) && s.getAmount() < s.getMaxStackSize()) {
+                    int n = Math.min(s.getMaxStackSize() - s.getAmount(), rest.getAmount());
+                    s.setAmount(s.getAmount() + n);
+                    rest.setAmount(rest.getAmount() - n);
+                } else if (pass == 1 && (s == null || s.getType().isAir())) {
+                    inv.setItem(i, rest.clone());
+                    rest.setAmount(0);
+                }
+            }
+        }
+        return rest.getAmount() <= 0 ? null : rest;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

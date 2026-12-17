@@ -65,6 +65,7 @@ public final class FoodService implements Listener {
         pots.enable();
         Bukkit.getScheduler().runTaskTimer(plugin, pots::tick, 1L, 1L);
         Bukkit.getOnlinePlayers().forEach(p -> p.discoverRecipes(keys));
+        Bukkit.getOnlinePlayers().forEach(this::refresh);
         plugin.getLogger().info("[food] " + settings.foods.size() + " foods, " + keys.size() + " recipes");
     }
 
@@ -134,9 +135,48 @@ public final class FoodService implements Listener {
 
     // ---------------------------------------------------------------- eating
 
+    /** Food and boiled water made before the tooltip change still carry old lore lines; give them back as made now. */
+    private org.bukkit.inventory.ItemStack fresh(org.bukkit.inventory.ItemStack s) {
+        if (s == null || !s.hasData(io.papermc.paper.datacomponent.DataComponentTypes.LORE)) {
+            return null;
+        }
+        FoodSettings.Def def = items.def(s);
+        if (def != null) {
+            return items.create(def, s.getAmount());
+        }
+        return thirst.isBoiled(s) ? thirst.boiledWater(s.getAmount()) : null;
+    }
+
+    private void refresh(org.bukkit.inventory.Inventory inv) {
+        for (int i = 0; i < inv.getSize(); i++) {
+            org.bukkit.inventory.ItemStack f = fresh(inv.getItem(i));
+            if (f != null) {
+                inv.setItem(i, f);
+            }
+        }
+    }
+
+    private void refresh(org.bukkit.entity.Player player) {
+        refresh(player.getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onOpenOld(org.bukkit.event.inventory.InventoryOpenEvent event) {
+        refresh(event.getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickupOld(org.bukkit.event.entity.EntityPickupItemEvent event) {
+        org.bukkit.inventory.ItemStack f = fresh(event.getItem().getItemStack());
+        if (f != null) {
+            event.getItem().setItemStack(f);
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         event.getPlayer().discoverRecipes(keys);
+        refresh(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -35,22 +35,23 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
 
     // chest slot -> item corner in this screen
     private static final Map<Integer, int[]> POS = Map.of(
-        1, new int[] {34, 17}, 2, new int[] {52, 17}, 3, new int[] {70, 17},
-        16, new int[] {124, 17}, 20, new int[] {52, 53}, 23, new int[] {10, 17}, 24, new int[] {88, 53});
+        1, new int[] {45, 17}, 2, new int[] {63, 17}, 3, new int[] {81, 17},
+        16, new int[] {135, 17}, 20, new int[] {63, 53}, 23, new int[] {21, 17}, 24, new int[] {99, 53});
     private static final int WATER = 20;
     private static final int CONTAINER = 23;
     private static final int EMPTIES = 24;
     private static final int PROGRESS = 13;
     private static final int RESULT = 16;
-    private static final int FLAME_X = 53;
+    private static final int FLAME_X = 64;
     private static final int FLAME_Y = 36;
-    private static final int ARROW_X = 94;
+    private static final int ARROW_X = 102;
     private static final int ARROW_Y = 17;
     // made per screen: the class loads at mod start, before items exist
     private final ItemStack hintBucket = new ItemStack(Items.WATER_BUCKET);
     private final ItemStack hintBottle = PotionContents.createItemStack(Items.POTION, Potions.WATER);
     private final ItemStack hintBowl = new ItemStack(Items.BOWL);
     private final ItemStack hintEmpty = new ItemStack(Items.BUCKET);
+    private final ItemStack hintEmptyBottle = new ItemStack(Items.GLASS_BOTTLE);
 
     public PotScreen(ChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 166);
@@ -104,11 +105,12 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
         bg(g, 56, 36, 14, 14, FLAME_X - 1, FLAME_Y - 1);
         bg(g, 79, 34, 24, 17, ARROW_X, ARROW_Y);
         // water slot -> empties slot: a small plain arrow
-        g.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 72, topPos + 57, 79, 34, 12, 9, 24, 17, 256, 256);
+        g.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 83, topPos + 57, 79, 34, 12, 9, 24, 17, 256, 256);
         // faint hints in empty slots (water bucket and water bottle take turns, like the smithing table)
-        hint(g, WATER, (System.currentTimeMillis() / 1500) % 2 == 0 ? hintBucket : hintBottle);
+        boolean first = (System.currentTimeMillis() / 1500) % 2 == 0;
+        hint(g, WATER, first ? hintBucket : hintBottle);
         hint(g, CONTAINER, hintBowl);
-        hint(g, EMPTIES, hintEmpty);
+        hint(g, EMPTIES, first ? hintEmpty : hintEmptyBottle);
         g.nextStratum();
         for (int slot : new int[] {WATER, CONTAINER, EMPTIES}) {
             if (menu.getSlot(slot).getItem().isEmpty()) {
@@ -136,7 +138,7 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, BURN, 24, 16, 0, 0, leftPos + ARROW_X, topPos + ARROW_Y, w, 16);
         }
         // water bar: a sunken 4x16 well left of the water slot
-        int bx = leftPos + 44;
+        int bx = leftPos + 55;
         int by = topPos + 53;
         g.fill(bx - 1, by - 1, bx + 5, by + 17, 0xFF373737);
         g.fill(bx, by, bx + 5, by + 17, 0xFFFFFFFF);
@@ -162,7 +164,7 @@ public final class PotScreen extends AbstractContainerScreen<ChestMenu> {
             int rx = mouseX - leftPos;
             int ry = mouseY - topPos;
             ItemStack info = null;
-            if (rx >= 43 && rx < 49 && ry >= 52 && ry < 70) {
+            if (rx >= 54 && rx < 60 && ry >= 52 && ry < 70) {
                 info = menu.getSlot(19).getItem();
             } else if (rx >= ARROW_X && rx < ARROW_X + 24 && ry >= ARROW_Y && ry < ARROW_Y + 16) {
                 info = menu.getSlot(PROGRESS).getItem();

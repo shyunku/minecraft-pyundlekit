@@ -655,10 +655,7 @@ public final class ThirstService implements Listener {
         meta.setColor(Color.fromRGB(0x9FE4FF));
         // Potion names come from potion_contents and hide item_name, so use a (non-italic) custom name.
         meta.customName(Component.text("끓인 물").decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
-        meta.lore(List.of(
-            Component.text("끓여서 배탈 걱정 없는 물", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-            Component.text("갈증 +" + settings.boiledWater, NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false)
-        ));
+        // no lore: like vanilla items, only the name shows
         meta.getPersistentDataContainer().set(boiledKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         item.setAmount(amount);
