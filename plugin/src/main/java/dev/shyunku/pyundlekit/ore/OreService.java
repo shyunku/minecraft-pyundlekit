@@ -25,7 +25,7 @@ public final class OreService implements Listener {
 
     public OreService(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.0035);
+        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.0046);
         var cfg = plugin.getConfig();
         this.recipes = new OreRecipes(cfg.getInt("ores.adamantite.fragmentsPerIngot", 9));
         blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 4));
@@ -172,7 +172,7 @@ public final class OreService implements Listener {
             sender.sendMessage(Component.text(
                 String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 후보 자리 %d, 125%%에 맞는 확률 %.4f)",
                     chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
-                    spots.get(), spots.get() == 0 ? 0.0 : 1.25 * debris.get() / spots.get() / OreGen.MEAN_CLUSTER),
+                    spots.get(), spots.get() == 0 ? 0.0 : 1.6 * debris.get() / spots.get() / OreGen.MEAN_CLUSTER),
                 NamedTextColor.GREEN));
             StringBuilder sb = new StringBuilder("덩어리 크기:");
             for (int n = 1; n < sizes.length; n++) {

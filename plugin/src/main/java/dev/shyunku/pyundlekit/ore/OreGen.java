@@ -17,7 +17,7 @@ import org.bukkit.generator.WorldInfo;
  * of it has lava right above. A cluster never starts or grows next to another one, so touching ore is at most
  * 6 blocks; a spot with room for fewer than 2 is skipped, and a cluster with less room than rolled stays smaller.
  * A cluster stays inside its chunk.
- * The chance is tuned so the total is about 125% of the ancient debris (in blocks) in the same area.
+ * The chance is tuned so the total is about 160% of the ancient debris (in blocks) in the same area.
  */
 public final class OreGen extends BlockPopulator {
     public static final int MAX_Y = 28;
