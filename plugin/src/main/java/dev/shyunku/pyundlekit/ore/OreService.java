@@ -1,0 +1,190 @@
+package dev.shyunku.pyundlekit.ore;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldInitEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Wires up the new ores (#34) and the admin commands under /pyundle ore. */
+public final class OreService implements Listener {
+    private final JavaPlugin plugin;
+    private final OreBlocks blocks = new OreBlocks();
+    private final OreRecipes recipes = new OreRecipes();
+    private final double chance;
+
+    public OreService(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.011);
+    }
+
+    public void enable() {
+        recipes.registerAll();
+        var pm = Bukkit.getPluginManager();
+        pm.registerEvents(this, plugin);
+        pm.registerEvents(blocks, plugin);
+        pm.registerEvents(new OreGuards(recipes.keys()), plugin);
+        OreEffects effects = new OreEffects(plugin);
+        pm.registerEvents(effects, plugin);
+        Bukkit.getOnlinePlayers().forEach(effects::refresh);
+        Bukkit.getScheduler().runTaskTimer(plugin, blocks::tick, 1L, 1L);
+        for (World world : Bukkit.getWorlds()) {
+            addGenerator(world);
+        }
+    }
+
+    @EventHandler
+    public void onWorldInit(WorldInitEvent event) {
+        addGenerator(event.getWorld());
+    }
+
+    private void addGenerator(World world) {
+        if (world.getEnvironment() == World.Environment.NETHER
+            && world.getPopulators().stream().noneMatch(p -> p instanceof OreGen)) {
+            world.getPopulators().add(new OreGen(blocks.spec("adamantite_ore").carrier(), chance));
+        }
+    }
+
+    /** /pyundle ore give <id> [n] [player] | place <id> | count <radius> */
+    public boolean command(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Component.text("/pyundle ore give <id> [개수] [플레이어] | place <id> | count <반경 청크> [중심 청크 x z]", NamedTextColor.YELLOW));
+            return true;
+        }
+        switch (args[1].toLowerCase()) {
+            case "give" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(Component.text("아이템: " + String.join(", ", OreItems.defs().keySet()) + ", all", NamedTextColor.YELLOW));
+                    return true;
+                }
+                Player target = args.length >= 5 ? Bukkit.getPlayerExact(args[4]) : sender instanceof Player p ? p : null;
+                if (target == null) {
+                    sender.sendMessage(Component.text("대상 플레이어가 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                int n = args.length >= 4 ? Integer.parseInt(args[3]) : 1;
+                if (args[2].equalsIgnoreCase("all")) {
+                    for (String id : OreItems.defs().keySet()) {
+                        target.getInventory().addItem(OreItems.create(id, n)).values().forEach(rest -> target.getWorld().dropItem(target.getLocation(), rest));
+                    }
+                } else if (OreItems.def(args[2]) == null) {
+                    sender.sendMessage(Component.text("없는 아이템: " + args[2], NamedTextColor.RED));
+                    return true;
+                } else {
+                    target.getInventory().addItem(OreItems.create(args[2], n)).values().forEach(rest -> target.getWorld().dropItem(target.getLocation(), rest));
+                }
+                sender.sendMessage(Component.text(target.getName() + "에게 " + args[2] + " " + n + "개를 줬습니다.", NamedTextColor.GREEN));
+            }
+            case "place" -> {
+                if (!(sender instanceof Player player) || args.length < 3 || blocks.spec(args[2]) == null) {
+                    sender.sendMessage(Component.text("블록: adamantite_ore, lunite_block, adamantite_block, meteor_block", NamedTextColor.YELLOW));
+                    return true;
+                }
+                Block target = player.getTargetBlockExact(8);
+                if (target == null) {
+                    sender.sendMessage(Component.text("보고 있는 블록이 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                blocks.place(target, args[2]);
+                sender.sendMessage(Component.text("놓았습니다: " + args[2], NamedTextColor.GREEN));
+            }
+            case "count" -> count(sender, args.length >= 3 ? Integer.parseInt(args[2]) : 8,
+                args.length >= 5 ? Integer.parseInt(args[3]) : 0, args.length >= 5 ? Integer.parseInt(args[4]) : 0);
+            case "selftest" -> selftest(sender);
+            default -> sender.sendMessage(Component.text("알 수 없는 명령입니다.", NamedTextColor.RED));
+        }
+        return true;
+    }
+
+    /** Crafts a few recipes through the server's crafting logic and prints what came out. */
+    private void selftest(CommandSender sender) {
+        World world = Bukkit.getWorlds().get(0);
+        org.bukkit.inventory.ItemStack F = OreItems.create("lunite_fragment", 1);
+        org.bukkit.inventory.ItemStack G = new org.bukkit.inventory.ItemStack(Material.GOLD_INGOT);
+        org.bukkit.inventory.ItemStack LI = OreItems.create("lunite_ingot", 1);
+        org.bukkit.inventory.ItemStack AI = OreItems.create("adamantite_ingot", 1);
+        org.bukkit.inventory.ItemStack S = new org.bukkit.inventory.ItemStack(Material.STICK);
+        org.bukkit.inventory.ItemStack D = new org.bukkit.inventory.ItemStack(Material.DIAMOND);
+        org.bukkit.inventory.ItemStack T = OreItems.create("lunite_upgrade_smithing_template", 1);
+        org.bukkit.inventory.ItemStack N = null;
+        report(sender, world, "lunite_ingot", new org.bukkit.inventory.ItemStack[] {F, G, F, G, F, G, G, G, G});
+        report(sender, world, "lunite_block", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, LI, LI, LI, LI, LI});
+        report(sender, world, "lunite_ingot x9", new org.bukkit.inventory.ItemStack[] {N, N, N, N, OreItems.create("lunite_block", 1), N, N, N, N});
+        report(sender, world, "template x2", new org.bukkit.inventory.ItemStack[] {D, T, D, D, F, D, D, D, D});
+        report(sender, world, "adamantite_pickaxe", new org.bukkit.inventory.ItemStack[] {AI, AI, AI, N, S, N, N, S, N});
+        report(sender, world, "adamantite_spear", new org.bukkit.inventory.ItemStack[] {N, N, AI, N, S, N, S, N, N});
+        report(sender, world, "adamantite_chestplate", new org.bukkit.inventory.ItemStack[] {AI, N, AI, AI, AI, AI, AI, AI, AI});
+        report(sender, world, "guard: netherite ingot from lunite ingots (expect nothing)", new org.bukkit.inventory.ItemStack[] {LI, LI, LI, LI, G, G, G, G, N});
+        sender.sendMessage(Component.text("recipes: " + recipes.keys().size() + ", missing: "
+            + recipes.keys().stream().filter(k -> Bukkit.getRecipe(k) == null).toList(), NamedTextColor.GREEN));
+    }
+
+    private static void report(CommandSender sender, World world, String what, org.bukkit.inventory.ItemStack[] matrix) {
+        var result = Bukkit.craftItemResult(matrix, world, sender instanceof Player p ? p : null).getResult();
+        String got = result == null || result.getType().isAir() ? "nothing"
+            : (OreItems.id(result) != null ? OreItems.id(result) : result.getType().getKey().getKey()) + " x" + result.getAmount();
+        sender.sendMessage(Component.text("[ore selftest] " + what + " -> " + got, NamedTextColor.AQUA));
+    }
+
+    /** Generates the Nether chunks around a center chunk and counts ancient debris against our ore, for tuning the chance. */
+    private void count(CommandSender sender, int radius, int centerX, int centerZ) {
+        World nether = Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == World.Environment.NETHER).findFirst().orElse(null);
+        if (nether == null) {
+            sender.sendMessage(Component.text("네더 월드가 없습니다.", NamedTextColor.RED));
+            return;
+        }
+        AtomicInteger debris = new AtomicInteger();
+        AtomicInteger ore = new AtomicInteger();
+        AtomicInteger chunks = new AtomicInteger();
+        AtomicInteger spots = new AtomicInteger();
+        var oreData = blocks.spec("adamantite_ore").carrier();
+        CompletableFuture<?>[] all = new CompletableFuture<?>[(2 * radius + 1) * (2 * radius + 1)];
+        int i = 0;
+        for (int cx = centerX - radius; cx <= centerX + radius; cx++) {
+            for (int cz = centerZ - radius; cz <= centerZ + radius; cz++) {
+                all[i++] = nether.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> {
+                    chunks.incrementAndGet();
+                    tally(chunk, oreData, debris, ore, spots);
+                });
+            }
+        }
+        sender.sendMessage(Component.text("청크 " + all.length + "개를 세는 중...", NamedTextColor.GRAY));
+        CompletableFuture.allOf(all).thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> sender.sendMessage(Component.text(
+            String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 후보 자리 %d, 75%%에 맞는 확률 %.4f)",
+                chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
+                spots.get(), spots.get() == 0 ? 0.0 : 0.75 * debris.get() / spots.get()),
+            NamedTextColor.GREEN))));
+    }
+
+    private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore, AtomicInteger spots) {
+        World world = chunk.getWorld();
+        var snap = chunk.getChunkSnapshot(false, false, false);
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = world.getMinHeight(); y < 128; y++) {
+                    Material type = snap.getBlockType(x, y, z);
+                    if (type == Material.ANCIENT_DEBRIS) {
+                        debris.incrementAndGet();
+                    } else if (type == Material.PETRIFIED_OAK_SLAB && snap.getBlockData(x, y, z).equals(oreData)) {
+                        ore.incrementAndGet();
+                        spots.incrementAndGet();
+                    } else if (type == Material.NETHERRACK && y <= OreGen.MAX_Y && y + 1 < 128
+                        && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled lv
+                        && snap.getBlockType(x, y + 1, z) == Material.LAVA && lv.getLevel() == 0) {
+                        spots.incrementAndGet();
+                    }
+                }
+            }
+        }
+    }
+}

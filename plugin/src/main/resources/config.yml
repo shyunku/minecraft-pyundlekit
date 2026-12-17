@@ -135,3 +135,8 @@ thirst:
   starter:
     halfDrainMinutes: 30
     waterBottles: 3
+
+# New ores (#34). Chance that a netherrack block under a lava source (Y <= 28) becomes Adamantite ore.
+ores:
+  adamantite:
+    chance: 0.011

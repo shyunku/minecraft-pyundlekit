@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "pyundlekit:adamantite"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "pyundlekit:adamantite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "pyundlekit:adamantite"
+      }
+    ]
+  }
+}

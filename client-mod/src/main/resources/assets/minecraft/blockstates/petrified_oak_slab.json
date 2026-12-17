@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "minecraft:block/petrified_oak_slab"
+    },
+    "type=double": {
+      "model": "pyundlekit:block/adamantite_ore"
+    },
+    "type=top": {
+      "model": "minecraft:block/petrified_oak_slab_top"
+    }
+  }
+}

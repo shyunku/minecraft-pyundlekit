@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>방어 20 초과 표시 시안</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1280x720, GUI scale 2: 1 GUI px = 2 css px */
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: linear-gradient(#86b6ec 0 52%, #5f8f47 52% 100%); }
+  .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+  .lbl { position: absolute; left: 12px; top: 10px; font-size: 16px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; background: rgba(0,0,0,.35); padding: 4px 8px; }
+  .hit { position: absolute; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shownew .new { box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 260px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 300px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="cv" width="640" height="360" style="width:1280px;height:720px"></canvas>
+  <div class="lbl" id="lbl"></div>
+  <div class="hit clk" id="armorHit" title=""></div>
+  <div class="hit cand new" data-k="color" id="overHit"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선(넘는 칸)에 마우스를 올리면 후보가 뜨고, 파란 점선(갑옷 줄)을 누르면 예시 장비가 바뀝니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+// example gear, cycled by Shift+click on the armor row
+const EX = [
+  { a: 24, t: "루나이트 풀세트 (방어 24)" },
+  { a: 24, t: "아다만타이트 풀세트 + 보호 IV 전부 (방어 24, 보호 인챈트는 방어 칸을 늘리지 않음)" },
+  { a: 22, t: "루나 흉갑·아다만 레깅스 + 다이아 투구·부츠 (방어 22)" },
+  { a: 21, t: "루나 흉갑 + 다이아 나머지 (방어 21)" },
+  { a: 20, t: "다이아 풀세트 (방어 20, 지금과 같음)" },
+];
+let ex = 0;
+const OPTS = {
+  color: { title: "20 넘는 칸의 색", list: [
+    { id: "old", name: "기존", old: true, desc: "20 넘어도 그냥 10칸 꽉 참 (넘는 건 안 보임)", c: null },
+    { id: "gold", name: "금색", rec: true, desc: "흰 갑옷 위에 금색 칸. 잘 보이고 어느 세트든 어울림", c: ["#fff3a0", "#f2c230", "#a8781a", "#5a3d0a"] },
+    { id: "violet", name: "루나이트 보라", desc: "루나이트 색. 아다만 세트에도 같은 보라", c: ["#e6d8ff", "#a98bff", "#6a4cc8", "#2e1f63"] },
+    { id: "aqua", name: "다이아 하늘색", desc: "바닐라 다이아 느낌의 하늘색", c: ["#e0fffb", "#5fe3d6", "#2a9e96", "#0e4a46"] },
+    { id: "set", name: "입은 세트 색 따라", desc: "루나 많이 입으면 보라, 아다만이면 주황빨강, 섞이면 금색", c: "set" },
+  ]},
+  half: { title: "홀수일 때 (예: 21)", list: [
+    { id: "half", name: "반 칸 그림", rec: true, desc: "바닐라 갑옷처럼 반쪽만 색칠", h: "half" },
+    { id: "ceil", name: "한 칸으로 올림", desc: "21도 한 칸 전체를 색칠", h: "ceil" },
+  ]},
+};
+const pick = { color: "gold", half: "half" };
+const notes = {};
+
+// 9x9 chestplate icon: 0 none, 1 outline, 2 fill, 3 light
+const ICON = [
+  "011000110",
+  "123101321",
+  "122212221",
+  "012222210",
+  "012222210",
+  "012222210",
+  "012222210",
+  "001222100",
+  "000111000",
+];
+const HEART = ["011000110","133101221","132212221","122222221","012222210","001222100","000121000","000010000","000000000"];
+const FOOD = ["000000110","000001321","000013221","000132210","001322100","013221000","122210000","011100000","000000000"];
+const DROP = ["000010000","000121000","001232100","012322210","012222210","122222221","122222221","012222210","001111100"];
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+function icon(map, x, y, pal, cut) {
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const v = map[r][c]; if (v === "0") continue;
+    if (cut === "left" && c > 4) continue;
+    if (cut === "right" && c < 5) continue;
+    g.fillStyle = pal[v]; g.fillRect(x + c, y + r, 1, 1);
+  }
+}
+const GRAY = { 1: "#2b2b2b", 2: "#c6c6c6", 3: "#ffffff" };
+const EMPTY = { 1: "#2b2b2b", 2: "#4b4b4b", 3: "#4b4b4b" };
+function setPal() {
+  const o = OPTS.color.list.find(x => x.id === pick.color);
+  if (!o.c) return null;
+  let c = o.c;
+  if (c === "set") {
+    if (ex === 0 || ex === 3) c = OPTS.color.list[2].c;
+    else if (ex === 1) c = ["#ffd6b0", "#ff7a3a", "#b83a1a", "#4a1208"];
+    else c = OPTS.color.list[1].c;
+  }
+  return { 1: c[3], 2: c[1], 3: c[0] };
+}
+function draw() {
+  const W = 640, H = 360, cx = W / 2;
+  g.clearRect(0, 0, W, H);
+  // crosshair
+  g.fillStyle = "#fff"; g.fillRect(cx - 4, H / 2, 9, 1); g.fillRect(cx, H / 2 - 4, 1, 9);
+  // hotbar
+  const hx = cx - 91, hy = H - 22;
+  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(hx, hy, 182, 22);
+  g.strokeStyle = "#5a5a5a"; g.lineWidth = 1;
+  for (let i = 0; i < 9; i++) g.strokeRect(hx + 1.5 + i * 20, hy + 1.5, 19, 19);
+  g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(hx, hy, 22, 22);
+  // xp bar
+  g.fillStyle = "#1c1c1c"; g.fillRect(hx, H - 29, 182, 5); g.fillStyle = "#80ff20"; g.fillRect(hx + 1, H - 28, 70, 3);
+  // hearts, food, thirst
+  const left = cx - 91, right = cx + 91, rowY = H - 39;
+  for (let i = 0; i < 10; i++) icon(HEART, left + i * 8, rowY, { 1: "#2b0000", 2: "#e01818", 3: "#ffb0b0" });
+  for (let i = 0; i < 10; i++) icon(FOOD, right - 9 - i * 8, rowY, { 1: "#3a1d00", 2: "#c87a2a", 3: "#f3c27a" });
+  for (let i = 0; i < 10; i++) icon(DROP, right - 9 - i * 8, rowY - 10, { 1: "#0b2346", 2: "#3a7ee0", 3: "#bfe0ff" });
+  // armor row
+  const a = EX[ex].a, ay = rowY - 10;
+  for (let i = 0; i < 10; i++) {
+    const v = a - i * 2, x = left + i * 8;
+    if (v >= 2) icon(ICON, x, ay, GRAY);
+    else if (v === 1) { icon(ICON, x, ay, EMPTY); icon(ICON, x, ay, GRAY, "left"); }
+    else icon(ICON, x, ay, EMPTY);
+  }
+  const pal = setPal(), over = Math.max(0, a - 20);
+  if (pal) for (let i = 0; i * 2 < over; i++) {
+    const v = over - i * 2, x = left + i * 8;
+    if (v >= 2 || pick.half === "ceil") icon(ICON, x, ay, pal); else icon(ICON, x, ay, pal, "left");
+  }
+  // hit areas (css px)
+  const ah = document.getElementById("armorHit");
+  Object.assign(ah.style, { left: left * 2 - 2 + "px", top: ay * 2 - 2 + "px", width: 160 + 4 + "px", height: 18 + 4 + "px" });
+  const oh = document.getElementById("overHit"), n = Math.max(1, Math.ceil(over / 2));
+  Object.assign(oh.style, { left: left * 2 + "px", top: ay * 2 + "px", width: (n * 16 + 2) + "px", height: "18px", display: over ? "block" : "none" });
+  document.getElementById("lbl").textContent = "예시 " + (ex + 1) + "/" + EX.length + " · " + EX[ex].t;
+}
+function render() { draw(); renderNote(); }
+function renderNote() {
+  const list = document.getElementById("noteList");
+  const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.nk : null;
+  list.innerHTML = "";
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${gr.title}</h3>`;
+    gr.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" data-nk="${k}:${o.id}" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { pick[k] = o.id; render(); const n = document.querySelector(`textarea[data-nk="${k}:${o.id}"]`); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+  if (focusKey) { const n = document.querySelector(`textarea[data-nk="${focusKey}"]`); n && n.focus(); }
+}
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+document.getElementById("armorHit").addEventListener("click", () => { if (shift) { ex = (ex + 1) % EX.length; draw(); } });
+function showTip(k, e) {
+  const gr = OPTS[k];
+  ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${gr.title}</div>` + gr.list.map(o =>
+    `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+  ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { pick[k] = o.dataset.id; render(); ctip.style.display = "none"; });
+  if (ctip.style.display !== "block" || ctip.dataset.k !== k) {
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 300) + "px"; ctip.style.top = Math.max(8, Math.min(e.clientY + 4, innerHeight - 280)) + "px";
+  }
+}
+document.getElementById("overHit").addEventListener("mousemove", e => {
+  if (!shift) return;
+  // left half of the last coloured icon on odd values also offers the half-icon choice
+  const a = EX[ex].a;
+  showTip(a % 2 === 1 && e.offsetX > Math.floor((a - 20) / 2) * 16 - 2 ? "half" : "color", e);
+});
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+document.getElementById("copy").onclick = () => {
+  const out = ["[방어 20 초과 표시 시안 결과]"];
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const o = gr.list.find(x => x.id === pick[k]);
+    out.push(`- ${gr.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+};
+render();
+</script>
+</body>
+</html>

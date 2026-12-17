@@ -1,0 +1,181 @@
+package dev.shyunku.pyundlekit.ore;
+
+import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.TypedKey;
+import io.papermc.paper.registry.keys.tags.DamageTypeTagKeys;
+import io.papermc.paper.registry.tag.Tag;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+
+/** Set bonuses and weapon effects (#34). Tool reach and fire immunity are on the items themselves. */
+public final class OreEffects implements Listener {
+    /** Scoreboard tag that elite mobs (#36) will carry. */
+    public static final String ELITE_TAG = "pyundle_elite";
+    private static final Set<EntityType> BOSSES = Set.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN, EntityType.WARDEN);
+    private static final NamespacedKey SET_SPEED = new NamespacedKey(OreItems.NS, "lunite_set_speed");
+    private static final NamespacedKey SET_FALL = new NamespacedKey(OreItems.NS, "lunite_set_fall");
+
+    private final Plugin plugin;
+    private final Tag<DamageType> bypassesArmor;
+    private boolean reflecting;
+
+    public OreEffects(Plugin plugin) {
+        this.plugin = plugin;
+        this.bypassesArmor = RegistryAccess.registryAccess().getRegistry(RegistryKey.DAMAGE_TYPE).getTag(DamageTypeTagKeys.BYPASSES_ARMOR);
+    }
+
+    static boolean fullSet(LivingEntity entity, OreItems.Mat mat) {
+        if (entity.getEquipment() == null) {
+            return false;
+        }
+        ItemStack[] armor = entity.getEquipment().getArmorContents();
+        for (ItemStack piece : armor) {
+            OreItems.Def def = OreItems.def(piece);
+            if (def == null || def.kind() != OreItems.Kind.ARMOR || def.mat() != mat) {
+                return false;
+            }
+        }
+        return armor.length == 4;
+    }
+
+    // ---------- Lunite armor: speed and fall damage ----------
+
+    public void refresh(Player player) {
+        boolean on = fullSet(player, OreItems.Mat.LUNITE);
+        set(player.getAttribute(Attribute.MOVEMENT_SPEED), SET_SPEED, on, 0.10, AttributeModifier.Operation.ADD_SCALAR);
+        set(player.getAttribute(Attribute.FALL_DAMAGE_MULTIPLIER), SET_FALL, on, -0.20, AttributeModifier.Operation.ADD_NUMBER);
+    }
+
+    private static void set(AttributeInstance attr, NamespacedKey key, boolean on, double amount, AttributeModifier.Operation op) {
+        if (attr == null) {
+            return;
+        }
+        boolean has = attr.getModifier(key) != null;
+        if (on && !has) {
+            attr.addTransientModifier(new AttributeModifier(key, amount, op));
+        } else if (!on && has) {
+            attr.removeModifier(key);
+        }
+    }
+
+    @EventHandler
+    public void onArmor(PlayerArmorChangeEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> refresh(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        refresh(event.getPlayer());
+    }
+
+    // ---------- Adamantite armor: first damage -1 ----------
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHurt(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !fullSet(player, OreItems.Mat.ADAMANTITE)) {
+            return;
+        }
+        DamageType type = event.getDamageSource().getDamageType();
+        if (bypassesArmor.contains(TypedKey.create(RegistryKey.DAMAGE_TYPE, type.getKey()))) {
+            return;
+        }
+        double after = event.getDamage() - 1;
+        if (after <= 0) {
+            event.setCancelled(true);
+            player.getWorld().playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1f, 1f);
+        } else {
+            event.setDamage(after);
+        }
+    }
+
+    // ---------- Lunite weapons and armor thorns ----------
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof LivingEntity victim)) {
+            return;
+        }
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (event.getDamager() instanceof Player attacker
+            && (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK || cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
+            OreItems.Def weapon = OreItems.def(attacker.getInventory().getItemInMainHand());
+            if (weapon != null && weapon.mat() == OreItems.Mat.LUNITE && OreItems.WEAPONS.contains(weapon.part())) {
+                double bonus = 0;
+                if (BOSSES.contains(victim.getType()) || victim.getScoreboardTags().contains(ELITE_TAG)) {
+                    bonus += 0.20;
+                }
+                if (isNight(victim.getWorld())) {
+                    bonus += 0.20;
+                }
+                if (bonus > 0) {
+                    event.setDamage(event.getDamage() * (1 + bonus));
+                }
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void afterHit(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof LivingEntity victim)) {
+            return;
+        }
+        // lifesteal: 3% of the damage that went through armor
+        if (event.getDamager() instanceof Player attacker
+            && (event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
+            OreItems.Def weapon = OreItems.def(attacker.getInventory().getItemInMainHand());
+            if (weapon != null && weapon.mat() == OreItems.Mat.LUNITE && OreItems.WEAPONS.contains(weapon.part())) {
+                double dealt = Math.min(event.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
+                AttributeInstance max = attacker.getAttribute(Attribute.MAX_HEALTH);
+                if (dealt > 0 && max != null) {
+                    attacker.setHealth(Math.min(max.getValue(), attacker.getHealth() + dealt * 0.03));
+                }
+            }
+        }
+        // Lunite armor set: 10% chance to hurt the attacker for 2
+        if (reflecting || !(victim instanceof Player wearer) || !fullSet(wearer, OreItems.Mat.LUNITE)) {
+            return;
+        }
+        LivingEntity source = event.getDamager() instanceof LivingEntity living ? living
+            : event.getDamager() instanceof Projectile p && p.getShooter() instanceof LivingEntity shooter ? shooter : null;
+        if (source == null || source == wearer || ThreadLocalRandom.current().nextDouble() >= 0.10) {
+            return;
+        }
+        reflecting = true;
+        try {
+            source.damage(2.0, wearer);
+        } finally {
+            reflecting = false;
+        }
+    }
+
+    static boolean isNight(World world) {
+        if (world.getEnvironment() != World.Environment.NORMAL) {
+            return false;
+        }
+        long time = world.getTime() % 24000;
+        return time >= 13000 && time < 23000;
+    }
+}

@@ -87,6 +87,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.social.TradeService tradeService;
     private dev.shyunku.pyundlekit.social.MarketService marketService;
     private ThirstService thirstService;
+    private dev.shyunku.pyundlekit.ore.OreService oreService;
     private ServerSettingsService serverSettingsService;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
     private String kickReason;
@@ -128,6 +129,8 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         thirstService = new ThirstService(this, ThirstSettings.load(getConfig()));
         getServer().getPluginManager().registerEvents(thirstService, this);
         thirstService.start();
+        oreService = new dev.shyunku.pyundlekit.ore.OreService(this);
+        oreService.enable();
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
         initializeSocial();
@@ -420,6 +423,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             sender.sendMessage(Component.text("권한이 없습니다.", NamedTextColor.RED));
             return true;
+        }
+
+        if (args.length >= 1 && args[0].equalsIgnoreCase("ore") && oreService != null) {
+            return oreService.command(sender, args);
         }
 
         if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
