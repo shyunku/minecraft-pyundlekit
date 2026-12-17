@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>조리 냄비 화면 시안 2차</title>
+<title>조리 냄비 화면 시안 3차</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
@@ -53,14 +53,15 @@
     <div id="labels"></div>
     <div class="hit clk" id="heatHit"></div>
     <div class="hit clk" id="waterHit"></div>
-    <div class="hit cand" data-k="layout" id="progHit"></div>
+    <div class="hit cand" data-k="arrow" id="progHit"></div>
+    <div class="hit cand" data-k="hint" id="contHit"></div>
   </div>
 </div>
 
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>Shift를 누른 채 주황 점선(화살표)에 마우스를 올리면 배치 후보가 뜨고, 파란 점선(불꽃, 물 칸)을 누르면 열원·남은 물 예시가 바뀝니다. 바닐라 화로 GUI 텍스처를 그대로 씀.</p>
+    <p>Shift를 누른 채 주황 점선(아랫줄 화살표 자리, 그릇·병 칸)에 마우스를 올리면 후보가 뜨고, 파란 점선(물 칸)을 누르면 빈 칸 / 다 쓴 양동이 예시가 바뀜. 다 쓴 양동이·빈 병은 물 칸에 그대로 남고(화로 연료 칸처럼) 그릇·병 칸으로는 안 감.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -69,33 +70,37 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const SRC = {"bg": "../../.local/vanilla-gui/furnace.png", "burn": "../../.local/vanilla-gui/burn_progress.png", "lit": "../../.local/vanilla-gui/lit_progress.png", "stew": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5ElEQVR4nGNgGAUUA0Zsgvba3P+xiR+8+hVDPSM2jX++sDHICXEzaPJwgMUzJ9sw5CXuYXj26z2GQUzImqXYBBnWLA1lWBuI0Hz9yw+w5knzXRhWugoygNTIizLBXciC7IJH776CFYM0gzSCAEgjCPxdsIdh1lkOhkfv3qJ4gQWZY2bwj+HRq7cMOx9BbAe5ZHruEbBhIMMlpN4y/Of4y8DwDUcYGChy/nfUY8MWfgyPXv1ieP7uL8PTd38YHr7+B9fHiK4Q5j8TFXYGOTE2uOYzd36C2ciasRrAgGYQDKBrHEYAACZaWUXytwtXAAAAAElFTkSuQmCC"};
-const IMG = {}; let left = 0;
+const SRC = {"bg": "../../.local/vanilla-gui/furnace.png", "burn": "../../.local/vanilla-gui/burn_progress.png", "lit": "../../.local/vanilla-gui/lit_progress.png", "bowl": "../../.local/vanilla-gui/bowl.png", "wbucket": "../../.local/vanilla-gui/water_bucket.png", "bucket": "../../.local/vanilla-gui/bucket.png", "stew": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5ElEQVR4nGNgGAUUA0Zsgvba3P+xiR+8+hVDPSM2jX++sDHICXEzaPJwgMUzJ9sw5CXuYXj26z2GQUzImqXYBBnWLA1lWBuI0Hz9yw+w5knzXRhWugoygNTIizLBXciC7IJH776CFYM0gzSCAEgjCPxdsIdh1lkOhkfv3qJ4gQWZY2bwj+HRq7cMOx9BbAe5ZHruEbBhIMMlpN4y/Of4y8DwDUcYGChy/nfUY8MWfgyPXv1ieP7uL8PTd38YHr7+B9fHiK4Q5j8TFXYGOTE2uOYzd36C2ciasRrAgGYQDKBrHEYAACZaWUXytwtXAAAAAElFTkSuQmCC"};
+const IMG = {}; let left = 0; window.addEventListener("error", () => {});
 for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.onload = () => { if (--left === 0) render(); }; im.src = v; IMG[k] = im; }
 const OPTS = {
-  layout: { title: "배치 (화살표 위치)", list: [
-    { id: "old", name: "기존", old: true, desc: "1차 시안 배치: 재료 줄 아래 빈 곳에서 화살표가 나감" },
-    { id: "row", name: "한 줄 (작업대처럼)", rec: true, desc: "재료 3칸 → 화살표 → 결과가 한 줄. 불꽃·물 칸은 가운데 재료 밑, 그릇·병 칸은 화살표 밑" },
-    { id: "furnace", name: "화로 그대로", desc: "재료 가운데 칸 = 화로 입력 칸 자리, 물 칸 = 연료 칸 자리, 화살표·결과도 화로 자리" },
-    { id: "mid", name: "가운데 높이", desc: "재료 줄과 물 칸 사이 높이에서 화살표가 나감. 재료·물 묶음 전체 → 결과" },
+  arrow: { title: "빈 통 나오는 곳 / 그릇 넣는 곳", list: [
+    { id: "keep", name: "기존", old: true, desc: "지금 빌드: 물 칸 → 회색 화살표 → 그릇·병 칸. 물병을 여러 개 넣으면 빈 병이 그릇·병 칸으로 감" },
+    { id: "stay", name: "빈 통은 물 칸에 남음", rec: true, desc: "다 쓴 양동이·빈 병은 물 칸에 그대로 남음(화로 연료 칸의 용암 양동이처럼). 사람이 빼거나 아래 깔때기가 빼감. 아래 화살표 없앰" },
+    { id: "out", name: "빈 통 칸 따로", desc: "물 칸 오른쪽에 작은 화살표 → '빈 통' 칸(꺼내기만 가능). 그릇·병 칸은 결과 아래 그대로" },
+    { id: "left", name: "그릇 칸을 재료 줄 왼쪽으로", desc: "그릇·병 칸을 재료 3칸 왼쪽 끝으로 옮김(재료랑 같이 넣는 느낌). 결과 아래는 비우고, 빈 통은 물 칸에 남음" },
+  ]},
+  hint: { title: "빈 칸 힌트", list: [
+    { id: "off", name: "기능 없음", old: true, desc: "빈 칸은 그냥 회색 칸" },
+    { id: "on", name: "흐린 그림", rec: true, desc: "물 칸이 비면 흐린 물 양동이, 그릇·병 칸이 비면 흐린 그릇 (대장장이 작업대 빈 칸처럼)" },
   ]},
 };
-const pick = { layout: "row" };
+const pick = { arrow: "stay", hint: "on" };
 const notes = {};
-let heat = true, water = 8, prog = 0.55;
-// x, y = item corner (slot frame is 1 px outside), as in vanilla screens
-const LAYOUT = {
-  old:     { ing: [[30, 17], [48, 17], [66, 17]], flame: [49, 36], water: [48, 53], arrow: [89, 34], cont: [93, 53], result: [124, 35] },
-  row:     { ing: [[26, 17], [44, 17], [62, 17]], flame: [45, 36], water: [44, 53], arrow: [86, 17], cont: [90, 39], result: [124, 17] },
-  furnace: { ing: [[38, 17], [56, 17], [74, 17]], flame: [57, 37], water: [56, 53], arrow: [79, 34], cont: [83, 53], result: [116, 35] },
-  mid:     { ing: [[26, 17], [44, 17], [62, 17]], flame: [45, 36], water: [44, 53], arrow: [86, 35], cont: [90, 53], result: [124, 35] },
+let heat = true, water = 8, prog = 0.55, empty = false;
+const BASE = { ing: [[26, 17], [44, 17], [62, 17]], flame: [45, 36], water: [44, 53], arrow: [86, 17], cont: [124, 53], result: [124, 17] };
+const LAYOUTS = {
+  keep: Object.assign({}, BASE, { arrow2: [86, 53] }),
+  stay: BASE,
+  out: Object.assign({}, BASE, { small: [64, 54], outSlot: [80, 53] }),
+  left: Object.assign({}, BASE, { cont: [8, 17] }),
 };
 const cv = document.getElementById("cv"), g = cv.getContext("2d");
 g.imageSmoothingEnabled = false;
 function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 function cut(sx, sy, w, h, dx, dy) { g.drawImage(IMG.bg, sx, sy, w, h, dx, dy, w, h); }
 function draw() {
-  const L = LAYOUT[pick.layout];
+  const L = LAYOUTS[pick.arrow];
   g.clearRect(0, 0, 176, 166);
   g.drawImage(IMG.bg, 0, 0, 176, 166, 0, 0, 176, 166);
   px(7, 14, 162, 63, "#c6c6c6"); // clear the furnace's own slots, flame and arrow
@@ -105,6 +110,21 @@ function draw() {
   cut(111, 30, 26, 26, L.result[0] - 5, L.result[1] - 5);
   cut(56, 36, 14, 14, L.flame[0] - 1, L.flame[1] - 1); // empty flame
   cut(79, 34, 24, 17, L.arrow[0], L.arrow[1]); // empty arrow
+  if (L.arrow2) cut(79, 34, 24, 17, L.arrow2[0], L.arrow2[1]);
+  if (L.outSlot) { cut(55, 16, 18, 18, L.outSlot[0] - 1, L.outSlot[1] - 1);
+    // small grey arrow (vanilla arrow scaled into 12 px)
+    g.drawImage(IMG.bg, 79, 34, 24, 17, L.small[0], L.small[1] + 2, 12, 9); }
+  const ghost = (im, x, y) => { g.globalAlpha = 0.35; g.filter = "grayscale(1)"; g.drawImage(IMG[im], x, y); g.filter = "none"; g.globalAlpha = 1; };
+  const hints = pick.hint === "on";
+  if (empty) {
+    if (hints) { ghost("wbucket", L.water[0], L.water[1]); ghost("bowl", L.cont[0], L.cont[1]); }
+  } else {
+    // a used-up bucket: in the water slot, or in the separate empties slot
+    if (L.outSlot) { g.drawImage(IMG.bucket, L.outSlot[0], L.outSlot[1]); if (hints) ghost("wbucket", L.water[0], L.water[1]); }
+    else g.drawImage(IMG.bucket, L.water[0], L.water[1]);
+    if (pick.arrow === "keep") g.drawImage(IMG.bucket, L.cont[0], L.cont[1]); // the mix-up: an empty lands where bowls go
+    else g.drawImage(IMG.bowl, L.cont[0], L.cont[1]);
+  }
   if (heat) { const h = 10, top = 14 - h; g.drawImage(IMG.lit, 0, top, 14, h, L.flame[0] - 1, L.flame[1] - 1 + top, 14, h); }
   const w = Math.round(24 * (heat ? prog : 0)); if (w > 0) g.drawImage(IMG.burn, 0, 0, w, 16, L.arrow[0], L.arrow[1], w, 16);
   g.drawImage(IMG.stew, L.result[0], L.result[1]);
@@ -115,9 +135,10 @@ function draw() {
   const S = (id, x, y, w, h) => Object.assign(document.getElementById(id).style, { left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px", height: h * 2 + "px", display: "block" });
   S("heatHit", L.flame[0] - 1, L.flame[1] - 1, 14, 14);
   S("waterHit", L.water[0] - 1, L.water[1] - 1, 18, 18);
-  S("progHit", L.arrow[0] - 1, L.arrow[1] - 1, 26, 18);
+  S("progHit", 63, 52, 80, 18);
+  S("contHit", L.cont[0] - 1, L.cont[1] - 1, 18, 18);
   document.getElementById("labels").innerHTML = "";
-  document.getElementById("lbl").textContent = `열원 ${heat ? "있음" : "없음"} · 남은 물 ${water}/12 · 소고기 스튜 조리 중`;
+  document.getElementById("lbl").textContent = `${empty ? "물 칸·그릇 칸 비어 있음" : (pick.arrow === "keep" ? "물병 쓰고 남은 빈 통이 그릇·병 칸으로 감" : "물 다 쓰고 남은 빈 양동이")} (Shift+물 칸 클릭으로 전환)`;
 }
 function render() { draw(); renderNote(); }
 function renderNote() {
@@ -148,7 +169,7 @@ let shift = false;
 document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
 document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
 document.getElementById("heatHit").addEventListener("click", () => { if (shift) { heat = !heat; draw(); } });
-document.getElementById("waterHit").addEventListener("click", () => { if (shift) { water = water <= 0 ? 12 : water - 3; if (water < 0) water = 0; draw(); } });
+document.getElementById("waterHit").addEventListener("click", () => { if (shift) { empty = !empty; draw(); } });
 function showTip(k, e) {
   const gr = OPTS[k];
   ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${gr.title}</div>` + gr.list.map(o =>
@@ -163,7 +184,7 @@ document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove"
 document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
 document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
 document.getElementById("copy").onclick = () => {
-  const out = ["[조리 냄비 화면 시안 2차 결과]"];
+  const out = ["[조리 냄비 화면 시안 3차 결과]"];
   for (const [k, gr] of Object.entries(OPTS)) {
     const o = gr.list.find(x => x.id === pick[k]);
     out.push(`- ${gr.title}: ${o.name}`);
