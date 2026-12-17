@@ -54,6 +54,18 @@ public final class FoodLiveTest implements FabricClientGameTest {
         cmd(context, "kill @e[type=item,distance=..20]");
         context.waitTicks(20);
 
+        // 0. recipe book: food (netherite scrap underneath) must not make ore recipes look craftable
+        cmd(context, "recipe give @s *");
+        cmd(context, "pyundle food give all");
+        cmd(context, "pyundle food give all");
+        context.waitTicks(20);
+        recipeBook(context, "food only", false);
+        cmd(context, "pyundle ore give astrite_block 1");
+        context.waitTicks(10);
+        recipeBook(context, "one astrite block", true);
+        cmd(context, "clear @s");
+        context.waitTicks(5);
+
         // 1. every food in the inventory
         cmd(context, "pyundle food give all");
         context.waitTicks(10);
@@ -251,6 +263,38 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);
         context.setScreen(TitleScreen::new);
+    }
+
+    /** Checks the ore ingot and block recipes the way the recipe book does; blockToIngot = astrite block in hand. */
+    private static void recipeBook(ClientGameTestContext context, String what, boolean blockToIngot) {
+        String out = context.computeOnClient(client -> {
+            net.minecraft.world.entity.player.StackedItemContents contents = new net.minecraft.world.entity.player.StackedItemContents();
+            client.player.getInventory().fillStackedContents(contents);
+            StringBuilder b = new StringBuilder();
+            for (var collection : client.player.getRecipeBook().getCollections()) {
+                for (var entry : collection.getRecipes()) {
+                    var results = entry.resultItems(net.minecraft.world.item.crafting.display.SlotDisplayContext.fromLevel(client.level));
+                    if (results.isEmpty()) {
+                        continue;
+                    }
+                    var model = results.get(0).get(DataComponents.ITEM_MODEL);
+                    if (model == null || !model.getNamespace().equals("pyundlekit") || !model.getPath().matches("(astrite|adamantite)_(ingot|block)")) {
+                        continue;
+                    }
+                    b.append(model.getPath()).append(results.get(0).getCount() > 1 ? "x" + results.get(0).getCount() : "")
+                        .append('=').append(entry.canCraft(contents)).append(' ');
+                }
+            }
+            return b.toString();
+        });
+        System.out.println("[FoodLiveTest] recipe book (" + what + "): " + out);
+        boolean wrong = false;
+        for (String part : out.trim().split(" ")) {
+            boolean can = part.endsWith("=true");
+            boolean expect = blockToIngot && part.startsWith("astrite_ingotx9");
+            wrong |= can != expect;
+        }
+        check(!out.isBlank() && !wrong, "recipe book shows ore recipes craftable only when they are (" + what + ")");
     }
 
     private static void check(boolean ok, String what) {
