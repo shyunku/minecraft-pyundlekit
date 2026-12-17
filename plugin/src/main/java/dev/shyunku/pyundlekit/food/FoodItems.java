@@ -8,7 +8,6 @@ import io.papermc.paper.datacomponent.item.ItemLore;
 import io.papermc.paper.datacomponent.item.UseRemainder;
 import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect;
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
-import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -88,19 +87,7 @@ public final class FoodItems {
         if (def.returns() != null) {
             stack.setData(DataComponentTypes.USE_REMAINDER, UseRemainder.useRemainder(ItemStack.of(def.returns())));
         }
-        List<Component> lore = new ArrayList<>();
-        if (def.thirst() != 0) {
-            lore.add(line("갈증 " + (def.thirst() > 0 ? "+" : "") + def.thirst(), def.thirst() > 0 ? NamedTextColor.AQUA : NamedTextColor.GOLD));
-        }
-        if (def.thirstRelief() > 0) {
-            lore.add(line(def.thirstRelief() / 60 + "분간 갈증 소모 절반", NamedTextColor.AQUA));
-        }
-        if (def.sick() > 0) {
-            lore.add(line("가끔 배탈이 남", NamedTextColor.YELLOW));
-        }
-        if (!lore.isEmpty()) {
-            stack.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
-        }
+        // no lore: like vanilla food, only the name shows (effects are described on the wiki)
         return stack;
     }
 
