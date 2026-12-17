@@ -1,7 +1,7 @@
 {
   "variants": {
     "type=bottom": {
-      "model": "minecraft:block/petrified_oak_slab"
+      "model": "pyundlekit:block/cooking_pot"
     },
     "type=double": {
       "model": "pyundlekit:block/adamantite_ore"

@@ -70,6 +70,11 @@ public final class OreBlocks implements Listener {
         byId.put(spec.id(), spec);
     }
 
+    /** A block of another feature (the cooking pot, #44) that wants our hardness; drop null = that feature drops it. */
+    public void register(Spec spec) {
+        add(spec);
+    }
+
     public Spec spec(String id) {
         return byId.get(id);
     }
@@ -169,7 +174,7 @@ public final class OreBlocks implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
         }
-        if (OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) >= spec.minTier()) {
+        if (spec.drop() != null && OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) >= spec.minTier()) {
             Block block = event.getBlock();
             block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), OreItems.create(spec.drop(), spec.ore()
                 ? java.util.concurrent.ThreadLocalRandom.current().nextInt(oreDropMin, oreDropMax + 1) : 1));

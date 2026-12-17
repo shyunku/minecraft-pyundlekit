@@ -145,3 +145,200 @@ ores:
     dropMin: 2
     dropMax: 5
     fragmentsPerIngot: 9
+
+# New food and the cooking pot (#44). Every value can be changed here; restart the server to apply.
+# ingredients: item ids; "name*2" = two of it, "#tag" = any item of a tag below,
+#   "pyundlekit:<id>" = one of our items, "boiled_water" = the boiled water bottle.
+# where: pot (cooking pot), craft (crafting table, shapeless), smoker (smoker; furnace x2, campfire x6 time).
+# container: bowl / bottle / boiled_water / none, taken from the pot's container slot, one per dish.
+# seconds: cook time. hunger / saturation: like vanilla food. thirst: thirst points (+ / -).
+# eatSeconds: time to eat. stack: stack size. water: needs one use of the pot's water.
+# effects: type (vanilla effect id), level, seconds, chance (%). sick: food sickness chance (%).
+# thirstRelief: seconds of half thirst drain after drinking.
+food:
+  enabled: true
+  tags:
+    fish: [cod, salmon]
+    cooked_meat: [cooked_beef, cooked_porkchop, cooked_mutton, cooked_chicken, cooked_rabbit]
+    vegetable: [potato, carrot, beetroot]
+  pot:
+    recipe:
+      shape: ["BCB", " I "]
+      key: {B: brick, C: cauldron, I: iron_ingot}
+    heat: [campfire, soul_campfire, fire, soul_fire, magma_block]
+    batch: 64
+    xp: 0.5
+    hopper: true
+    waterMax: 12
+    bucketUses: 12
+    bottleUses: 3
+  foods:
+    beef_stew:
+      name: "소고기 스튜"
+      where: pot
+      ingredients: [beef, potato, carrot]
+      container: bowl
+      seconds: 10
+      hunger: 10
+      saturation: 13
+      thirst: 3
+      water: true
+    chicken_soup:
+      name: "닭고기 수프"
+      where: pot
+      ingredients: [chicken, carrot, brown_mushroom]
+      container: bowl
+      seconds: 10
+      hunger: 8
+      saturation: 9.6
+      thirst: 5
+      water: true
+      effects:
+        - {type: regeneration, level: 1, seconds: 8, chance: 100}
+    fish_soup:
+      name: "생선 수프"
+      where: pot
+      ingredients: ["#fish", potato, dried_kelp]
+      container: bowl
+      seconds: 10
+      hunger: 8
+      saturation: 9.6
+      thirst: 4
+      water: true
+      effects:
+        - {type: water_breathing, level: 1, seconds: 60, chance: 100}
+    vegetable_stew:
+      name: "채소 스튜"
+      where: pot
+      ingredients: [potato, carrot, beetroot]
+      container: bowl
+      seconds: 10
+      hunger: 8
+      saturation: 9.6
+      thirst: 4
+      water: true
+      effects:
+        - {type: regeneration, level: 1, seconds: 5, chance: 100}
+    pumpkin_soup:
+      name: "호박 수프"
+      where: pot
+      ingredients: [pumpkin, potato, beetroot]
+      container: bowl
+      seconds: 10
+      hunger: 7
+      saturation: 8.4
+      thirst: 5
+      water: true
+    mushroom_cream_soup:
+      name: "버섯 크림 수프"
+      where: pot
+      ingredients: [brown_mushroom, red_mushroom, milk_bucket]
+      container: bowl
+      seconds: 10
+      hunger: 7
+      saturation: 8.4
+      thirst: 5
+    nether_mushroom_hotpot:
+      name: "네더 버섯 전골"
+      where: pot
+      ingredients: [crimson_fungus, warped_fungus, porkchop]
+      container: bowl
+      seconds: 15
+      hunger: 9
+      saturation: 10.8
+      thirst: 2
+      water: true
+      effects:
+        - {type: fire_resistance, level: 1, seconds: 45, chance: 100}
+    honey_glazed_pork:
+      name: "꿀 돼지구이"
+      where: pot
+      ingredients: [porkchop, honey_bottle, beetroot]
+      container: none
+      seconds: 15
+      hunger: 12
+      saturation: 15
+      thirst: -1
+      eatSeconds: 2.4
+    omelette:
+      name: "오믈렛"
+      where: pot
+      ingredients: [egg, brown_mushroom, carrot]
+      container: none
+      seconds: 8
+      hunger: 7
+      saturation: 8.4
+      thirst: 0
+    hot_chocolate:
+      name: "핫초코"
+      where: pot
+      ingredients: [milk_bucket, cocoa_beans, sugar]
+      container: bottle
+      count: 3
+      seconds: 10
+      hunger: 3
+      saturation: 3.6
+      thirst: 8
+      effects:
+        - {type: haste, level: 1, seconds: 60, chance: 100}
+    fruit_juice:
+      name: "과일 주스"
+      where: pot
+      ingredients: [apple, sweet_berries*2]
+      container: boiled_water
+      seconds: 8
+      hunger: 2
+      saturation: 2.4
+      thirst: 12
+      effects:
+        - {type: speed, level: 1, seconds: 10, chance: 100}
+    iced_water:
+      name: "얼음물"
+      where: craft
+      ingredients: [boiled_water, ice]
+      drink: true
+      hunger: 0
+      saturation: 0
+      thirst: 10
+      thirstRelief: 180
+      effects:
+        - {type: fire_resistance, level: 1, seconds: 15, chance: 100}
+    cactus_juice:
+      name: "선인장 즙"
+      where: craft
+      ingredients: [glass_bottle, cactus*2]
+      drink: true
+      hunger: 0
+      saturation: 0
+      thirst: 5
+      sick: 10
+    sandwich:
+      name: "샌드위치"
+      where: craft
+      ingredients: [bread, "#cooked_meat", "#vegetable"]
+      hunger: 10
+      saturation: 12
+      thirst: -1
+      effects:
+        - {type: regeneration, level: 1, seconds: 10, chance: 100}
+    jerky:
+      name: "육포"
+      where: smoker
+      ingredients: ["#cooked_meat"]
+      count: 3
+      seconds: 10
+      xp: 0.35
+      hunger: 3
+      saturation: 4.8
+      thirst: -2
+      eatSeconds: 0.8
+      stack: 64
+    field_ration:
+      name: "전투 식량"
+      where: craft
+      ingredients: [golden_carrot, "pyundlekit:jerky", bread]
+      hunger: 10
+      saturation: 16
+      thirst: -1
+      effects:
+        - {type: absorption, level: 1, seconds: 60, chance: 100}

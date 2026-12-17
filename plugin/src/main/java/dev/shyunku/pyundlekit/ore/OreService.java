@@ -32,6 +32,10 @@ public final class OreService implements Listener {
         blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 5));
     }
 
+    public OreBlocks blocks() {
+        return blocks;
+    }
+
     public void enable() {
         recipes.registerAll();
         var pm = Bukkit.getPluginManager();

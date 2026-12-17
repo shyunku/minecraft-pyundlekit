@@ -146,6 +146,22 @@ public final class ThirstService implements Listener {
         sync(player, state, true);
     }
 
+    /** Thirst change of our own foods (#44), or null for anything else. */
+    private java.util.function.Function<ItemStack, Integer> customThirst;
+
+    public void setCustomThirst(java.util.function.Function<ItemStack, Integer> customThirst) {
+        this.customThirst = customThirst;
+    }
+
+    /** Food sickness (#44): with this chance, the sick effect at level I, as in the water tier table. */
+    public void rollSick(Player player, double chance) {
+        if (chance <= 0 || settings.sickEffect == null || !active(player) || ThreadLocalRandom.current().nextDouble() >= chance) {
+            return;
+        }
+        player.addPotionEffect(new PotionEffect(settings.sickEffect, settings.sickSeconds * 20, 0));
+        player.sendActionBar(Component.text("배탈 (I)", NamedTextColor.YELLOW));
+    }
+
     /** Seconds left of the starter half drain (갈증 완화). */
     public int getRelief(Player player) {
         return state(player).protectSeconds;
@@ -232,6 +248,13 @@ public final class ThirstService implements Listener {
             return;
         }
         ItemStack item = event.getItem();
+        Integer custom = customThirst == null ? null : customThirst.apply(item);
+        if (custom != null) {
+            if (custom != 0) {
+                change(player, custom);
+            }
+            return;
+        }
         if (item.getType() == Material.POTION) {
             if (isBoiled(item)) {
                 change(player, settings.boiledWater);
@@ -590,11 +613,11 @@ public final class ThirstService implements Listener {
         player.sendMessage(Component.text("목마를 때 마시라고 끓인 물 " + settings.starterBottles + "개를 받았습니다.", NamedTextColor.AQUA));
     }
 
-    private boolean isBoiled(ItemStack item) {
+    public boolean isBoiled(ItemStack item) {
         return item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(boiledKey, PersistentDataType.BYTE);
     }
 
-    private static boolean isPlainWater(ItemStack item) {
+    public static boolean isPlainWater(ItemStack item) {
         return item.getType() == Material.POTION && item.getItemMeta() instanceof PotionMeta meta
             && meta.hasBasePotionType() && meta.getBasePotionType() == PotionType.WATER && !meta.hasCustomEffects();
     }
