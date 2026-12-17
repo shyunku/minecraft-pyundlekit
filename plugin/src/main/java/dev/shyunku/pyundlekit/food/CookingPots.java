@@ -679,16 +679,17 @@ public final class CookingPots implements Listener {
             return;
         }
         if (hand != null && items.isPot(hand)) {
+            // like any block in hand: a chest, door or button is used first unless sneaking
+            if (!player.isSneaking() && clicked.getType().isInteractable() && event.useInteractedBlock() != Event.Result.DENY) {
+                event.setUseItemInHand(Event.Result.DENY);
+                return;
+            }
             event.setCancelled(true);
             placeFromHand(event, player, clicked, hand);
         }
     }
 
     private void placeFromHand(PlayerInteractEvent event, Player player, Block clicked, ItemStack hand) {
-        if (!player.isSneaking() && clicked.getType().isInteractable() && event.useInteractedBlock() != Event.Result.DENY) {
-            event.setCancelled(false); // open the chest, press the button, ...
-            return;
-        }
         Block target = clicked.isReplaceable() ? clicked : clicked.getRelative(event.getBlockFace());
         if (!target.isReplaceable() || target.getY() < target.getWorld().getMinHeight() || target.getY() >= target.getWorld().getMaxHeight()) {
             return;

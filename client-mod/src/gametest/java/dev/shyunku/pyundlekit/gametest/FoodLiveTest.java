@@ -90,6 +90,16 @@ public final class FoodLiveTest implements FabricClientGameTest {
         boolean placed = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(64, -59, 30))
             .toString().contains("petrified_oak_slab"));
         check(placed, "placing the pot item on the campfire");
+        cmd(context, "setblock 60 -60 30 minecraft:chest");
+        context.waitTicks(5);
+        useOn(context, 60, -60, 30);
+        context.waitTicks(10);
+        boolean chestOpened = context.computeOnClient(client -> client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen);
+        boolean potOnChest = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(60, -59, 30)).toString().contains("petrified"));
+        check(chestOpened && !potOnChest, "right-clicking a chest with a pot opens the chest (opened " + chestOpened + ", pot placed " + potOnChest + ")");
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitTicks(5);
+        cmd(context, "setblock 60 -60 30 air");
         cmd(context, "setblock 66 -60 30 minecraft:petrified_oak_slab[type=bottom]");
         cmd(context, "setblock 62 -59 30 minecraft:petrified_oak_slab[type=bottom]");
         cmd(context, "tp @s 64.5 -59 26.5 0 25");
