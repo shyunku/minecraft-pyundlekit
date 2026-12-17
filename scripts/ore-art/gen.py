@@ -207,13 +207,10 @@ def build(jar, mat, name, src_name, dia_name=None):
         lo, hi = rmn, rmx
         for i in tint:
             t = (hsv(*d[i][:3])["lum"] - lo) / max(0.01, hi - lo)
-            if name == "ore":
-                o[i] = hx(CRIMSON[min(4, int(t * 5))]) + [255]
-            else:
-                u = min(3.999, t * 4)
-                a, b = hx(CRIMSON[int(u)]), hx(CRIMSON[int(u) + 1])
-                f = u - int(u)
-                o[i] = [round(a[j] + (b[j] - a[j]) * f) for j in range(3)] + [255]
+            u = min(3.999, t * 4)  # smooth along the ramp, like the mock
+            a, b = hx(CRIMSON[int(u)]), hx(CRIMSON[int(u) + 1])
+            f = u - int(u)
+            o[i] = [round(a[j] + (b[j] - a[j]) * f) for j in range(3)] + [255]
 
     if name in ARMOR and name != "boots":
         xs = [i % w for i in range(n) if d[i][3] > 0]
