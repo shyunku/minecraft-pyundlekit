@@ -55,6 +55,12 @@ const COPY = {
   writable_book: 'item/writable_book.png',
 }
 
+// Icon name -> our own texture in the client mod (committed, so copied even without a jar).
+const OWN = {
+  adamantite_ingot: 'item/adamantite_ingot.png',
+}
+const ownDir = resolve(here, '../../client-mod/src/main/resources/assets/pyundlekit/textures')
+
 // Potions are drawn in game as a tinted liquid layer under the bottle.
 const POTIONS = {
   water_bottle: 0x385dc6, // water bottle and potions without effects
@@ -272,6 +278,9 @@ function face(skin) {
 async function main() {
   rmSync(target, { recursive: true, force: true })
   mkdirSync(target, { recursive: true })
+  for (const [name, path] of Object.entries(OWN)) {
+    writeFileSync(join(target, `${name}.png`), readFileSync(join(ownDir, path)))
+  }
 
   let jar = findJar()
   if (!jar) {
