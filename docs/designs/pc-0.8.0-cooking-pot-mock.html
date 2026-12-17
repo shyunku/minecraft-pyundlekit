@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>조리 냄비 화면 시안 4차</title>
+<title>조리 냄비 화면 시안 5차</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
@@ -53,15 +53,15 @@
     <div id="labels"></div>
     <div class="hit clk" id="heatHit"></div>
     <div class="hit clk" id="waterHit"></div>
-    <div class="hit cand" data-k="arrow" id="progHit"></div>
-    <div class="hit cand" data-k="hint" id="contHit"></div>
+    <div class="hit cand" data-k="bowl" id="contHit"></div>
+    <div class="hit cand" data-k="water" id="progHit"></div>
   </div>
 </div>
 
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>그릇 칸(재료)과 빈 통 칸(꺼내기만)을 따로 둡니다. Shift를 누른 채 주황 점선(아랫줄, 그릇 칸)에 올리면 후보가 뜨고, Shift+물 칸 클릭으로 빈 칸 / 사용 중 예시가 바뀝니다.</p>
+    <p>확정: 빈 통 칸(꺼내기만) 따로, 빈 칸 흐린 힌트(켜 둠). Shift를 누른 채 주황 점선(그릇 칸, 물 칸)에 올리면 후보가 뜨고, Shift+물 칸 클릭으로 빈 칸 / 사용 중 예시가 바뀝니다.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -74,33 +74,39 @@ const SRC = {"bg": "../../.local/vanilla-gui/furnace.png", "burn": "../../.local
 const IMG = {}; let left = 0; window.addEventListener("error", () => {});
 for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.onload = () => { if (--left === 0) render(); }; im.src = v; IMG[k] = im; }
 const OPTS = {
-  arrow: { title: "빈 통 칸 위치 (꺼내기만 되는 칸)", list: [
-    { id: "keep", name: "기존", old: true, desc: "빈 통 칸 없음. 물 칸 → 회색 화살표 → 그릇·병 칸이라, 빈 병이 그릇·병 칸으로 섞임" },
-    { id: "out", name: "물 칸 오른쪽", rec: true, desc: "물 칸 → 작은 화살표 → 빈 통 칸. 물에서 나온 통이라는 게 바로 보임. 그릇·병 칸은 결과 아래 그대로" },
-    { id: "corner", name: "그릇·병 칸 오른쪽", desc: "결과 아래 그릇·병 칸 옆(오른쪽 끝)에 빈 통 칸. 물 칸 쪽은 비워 둠" },
-    { id: "leftbar", name: "물 막대 왼쪽", desc: "물 막대 왼쪽에 빈 통 칸. 물 관련 칸이 왼쪽에 몰림" },
+  bowl: { title: "그릇·병 칸 위치", list: [
+    { id: "keep", name: "기존", old: true, desc: "지금 빌드: 결과 칸 바로 아래" },
+    { id: "left", name: "재료 줄 왼쪽 끝 (조금 띄움)", rec: true, desc: "재료 3칸 왼쪽에 몇 픽셀 띄워 둠. 재료 줄·화살표는 조금 오른쪽으로 밀림" },
+    { id: "under", name: "첫 재료 왼쪽 아래", desc: "재료 줄 왼쪽 아래, 불꽃 높이쯤" },
   ]},
-  hint: { title: "빈 칸 힌트", list: [
-    { id: "off", name: "기능 없음", old: true, desc: "빈 칸은 그냥 회색 칸" },
-    { id: "on", name: "흐린 그림", rec: true, desc: "물 칸이 비면 흐린 물 양동이, 그릇·병 칸이 비면 흐린 그릇, 빈 통 칸이 비면 흐린 빈 양동이 (대장장이 작업대 빈 칸처럼)" },
+  water: { title: "물 칸 위치 (빈 통 칸은 그 오른쪽, 작은 화살표)", list: [
+    { id: "keep", name: "기존", old: true, desc: "지금 빌드: 가운데 재료 아래, 빈 통 칸 없음" },
+    { id: "right", name: "오른쪽 아래 (결과 밑)", rec: true, desc: "물 막대·물 칸을 결과 아래로 옮기고 그 오른쪽 끝에 빈 통 칸" },
+    { id: "mid", name: "가운데 아래 (4차처럼)", desc: "물 칸은 가운데 재료 아래 그대로, 오른쪽에 빈 통 칸" },
   ]},
 };
-const pick = { arrow: "out", hint: "on" };
+const pick = { bowl: "left", water: "right" };
 const notes = {};
 let heat = true, water = 8, prog = 0.55, empty = false;
-const BASE = { ing: [[26, 17], [44, 17], [62, 17]], flame: [45, 36], water: [44, 53], arrow: [86, 17], cont: [124, 53], result: [124, 17] };
-const LAYOUTS = {
-  keep: Object.assign({}, BASE, { arrow2: [86, 53] }),
-  out: Object.assign({}, BASE, { small: [64, 54], outSlot: [80, 53] }),
-  corner: Object.assign({}, BASE, { outSlot: [148, 53] }),
-  leftbar: Object.assign({}, BASE, { outSlot: [16, 53] }),
-};
+function layout() {
+  const shifted = pick.bowl !== "keep";
+  const L = shifted
+    ? { ing: [[34, 17], [52, 17], [70, 17]], flame: [53, 36], arrow: [94, 17], result: [124, 17] }
+    : { ing: [[26, 17], [44, 17], [62, 17]], flame: [45, 36], arrow: [86, 17], result: [124, 17] };
+  const mid = L.ing[1][0];
+  L.cont = pick.bowl === "left" ? [10, 17] : pick.bowl === "under" ? [14, 37] : [124, 53];
+  if (pick.water === "keep") { L.water = [mid, 53]; if (pick.bowl === "keep") L.arrow2 = [86, 53]; }
+  else if (pick.water === "right") { L.water = [114, 53]; L.small = [133, 54, 10]; L.outSlot = [148, 53]; }
+  else { L.water = [mid, 53]; L.small = [mid + 20, 54, 12]; L.outSlot = [mid + 36, 53]; }
+  if (pick.bowl === "keep" && pick.water === "right") L.cont = [124, 35 + 18]; // overlap shown as-is
+  return L;
+}
 const cv = document.getElementById("cv"), g = cv.getContext("2d");
 g.imageSmoothingEnabled = false;
 function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 function cut(sx, sy, w, h, dx, dy) { g.drawImage(IMG.bg, sx, sy, w, h, dx, dy, w, h); }
 function draw() {
-  const L = LAYOUTS[pick.arrow];
+  const L = layout();
   g.clearRect(0, 0, 176, 166);
   g.drawImage(IMG.bg, 0, 0, 176, 166, 0, 0, 176, 166);
   px(7, 14, 162, 63, "#c6c6c6"); // clear the furnace's own slots, flame and arrow
@@ -112,15 +118,15 @@ function draw() {
   cut(79, 34, 24, 17, L.arrow[0], L.arrow[1]); // empty arrow
   if (L.arrow2) cut(79, 34, 24, 17, L.arrow2[0], L.arrow2[1]);
   if (L.outSlot) { cut(55, 16, 18, 18, L.outSlot[0] - 1, L.outSlot[1] - 1);
-    if (L.small) g.drawImage(IMG.bg, 79, 34, 24, 17, L.small[0], L.small[1] + 2, 12, 9); }
+    if (L.small) g.drawImage(IMG.bg, 79, 34, 24, 17, L.small[0], L.small[1] + 2, L.small[2], Math.round(L.small[2] * 0.75)); }
   const ghost = (im, x, y) => { g.globalAlpha = 0.35; g.filter = "grayscale(1)"; g.drawImage(IMG[im], x, y); g.filter = "none"; g.globalAlpha = 1; };
-  const hints = pick.hint === "on";
+  const hints = true;
   if (empty) {
     if (hints) { ghost("wbucket", L.water[0], L.water[1]); ghost("bowl", L.cont[0], L.cont[1]); if (L.outSlot) ghost("bucket", L.outSlot[0], L.outSlot[1]); }
   } else {
     if (L.outSlot) { g.drawImage(IMG.bucket, L.outSlot[0], L.outSlot[1]); if (hints) ghost("wbucket", L.water[0], L.water[1]); }
-    if (pick.arrow === "keep") { g.drawImage(IMG.bucket, L.water[0], L.water[1]); g.drawImage(IMG.bucket, L.cont[0], L.cont[1]); }
-    else g.drawImage(IMG.bowl, L.cont[0], L.cont[1]);
+    if (!L.outSlot) { g.drawImage(IMG.bucket, L.water[0], L.water[1]); }
+    g.drawImage(IMG.bowl, L.cont[0], L.cont[1]);
   }
   if (heat) { const h = 10, top = 14 - h; g.drawImage(IMG.lit, 0, top, 14, h, L.flame[0] - 1, L.flame[1] - 1 + top, 14, h); }
   const w = Math.round(24 * (heat ? prog : 0)); if (w > 0) g.drawImage(IMG.burn, 0, 0, w, 16, L.arrow[0], L.arrow[1], w, 16);
@@ -132,11 +138,12 @@ function draw() {
   const S = (id, x, y, w, h) => Object.assign(document.getElementById(id).style, { left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px", height: h * 2 + "px", display: "block" });
   S("heatHit", L.flame[0] - 1, L.flame[1] - 1, 14, 14);
   S("waterHit", L.water[0] - 1, L.water[1] - 1, 18, 18);
-  S("progHit", 14, 52, 152, 18);
+  S("progHit", L.water[0] - 10, L.water[1] - 1, 28, 18);
   S("contHit", L.cont[0] - 1, L.cont[1] - 1, 18, 18);
   document.getElementById("labels").innerHTML = "";
-  document.getElementById("lbl").textContent = `${empty ? "물 칸·그릇 칸 비어 있음" : (pick.arrow === "keep" ? "물병 쓰고 남은 빈 통이 그릇·병 칸으로 감" : "물 다 쓴 양동이·우유·꿀 빈 통은 빈 통 칸으로")} (Shift+물 칸 클릭으로 전환)`;
+  document.getElementById("lbl").textContent = `${empty ? "물 칸·그릇 칸 비어 있음" : (L0().outSlot ? "물 다 쓴 양동이·우유·꿀 빈 통은 빈 통 칸으로" : "빈 통 칸 없음: 다 쓴 양동이가 물 칸에 남음")} (Shift+물 칸 클릭으로 전환)`;
 }
+function L0() { return layout(); }
 function render() { draw(); renderNote(); }
 function renderNote() {
   const list = document.getElementById("noteList");
@@ -181,7 +188,7 @@ document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove"
 document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
 document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
 document.getElementById("copy").onclick = () => {
-  const out = ["[조리 냄비 화면 시안 4차 결과]"];
+  const out = ["[조리 냄비 화면 시안 5차 결과]"];
   for (const [k, gr] of Object.entries(OPTS)) {
     const o = gr.list.find(x => x.id === pick[k]);
     out.push(`- ${gr.title}: ${o.name}`);
