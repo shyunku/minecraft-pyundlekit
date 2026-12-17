@@ -84,6 +84,8 @@ public final class CookingPots implements Listener {
     private final BlockData carrier = Bukkit.createBlockData("minecraft:petrified_oak_slab[type=bottom,waterlogged=false]");
     private final Map<String, Pot> pots = new HashMap<>();
     private long tick;
+    /** Tick each player last placed a pot (or kept holding the button after), so placing does not open it. */
+    private final Map<java.util.UUID, Long> justPlaced = new HashMap<>();
 
     public CookingPots(JavaPlugin plugin, FoodSettings settings, FoodItems items, ThirstService thirst, OreBlocks blocks) {
         this.plugin = plugin;
@@ -569,6 +571,11 @@ public final class CookingPots implements Listener {
         ItemStack hand = event.getItem();
         if (isPot(clicked) && (!player.isSneaking() || hand == null || hand.getType().isAir())) {
             event.setCancelled(true);
+            Long placedAt = justPlaced.get(player.getUniqueId());
+            if (placedAt != null && tick - placedAt < 8) {
+                justPlaced.put(player.getUniqueId(), tick); // still holding the button from placing it
+                return;
+            }
             Pot pot = pot(clicked);
             display(pot);
             player.openInventory(pot.inventory);
@@ -603,6 +610,7 @@ public final class CookingPots implements Listener {
             return;
         }
         pot(target);
+        justPlaced.put(player.getUniqueId(), tick);
         if (player.getGameMode() != GameMode.CREATIVE) {
             hand.setAmount(hand.getAmount() - 1);
         }

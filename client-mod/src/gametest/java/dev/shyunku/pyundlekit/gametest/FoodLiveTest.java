@@ -71,6 +71,18 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
         context.waitTicks(5);
         useOn(context, 64, -60, 30);
+        context.waitTicks(4);
+        useOn(context, 64, -59, 30); // the held button repeating onto the new pot
+        context.waitTicks(4);
+        useOn(context, 64, -59, 30);
+        context.waitTicks(10);
+        check(!context.computeOnClient(client -> client.gui.screen() instanceof PotScreen), "placing a pot (button held) does not open it");
+        context.setScreen(() -> null);
+        context.waitTicks(10);
+        openAt(context, 64, -59, 30);
+        check(true, "a fresh right-click opens it");
+        context.setScreen(() -> null);
+        context.runOnClient(client -> client.player.closeContainer());
         context.waitTicks(10);
         boolean placed = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(64, -59, 30))
             .toString().contains("petrified_oak_slab"));
