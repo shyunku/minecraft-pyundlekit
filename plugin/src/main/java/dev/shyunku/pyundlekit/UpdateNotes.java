@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.7v",
+            List.of(
+                "§f새 광물 아다만타이트: 네더 용암 바다 바닥, 용암 바로 밑에 2~6개씩 붙어 있습니다. 네더라이트 곡괭이 이상으로 캐면 조각 2~5개, 조각 9개로 주괴를 만듭니다.",
+                "§f캐면 위에서 용암이 쏟아집니다. 새 재료 아이템은 용암·불에 타지 않습니다.",
+                "§f새 재료 아스트라이트(보스전용)는 앞으로 나올 운석 이벤트에서 얻습니다.",
+                "§f방어가 20을 넘으면 갑옷 줄 위에 금색 칸이 보입니다. 자세한 건 위키 '새 광물'."
+            )
+        ),
+        new VersionNote(
             "0.6v",
             List.of(
                 "§f설치기가 창이 있는 \"편들 마크 서버 키트\"로 바뀌었습니다.",

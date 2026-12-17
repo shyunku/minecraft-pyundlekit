@@ -31,7 +31,7 @@ import org.joml.Vector4f;
  * #33 location pings. Alt + left click (or the mouse wheel, in settings) marks the block under the
  * crosshair up to 128 blocks away; the server passes it on to my friends in the same world. A ping is
  * a pin pointing at the spot from the side of the face that was hit, a ring lying on that face and the
- * pinger's name, in the pinger's friend color, for five seconds. One ping per person: a new one replaces
+ * pinger's name, in the pinger's friend color, for eight seconds. One ping per person: a new one replaces
  * the old. Seen through blocks, but fainter. A ping on an entity (mob, animal, item, boat, player) follows
  * it: the entity glows in the pinger's color and the pin stands over it; a viewer that doesn't have the
  * entity loaded sees a location ping where the server last saw it.
