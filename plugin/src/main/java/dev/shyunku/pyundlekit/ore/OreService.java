@@ -25,7 +25,7 @@ public final class OreService implements Listener {
 
     public OreService(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.009);
+        this.chance = plugin.getConfig().getDouble("ores.adamantite.chance", 0.0035);
         var cfg = plugin.getConfig();
         this.recipes = new OreRecipes(cfg.getInt("ores.adamantite.fragmentsPerIngot", 9));
         blocks.setOreDrops(cfg.getInt("ores.adamantite.dropMin", 2), cfg.getInt("ores.adamantite.dropMax", 4));
@@ -154,6 +154,7 @@ public final class OreService implements Listener {
         AtomicInteger chunks = new AtomicInteger();
         AtomicInteger spots = new AtomicInteger();
         java.util.Set<Long> orePos = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        AtomicInteger noLava = new AtomicInteger();
         var oreData = blocks.spec("adamantite_ore").carrier();
         CompletableFuture<?>[] all = new CompletableFuture<?>[(2 * radius + 1) * (2 * radius + 1)];
         int i = 0;
@@ -161,7 +162,7 @@ public final class OreService implements Listener {
             for (int cz = centerZ - radius; cz <= centerZ + radius; cz++) {
                 all[i++] = nether.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> {
                     chunks.incrementAndGet();
-                    tally(chunk, oreData, debris, ore, spots, orePos);
+                    tally(chunk, oreData, debris, ore, spots, orePos, noLava);
                 });
             }
         }
@@ -173,8 +174,14 @@ public final class OreService implements Listener {
                     chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
                     spots.get(), spots.get() == 0 ? 0.0 : 1.25 * debris.get() / spots.get() / OreGen.MEAN_CLUSTER),
                 NamedTextColor.GREEN));
-            sender.sendMessage(Component.text(String.format("덩어리 크기: 1개 %d, 2개 %d, 3개 %d, 4개 이상(붙어 생긴 것) %d",
-                sizes[1], sizes[2], sizes[3], sizes[0]), NamedTextColor.GREEN));
+            StringBuilder sb = new StringBuilder("덩어리 크기:");
+            for (int n = 1; n < sizes.length; n++) {
+                if (sizes[n] > 0) {
+                    sb.append(' ').append(n).append("개 ").append(sizes[n]);
+                }
+            }
+            sb.append(" / 윗면이 용암 원천 아닌 광석 ").append(noLava.get());
+            sender.sendMessage(Component.text(sb.toString(), NamedTextColor.GREEN));
         }));
     }
 
@@ -182,9 +189,9 @@ public final class OreService implements Listener {
         return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
     }
 
-    /** Sizes of touching ore groups (6 directions): index 1-3 count groups of that size, index 0 groups of 4 or more. */
+    /** Sizes of touching ore groups (6 directions): out[n] counts groups of n blocks (the last slot: that many or more). */
     private static int[] clusterSizes(java.util.Set<Long> pos) {
-        int[] out = new int[4];
+        int[] out = new int[10];
         java.util.Set<Long> seen = new java.util.HashSet<>();
         for (long start : pos) {
             if (!seen.add(start)) {
@@ -204,13 +211,13 @@ public final class OreService implements Listener {
                     }
                 }
             }
-            out[n >= 4 ? 0 : n]++;
+            out[Math.min(n, out.length - 1)]++;
         }
         return out;
     }
 
     private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore, AtomicInteger spots,
-        java.util.Set<Long> orePos) {
+        java.util.Set<Long> orePos, AtomicInteger noLava) {
         World world = chunk.getWorld();
         var snap = chunk.getChunkSnapshot(false, false, false);
         for (int x = 0; x < 16; x++) {
@@ -221,7 +228,12 @@ public final class OreService implements Listener {
                         debris.incrementAndGet();
                     } else if (type == Material.PETRIFIED_OAK_SLAB && snap.getBlockData(x, y, z).equals(oreData)) {
                         ore.incrementAndGet();
+                        spots.incrementAndGet();
                         orePos.add(key((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
+                        if (!(snap.getBlockType(x, y + 1, z) == Material.LAVA
+                            && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled l && l.getLevel() == 0)) {
+                            noLava.incrementAndGet();
+                        }
                     } else if (type == Material.NETHERRACK && y <= OreGen.MAX_Y && y + 1 < 128
                         && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled lv
                         && snap.getBlockType(x, y + 1, z) == Material.LAVA && lv.getLevel() == 0) {

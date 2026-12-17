@@ -210,7 +210,7 @@ def build(jar, mat, name, src_name, dia_name=None):
             u = min(3.999, t * 4)  # smooth along the ramp, like the mock
             a, b = hx(CRIMSON[int(u)]), hx(CRIMSON[int(u) + 1])
             f = u - int(u)
-            o[i] = [round(a[j] + (b[j] - a[j]) * f) for j in range(3)] + [255]
+            o[i] = [int(a[j] + (b[j] - a[j]) * f) for j in range(3)] + [255]
 
     if name in ARMOR and name != "boots":
         xs = [i % w for i in range(n) if d[i][3] > 0]
@@ -341,6 +341,9 @@ def main():
             blocks["meteor_block"] = build(jar, mat, "ore", "block/deepslate_diamond_ore")
         else:
             blocks["adamantite_ore"] = build(jar, mat, "ore", "block/nether_gold_ore")
+        if mat == "ada":
+            # the confirmed mock picture, kept as is (the ramp above rounds a few pixels one step apart)
+            blocks["adamantite_ore"] = Image.open(Path(__file__).with_name("adamantite_ore.png")).convert("RGBA")
         for bid, im in blocks.items():
             save(im, f"block/{bid}.png")
             model(f"block/{bid}", {"parent": "minecraft:block/cube_all", "textures": {"all": f"pyundlekit:block/{bid}"}})
