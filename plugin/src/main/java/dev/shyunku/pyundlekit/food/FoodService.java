@@ -253,8 +253,8 @@ public final class FoodService implements Listener {
         try {
             say(sender, "hot over campfire: " + pots.hot(pot), pots.hot(pot));
             pot.inventory.setItem(CookingPots.WATER, new ItemStack(Material.WATER_BUCKET));
-            pot.inventory.setItem(1, new ItemStack(Material.BEEF, 3));
-            pot.inventory.setItem(2, new ItemStack(Material.POTATO, 3));
+            pot.inventory.setItem(1, new ItemStack(Material.COOKED_BEEF, 3));
+            pot.inventory.setItem(2, new ItemStack(Material.BAKED_POTATO, 3));
             pot.inventory.setItem(3, new ItemStack(Material.CARROT, 3));
             pot.inventory.setItem(CookingPots.CONTAINER, new ItemStack(Material.BOWL, 2));
             pots.runTicks(pot, 20 * 10 * 3 + 5);

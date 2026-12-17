@@ -105,8 +105,8 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.waitTicks(10);
 
         // 3. the pot screen: beef stew x3 with 3 bowls and a water bucket
-        cmd(context, "give @s beef 3");
-        cmd(context, "give @s potato 3");
+        cmd(context, "give @s cooked_beef 3");
+        cmd(context, "give @s baked_potato 3");
         cmd(context, "give @s carrot 3");
         cmd(context, "give @s bowl 3");
         cmd(context, "give @s water_bucket");
@@ -136,6 +136,28 @@ public final class FoodLiveTest implements FabricClientGameTest {
         context.waitTicks(30);
         int xpAfter = context.computeOnClient(client -> client.player.totalExperience);
         System.out.println("[FoodLiveTest] xp from taking 3 stews: " + (xpAfter - xpBefore) + " (creative may not pick up)");
+
+        // 3b. baking: raw beef turns into steak, one at a time, 4 s each
+        cmd(context, "clear @s");
+        cmd(context, "give @s beef 3");
+        context.waitTicks(10);
+        openAt(context, 64, -59, 30);
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId,
+            54, 0, ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(20 * 5);
+        String half = slot(context, 16);
+        System.out.println("[FoodLiveTest] baking after 5 s: result " + half + ", left " + slot(context, 1));
+        check(half.endsWith("x1"), "one steak after 4 s, got " + half);
+        context.waitTicks(20 * 8);
+        String baked = slot(context, 16);
+        System.out.println("[FoodLiveTest] baking after 13 s: " + baked + ", left " + slot(context, 1));
+        check(baked.endsWith("x3") && slot(context, 1).equals("empty"), "three steaks after 12 s, got " + baked);
+        context.takeScreenshot("food-screen-bake");
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId,
+            16, 0, ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(10);
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitTicks(10);
 
         // 4. eating: hunger, saturation, thirst, effects
         cmd(context, "difficulty easy");
@@ -197,7 +219,7 @@ public final class FoodLiveTest implements FabricClientGameTest {
         cmd(context, "tp @s 64.5 -60 28.5 0 10");
         cmd(context, "setblock 64 -60 31 minecraft:campfire");
         cmd(context, "setblock 64 -59 31 minecraft:petrified_oak_slab[type=bottom]");
-        cmd(context, "setblock 64 -58 31 minecraft:hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:potato\",count:2},{Slot:1b,id:\"minecraft:carrot\",count:2},{Slot:2b,id:\"minecraft:beetroot\",count:2}]}");
+        cmd(context, "setblock 64 -58 31 minecraft:hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:baked_potato\",count:2},{Slot:1b,id:\"minecraft:carrot\",count:2},{Slot:2b,id:\"minecraft:beetroot\",count:2}]}");
         cmd(context, "setblock 65 -59 31 minecraft:hopper[facing=west]{Items:[{Slot:0b,id:\"minecraft:bowl\",count:2},{Slot:1b,id:\"minecraft:water_bucket\",count:1}]}");
         context.waitTicks(20);
         openAt(context, 64, -59, 31); // registers the pot (opens its screen)

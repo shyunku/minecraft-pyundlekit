@@ -332,11 +332,15 @@ public final class CookingPots implements Listener {
             pot.made = 0;
         }
         FoodSettings.Def recipe = pot.made >= settings.batch ? null : match(pot);
-        if (recipe == null || !recipe.id().equals(pot.cooking)) {
-            pot.progress = 0;
-            pot.cooking = recipe == null ? null : recipe.id();
+        if (recipe == null) {
+            bakeStep(pot);
+            return;
         }
-        if (recipe == null || !hot(pot)) {
+        if (!recipe.id().equals(pot.cooking)) {
+            pot.progress = 0;
+            pot.cooking = recipe.id();
+        }
+        if (!hot(pot)) {
             return;
         }
         pot.progress++;
@@ -347,6 +351,69 @@ public final class CookingPots implements Listener {
             cook(pot, recipe);
             pot.progress = 0;
         }
+    }
+
+    private static final String BAKE = "bake:";
+    /** The first ingredient slot holding a raw item whose cooked form fits the result slot. */
+    private int bakeSlot(Pot pot) {
+        if (!settings.bake) {
+            return -1;
+        }
+        for (int slot : INGREDIENTS) {
+            ItemStack s = pot.slot(slot);
+            if (s == null) {
+                continue;
+            }
+            Material to = settings.bakes.get(s.getType());
+            if (to != null && OreItems.id(s) == null && fits(pot, to)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private boolean fits(Pot pot, Material to) {
+        ItemStack r = pot.slot(RESULT);
+        return r == null || (r.isSimilar(new ItemStack(to)) && r.getAmount() < r.getMaxStackSize());
+    }
+
+    private void bakeStep(Pot pot) {
+        int slot = bakeSlot(pot);
+        if (slot < 0) {
+            pot.progress = 0;
+            pot.cooking = null;
+            return;
+        }
+        String id = BAKE + pot.slot(slot).getType().name();
+        if (!id.equals(pot.cooking)) {
+            pot.progress = 0;
+            pot.cooking = id;
+        }
+        if (!hot(pot)) {
+            return;
+        }
+        pot.progress++;
+        if (tick % 40 == 0) {
+            pot.world.spawnParticle(org.bukkit.Particle.SMOKE, pot.center().add(0, 0.2, 0), 2, 0.15, 0, 0.15, 0);
+        }
+        if (pot.progress < Math.max(1, Math.round(settings.bakeSeconds * 20))) {
+            return;
+        }
+        pot.progress = 0;
+        ItemStack raw = pot.slot(slot);
+        Material to = settings.bakes.get(raw.getType());
+        double xp = settings.bakeXp.getOrDefault(raw.getType(), 0.0);
+        raw.setAmount(raw.getAmount() - 1);
+        pot.inventory.setItem(slot, raw.getAmount() <= 0 ? null : raw);
+        ItemStack result = pot.slot(RESULT);
+        if (result == null) {
+            pot.inventory.setItem(RESULT, new ItemStack(to));
+        } else {
+            result.setAmount(result.getAmount() + 1);
+            pot.inventory.setItem(RESULT, result);
+        }
+        pot.xp += xp;
+        pot.world.playSound(pot.center(), Sound.BLOCK_SMOKER_SMOKE, SoundCategory.BLOCKS, 0.5f, 1.2f);
     }
 
     private void fillWater(Pot pot) {
@@ -551,14 +618,24 @@ public final class CookingPots implements Listener {
 
     private void display(Pot pot) {
         FoodSettings.Def recipe = pot.cooking == null ? null : settings.foods.get(pot.cooking);
+        Material baking = pot.cooking != null && pot.cooking.startsWith(BAKE) ? Material.matchMaterial(pot.cooking.substring(BAKE.length())) : null;
         boolean hot = hot(pot);
-        float frac = recipe == null ? 0f : Math.min(1f, pot.progress / (float) Math.max(1, Math.round(recipe.seconds() * 20)));
+        double seconds = recipe != null ? recipe.seconds() : settings.bakeSeconds;
+        float frac = recipe == null && baking == null ? 0f : Math.min(1f, pot.progress / (float) Math.max(1, Math.round(seconds * 20)));
         ItemStack heat = new ItemStack(hot ? Material.BLAZE_POWDER : Material.GRAY_DYE);
         heat.setData(DataComponentTypes.ITEM_NAME, Component.text(hot ? "열원 있음" : "열원 없음 (모닥불·불·마그마 블록 위에 놓기)"));
         set(pot, HEAT, heat);
         ItemStack progress = new ItemStack(Material.PAPER);
-        progress.setData(DataComponentTypes.ITEM_NAME, Component.text(recipe == null ? "만들 수 있는 요리 없음"
-            : recipe.name() + " " + Math.round(frac * 100) + "%"));
+        Component what;
+        if (recipe != null) {
+            what = Component.text(recipe.name() + " " + Math.round(frac * 100) + "%");
+        } else if (baking != null && settings.bakes.get(baking) != null) {
+            what = Component.translatable(settings.bakes.get(baking).translationKey())
+                .append(Component.text(" 굽는 중 " + Math.round(frac * 100) + "%"));
+        } else {
+            what = Component.text("만들 수 있는 요리 없음");
+        }
+        progress.setData(DataComponentTypes.ITEM_NAME, what);
         progress.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
             .addFloat(frac).addFloat(pot.water).addFloat(settings.waterMax).addFlag(hot).build());
         set(pot, PROGRESS, progress);

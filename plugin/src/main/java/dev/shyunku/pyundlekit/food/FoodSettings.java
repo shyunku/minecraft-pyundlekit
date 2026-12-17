@@ -52,6 +52,11 @@ public final class FoodSettings {
     public final int bucketUses;
     public final int bottleUses;
     public final Map<String, Def> foods;
+    /** Baking in the pot: one raw item at a time into its cooked form, no water or container. */
+    public final boolean bake;
+    public final double bakeSeconds;
+    public final Map<Material, Material> bakes;
+    public final Map<Material, Double> bakeXp;
 
     private FoodSettings(FileConfiguration config, Logger log) {
         // a server config without the section uses the bundled one as a whole (getConfigurationSection would
@@ -93,6 +98,25 @@ public final class FoodSettings {
         bucketUses = Math.max(1, s.getInt("pot.bucketUses", 12));
         bottleUses = Math.max(1, s.getInt("pot.bottleUses", 3));
         waterMax = Math.max(bucketUses, s.getInt("pot.waterMax", 12));
+        bake = s.getBoolean("bake.enabled", true);
+        bakeSeconds = Math.max(0.05, s.getDouble("bake.seconds", 4));
+        Map<Material, Material> bakeMap = new LinkedHashMap<>();
+        Map<Material, Double> xpMap = new HashMap<>();
+        ConfigurationSection bakeItems = s.getConfigurationSection("bake.items");
+        if (bakeItems != null) {
+            for (String raw : bakeItems.getKeys(false)) {
+                Material from = Material.matchMaterial(raw);
+                Material to = Material.matchMaterial(bakeItems.getString(raw + ".result", ""));
+                if (from == null || to == null) {
+                    log.warning("[food] bake." + raw + ": unknown item");
+                    continue;
+                }
+                bakeMap.put(from, to);
+                xpMap.put(from, Math.max(0, bakeItems.getDouble(raw + ".xp", 0.35)));
+            }
+        }
+        bakes = Map.copyOf(bakeMap);
+        bakeXp = Map.copyOf(xpMap);
 
         Map<String, Def> defs = new LinkedHashMap<>();
         ConfigurationSection foodSection = s.getConfigurationSection("foods");
