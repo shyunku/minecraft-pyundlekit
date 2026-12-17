@@ -12,6 +12,7 @@ import org.bukkit.generator.WorldInfo;
  * Adamantite ore in new Nether chunks: netherrack whose top face touches a lava source, at Y 28 or below.
  * Each such block starts a cluster with a fixed chance (config ores.adamantite.chance). A cluster is 1 to 3
  * ores (1: 40%, 2: 35%, 3: 25%, 1.85 on average) that grows into touching netherrack below or beside it.
+ * A cluster never starts or grows next to another one, so touching ore is at most 3 blocks.
  * The chance is tuned so the total is about 125% of the ancient debris (in blocks) in the same area.
  */
 public final class OreGen extends BlockPopulator {
@@ -42,7 +43,7 @@ public final class OreGen extends BlockPopulator {
                     if (above.getMaterial() != Material.LAVA || !(above instanceof Levelled lv) || lv.getLevel() != 0) {
                         continue;
                     }
-                    if (random.nextDouble() < chance) {
+                    if (random.nextDouble() < chance && !touchesOre(region, x, y, z, java.util.List.of())) {
                         region.setBlockData(x, y, z, ore);
                         double roll = random.nextDouble();
                         grow(region, random, x, y, z, roll < 0.4 ? 0 : roll < 0.75 ? 1 : 2);
@@ -50,6 +51,29 @@ public final class OreGen extends BlockPopulator {
                 }
             }
         }
+    }
+
+    private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    /** True if a face of this block touches an ore outside the given cluster, so clusters never merge past 3. */
+    private boolean touchesOre(LimitedRegion region, int x, int y, int z, java.util.List<int[]> cluster) {
+        for (int[] d : SIDES) {
+            int nx = x + d[0], ny = y + d[1], nz = z + d[2];
+            if (!region.isInRegion(nx, ny, nz) || !region.getBlockData(nx, ny, nz).equals(ore)) {
+                continue;
+            }
+            boolean own = false;
+            for (int[] c : cluster) {
+                if (c[0] == nx && c[1] == ny && c[2] == nz) {
+                    own = true;
+                    break;
+                }
+            }
+            if (!own) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final int[][] GROW = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -63,7 +87,8 @@ public final class OreGen extends BlockPopulator {
             for (int[] c : cluster) {
                 for (int[] d : GROW) {
                     int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
-                    if (region.isInRegion(nx, ny, nz) && region.getType(nx, ny, nz) == Material.NETHERRACK) {
+                    if (region.isInRegion(nx, ny, nz) && region.getType(nx, ny, nz) == Material.NETHERRACK
+                        && !touchesOre(region, nx, ny, nz, cluster)) {
                         spots.add(new int[] {nx, ny, nz});
                     }
                 }
