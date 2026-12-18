@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>총 시안 2차</title>
+<title>총 시안 3차</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
@@ -64,13 +64,13 @@
 <div class="game" id="game">
   <canvas id="cv" width="1280" height="720"></canvas>
   <div class="lbl" id="lbl"></div>
-  <div class="tmp" id="tmpHand">임시 그림</div>
+  <div class="tmp" id="tmpCyl">탄창 그림 없음(임시)</div>
   <div class="hit clk" id="handHit"></div>
   <div class="hit cand lo" data-k="reload" id="reloadHit"></div>
   <div class="hit cand" data-k="cross" id="crossHit"></div>
   <div class="hit cand" data-k="hitmark" id="markHit"></div>
   <div class="hit cand" data-k="pips" id="ammoHit"></div>
-  <div class="hit clk" id="gunSlotHit"></div>
+  <div class="hit clk cand" data-k="enchant" id="gunSlotHit"></div>
   <div class="hit clk cand" data-k="recipe" id="resultHit"></div>
   <div class="hit clk" id="outsideHit"></div>
   <div class="new" id="n1"></div><div class="new" id="n2"></div><div class="new" id="n3"></div><div class="new" id="n4"></div><div class="new" id="n5"></div>
@@ -79,8 +79,8 @@
 
 <aside class="note">
   <div class="note-top">
-    <div class="btns"><button id="copy">결과 복사</button><button class="sec" id="copyJson">수치 JSON 복사</button></div>
-    <p>확정: 총 1종 권총형(한 발 5, 0.5초마다, 8발, 장전 1초, 48칸, 플레이어 100%), 남은 탄은 조준점 오른쪽 아래 탄창 칸(노랑 = 남음, 회색 = 씀), 장전은 조준점 둘레 원, 총 들면 4갈래 조준점(바닐라 조준점 없음), 맞히면 흰 X, 탄환은 구리 + 화약 + 종이 → 6발. Shift를 누른 채 주황 점선(탄창 칸, 작업대 결과 칸)에 올리면 후보. Shift+총 클릭: 장전됨(지향) → 견착 → 쏘는 순간 → 장전 중 → 탄 없음. Shift+핫바 총 칸 클릭: 작업대(결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 총/탄환, Shift+왼쪽 위 클릭 = 닫기). 총·탄환 그림은 임시입니다.</p>
+    <div class="btns"><button id="copy">결과 복사</button></div>
+    <p>Shift를 누른 채 주황 점선(핫바 권총 칸 = 인챈트, 작업대 결과 칸 = 조합 모양)에 올리면 후보. Shift+총 클릭: 장전됨 → 견착 → 쏘는 순간 → 장전 중 → 탄 없음. Shift+핫바 권총 칸 클릭: 작업대(Shift+결과 칸 클릭 = 권총 → 탄창 → 권총 부품 → 탄환, Shift+왼쪽 위 클릭 = 닫기).</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -90,11 +90,12 @@
 
 <script>
 // ---------- images ----------
-const V = "../../.local/vanilla-gun/";
+const V = "../../.local/vanilla-gun/", T = "../../client-mod/src/main/resources/assets/pyundlekit/textures/item/";
 const SRC = { range: V + "range.png", hotbar: V + "gui_sprites_hud_hotbar.png", sel: V + "gui_sprites_hud_hotbar_selection.png", cross: V + "gui_sprites_hud_crosshair.png",
   xpbg: V + "gui_sprites_hud_experience_bar_background.png", xp: V + "gui_sprites_hud_experience_bar_progress.png", heart: V + "gui_sprites_hud_heart_full.png", heartbg: V + "gui_sprites_hud_heart_container.png",
   food: V + "gui_sprites_hud_food_full.png", foodbg: V + "gui_sprites_hud_food_empty.png", craft: V + "gui_container_crafting_table.png",
   iron: V + "item_iron_ingot.png", spyglass: V + "item_spyglass.png", flint: V + "item_flint_and_steel.png", planks: V + "block_oak_planks.png", diamond: V + "item_diamond.png",
+  pistol: T + "pistol.png", bullet: T + "bullet.png", part: T + "pistol_part.png", adam: T + "adamantite_fragment.png", stick: V + "item_stick.png",
   copper: V + "item_copper_ingot.png", gunpowder: V + "item_gunpowder.png", paper: V + "item_paper.png", nugget: V + "item_iron_nugget.png", star: V + "item_nether_star.png", arrow: V + "item_arrow.png" };
 const IMG = {}; let left = 0;
 for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.onload = im.onerror = () => { if (--left === 0) render(); }; im.src = v; IMG[k] = im; }
@@ -102,10 +103,8 @@ for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.o
 // ---------- temporary 16x16 art ----------
 const PAL = { k: "#1b1b1b", m: "#4c5259", l: "#8e969f", h: "#c4cbd2", w: "#8a5a2e", d: "#5c3a1c", c: "#c8743c", b: "#b8892c", y: "#e8c25a", s: "#2e3a46", g: "#6fb6d8" };
 const ART = {
-  pistol: ["", "", "", "", "..kkkkkkkkkkkk..", ".khhllllllllllk.", ".kmmmmmmmmmmmmk.", "..kkkkmmkmmkkk..", ".....kmkkwwk....", ".....kkkwwdk....", "........kwwdk...", "........kwwdk...", "........kwddk...", "........kkkkk...", "", ""],
   rifle: ["", "", "", "......kkkk......", ".....kgssgk.....", "kkkkkkkkkkkkk...", "khllllllllllmkkk", "kmmmmmmmmmmmmwwk", ".kkkkkkmkkkmwwwk", "......kmmkkkwwdk", "......kmmk..kwdk", "......kkkk...kkk", "", "", "", ""],
   sniper: ["", "", "", "........kkkk....", ".......kgssgk...", "kkkkkkkkkkkkkk..", "khllllllllllmkkk", "kmmmmmmmmmmmwwwk", ".kkkkkkkkkkmwwwk", "..........kkwwdk", "...........kkwdk", ".............kkk", "", "", "", ""],
-  bullet: ["", "", "......kk........", ".....kcck.......", ".....kcck.......", "....kbbbbk......", "....kbyybk......", "....kbyybk......", "....kbyybk...kk.", "....kbyybk..kcck", "....kbbbbk..kcck", "....kkkkkk.kbbbb", "...........kbyyb", "...........kbyyb", "...........kbbbb", "...........kkkkk"],
 };
 function artCanvas(name) {
   const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d");
@@ -116,27 +115,39 @@ const ARTC = {}; for (const k of Object.keys(ART)) ARTC[k] = artCanvas(k);
 
 // ---------- options ----------
 const RECIPES = {
-  a: ["iron", "iron", "iron", null, "flint", "planks", null, null, "planks"],
-  b: ["iron", "iron", "copper", null, "flint", "planks", null, null, "planks"],
+  gun: { a: ["iron", "iron", "iron", "part", "cyl", "part", "stick", null, null], b: ["iron", "iron", "iron", "part", "cyl", null, "stick", "part", null], old: ["iron", "iron", "iron", "part", "part", "copper", "stick", null, null] },
+  cyl: { a: [null, "iron", null, "iron", "copper", "iron", null, "iron", null], b: ["nugget", "iron", "nugget", "iron", "copper", "iron", "nugget", "iron", "nugget"], none: [] },
+  part: { a: ["adam", "nugget", "adam", null, null, null, null, null, null], b: ["adam", null, null, "nugget", null, null, "adam", null, null] },
+  bullet: ["copper", "gunpowder", "paper", null, null, null, null, null, null],
+};
+const COST = {
+  a: { a: "아다만 4 · 철 주괴 7 · 구리 1 · 철 조각 2 · 막대기 1", b: "아다만 4 · 철 주괴 7 · 구리 1 · 철 조각 6 · 막대기 1", none: "아다만 4 · 철 주괴 3 · 구리 1 · 철 조각 2 · 막대기 1" },
 };
 const KINDS = { pistol: { name: "권총", icon: "pistol" } };
-const PRESETS = {
-  chosen: { dmg: 5, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 1, zoom: 15, aimMove: 20, hip: 4, aimSpread: 0.3, settle: 0.25 },
-  slower: { dmg: 5, gap: 0.8, mag: 8, reload: 1.5, range: 48, pvp: 0.75 },
-  weaker: { dmg: 3, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 0.75 },
-};
+const PRESETS = { chosen: { dmg: 5, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 1, zoom: 10, aimMove: 20, hip: 6, aimSpread: 0.5, settle: 0.25 } };
 const OPTS = {
-  pips: { title: "탄창 칸 모양 (조준점 오른쪽 아래)", list: [
-    { id: "row", name: "가로 한 줄", rec: true, desc: "작은 칸 8개를 한 줄로. 남은 탄 노랑, 쓴 탄 회색" },
-    { id: "two", name: "두 줄 (4칸씩)", desc: "칸이 조준점에 더 붙어 있음" },
-    { id: "rownum", name: "가로 한 줄 + 숫자", desc: "칸 옆에 '7' 같은 남은 탄 숫자도 같이" },
+  recipe: { title: "권총 조합 모양", list: [
+    { id: "a", name: "철 주괴 3 / 부품·탄창·부품 / 막대기", rec: true, desc: "윗줄 총열, 가운데 부품-탄창-부품, 왼쪽 아래 손잡이" },
+    { id: "b", name: "철 주괴 3 / 부품·탄창 / 막대기·부품", desc: "부품 하나를 손잡이 옆으로 내려 권총 모양이 더 보임. 재료는 같음" },
+    { id: "old", name: "철 주괴 3 / 부품·부품·구리 / 막대기", old: true, desc: "탄창 없이 구리 주괴를 바로 넣던 2차 모양" },
   ]},
-  recipe: { title: "권총 조합법", list: [
-    { id: "a", name: "철 주괴 3 + 부싯돌과 부시 + 판자 2", rec: true, desc: "철 단계에서 바로. 1차 시안 모양 그대로" },
-    { id: "b", name: "철 주괴 2 + 구리 주괴 + 부싯돌과 부시 + 판자 2", desc: "구리 쓸 곳을 하나 더 만듦" },
+  cyl: { title: "탄창(리볼버 실린더) 조합", list: [
+    { id: "a", name: "철 주괴 4가 구리 주괴 1을 십자로 둘러쌈", rec: true, desc: "철 4 + 구리 1 → 탄창 1" },
+    { id: "b", name: "십자 + 네 귀퉁이 철 조각 4", desc: "철 조각 4개를 더 써서 둥근 모양이 잘 보임" },
+    { id: "none", name: "탄창 없음", old: true, desc: "중간 아이템 없이 권총 조합에 구리를 바로 넣음(권총 조합은 '기존' 모양이 됨)" },
+  ]},
+  part: { title: "권총 부품 조합 모양", list: [
+    { id: "a", name: "아다만 조각 · 철 조각 · 아다만 조각 (가로)", rec: true, old: true, desc: "지금 넣어 둔 모양" },
+    { id: "b", name: "같은 재료 세로 한 줄", desc: "모양만 다름" },
+  ]},
+  enchant: { title: "권총 인챈트 (모루 + 책으로만)", list: [
+    { id: "a", name: "바닐라 인챈트 일부 허용", rec: true, desc: "내구성·수선, 힘 I~V(+0.4씩, V = 7), 빠른 장전 I~III(−0.2초씩), 관통 I~IV, 화염 4초, 밀어내기 I~II. 무한·다중 발사 불가" },
+    { id: "b", name: "내구성·수선만", desc: "가장 안전, 인챈트로 키우는 재미 없음" },
+    { id: "c", name: "총 전용 새 인챈트", desc: "예: 탄창 확장 +2발, 빠른 견착. 데이터팩 인챈트와 책 얻는 곳까지 새로 정해야 함" },
+    { id: "none", name: "인챈트 없음", old: true, desc: "지금 구현. 모루 수리(철 주괴)만 됨" },
   ]},
 };
-const pick = { pips: "row", recipe: "a", bullet: "paper" };
+const pick = { recipe: "a", cyl: "a", part: "a", enchant: "a", pips: "row" };
 const notes = {};
 let stats = { ...PRESETS.chosen };
 const STATES = ["ready", "aim", "fire", "reload", "empty"], STATE_NAME = { ready: "장전됨(지향)", aim: "견착(우클릭 누르는 중)", fire: "쏘는 순간", reload: "장전 중", empty: "탄 없음" };
@@ -152,7 +163,7 @@ function text(s, x, y, color, align = "left", size = 16) {
   g.font = `${size}px "Malgun Gothic", sans-serif`; g.textAlign = align; g.textBaseline = "top";
   g.fillStyle = "rgba(0,0,0,.75)"; g.fillText(s, x * U + 2, y * U + 2); g.fillStyle = color; g.fillText(s, x * U, y * U);
 }
-function itemIcon(id, x, y) { if (ART[id]) img(ARTC[id], x, y, 16, 16); else img(IMG[id], x, y, 16, 16); }
+function itemIcon(id, x, y) { if (id === "cyl") id = "nugget"; if (ART[id]) img(ARTC[id], x, y, 16, 16); else img(IMG[id], x, y, 16, 16); }
 function count(n, x, y) { if (n > 1) text(String(n), x + 17, y + 9, "#fff", "right"); }
 const kind = () => KINDS.pistol;
 
@@ -169,10 +180,9 @@ function drawHud() {
   // held gun (temporary art), bottom right, tilted toward the crosshair
   const recoil = firing ? 14 : 0, lower = reloading ? 70 : 0, gx0 = aiming ? 760 : 1010, gy0 = aiming ? 590 : 560, rot = reloading ? 0.75 : aiming ? 0.08 : 0.32;
   g.save(); g.translate(gx0 + recoil, gy0 + recoil * 0.6 + lower); g.rotate(rot);
-  g.drawImage(ARTC[kind().icon], -150, -150, 300, 300);
+  g.drawImage(IMG.pistol, -150, -150, 300, 300);
   const muzzle = new DOMMatrix().translate(gx0 + recoil, gy0 + recoil * 0.6 + lower).rotate(rot * 180 / Math.PI).transformPoint(new DOMPoint(-150 + 0 * 18.75, -150 + 6.5 * 18.75));
   g.restore();
-  const T = document.getElementById("tmpHand"); T.style.left = "1060px"; T.style.top = "430px";
   if (firing) {
     // muzzle flash and tracer to the armor stand
     g.fillStyle = "rgba(255,220,120,.95)"; g.beginPath(); g.arc(muzzle.x - 10, muzzle.y - 4, 22, 0, Math.PI * 2); g.fill();
@@ -201,7 +211,7 @@ function drawHud() {
   img(IMG.hotbar, HB.x, HB.y);
   img(IMG.sel, slotX(GUN) - 4, HB.y - 1);
   itemIcon(kind().icon, slotX(GUN), slotY);
-  itemIcon("bullet", slotX(BUL), slotY); count(pick.bullet === "paper" ? 24 : 32, slotX(BUL), slotY);
+  itemIcon("bullet", slotX(BUL), slotY); count(24, slotX(BUL), slotY);
   itemIcon("star", slotX(STAR), slotY);
   const gx = slotX(GUN) + 2, ammo = ammoNow();
   rect(gx, slotY + 13, 13, 2, "#000"); rect(gx, slotY + 13, 12, 1, "#3cff3c");
@@ -213,15 +223,13 @@ function drawHud() {
   const ox = CX + 8, oy = CY + 8;
   for (let i = 0; i < n; i++) {
     const col = i % per, row = Math.floor(i / per), x = ox + col * 4, y = oy + row * 6;
-    rect(x - 0.5, y - 0.5, 4, 6, "rgba(0,0,0,.55)");
-    rect(x, y, 3, 5, i < ammo ? "#ffd84a" : "#6b6b6b");
-    if (i < ammo) rect(x, y, 3, 1, "#fff2a8");
+    rect(x, y, 2.5, 5, i < ammo ? "#ffd84a" : "#6b6b6b");
   }
   const pipsW = per * 4, pipsH = two ? 11 : 5;
   if (pick.pips === "rownum") text(String(ammo), ox + pipsW + 2, oy - 2, ammo === 0 ? "#ff5555" : "#fff", "left", 14);
   const ammoBox = [ox - 1, oy - 1, pipsW + (pick.pips === "rownum" ? 10 : 1), pipsH + 2];
   if (aiming) text(`견착: 화면 ${stats.zoom}% 확대 · 이동 ${stats.aimMove}% · 달리기 불가`, 320, 40, "#e0e0e0", "center", 14);
-  if (state === "empty") text("탄 없음 · 구리 탄환이 없습니다", 320, HB.y - 50, "#ff5555", "center");
+  
   // hit areas
   H("handHit", 900 / U, 400 / U, 360 / U, 300 / U); H("crossHit", 0, 0, 0, 0, false); H("reloadHit", 0, 0, 0, 0, false);
   H("markHit", 600 / U, 300 / U, 40 / U, 30 / U, false); H("ammoHit", ...ammoBox); H("gunSlotHit", slotX(GUN) - 1, slotY - 1, 18, 18);
@@ -240,18 +248,23 @@ function drawCraft() {
   img(IMG.craft, L, T, 176, 166, 0, 0, 176, 166);
   g.font = '16px "Malgun Gothic", sans-serif'; g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = "#404040";
   g.fillText("제작", (L + 29) * U, (T + 4) * U); g.fillText("인벤토리", (L + 8) * U, (T + 70) * U); // vanilla draws these flat
-  const gunRecipe = RECIPES[pick.recipe];
-  const bulletRecipe = pick.bullet === "paper" ? ["copper", "gunpowder", "paper", null, null, null, null, null, null] : ["copper", "gunpowder", "nugget", "nugget", null, null, null, null, null];
-  const r = recipeOf === "gun" ? gunRecipe : bulletRecipe;
+  const gunKey = pick.cyl === "none" ? "old" : pick.recipe;
+  const r = recipeOf === "gun" ? RECIPES.gun[gunKey] : recipeOf === "cyl" ? RECIPES.cyl[pick.cyl] : recipeOf === "part" ? RECIPES.part[pick.part] : RECIPES.bullet;
   r.forEach((id, i) => { if (id) itemIcon(id, L + SLOT(i).x, T + SLOT(i).y); });
-  const res = recipeOf === "gun" ? kind().icon : "bullet";
-  itemIcon(res, L + 124, T + 35); if (recipeOf !== "gun") count(pick.bullet === "paper" ? 6 : 8, L + 124, T + 35);
+  const res = { gun: kind().icon, cyl: "cyl", part: "part", bullet: "bullet" }[recipeOf];
+  if (r.length) { itemIcon(res, L + 124, T + 35); if (recipeOf === "bullet") count(4, L + 124, T + 35); }
+  else text("탄창 없음", L + 132, T + 40, "#404040", "center", 12);
+  const tc = document.getElementById("tmpCyl"); const showCyl = r.includes("cyl") || (recipeOf === "cyl" && r.length);
+  tc.style.display = showCyl ? "block" : "none"; tc.style.left = (L + 176 + 6) * U + "px"; tc.style.top = (T + 4) * U + "px";
+  if (recipeOf === "gun") text("총비용: " + COST.a[pick.cyl === "none" ? "none" : pick.cyl], L + 88, T - 14, "#fff", "center", 14);
   // a few inventory items
-  const inv = [["iron", 12], ["copper", 9], ["gunpowder", 14], ["paper", 20], ["spyglass", 1], ["flint", 1], ["planks", 32], ["nugget", 18], ["diamond", 3]];
+  const inv = [["adam", 6], ["nugget", 18], ["iron", 12], ["copper", 9], ["stick", 16], ["gunpowder", 14], ["paper", 20], ["part", 2], ["cyl", 1]];
   inv.forEach(([id, n], i) => { const x = L + 8 + i * 18, y = T + 84; itemIcon(id, x, y); count(n, x, y); });
   ["sword", kind().icon, "bullet", null, null, null, null, null, "star"].forEach((id, i) => { if (!id || id === "sword") return; const x = L + 8 + i * 18, y = T + 142; itemIcon(id, x, y); if (id === "bullet") count(24, x, y); });
   H("handHit", 0, 0, 0, 0, false); H("crossHit", 0, 0, 0, 0, false); H("reloadHit", 0, 0, 0, 0, false); H("markHit", 0, 0, 0, 0, false); H("ammoHit", 0, 0, 0, 0, false); H("gunSlotHit", 0, 0, 0, 0, false);
   H("resultHit", L + 120, T + 31, 24, 24); H("outsideHit", 0, 0, 120, 60);
+  const rh = document.getElementById("resultHit"); const rk = { gun: "recipe", cyl: "cyl", part: "part" }[recipeOf];
+  if (rk) { rh.dataset.k = rk; rh.classList.add("cand"); } else { delete rh.dataset.k; rh.classList.remove("cand"); }
   newBox("n1", L + 29, T + 16, 56, 56); newBox("n2", L + 119, T + 30, 26, 26); newBox("n3", 0, 0, 0, 0, false); newBox("n4", 0, 0, 0, 0, false); newBox("n5", 0, 0, 0, 0, false);
   // hover tooltip on the result slot, like vanilla
   const tip = document.getElementById("mctip");
@@ -259,13 +272,14 @@ function drawCraft() {
   if (over) {
     g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect((L + 124) * U, (T + 35) * U, 32, 32);
     tip.style.display = "block"; tip.style.left = (mouse.x + 24) + "px"; tip.style.top = (mouse.y - 30) + "px";
-    tip.innerHTML = recipeOf === "gun" ? gunTip() : bulletTip();
+    tip.innerHTML = recipeOf === "gun" ? gunTip() : recipeOf === "bullet" ? bulletTip() : recipeOf === "cyl" ? `<div class="nm">탄창</div><div class="gy">권총 재료</div>` : `<div class="nm">권총 부품</div><div class="gy">권총 재료</div>`;
   } else tip.style.display = "none";
-  document.getElementById("lbl").textContent = `작업대 · ${recipeOf === "gun" ? kind().name : "구리 탄환"} 조합법 (결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 바꾸기, Shift+왼쪽 위 클릭 = 닫기)`;
+  document.getElementById("lbl").textContent = `작업대 · ${{ gun: "권총", cyl: "탄창", part: "권총 부품", bullet: "구리 탄환" }[recipeOf]} 조합법 (Shift+결과 칸 클릭 = 다음, Shift+왼쪽 위 클릭 = 닫기)`;
 }
 function gunTip() {
-  const s = stats;
+  const s = pick.enchant === "a" ? { ...stats, dmg: stats.dmg + 2, reload: 0.4 } : pick.enchant === "c" ? { ...stats, mag: stats.mag + 2 } : stats;
   return `<div class="nm">${kind().name}</div>`
+    + (pick.enchant === "a" ? `<div class="gy">힘 V</div><div class="gy">빠른 장전 III</div>` : pick.enchant === "b" ? `<div class="gy">내구성 III</div><div class="gy">수선</div>` : pick.enchant === "c" ? `<div class="gy">탄창 확장 I</div>` : "")
     + `<div class="gy">구리 탄환 사용 · 남은 탄 <span class="y">${s.mag} / ${s.mag}</span></div>`
     + `<div>&nbsp;</div><div class="gy">주로 사용하는 손에 있을 때:</div>`
     + `<div class="dg">&nbsp;${fmt(s.dmg)} 피해 (한 발)</div>`
@@ -273,13 +287,13 @@ function gunTip() {
     + (s.reload ? `<div class="dg">&nbsp;탄창 ${s.mag}발 · 장전 ${fmt(s.reload)}초</div>` : "")
     + `<div class="dg">&nbsp;사거리 ${s.range}칸</div>`
     + `<div class="dg">&nbsp;플레이어에게 ${Math.round(s.pvp * 100)}% 피해</div>`
-    + `<div class="dk">인챈트할 수 없음</div>`;
+    + `<div class="gy">좌클릭 발사(한 발씩) · 우클릭 견착 · R 장전</div>`;
 }
 function bulletTip() { return `<div class="nm">구리 탄환</div><div class="gy">총에 쓰는 탄환</div>`; }
 const fmt = v => (Math.round(v * 100) / 100).toString();
 function H(id, x, y, w, h, on = true) { Object.assign(document.getElementById(id).style, { left: x * U + "px", top: y * U + "px", width: w * U + "px", height: h * U + "px", display: on && w > 0 ? "block" : "none" }); }
 function newBox(id, x, y, w, h, on = true) { const el = document.getElementById(id); Object.assign(el.style, { left: x * U + "px", top: y * U + "px", width: w * U + "px", height: h * U + "px" }); el.classList.toggle("on", on && w > 0); }
-function draw() { g.clearRect(0, 0, 1280, 720); screen === "hud" ? drawHud() : drawCraft(); document.getElementById("tmpHand").style.display = screen === "hud" ? "block" : "none"; }
+function draw() { g.clearRect(0, 0, 1280, 720); document.getElementById("tmpCyl").style.display = "none"; screen === "hud" ? drawHud() : drawCraft(); }
 
 // ---------- note ----------
 const SLIDERS = [
@@ -302,24 +316,24 @@ const REF = [
   { name: "석궁 빠른 장전 III", shot: 9, burst: 16, sus: 16, range: 64 },
 ];
 const CAP = { shot: 9, burst: 16 };
-function gunNumbers() {
-  const s = stats, burst = s.dmg / s.gap;
+function gunNumbers(full) {
+  const s = full && pick.enchant === "a" ? { ...stats, dmg: stats.dmg + 2, reload: 0.4 } : full && pick.enchant === "c" ? { ...stats, mag: stats.mag + 2 } : stats, burst = s.dmg / s.gap;
   const sus = s.reload ? (s.dmg * s.mag) / ((s.mag - 1) * s.gap + s.reload + s.gap) : s.dmg / s.gap;
   return { shot: s.dmg, burst, sus, range: s.range };
 }
 function cmpBlock() {
-  const n = gunNumbers();
+  const n = gunNumbers(), f = gunNumbers(true);
   const rows = (key, label, max, cap) => {
-    const all = [...REF.map(r => ({ name: r.name, v: r[key] })), { name: "총(" + kind().name + ")", v: n[key], gun: true }];
+    const all = [...REF.map(r => ({ name: r.name, v: r[key] })), { name: "권총", v: n[key], gun: true }, { name: "권총 풀 인챈트", v: f[key], gun: true }];
     return `<h4>${label}${cap ? ` · 상한 ${cap}` : ""}</h4>` + all.map(r => {
       const over = r.gun && cap && r.v > cap + 1e-9;
       return `<div class="bar${r.gun ? " gun" : ""}${over ? " over" : ""}"><span>${r.name}</span><span class="tr"><span class="fl" style="width:${Math.min(100, r.v / max * 100)}%"></span>${cap ? `<span class="cap" style="left:${cap / max * 100}%"></span>` : ""}</span><span class="vv">${fmt(Math.round(r.v * 10) / 10)}</span></div>`;
     }).join("");
   };
   const warn = [];
-  if (n.shot > CAP.shot) warn.push("한 발 피해가 9를 넘음");
-  if (n.burst > CAP.burst + 1e-9) warn.push("연사 초당 피해가 빠른 장전 III 석궁(16)을 넘음");
-  return `<div class="cmp">${rows("burst", "연사 초당 피해", 18, CAP.burst)}${rows("sus", "장전 포함 초당 피해", 18)}${rows("shot", "한 발 피해", 12, CAP.shot)}${rows("range", "사거리(칸, 대략)", 100)}${warn.length ? `<div class="warn">${warn.join(" · ")}</div>` : ""}</div>`;
+  if (f.shot > CAP.shot) warn.push("한 발 피해가 9를 넘음");
+  if (f.burst > CAP.burst + 1e-9) warn.push("연사 초당 피해가 빠른 장전 III 석궁(16)을 넘음");
+  return `<div class="cmp">${rows("burst", "탄창 안 초당 피해", 18, CAP.burst)}${rows("sus", "장전 포함 초당 피해", 18)}${rows("shot", "한 발 피해", 12, CAP.shot)}${warn.length ? `<div class="warn">${warn.join(" · ")}</div>` : ""}</div>`;
 }
 function renderNote() {
   const list = document.getElementById("noteList");
@@ -342,17 +356,13 @@ function renderNote() {
     list.appendChild(box);
   }
   const nb = document.createElement("div"); nb.className = "item";
-  nb.innerHTML = `<h3>권총 수치 (1차에서 고른 값 + 견착, 슬라이더로 바꿔 보기)</h3><div class="d" style="font-size:12px;color:#9aa3ab">좌클릭 = 발사, 우클릭 누르는 동안 = 견착. 견착 수치는 새로 정할 것(기본값은 추천)</div>`;
+  nb.innerHTML = `<h3>초당 피해 비교 (인챈트 고른 안의 풀 인챈트 기준)</h3>`;
   const panel = document.createElement("div"); panel.id = "panel"; nb.appendChild(panel); list.appendChild(nb);
   renderPanel();
 }
 function renderPanel() {
   const panel = document.getElementById("panel"); if (!panel) return;
-  const base = PRESETS.chosen;
-  panel.innerHTML = `<div style="margin:8px 0 4px;color:#c7cdd3;font-size:12px;font-weight:600">수치 (노란 값 = 성격 기본값에서 바꿈)</div>` + SLIDERS.map(s =>
-    `<div class="sl"><span>${s.name}</span><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${stats[s.k]}" data-k="${s.k}"><span class="v${stats[s.k] !== base[s.k] ? " mod" : ""}">${fmt(stats[s.k])}${s.unit === "×" ? "×" : s.unit}</span></div>`).join("") + cmpBlock();
-  panel.querySelectorAll("input").forEach(inp => inp.oninput = e => { e.stopPropagation(); stats[inp.dataset.k] = +inp.value; renderPanel(); draw(); });
-  panel.onclick = e => e.stopPropagation();
+  panel.innerHTML = cmpBlock();
 }
 function choose(k, id) {
   pick[k] = id;
@@ -367,7 +377,8 @@ document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = tru
 document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
 document.getElementById("handHit").addEventListener("click", () => { if (shift) { state = STATES[(STATES.indexOf(state) + 1) % STATES.length]; draw(); } });
 document.getElementById("gunSlotHit").addEventListener("click", () => { if (shift) { screen = "craft"; recipeOf = "gun"; draw(); } });
-document.getElementById("resultHit").addEventListener("click", () => { if (shift) { recipeOf = recipeOf === "gun" ? "bullet" : "gun"; draw(); } });
+const ORDER = ["gun", "cyl", "part", "bullet"];
+document.getElementById("resultHit").addEventListener("click", () => { if (shift) { recipeOf = ORDER[(ORDER.indexOf(recipeOf) + 1) % ORDER.length]; ctip.style.display = "none"; draw(); } });
 document.getElementById("outsideHit").addEventListener("click", () => { if (shift) { screen = "hud"; draw(); } });
 const game = document.getElementById("game");
 game.addEventListener("mousemove", e => { const r = game.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; if (screen === "craft") draw(); });
@@ -386,20 +397,13 @@ document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove"
 document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
 document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
 function toast() { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }
-function json() {
-  const n = gunNumbers();
-  return JSON.stringify({ kind: "pistol", damage: stats.dmg, shotInterval: stats.gap, magazine: stats.mag, reload: stats.reload, range: stats.range, playerMultiplier: stats.pvp, aimZoomPercent: stats.zoom, aimMovePercent: stats.aimMove, hipSpreadDeg: stats.hip, aimSpreadDeg: stats.aimSpread, aimSettleSeconds: stats.settle,
-    burstDps: +n.burst.toFixed(2), sustainedDps: +n.sus.toFixed(2), ammoPips: pick.pips, gunRecipe: pick.recipe, bulletRecipe: pick.bullet }, null, 2);
-}
-document.getElementById("copyJson").onclick = () => navigator.clipboard.writeText(json()).then(toast);
 document.getElementById("copy").onclick = () => {
-  const out = ["[총 시안 2차 결과]"];
+  const out = ["[총 시안 3차 결과]"];
   for (const [k, gr] of Object.entries(OPTS)) {
     const o = gr.list.find(x => x.id === pick[k]);
     out.push(`- ${gr.title}: ${o.name}`);
     const n = (notes[k + ":" + o.id] || "").trim();
     if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
-    if (k === "pips") out.push("  수치: " + SLIDERS.map(s => `${s.name} ${fmt(stats[s.k])}`).join(", "));
   }
   navigator.clipboard.writeText(out.join("\n")).then(toast);
 };
