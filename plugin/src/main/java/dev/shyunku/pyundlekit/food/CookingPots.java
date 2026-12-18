@@ -494,10 +494,34 @@ public final class CookingPots implements Listener {
         };
     }
 
-    boolean matches(FoodSettings.Ingredient ing, ItemStack s) {
-        if (s == null || s.getAmount() < ing.count()) {
+    /**
+     * What the ingredient slots take: anything some pot recipe uses (food or not: mushrooms, sugar, eggs ...) and the
+     * raw items the pot bakes. Built from the config each time, so it follows recipe changes.
+     */
+    boolean isIngredientInput(ItemStack s) {
+        if (s == null || s.getType().isAir()) {
             return false;
         }
+        if (settings.bake && OreItems.id(s) == null && settings.bakes.containsKey(s.getType())) {
+            return true;
+        }
+        for (FoodSettings.Def def : settings.foods.values()) {
+            if (def.where() == FoodSettings.Where.POT) {
+                for (FoodSettings.Ingredient ing : def.ingredients()) {
+                    if (kindMatches(ing, s)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean matches(FoodSettings.Ingredient ing, ItemStack s) {
+        return s != null && s.getAmount() >= ing.count() && kindMatches(ing, s);
+    }
+
+    private boolean kindMatches(FoodSettings.Ingredient ing, ItemStack s) {
         if (ing.ourId() != null) {
             return ing.ourId().equals(OreItems.id(s));
         }
@@ -794,7 +818,8 @@ public final class CookingPots implements Listener {
                 cursor = off;
             }
         }
-        if (placing && (raw == RESULT || raw == EMPTIES || (raw == WATER && !isWaterInput(cursor)) || (raw == CONTAINER && !isContainerInput(cursor)))) {
+        boolean ingredientSlot = raw == 1 || raw == 2 || raw == 3;
+        if (placing && (raw == RESULT || raw == EMPTIES || (ingredientSlot && !isIngredientInput(cursor)) || (raw == WATER && !isWaterInput(cursor)) || (raw == CONTAINER && !isContainerInput(cursor)))) {
             event.setCancelled(true);
             return;
         }
@@ -878,7 +903,7 @@ public final class CookingPots implements Listener {
             if (raw >= 27) {
                 continue;
             }
-            boolean ok = raw == 1 || raw == 2 || raw == 3
+            boolean ok = ((raw == 1 || raw == 2 || raw == 3) && isIngredientInput(dragged))
                 || (raw == WATER && isWaterInput(dragged)) || (raw == CONTAINER && isContainerInput(dragged));
             if (!ok) {
                 event.setCancelled(true);
@@ -898,7 +923,7 @@ public final class CookingPots implements Listener {
         if (toSide && isContainerInput(moving)) {
             return into(pot, new int[] {CONTAINER}, moving);
         }
-        if (toIngredients) {
+        if (toIngredients && isIngredientInput(moving)) {
             return into(pot, INGREDIENTS, moving);
         }
         return moving;

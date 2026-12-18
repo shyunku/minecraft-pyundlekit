@@ -275,6 +275,31 @@ public final class PotQaTest implements FabricClientGameTest {
             return expect(c, "water " + potSlot(c, 20) + ", empties " + potSlot(c, 24) + " (bucket pulled by the hopper below)",
                 potSlot(c, 20).equals("empty") && potSlot(c, 24).equals("empty"));
         });
+        only(context, "재료 칸은 요리 재료·구울 것만 (석탄 막힘)", "hotbar.0 coal 5;hotbar.1 brown_mushroom 2;hotbar.2 sugar 2;hotbar.3 beef 2", c -> {
+            click(c, POT, inv(0), 0);
+            click(c, POT, POT.inPos, 0);
+            click(c, POT, POT.inPos, 1);
+            drag(c, 0, POT.inPos, inv(9));
+            click(c, POT, inv(0), 0);
+            move(c, POT.inPos);
+            c.getInput().pressKey(o -> o.keyHotbarSlots[0]);
+            c.waitTicks(3);
+            packet(c, raw(POT, 0), 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE);
+            boolean coalOut = (potSlot(c, 1) + potSlot(c, 2) + potSlot(c, 3)).indexOf("coal") < 0;
+            String coalWhere = invSummary(c);
+            packet(c, raw(POT, 1), 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE);
+            packet(c, raw(POT, 2), 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE);
+            packet(c, raw(POT, 3), 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE);
+            String ing = potSlot(c, 1) + " / " + potSlot(c, 2) + " / " + potSlot(c, 3);
+            return expect(c, "coal kept out " + coalOut + " (inv " + coalWhere + "), ingredients " + ing,
+                coalOut && ing.contains("brown_mushroom") && ing.contains("sugar") && ing.contains("beef"));
+        });
+        only(context, "위 깔때기: 석탄은 안 들어가고 당근은 들어감", "", c -> {
+            cmd(c, "setblock " + px + " -59 24 minecraft:hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:coal\",count:2},{Slot:1b,id:\"minecraft:carrot\",count:2}]}");
+            c.waitTicks(40);
+            String ing = potSlot(c, 1) + " / " + potSlot(c, 2) + " / " + potSlot(c, 3);
+            return expect(c, "ingredients " + ing, !ing.contains("coal") && ing.contains("carrot"));
+        });
         only(context, "열린 화면에 깔때기(위) 넣은 게 바로 보임 (화면 동기화)", "", c -> {
             cmd(c, "setblock " + px + " -59 24 minecraft:hopper[facing=down]{Items:[{Slot:0b,id:\"minecraft:carrot\",count:2}]}");
             c.waitTicks(40);
