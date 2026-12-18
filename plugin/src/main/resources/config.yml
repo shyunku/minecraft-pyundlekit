@@ -361,3 +361,33 @@ food:
       thirst: -1
       effects:
         - {type: absorption, level: 1, seconds: 60, chance: 100}
+
+# Pistol (#35). Left click fires (client mod), right click held aims, R reloads. Restart to apply.
+guns:
+  enabled: true
+  pvpMultiplier: 1.0          # damage to players x this
+  bossMultiplier: 1.0         # wither, ender dragon
+  respawnProtectSeconds: 10   # no gun damage right after respawning (ends when they attack)
+  underwaterRange: 4
+  ammo:
+    perCraft: 6               # copper ingot + gunpowder + paper
+  pistol:
+    damage: 5
+    cooldownTicks: 10         # 0.5 s between shots
+    magazine: 8
+    reloadTicks: 20           # 1 s
+    range: 48
+    durability: 300           # one per shot; repair with iron ingots
+    soundRange: 48
+    recipe: ["III", " FP", "  P"]   # I iron ingot, F flint and steel, P planks, C copper ingot
+    spread:                   # degrees
+      hip: 4                  # not aiming
+      aim: 0.3                # aiming, after aimSettleTicks
+      aimSettleTicks: 5
+      move: 1.5               # moving (half while aiming)
+      air: 3
+      perShot: 0.5            # per shot in a row
+      perShotResetTicks: 10
+    aim:
+      moveSpeed: 0.2          # walking speed while aiming (bow draw is 0.2)
+      zoomPercent: 15         # client mod

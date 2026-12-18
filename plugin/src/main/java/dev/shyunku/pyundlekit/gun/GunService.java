@@ -1,0 +1,661 @@
+package dev.shyunku.pyundlekit.gun;
+
+import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.ore.OreItems;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameEvent;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.Allay;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Boss;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Hanging;
+import org.bukkit.entity.IronGolem;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowman;
+import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Vehicle;
+import org.bukkit.entity.Wither;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * The pistol (#35): left click fires (the client mod sends the trigger), right click held aims
+ * (vanilla item use), R reloads. Hits are server hitscan; spread, cooldown and ammo are decided here
+ * only, never by the client.
+ */
+public final class GunService implements Listener {
+    private static final DamageType SHOT = DamageType.ARROW;
+
+    private final JavaPlugin plugin;
+    private final GunSettings settings;
+    private final GunItems items;
+    private final List<NamespacedKey> keys = new ArrayList<>();
+
+    private final Set<UUID> triggerDown = new HashSet<>();
+    private final Map<UUID, State> states = new HashMap<>();
+    private final Map<UUID, Integer> protectedUntil = new HashMap<>();
+    /** True while our own shot deals its damage, so the melee guard leaves it alone. */
+    private boolean shooting;
+
+    private static final class State {
+        int nextShotTick;
+        int lastShotTick = -10_000;
+        int streak;
+        int reloadUntil = -1;
+        int reloadSlot = -1;
+        int lastEmptyNotice = -10_000;
+        Location last;
+        double speed;
+    }
+
+    public GunService(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.settings = GunSettings.load(plugin.getConfig(), plugin.getLogger());
+        this.items = new GunItems(settings);
+    }
+
+    public GunSettings settings() {
+        return settings;
+    }
+
+    public GunItems items() {
+        return items;
+    }
+
+    public void enable() {
+        if (!settings.enabled) {
+            return;
+        }
+        registerRecipes();
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        Bukkit.getOnlinePlayers().forEach(p -> p.discoverRecipes(keys));
+        plugin.getLogger().info("[gun] pistol " + settings.damage + " dmg / " + settings.cooldownTicks + "t, mag "
+            + settings.magazine + ", reload " + settings.reloadTicks + "t, range " + settings.range);
+    }
+
+    // ---------------------------------------------------------------- recipes
+
+    private NamespacedKey key(String name) {
+        NamespacedKey key = new NamespacedKey(OreItems.NS, name);
+        keys.add(key);
+        return key;
+    }
+
+    private void registerRecipes() {
+        ShapedRecipe pistol = new ShapedRecipe(key("pistol"), items.pistol());
+        pistol.shape(settings.pistolShape.toArray(String[]::new));
+        String all = String.join("", settings.pistolShape);
+        Map<Character, RecipeChoice> legend = Map.of(
+            'I', new RecipeChoice.MaterialChoice(Material.IRON_INGOT),
+            'F', new RecipeChoice.MaterialChoice(Material.FLINT_AND_STEEL),
+            'P', new RecipeChoice.MaterialChoice(Tag.PLANKS),
+            'C', new RecipeChoice.MaterialChoice(Material.COPPER_INGOT));
+        legend.forEach((c, choice) -> {
+            if (all.indexOf(c) >= 0) {
+                pistol.setIngredient(c, choice);
+            }
+        });
+        Bukkit.removeRecipe(pistol.getKey());
+        Bukkit.addRecipe(pistol);
+        ShapelessRecipe bullet = new ShapelessRecipe(key("bullet"), items.bullet(settings.bulletsPerCraft));
+        bullet.addIngredient(Material.COPPER_INGOT);
+        bullet.addIngredient(Material.GUNPOWDER);
+        bullet.addIngredient(Material.PAPER);
+        Bukkit.removeRecipe(bullet.getKey());
+        Bukkit.addRecipe(bullet);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        event.getPlayer().discoverRecipes(keys);
+    }
+
+    // ---------------------------------------------------------------- input from the client mod
+
+    /** {"t":"gun","a":"trigger","down":bool,"tap":bool} or {"t":"gun","a":"reload"}. */
+    public void handle(Player player, JsonObject payload) {
+        if (!settings.enabled || !payload.has("a")) {
+            return;
+        }
+        switch (payload.get("a").getAsString()) {
+            case "trigger" -> {
+                boolean down = payload.has("down") && payload.get("down").getAsBoolean();
+                boolean tap = payload.has("tap") && payload.get("tap").getAsBoolean();
+                debug(player.getName() + " trigger down=" + down + " tap=" + tap + " t=" + Bukkit.getCurrentTick());
+                if (down) {
+                    triggerDown.add(player.getUniqueId());
+                } else {
+                    triggerDown.remove(player.getUniqueId());
+                }
+                if (tap || down) {
+                    tryFire(player, true);
+                }
+            }
+            case "reload" -> startReload(player, true);
+            default -> {
+            }
+        }
+    }
+
+    private void debug(String msg) {
+        if (settings.debug) {
+            plugin.getLogger().info("[gun] " + msg);
+        }
+    }
+
+    private State state(Player player) {
+        return states.computeIfAbsent(player.getUniqueId(), id -> new State());
+    }
+
+    private void tick() {
+        int now = Bukkit.getCurrentTick();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            State st = states.get(player.getUniqueId());
+            boolean holding = GunItems.isPistol(player.getInventory().getItemInMainHand());
+            if (!holding && st == null) {
+                continue;
+            }
+            st = state(player);
+            Location here = player.getLocation();
+            if (st.last != null && st.last.getWorld() == here.getWorld()) {
+                double dx = here.getX() - st.last.getX();
+                double dz = here.getZ() - st.last.getZ();
+                st.speed = Math.sqrt(dx * dx + dz * dz);
+            }
+            st.last = here;
+            if (st.reloadUntil >= 0 && now >= st.reloadUntil) {
+                finishReload(player, st);
+            }
+            if (holding && triggerDown.contains(player.getUniqueId())) {
+                tryFire(player, false);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- reload
+
+    private int bulletsIn(PlayerInventory inv) {
+        int n = 0;
+        for (ItemStack s : inv.getStorageContents()) {
+            if (GunItems.isBullet(s)) {
+                n += s.getAmount();
+            }
+        }
+        return n;
+    }
+
+    private void startReload(Player player, boolean tell) {
+        PlayerInventory inv = player.getInventory();
+        ItemStack gun = inv.getItemInMainHand();
+        if (!GunItems.isPistol(gun)) {
+            return;
+        }
+        State st = state(player);
+        if (st.reloadUntil >= 0 || GunItems.loaded(gun) >= settings.magazine) {
+            return;
+        }
+        if (bulletsIn(inv) <= 0) {
+            if (tell) {
+                noAmmo(player, st);
+            }
+            return;
+        }
+        st.reloadSlot = inv.getHeldItemSlot();
+        st.reloadUntil = Bukkit.getCurrentTick() + settings.reloadTicks;
+        player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, SoundCategory.PLAYERS, 0.8f, 1.3f);
+        if (settings.reloadTicks == 0) {
+            finishReload(player, st);
+        }
+    }
+
+    private void finishReload(Player player, State st) {
+        int slot = st.reloadSlot;
+        st.reloadUntil = -1;
+        st.reloadSlot = -1;
+        PlayerInventory inv = player.getInventory();
+        if (slot != inv.getHeldItemSlot()) {
+            return;
+        }
+        ItemStack gun = inv.getItem(slot);
+        if (!GunItems.isPistol(gun)) {
+            return;
+        }
+        int need = settings.magazine - Math.min(settings.magazine, GunItems.loaded(gun));
+        int taken = 0;
+        ItemStack[] storage = inv.getStorageContents();
+        for (int i = 0; i < storage.length && taken < need; i++) {
+            ItemStack s = storage[i];
+            if (!GunItems.isBullet(s)) {
+                continue;
+            }
+            int take = Math.min(need - taken, s.getAmount());
+            s.setAmount(s.getAmount() - take);
+            inv.setItem(i, s.getAmount() <= 0 ? null : s);
+            taken += take;
+        }
+        if (taken <= 0) {
+            return;
+        }
+        GunItems.setLoaded(gun, Math.min(settings.magazine, GunItems.loaded(gun)) + taken);
+        inv.setItem(slot, gun);
+        player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, SoundCategory.PLAYERS, 0.8f, 1.4f);
+    }
+
+    private void cancelReload(Player player) {
+        State st = states.get(player.getUniqueId());
+        if (st != null) {
+            st.reloadUntil = -1;
+            st.reloadSlot = -1;
+        }
+    }
+
+    private void noAmmo(Player player, State st) {
+        int now = Bukkit.getCurrentTick();
+        if (now - st.lastEmptyNotice < 20) {
+            return;
+        }
+        st.lastEmptyNotice = now;
+        player.sendActionBar(Component.text("구리 탄환이 없습니다", NamedTextColor.RED));
+        player.playSound(player.getLocation(), Sound.BLOCK_DISPENSER_FAIL, SoundCategory.PLAYERS, 0.6f, 1.6f);
+    }
+
+    // ---------------------------------------------------------------- firing
+
+    /** Current spread (cone half-angle, degrees) for this player, as the server sees them. */
+    public double spread(Player player) {
+        State st = state(player);
+        int now = Bukkit.getCurrentTick();
+        double base = settings.hipSpread;
+        boolean aiming = aiming(player);
+        if (aiming) {
+            double t = settings.aimSettleTicks <= 0 ? 1 : Math.min(1, player.getActiveItemUsedTime() / (double) settings.aimSettleTicks);
+            base = settings.hipSpread + (settings.aimSpread - settings.hipSpread) * t;
+        }
+        if (st.speed > 0.06) {
+            base += settings.moveSpread * (aiming ? 0.5 : 1);
+        }
+        if (!((Entity) player).isOnGround() && !player.isInsideVehicle()) {
+            base += settings.airSpread;
+        }
+        if (now - st.lastShotTick <= settings.perShotResetTicks) {
+            base += settings.perShotSpread * st.streak;
+        }
+        if (player.hasPotionEffect(PotionEffectType.BLINDNESS) || player.hasPotionEffect(PotionEffectType.DARKNESS)) {
+            base *= 2;
+        }
+        return Math.max(0, base);
+    }
+
+    public boolean aiming(Player player) {
+        return player.hasActiveItem() && player.getActiveItemHand() == EquipmentSlot.HAND && GunItems.isPistol(player.getActiveItem());
+    }
+
+    private void tryFire(Player player, boolean fromClick) {
+        if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        PlayerInventory inv = player.getInventory();
+        ItemStack gun = inv.getItemInMainHand();
+        if (!GunItems.isPistol(gun)) {
+            return;
+        }
+        State st = state(player);
+        int now = Bukkit.getCurrentTick();
+        if (st.reloadUntil >= 0 || now < st.nextShotTick) {
+            if (fromClick) {
+                debug(player.getName() + " not ready: reload=" + st.reloadUntil + " next=" + st.nextShotTick + " now=" + now);
+            }
+            return;
+        }
+        if (player.isGliding() || player.isBlocking() || eyeInBlock(player)) {
+            debug(player.getName() + " blocked: gliding/blocking/eye in block");
+            return;
+        }
+        int loaded = Math.min(settings.magazine, GunItems.loaded(gun));
+        if (loaded <= 0) {
+            if (bulletsIn(inv) > 0) {
+                startReload(player, false);
+            } else if (fromClick) {
+                noAmmo(player, st);
+            }
+            return;
+        }
+        double spread = spread(player);
+        GunItems.setLoaded(gun, loaded - 1);
+        inv.setItemInMainHand(gun);
+        player.damageItemStack(EquipmentSlot.HAND, 1);
+
+        st.streak = now - st.lastShotTick <= settings.perShotResetTicks ? st.streak + 1 : 1;
+        st.lastShotTick = now;
+        st.nextShotTick = now + settings.cooldownTicks;
+        protectedUntil.remove(player.getUniqueId());
+
+        shoot(player, spread);
+        if (loaded - 1 <= 0 && bulletsIn(inv) > 0) {
+            // empty: start reloading right away, like holding R
+            Bukkit.getScheduler().runTaskLater(plugin, () -> startReload(player, false), Math.max(1, settings.cooldownTicks / 2));
+        }
+    }
+
+    private static boolean eyeInBlock(Player player) {
+        Block block = player.getEyeLocation().getBlock();
+        return block.getType().isOccluding();
+    }
+
+    static Vector cone(Vector dir, double degrees) {
+        if (degrees <= 0) {
+            return dir.clone();
+        }
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        double theta = Math.toRadians(degrees) * Math.sqrt(r.nextDouble());
+        double phi = r.nextDouble() * Math.PI * 2;
+        Vector d = dir.clone().normalize();
+        Vector a = Math.abs(d.getY()) < 0.99 ? new Vector(0, 1, 0) : new Vector(1, 0, 0);
+        Vector u = d.getCrossProduct(a).normalize();
+        Vector v = d.getCrossProduct(u).normalize();
+        return d.multiply(Math.cos(theta))
+            .add(u.multiply(Math.sin(theta) * Math.cos(phi)))
+            .add(v.multiply(Math.sin(theta) * Math.sin(phi)))
+            .normalize();
+    }
+
+    /** Shootable: takes the shot. Skipped ones (villagers, pets, named mobs, made golems) let it pass behind them. */
+    private boolean stops(Player shooter, Entity e) {
+        if (e == shooter || e.isDead()) {
+            return false;
+        }
+        if (e instanceof Player p) {
+            return p.getGameMode() != GameMode.SPECTATOR;
+        }
+        if (e instanceof ArmorStand || e instanceof Hanging || e instanceof Vehicle) {
+            return true; // blocks the shot, takes nothing
+        }
+        if (!(e instanceof LivingEntity)) {
+            return false;
+        }
+        return !skipped(e);
+    }
+
+    private static boolean skipped(Entity e) {
+        if (e instanceof AbstractVillager || e instanceof Allay || e instanceof Snowman) {
+            return true;
+        }
+        if (e instanceof Tameable t && t.isTamed()) {
+            return true;
+        }
+        if (e instanceof IronGolem g && g.isPlayerCreated()) {
+            return true;
+        }
+        return e.customName() != null && !(e instanceof Boss);
+    }
+
+    private void shoot(Player player, double spread) {
+        World world = player.getWorld();
+        Location eye = player.getEyeLocation();
+        Vector dir = cone(eye.getDirection(), spread);
+        double range = eye.getBlock().isLiquid() ? settings.underwaterRange : settings.range;
+        RayTraceResult hit = world.rayTrace(eye, dir, range, FluidCollisionMode.NEVER, true, 0.2, e -> stops(player, e));
+
+        Vector end = hit != null ? hit.getHitPosition() : eye.toVector().add(dir.clone().multiply(range));
+        debug(String.format("%s shot yaw=%.1f pitch=%.1f spread=%.2f aiming=%s hit=%s", player.getName(), eye.getYaw(), eye.getPitch(), spread, aiming(player),
+            hit == null ? "none" : hit.getHitEntity() != null ? hit.getHitEntity().getType() + "@" + hit.getHitEntity().getLocation().toVector()
+                : "block " + hit.getHitBlock().getType()));
+        effects(player, eye, dir, end, hit);
+        world.sendGameEvent(player, GameEvent.PROJECTILE_SHOOT, eye.toVector());
+
+        if (hit == null || !(hit.getHitEntity() instanceof LivingEntity target) || target instanceof ArmorStand) {
+            return;
+        }
+        double amount = settings.damage;
+        if (target instanceof Player victim) {
+            Integer until = protectedUntil.get(victim.getUniqueId());
+            if (until != null && Bukkit.getCurrentTick() < until) {
+                return;
+            }
+            amount *= settings.pvpMultiplier;
+        }
+        if (target instanceof Boss) {
+            amount *= settings.bossMultiplier;
+        }
+        if (target instanceof Wither wither && wither.getHealth() <= maxHealth(wither) / 2) {
+            return; // armored wither shrugs off shots, like arrows
+        }
+        if (amount <= 0) {
+            return;
+        }
+        shooting = true;
+        try {
+            target.damage(amount, DamageSource.builder(SHOT).withCausingEntity(player).withDirectEntity(player).build());
+        } finally {
+            shooting = false;
+        }
+    }
+
+    private static double maxHealth(LivingEntity e) {
+        var attr = e.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        return attr == null ? 20 : attr.getValue();
+    }
+
+    private void effects(Player player, Location eye, Vector dir, Vector end, RayTraceResult hit) {
+        World world = player.getWorld();
+        Vector right = dir.clone().getCrossProduct(new Vector(0, 1, 0));
+        if (right.lengthSquared() > 1e-6) {
+            right.normalize();
+        }
+        Location muzzle = eye.clone().add(dir.clone().multiply(0.8)).add(right.multiply(0.25)).add(0, -0.15, 0);
+        world.spawnParticle(Particle.SMOKE, muzzle, 4, 0.03, 0.03, 0.03, 0.01);
+        world.spawnParticle(Particle.SMALL_FLAME, muzzle, 1, 0, 0, 0, 0);
+        double length = end.distance(muzzle.toVector());
+        Vector step = end.clone().subtract(muzzle.toVector()).normalize().multiply(2);
+        Location p = muzzle.clone();
+        for (int i = 0; i < 24 && i * 2 < length; i++) {
+            p.add(step);
+            world.spawnParticle(Particle.CRIT, p, 1, 0, 0, 0, 0);
+        }
+        Location at = end.toLocation(world);
+        if (hit != null && hit.getHitBlock() != null) {
+            world.spawnParticle(Particle.BLOCK, at, 5, 0.05, 0.05, 0.05, 0, hit.getHitBlock().getBlockData());
+        } else if (hit != null && hit.getHitEntity() != null) {
+            world.spawnParticle(Particle.CRIT, at, 4, 0.1, 0.1, 0.1, 0.1);
+        }
+        float volume = (float) Math.max(1, settings.soundRange / 16);
+        world.playSound(eye, Sound.ENTITY_FIREWORK_ROCKET_BLAST, SoundCategory.PLAYERS, volume, 0.6f);
+    }
+
+    // ---------------------------------------------------------------- guards
+
+    private static boolean holdingPistol(Entity e) {
+        return e instanceof Player p && GunItems.isPistol(p.getInventory().getItemInMainHand());
+    }
+
+    /** Left click fires instead: no melee hits with the pistol (also for a client without the mod). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMelee(EntityDamageByEntityEvent event) {
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (!shooting && (cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK || cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)
+            && holdingPistol(event.getDamager())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHangingHit(HangingBreakByEntityEvent event) {
+        if (holdingPistol(event.getRemover())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Left click does not mine while holding the pistol. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDig(BlockDamageEvent event) {
+        if (GunItems.isPistol(event.getItemInHand())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        if (holdingPistol(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** A pistol in the off hand does nothing (no aiming, no firing). */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onUse(PlayerInteractEvent event) {
+        if (event.getHand() == EquipmentSlot.OFF_HAND
+            && (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK)
+            && GunItems.isPistol(event.getItem())) {
+            event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        }
+    }
+
+    @EventHandler
+    public void onHeld(PlayerItemHeldEvent event) {
+        cancelReload(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent event) {
+        cancelReload(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent event) {
+        if (GunItems.isPistol(event.getItemDrop().getItemStack())) {
+            cancelReload(event.getPlayer());
+        }
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        cancelReload(event.getPlayer());
+        triggerDown.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent event) {
+        protectedUntil.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick() + settings.respawnProtectTicks);
+    }
+
+    /** Whoever hits someone first gives up their respawn protection. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAttack(EntityDamageByEntityEvent event) {
+        Entity d = event.getDamager();
+        Entity source = d instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity s ? s : d;
+        if (source instanceof Player p) {
+            protectedUntil.remove(p.getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        triggerDown.remove(id);
+        states.remove(id);
+        protectedUntil.remove(id);
+    }
+
+    // ---------------------------------------------------------------- command
+
+    /** /pyundle gun give <pistol|bullet|all> [개수] [플레이어] | info [플레이어] */
+    public boolean command(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Component.text("/pyundle gun give <pistol|bullet|all> [개수] [플레이어] | info [플레이어]", NamedTextColor.YELLOW));
+            return true;
+        }
+        switch (args[1].toLowerCase()) {
+            case "give" -> {
+                String what = args.length >= 3 ? args[2].toLowerCase() : "all";
+                int n = args.length >= 4 ? Integer.parseInt(args[3]) : 1;
+                Player target = args.length >= 5 ? Bukkit.getPlayerExact(args[4]) : sender instanceof Player p ? p : null;
+                if (target == null) {
+                    sender.sendMessage(Component.text("대상 플레이어가 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                List<ItemStack> give = new ArrayList<>();
+                if (what.equals(GunItems.PISTOL) || what.equals("all")) {
+                    for (int i = 0; i < (what.equals("all") ? 1 : n); i++) {
+                        give.add(items.pistol());
+                    }
+                }
+                if (what.equals(GunItems.BULLET) || what.equals("all")) {
+                    give.add(items.bullet(what.equals("all") ? 64 : n));
+                }
+                if (give.isEmpty()) {
+                    sender.sendMessage(Component.text("없는 아이템: " + what, NamedTextColor.RED));
+                    return true;
+                }
+                target.getInventory().addItem(give.toArray(ItemStack[]::new)).values()
+                    .forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
+                sender.sendMessage(Component.text(target.getName() + "에게 지급: " + what, NamedTextColor.GREEN));
+            }
+            case "info" -> {
+                Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player p ? p : null;
+                if (target == null) {
+                    sender.sendMessage(Component.text("대상 플레이어가 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                ItemStack gun = target.getInventory().getItemInMainHand();
+                State st = state(target);
+                sender.sendMessage(Component.text(String.format("gun %s loaded=%d bullets=%d aiming=%s spread=%.2f reloading=%s",
+                    target.getName(), GunItems.loaded(gun), bulletsIn(target.getInventory()), aiming(target), spread(target),
+                    st.reloadUntil >= 0), NamedTextColor.YELLOW));
+            }
+            default -> sender.sendMessage(Component.text("/pyundle gun give | info", NamedTextColor.YELLOW));
+        }
+        return true;
+    }
+}

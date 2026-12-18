@@ -1,0 +1,85 @@
+package dev.shyunku.pyundlekit.gun;
+
+import java.util.List;
+import java.util.logging.Logger;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+/** The pistol and bullet numbers (#35), read from config.yml "guns". Defaults follow docs/tasks/0035.md. */
+public final class GunSettings {
+    public boolean enabled = true;
+    /** Logs every trigger and shot (local tests). */
+    public boolean debug;
+    public double pvpMultiplier = 1.0;
+    public double bossMultiplier = 1.0;
+    public int respawnProtectTicks = 200;
+    public double underwaterRange = 4;
+    public int bulletsPerCraft = 6;
+
+    public double damage = 5;
+    public int cooldownTicks = 10;
+    public int magazine = 8;
+    public int reloadTicks = 20;
+    public double range = 48;
+    public int durability = 300;
+    public double soundRange = 48;
+
+    // spread in degrees (half-angle of the cone)
+    public double hipSpread = 4;
+    public double aimSpread = 0.3;
+    public int aimSettleTicks = 5;
+    public double moveSpread = 1.5;
+    public double airSpread = 3;
+    public double perShotSpread = 0.5;
+    public int perShotResetTicks = 10;
+
+    // aiming (right click held): vanilla item use with these effects
+    public float aimMoveSpeed = 0.2f;
+    public int aimZoomPercent = 15;
+
+    public List<String> pistolShape = List.of("III", " FP", "  P");
+
+    public static GunSettings load(FileConfiguration config, Logger log) {
+        GunSettings s = new GunSettings();
+        ConfigurationSection g = config.getConfigurationSection("guns");
+        if (g == null) {
+            return s;
+        }
+        s.enabled = g.getBoolean("enabled", s.enabled);
+        s.debug = g.getBoolean("debug", false);
+        s.pvpMultiplier = g.getDouble("pvpMultiplier", s.pvpMultiplier);
+        s.bossMultiplier = g.getDouble("bossMultiplier", s.bossMultiplier);
+        s.respawnProtectTicks = (int) Math.round(g.getDouble("respawnProtectSeconds", s.respawnProtectTicks / 20.0) * 20);
+        s.underwaterRange = g.getDouble("underwaterRange", s.underwaterRange);
+        s.bulletsPerCraft = Math.max(1, g.getInt("ammo.perCraft", s.bulletsPerCraft));
+        ConfigurationSection p = g.getConfigurationSection("pistol");
+        if (p != null) {
+            s.damage = p.getDouble("damage", s.damage);
+            s.cooldownTicks = Math.max(1, p.getInt("cooldownTicks", s.cooldownTicks));
+            s.magazine = Math.max(1, p.getInt("magazine", s.magazine));
+            s.reloadTicks = Math.max(0, p.getInt("reloadTicks", s.reloadTicks));
+            s.range = Math.max(1, p.getDouble("range", s.range));
+            s.durability = Math.max(1, p.getInt("durability", s.durability));
+            s.soundRange = p.getDouble("soundRange", s.soundRange);
+            s.hipSpread = p.getDouble("spread.hip", s.hipSpread);
+            s.aimSpread = p.getDouble("spread.aim", s.aimSpread);
+            s.aimSettleTicks = Math.max(0, p.getInt("spread.aimSettleTicks", s.aimSettleTicks));
+            s.moveSpread = p.getDouble("spread.move", s.moveSpread);
+            s.airSpread = p.getDouble("spread.air", s.airSpread);
+            s.perShotSpread = p.getDouble("spread.perShot", s.perShotSpread);
+            s.perShotResetTicks = Math.max(1, p.getInt("spread.perShotResetTicks", s.perShotResetTicks));
+            s.aimMoveSpeed = (float) p.getDouble("aim.moveSpeed", s.aimMoveSpeed);
+            s.aimZoomPercent = p.getInt("aim.zoomPercent", s.aimZoomPercent);
+            List<String> shape = p.getStringList("recipe");
+            if (!shape.isEmpty()) {
+                s.pistolShape = shape;
+            }
+        }
+        // the cap (docs/tasks/0035.md): one shot at most 9, burst at most the Quick Charge III crossbow
+        double burst = s.damage * 20 / s.cooldownTicks;
+        if (s.damage > 9 || burst > 16) {
+            log.warning("[gun] pistol is over the cap: damage " + s.damage + ", burst " + String.format("%.1f", burst) + "/s");
+        }
+        return s;
+    }
+}

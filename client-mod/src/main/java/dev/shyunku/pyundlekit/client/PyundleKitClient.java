@@ -72,6 +72,7 @@ public final class PyundleKitClient implements ClientModInitializer {
             InputConstants.KEY_TAB,
             CATEGORY
         ));
+        Guns.register(CATEGORY);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             moveMenuKeyToTab(client);

@@ -89,6 +89,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private ThirstService thirstService;
     private dev.shyunku.pyundlekit.ore.OreService oreService;
     private dev.shyunku.pyundlekit.food.FoodService foodService;
+    private dev.shyunku.pyundlekit.gun.GunService gunService;
     private ServerSettingsService serverSettingsService;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
     private String kickReason;
@@ -134,6 +135,8 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         oreService.enable();
         foodService = new dev.shyunku.pyundlekit.food.FoodService(this, thirstService, oreService.blocks());
         foodService.enable();
+        gunService = new dev.shyunku.pyundlekit.gun.GunService(this);
+        gunService.enable();
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
         initializeSocial();
@@ -433,6 +436,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
         if (args.length >= 1 && args[0].equalsIgnoreCase("food") && foodService != null) {
             return foodService.command(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("gun") && gunService != null) {
+            return gunService.command(sender, args);
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("ore") && oreService != null) {
             return oreService.command(sender, args);
@@ -936,6 +942,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     public MenuChannel getMenuChannel() {
         return menuChannel;
+    }
+
+    public dev.shyunku.pyundlekit.gun.GunService getGunService() {
+        return gunService;
     }
 
     public ThirstService getThirstService() {

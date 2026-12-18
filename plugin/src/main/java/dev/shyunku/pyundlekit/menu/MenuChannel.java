@@ -286,6 +286,11 @@ public final class MenuChannel implements PluginMessageListener {
                     plugin.getSocialService().handlePing(player, payload);
                 }
             }
+            case "gun" -> {
+                if (plugin.getGunService() != null) {
+                    plugin.getGunService().handle(player, payload);
+                }
+            }
             case "drink" -> {
                 if (plugin.getThirstService() != null) {
                     plugin.getThirstService().tryHandDrink(player);
