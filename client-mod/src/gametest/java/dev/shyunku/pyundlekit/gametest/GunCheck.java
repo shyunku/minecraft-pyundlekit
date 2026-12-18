@@ -204,6 +204,7 @@ public final class GunCheck implements FabricClientGameTest {
         aimOff(context);
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         enchantments(context);
+        craftCaptures(context);
         finish(context);
     }
 
@@ -386,6 +387,67 @@ public final class GunCheck implements FabricClientGameTest {
         close(context);
         cmd(context, "setblock 112 -60 104 air");
         cmd(context, "setblock 114 -60 104 air");
+    }
+
+    /** Inventory and crafting table captures of the cylinder and pistol recipes (art check). */
+    private void craftCaptures(ClientGameTestContext context) {
+        cmd(context, "clear @s");
+        cmd(context, "setblock 112 -60 104 minecraft:crafting_table");
+        cmd(context, "tp @s 113 -60 106.5 180 30");
+        cmd(context, "give @s minecraft:iron_ingot 7");
+        cmd(context, "give @s minecraft:copper_ingot 1");
+        cmd(context, "give @s minecraft:stick 1");
+        cmd(context, "pyundle gun give pistol_part 2");
+        cmd(context, "pyundle gun give pistol_cylinder 3");
+        cmd(context, "pyundle gun give pistol 1");
+        context.waitTicks(10);
+        context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player));
+        context.waitTicks(10);
+        context.takeScreenshot("gun-inventory-cylinder");
+        context.setScreen(() -> null);
+        context.waitTicks(5);
+
+        // cylinder: iron ingots around a copper ingot
+        open(context, new BlockPos(112, -60, 104));
+        place(context, "minecraft:iron_ingot", 2, 4, 6, 8);
+        place(context, "minecraft:copper_ingot", 5);
+        ItemStack cyl = context.computeOnClient(client -> client.player.containerMenu.getSlot(0).getItem().copy());
+        check("cylinder recipe gives the cylinder (" + cyl.get(DataComponents.ITEM_MODEL) + ")",
+            String.valueOf(cyl.get(DataComponents.ITEM_MODEL)).equals("pyundlekit:pistol_cylinder"));
+        context.takeScreenshot("gun-craft-cylinder");
+        close(context);
+
+        // pistol: iron x3 / part, cylinder, part / stick
+        open(context, new BlockPos(112, -60, 104));
+        place(context, "minecraft:iron_ingot", 1, 2, 3);
+        place(context, "pyundlekit:pistol_part", 4, 6);
+        place(context, "pyundlekit:pistol_cylinder", 5);
+        place(context, "minecraft:stick", 7);
+        ItemStack gun = context.computeOnClient(client -> client.player.containerMenu.getSlot(0).getItem().copy());
+        check("pistol recipe gives the pistol", dev.shyunku.pyundlekit.client.Guns.isPistol(gun));
+        context.takeScreenshot("gun-craft-pistol");
+        close(context);
+        cmd(context, "setblock 112 -60 104 air");
+    }
+
+    /** Picks up the stack whose item model (or item id) is id and drops one into each crafting grid slot. */
+    private static void place(ClientGameTestContext context, String id, int... grid) {
+        context.runOnClient(client -> {
+            var menu = client.player.containerMenu;
+            for (int i = 10; i < menu.slots.size(); i++) {
+                ItemStack st = menu.getSlot(i).getItem();
+                if (!st.isEmpty() && String.valueOf(st.get(DataComponents.ITEM_MODEL)).equals(id)) {
+                    var gm = client.gameMode;
+                    gm.handleContainerInput(menu.containerId, i, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, client.player);
+                    for (int g : grid) {
+                        gm.handleContainerInput(menu.containerId, g, 1, net.minecraft.world.inventory.ContainerInput.PICKUP, client.player);
+                    }
+                    gm.handleContainerInput(menu.containerId, i, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, client.player);
+                    return;
+                }
+            }
+        });
+        context.waitTicks(8);
     }
 
     private static void open(ClientGameTestContext context, BlockPos pos) {
