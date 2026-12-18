@@ -17,6 +17,7 @@
       "dev.shyunku.pyundlekit.gametest.BugfixCheck",
       "dev.shyunku.pyundlekit.gametest.BetterModelCheck",
       "dev.shyunku.pyundlekit.gametest.BossRefCapture",
+      "dev.shyunku.pyundlekit.gametest.BossModelCapture",
       "dev.shyunku.pyundlekit.gametest.ThirstLiveTest",
       "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest",
       "dev.shyunku.pyundlekit.gametest.SocialLiveTest",
