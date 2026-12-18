@@ -20,6 +20,10 @@ spawn:
 # players_sleeping_percentage, set on every start). -1 leaves the game rule alone.
 sleepingPercentage: 50
 
+# Stop the day and weather cycles while nobody is online (#55), so in-game days only pass while people play.
+# The values set before are put back on the first join. Vanilla pause-when-empty-seconds stays -1.
+pauseWhenEmpty: true
+
 achievementDatabase: "achievements.sqlite3"
 achievementTimezone: "Asia/Seoul"
 

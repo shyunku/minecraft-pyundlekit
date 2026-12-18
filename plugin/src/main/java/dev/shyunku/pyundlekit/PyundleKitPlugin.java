@@ -91,6 +91,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
     private ServerSettingsService serverSettingsService;
+    private dev.shyunku.pyundlekit.server.EmptyServerPause emptyServerPause;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
     private String kickReason;
     private NamespacedKey menuItemKey;
@@ -128,6 +129,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (leaderboardService != null) {
             Bukkit.getScheduler().runTaskTimer(this, leaderboardService::refreshAll, 20L, 20L);
         }
+        emptyServerPause = new dev.shyunku.pyundlekit.server.EmptyServerPause(this, getConfig().getBoolean("pauseWhenEmpty", true));
+        getServer().getPluginManager().registerEvents(emptyServerPause, this);
+        emptyServerPause.start();
         thirstService = new ThirstService(this, ThirstSettings.load(getConfig()));
         getServer().getPluginManager().registerEvents(thirstService, this);
         thirstService.start();
@@ -187,6 +191,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (emptyServerPause != null) {
+            emptyServerPause.stop();
+        }
         if (tradeService != null) {
             tradeService.shutdown();
         }
@@ -954,6 +961,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     public ServerSettingsService getServerSettingsService() {
         return serverSettingsService;
+    }
+
+    public dev.shyunku.pyundlekit.server.EmptyServerPause getEmptyServerPause() {
+        return emptyServerPause;
     }
 
     public void syncServerStateSnapshotPublic() {

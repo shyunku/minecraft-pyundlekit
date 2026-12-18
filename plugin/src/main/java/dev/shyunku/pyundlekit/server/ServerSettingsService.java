@@ -99,8 +99,18 @@ public final class ServerSettingsService {
             return false;
         }
 
+        EmptyServerPause pause = plugin.getEmptyServerPause();
         boolean changed = false;
         for (World world : Bukkit.getWorlds()) {
+            if (pause != null && EmptyServerPause.covers(rule) && pause.isPaused(world)) {
+                // nobody online: the rule is held off; change what it goes back to on the next join
+                Boolean remembered = pause.remembered(world, rule);
+                if (remembered == null || remembered != value) {
+                    pause.remember(world, rule, value);
+                    changed = true;
+                }
+                continue;
+            }
             Boolean current = world.getGameRuleValue(rule);
             if (current != null && current == value) {
                 continue;
@@ -182,6 +192,11 @@ public final class ServerSettingsService {
             return false;
         }
 
+        EmptyServerPause pause = plugin.getEmptyServerPause();
+        if (pause != null && EmptyServerPause.covers(rule) && pause.isPaused(world)) {
+            Boolean remembered = pause.remembered(world, rule);
+            return remembered != null && remembered;
+        }
         Boolean value = world.getGameRuleValue(rule);
         return value != null && value;
     }
