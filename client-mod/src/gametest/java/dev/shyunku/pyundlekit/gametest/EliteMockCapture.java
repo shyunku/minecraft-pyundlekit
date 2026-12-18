@@ -64,7 +64,8 @@ public final class EliteMockCapture implements FabricClientGameTest {
         cmd(context, "gamemode spectator");
         cmd(context, "time set 18000");
         cmd(context, "effect give @s night_vision infinite 0 true");
-        for (Mob mob : "boss".equals(System.getenv("PYUNDLE_ELITE_ONLY")) ? new Mob[0] : MOBS) {
+        String only = System.getenv("PYUNDLE_ELITE_ONLY");
+        for (Mob mob : only != null ? new Mob[0] : MOBS) {
             for (double size : mob.sizes) {
                 String tag = String.format("elite-%s-%.2f", mob.id, size);
                 String vanilla = String.format("summon %s %.2f -60 270.5 {NoAI:1b,Rotation:[180f,0f]}",
@@ -98,7 +99,7 @@ public final class EliteMockCapture implements FabricClientGameTest {
         // bosses: rough block-display silhouettes next to a player-sized armor stand, an iron golem and a wither
         cmd(context, "time set 6000");
         cmd(context, "effect clear @s");
-        for (String boss : new String[] {"gravekeeper", "ember_lord", "void_stalker", "all"}) {
+        for (String boss : "dragon".equals(only) ? new String[0] : new String[] {"gravekeeper", "ember_lord", "void_stalker", "all"}) {
             wipe(context);
             cmd(context, "summon armor_stand 279.5 -60 272.5 {Rotation:[180f,0f],ShowArms:1b,Tags:[\"ref_stand\"]}");
             for (String slot : new String[] {"armor.feet with iron_boots", "armor.legs with iron_leggings", "armor.chest with iron_chestplate",
@@ -120,8 +121,13 @@ public final class EliteMockCapture implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("elite-boss-" + boss);
         }
+        if ("dragon".equals(only)) {
+            zombieDoor(context);
+            dragon(context);
+        }
 
         cmd(context, "kill @e[type=!player,x=275,y=-60,z=270,distance=..30]");
+        cmd(context, "kill @e[type=ender_dragon]");
         cmd(context, "fill 250 -60 240 300 -50 300 air");
         cmd(context, "gamemode creative");
         cmd(context, "difficulty peaceful");
@@ -129,6 +135,85 @@ public final class EliteMockCapture implements FabricClientGameTest {
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);
         context.setScreen(TitleScreen::new);
+    }
+
+    /** Round 2: the berserker zombie (scale 1.1) in a 2-high doorway, and breaking a wall the player just placed. */
+    private static void zombieDoor(ClientGameTestContext context) {
+        String zombie = "summon zombie %s {NoAI:1b,Silent:1b,Rotation:[%sf,0f],Tags:[\"elite_cap\"],attributes:[{id:\"scale\",base:1.1}]}";
+        wipe(context);
+        cmd(context, "kill @e[type=slime]");
+        cmd(context, "time set 18000");
+        cmd(context, "effect give @s night_vision infinite 0 true");
+        cmd(context, "fill 272 -60 270 279 -58 270 oak_planks");
+        cmd(context, "fill 275 -60 270 275 -59 270 air");
+        cmd(context, String.format(zombie, "275.5 -60 270.5", "180"));
+        cmd(context, "tp @s 275.5 -59.3 265 facing 275.5 -59.0 270.5");
+        clear(context);
+        context.waitTicks(40);
+        context.takeScreenshot("elite-zdoor-a");
+        cmd(context, "tp @e[tag=elite_cap] 275.5 -80 300");
+        cmd(context, "kill @e[tag=elite_cap]");
+        clear(context);
+        context.waitTicks(10);
+        context.takeScreenshot("elite-zdoor-b");
+        cmd(context, "fill 272 -60 270 279 -58 270 air");
+        // the wall: player (armor stand) on the left, zombie on the right, freshly placed cobblestone between
+        cmd(context, "fill 275 -60 268 275 -59 273 cobblestone");
+        cmd(context, "summon armor_stand 278.5 -60 270.5 {Rotation:[90f,0f],ShowArms:1b,Tags:[\"ref_stand\"]}");
+        for (String slot : new String[] {"armor.feet with iron_boots", "armor.legs with iron_leggings", "armor.chest with iron_chestplate",
+            "armor.head with iron_helmet", "weapon.mainhand with diamond_sword"}) {
+            cmd(context, "item replace entity @e[tag=ref_stand,limit=1] " + slot);
+        }
+        cmd(context, String.format(zombie, "273.6 -60 270.5", "-90"));
+        cmd(context, "tp @s 275.5 -58.8 263.5 facing 275.5 -59.2 270.5");
+        clear(context);
+        context.waitTicks(40);
+        context.takeScreenshot("elite-zwall-a");
+        cmd(context, "tp @e[tag=elite_cap] 275.5 -80 300");
+        cmd(context, "kill @e[tag=elite_cap]");
+        clear(context);
+        context.waitTicks(10);
+        context.takeScreenshot("elite-zwall-b");
+        cmd(context, "fill 275 -60 268 275 -59 273 air");
+        cmd(context, "time set 6000");
+        cmd(context, "effect clear @s");
+    }
+
+    /** The ender dragon (round 2): next to the references and the ember lord, and from the ground for the pattern tells. */
+    private static void dragon(ClientGameTestContext context) {
+        cmd(context, "fill 262 -52 262 288 -52 282 air");
+        cmd(context, "kill @e[type=ender_dragon]");
+        cmd(context, "kill @e[type=!player,x=275,y=-60,z=270,distance=..90]");
+        wipe(context);
+        cmd(context, "summon armor_stand 279.5 -60 272.5 {Rotation:[180f,0f],ShowArms:1b,Tags:[\"ref_stand\"]}");
+        for (String slot : new String[] {"armor.feet with iron_boots", "armor.legs with iron_leggings", "armor.chest with iron_chestplate",
+            "armor.head with iron_helmet", "weapon.mainhand with diamond_sword"}) {
+            cmd(context, "item replace entity @e[tag=ref_stand,limit=1] " + slot);
+        }
+        cmd(context, "summon iron_golem 282 -60 272.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}");
+        cmd(context, "summon wither 285.8 -60 272.5 {NoAI:1b,Silent:1b,Invul:0,Rotation:[180f,0f]}");
+        build(context, "ember_lord", 288.5, 273.0);
+        cmd(context, "summon ender_dragon 268 -56 279 {NoAI:1b,Silent:1b,Rotation:[0f,0f]}");
+        cmd(context, "kill @e[type=item]");
+        cmd(context, "tp @s 277.5 -58.5 257 0 -9");
+        clear(context);
+        context.waitTicks(40);
+        context.takeScreenshot("elite-dragon-wide");
+        // from the ground: the dragon diving towards the camera
+        wipe(context);
+        cmd(context, "kill @e[type=ender_dragon]");
+        cmd(context, "summon ender_dragon 275.5 -50 285 {NoAI:1b,Silent:1b,Rotation:[0f,0f]}");
+        cmd(context, "tp @s 275.5 -59.4 262 0 -18");
+        clear(context);
+        context.waitTicks(40);
+        context.takeScreenshot("elite-dragon-ground");
+        // laser test: an invisible end crystal at the head, beam to the ground in front of the camera
+        cmd(context, "summon end_crystal 275.5 -49 280 {Invisible:1b,ShowBottom:0b,Tags:[\"laser\"],beam_target:[I;275,-61,268]}");
+        cmd(context, "data merge entity @e[tag=laser,limit=1] {BeamTarget:{X:275,Y:-61,Z:268}}");
+        clear(context);
+        context.waitTicks(40);
+        context.takeScreenshot("elite-dragon-laser");
+        cmd(context, "kill @e[type=end_crystal]");
     }
 
     /** part = block, min corner (x y z, relative, +x = viewer's left, -z = towards the viewer), size. */

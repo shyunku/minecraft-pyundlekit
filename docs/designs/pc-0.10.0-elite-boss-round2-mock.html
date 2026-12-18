@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>강화 몹·보스 시안 2차</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; }
+  .game > img { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+  .hit { position: absolute; z-index: 2; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  .new { position: absolute; z-index: 3; pointer-events: none; display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .new.on { display: block; }
+  .lbl { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 4; font-size: 15px; color: #fff; background: rgba(0,0,0,.55); padding: 4px 10px; pointer-events: none; white-space: nowrap; }
+  .nav { position: absolute; top: 0; bottom: 0; width: 44px; z-index: 2; }
+  .nav.l { left: 0; } .nav.r { right: 0; }
+  .card { position: absolute; left: 14px; top: 70px; width: 430px; z-index: 4; background: rgba(16,0,16,.9); border: 2px solid #2d0a63; padding: 8px 10px; font: 13px/1.45 "Malgun Gothic", sans-serif; color: #ddd; text-shadow: 1px 1px 0 #222; max-height: 600px; overflow: auto; }
+  .card .t { color: #fff; font-size: 16px; font-weight: 700; }
+  .card .s { color: #aaa; font-size: 12px; margin-bottom: 4px; }
+  .card .mk { position: absolute; right: 8px; top: 6px; font-size: 11px; color: #ffcf4d; }
+  .card table { width: 100%; border-collapse: collapse; }
+  .card td, .card th { padding: 1px 4px; text-align: left; vertical-align: top; }
+  .card th { color: #aaa; font-weight: 400; font-size: 12px; }
+  .card td.v { color: #aaa; white-space: nowrap; }
+  .card input[type=text] { width: 100%; background: rgba(0,0,0,.45); color: #ffff55; border: 1px solid #444; padding: 0 3px; font: inherit; }
+  .card input[type=text].mod { border-color: #ffcf4d; }
+  .card .g { color: #55ff55; } .card .r { color: #ff7777; } .card .y { color: #ffff55; }
+  .card .sec { color: #c6a6ff; margin-top: 6px; }
+  .card .pat { display: grid; grid-template-columns: 18px 1fr 64px; gap: 4px; align-items: start; margin: 2px 0; }
+  .card .pat .d { color: #aaa; font-size: 12px; }
+  .card .pat.off { opacity: .45; }
+  .bbar { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); width: 364px; z-index: 3; text-align: center; font: 16px "Malgun Gothic", sans-serif; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+  .bbar .b { height: 10px; margin-top: 3px; border: 2px solid #000; }
+  .gone { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; pointer-events: none; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 300px; max-width: 400px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 340px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .grp { color: #9aa3ab; font-size: 12px; margin: 14px 2px 6px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+<style>
+  .card table.lad td, .card table.lad th { text-align: right; }
+  .card table.lad td:first-child, .card table.lad th:first-child { text-align: left; }
+  .card table.lad tr.drag td { color: #ffcf4d; }
+  .card .tog { color: #4da3ff; }
+  .chat { position: absolute; left: 4px; bottom: 82px; z-index: 3; background: rgba(0,0,0,.45); color: #fff; font: 16px "Malgun Gothic", sans-serif; padding: 2px 6px; text-shadow: 2px 2px 0 #3f3f3f; }
+  svg.ov { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; z-index: 2; pointer-events: none; }
+  .fixed { display: inline-block; font-size: 11px; color: #7ee08f; border: 1px solid #3f7a4a; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <img id="shot" alt="">
+  <svg class="ov" id="ov" viewBox="0 0 1280 720"></svg>
+  <div class="bbar" id="bbar"></div>
+  <div class="chat" id="chat"></div>
+  <div class="card" id="card"></div>
+  <div class="hit cand" id="hitA"></div>
+  <div class="hit cand" id="hitB"></div>
+  <div class="hit clk" id="hitC"></div>
+  <div class="hit cand" id="cardHit" style="z-index:5"></div>
+  <div class="hit clk nav l" id="prev"></div>
+  <div class="hit clk nav r" id="next"></div>
+  <div class="new" id="n1"></div><div class="new" id="n2"></div>
+  <div class="lbl" id="lbl"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선에 올리면 후보, 파란 점선은 클릭(화면 끝 = 이전·다음 화면, 바닥 = 다음 패턴 예고 보기, 카드의 파란 글씨 = 기준 바꾸기). 왼쪽 위 카드는 시안용이고 노란 숫자는 고칠 수 있음. 1차에서 확정된 것은 초록 "확정" 표시만 하고 고르지 않음.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const IMG = "../../.local/elite-mock2/img/";
+const $ = id => document.getElementById(id);
+const opt = (id, name, desc, f = {}) => ({ id, name, desc, ...f });
+
+// ---------- decisions ----------
+const OPTS = {
+  dragonHp: { title: "강화 드래곤 체력 (1인 기준, 인원 +50%)", list: [
+    opt("800", "800 (4배)", "위더 600보다 조금 위"),
+    opt("1000", "1,000 (5배)", "위더와 새 보스 사이 간격이 고름", { rec: true }),
+    opt("1200", "1,200 (6배)", "드래곤전이 새 보스 첫 판만큼 김"),
+    opt("200", "200 (바닐라)", "강화 없음", { old: true }),
+  ] },
+  dragonDmg: { title: "강화 드래곤 피해 배율 (바닐라 어려움 기준)", list: [
+    opt("2", "×2", "몸통·날개 15 → 30, 숨결 초당 6 → 12"),
+    opt("2.5", "×2.5", "몸통·날개 15 → 37.5(아다만 풀세트+보호 IV로 약 4), 숨결 → 15(마법, 보호 IV로 약 5.4)", { rec: true }),
+    opt("3", "×3", "숨결 장판에 3초 서 있으면 아다만 풀세트도 체력 절반"),
+    opt("1", "×1 (바닐라)", "아다만 풀세트면 드래곤이 거의 못 때림", { old: true }),
+  ] },
+  laserLook: { title: "드래곤 레이저 보이는 모습", list: [
+    opt("mod", "엔드 크리스탈 빔 + 모드가 레이저만 보라색으로", "서버가 레이저용 크리스탈 id를 채널로 알려 주고 모드가 그 빔 텍스처만 바꿈. 드래곤을 치료하는 크리스탈 빔과 헷갈리지 않음", { rec: true }),
+    opt("vanilla", "엔드 크리스탈 빔 그대로", "클라 작업 없음. 캡처처럼 흰·검 줄무늬라 치료 빔과 똑같이 보임"),
+    opt("off", "레이저 없음", "패턴에서 뺌", { old: true }),
+  ] },
+  bossHp: { title: "새 보스 체력 (1인 기준, 드래곤 다음 순서)", list: [
+    opt("x2", "×2: 3,000 / 4,000 / 5,000", "아스트라이트 칼 솔로 약 4~7분. 드래곤 다음 보스답게 길게", { rec: true }),
+    opt("x1.4", "×1.4: 2,100 / 2,800 / 3,500", "아스트라이트 +40%만 상쇄. 솔로 약 3~5분"),
+    opt("x1", "1차 값: 1,500 / 2,000 / 2,500", "아스트라이트 칼 솔로 2~3분", { old: true }),
+  ] },
+  gate: { title: "새 보스를 드래곤 뒤로 묶는 방법", list: [
+    opt("scale", "모든 인장에 드래곤 비늘 1개", "드래곤을 한 번 잡아야 새 보스를 부를 수 있음. 순서는 자유", { rec: true }),
+    opt("chain", "사슬: 앞 보스 전리품이 다음 인장 재료", "드래곤 비늘 → 무덤지기 → 잿불 군주 → 공허의 사냥꾼 순서 강제. 길지만 뒤처진 사람은 못 따라옴"),
+    opt("none", "묶지 않음", "강화 몹 재료만 있으면 언제든 소환 (공허의 사냥꾼만 엔드라 사실상 드래곤 뒤)", { old: true }),
+  ] },
+  zSize: { title: "광전사 좀비 크기 (2칸 문)", list: [
+    opt("1.1", "1.1 그대로", "키 약 2.15칸이라 2칸 높이 문·통로를 못 지나감 = 좁은 통로로 피하는 약점", { old: true, rec: true }),
+    opt("1.02", "1.02로 줄여 문 통과", "키 약 1.99칸, 크기 차이가 거의 안 보여 텍스처로만 구분하는 셈"),
+  ] },
+  pillar: { title: "광전사 좀비: 기둥 쌓고 올라간 플레이어 발밑", list: [
+    opt("keep", "발밑은 안 부숨", "앞을 막은 벽만 부숨. 기둥 위로 피하는 건 여전히 통함", { rec: true }),
+    opt("break", "발밑 기둥도 부숨", "1분 안에 쌓은 기둥이면 무너뜨림. 피할 곳이 거의 없어짐"),
+    opt("off", "블록 부수기 없음", "바닐라처럼 문만 부숨(어려움)", { old: true }),
+  ] },
+  notice: { title: "강화 몹이 나오기 시작할 때 알림", list: [
+    opt("on", "서버 전체 채팅 한 줄", "네더 첫 입장 + 게임 3일이 둘 다 되는 순간 한 번만", { rec: true }),
+    opt("off", "알림 없음", "어느 날부터 조용히 나옴", { old: true }),
+  ] },
+};
+const pick = {}, notes = {}, edits = {}, patOff = {};
+for (const [k, g] of Object.entries(OPTS)) pick[k] = (g.list.find(o => o.rec) || g.list[0]).id;
+const FIXED = [
+  "강화 몹 6종(광전사 좀비 1.1·대폭발 크리퍼 1.3·명사수 해골 0.9·도약 거미·심해 드라운드·폭주 블레이즈) + 고친 수치",
+  "이름표 없음, 특징 이름, 대폭발 크리퍼 블록 파괴 4.8칸",
+  "새 보스 3종 + 보상(무덤지기 등불 = 스폰 50% 감소)",
+  "BetterModel + 우리가 만든 Blockbench 모델, 텍스처 제미나이",
+  "아다만 풀세트 기준 피해, 공허 낙사 아이템 보호, 인원 +50%, 아스트라이트 그대로",
+  "기존 보스 강화는 위더·드래곤만, 네더의 별 1개(참가자 트로피)",
+  "광전사 좀비 블록 부수기는 1분 안에 놓은 블록만, 강화 몹은 네더 첫 입장 + 게임 3일 뒤부터, 소리 높낮이는 크기 따라(모드)",
+];
+
+// ---------- dragon patterns ----------
+const PATS = [
+  { k: "crystal", name: "크리스탈 재생", when: "50%·25%", d: "부서진 엔드 크리스탈 2개씩 되살림(철창 탑 포함)", dmg: "-" },
+  { k: "dive", name: "급강하 내려찍기", when: "항상", d: "표적 발밑 보라 원 1.5초 → 반경 6 충격파 + 위로 띄움 (근접 큰 한 방)", dmg: "28" },
+  { k: "rain", name: "화염구 비", when: "항상", d: "하늘에서 6~8발, 착지 원 1.5초 예고, 떨어진 자리 숨결 장판 5초 (마법)", dmg: "6" },
+  { k: "wing", name: "날개 폭풍", when: "착지 중", d: "날개를 쳐서 가장자리로 밀어냄. 경기장 근처 공허 낙사는 아이템 보호", dmg: "-" },
+  { k: "laser", name: "레이저", when: "50% 아래", d: "멈춰 1.5초 충전(머리에 보라 입자 + 예고선) → 2~3초 빔이 바닥을 쓸고 감. 블록 뒤에 숨으면 막힘. 25% 아래 두 줄 (틱 마법)", dmg: "3/0.25초" },
+  { k: "ender", name: "엔더맨 분노", when: "30% 아래", d: "주변 엔더맨이 시선과 상관없이 플레이어를 공격", dmg: "-" },
+  { k: "rage", name: "분노 단계", when: "25% 아래", d: "비행 속도 +30%, 숨결 장판이 천천히 플레이어 쪽으로 움직임", dmg: "-" },
+];
+const TELLS = ["dive", "rain", "wing"];
+let tell = 0;
+
+// ---------- ladder ----------
+const BUILDS = [
+  { name: "아다만 풀세트 + 네더라이트 칼(날카 V)", dps: 17.6 },
+  { name: "아스트라이트 칼(날카 V, 보스 +20%)", dps: 32.4 },
+];
+let build = 1;
+function ladder() {
+  const nb = { x2: [3000, 4000, 5000], "x1.4": [2100, 2800, 3500], x1: [1500, 2000, 2500] }[pick.bossHp];
+  const rows = [
+    ["위더 (강화)", +(edits["hp:wither"] ?? 600), 0.4, "wither"],
+    ["엔더 드래곤 (준최종)", +(edits["hp:dragon"] ?? pick.dragonHp), 0.3, "dragon"],
+    ["무덤지기", +(edits["hp:grave"] ?? nb[0]), 0.4, "grave"],
+    ["잿불 군주", +(edits["hp:ember"] ?? nb[1]), 0.4, "ember"],
+    ["공허의 사냥꾼 (최종)", +(edits["hp:void"] ?? nb[2]), 0.4, "void"],
+  ];
+  const dps = BUILDS[build].dps;
+  const t = (hp, up, n) => { const m = hp * (1 + 0.5 * (n - 1)) / (n * dps * up) / 60; return m < 1 ? "1분 안" : m.toFixed(1) + "분"; };
+  return `<table class="lad"><tr><th>보스</th><th>1인 체력</th><th>솔로</th><th>2인</th><th>4인</th></tr>` +
+    rows.map(r => `<tr class="${r[3] === "dragon" ? "drag" : ""}"><td>${r[0]}</td><td style="width:70px">${edI("hp:" + r[3], String(r[1]))}</td><td>${t(r[1], r[2], 1)}</td><td>${t(r[1], r[2], 2)}</td><td>${t(r[1], r[2], 4)}</td></tr>`).join("") + `</table>
+    <div class="s">처치 시간 = 실제로 때리는 시간 40%(드래곤은 날아다녀서 30%) 가정, 기준 <span class="tog" id="buildTog">${BUILDS[build].name} · 초당 ${dps}</span></div>`;
+}
+function edI(key, def) {
+  const v = edits[key] ?? def;
+  return `<input type="text" data-ek="${key}" data-def="${def}" value="${v}" class="${edits[key] !== undefined ? "mod" : ""}">`;
+}
+
+// ---------- scenes ----------
+const SCENES = ["dragon", "patterns", "laser", "ladder", "zdoor", "zwall", "notice"];
+let si = 0;
+function place(el, b, pad = 0) {
+  if (!b) { el.style.display = "none"; return; }
+  if (!el.classList.contains("new")) el.style.display = "block";
+  Object.assign(el.style, { left: b[0] - pad + "px", top: b[1] - pad + "px", width: b[2] - b[0] + 2 * pad + "px", height: b[3] - b[1] + 2 * pad + "px" });
+}
+function bar(name, color) { const b = $("bbar"); b.style.display = "block"; b.innerHTML = `${name}<div class="b" style="background:${color}"></div>`; }
+function draw() {
+  const sc = SCENES[si], card = $("card"), ov = $("ov");
+  ["hitA", "hitB", "hitC"].forEach(id => $(id).style.display = "none");
+  $("bbar").style.display = "none"; $("chat").style.display = "none"; ov.innerHTML = "";
+  $("n1").classList.remove("on"); $("n2").classList.remove("on");
+  card.style.maxHeight = "600px"; card.style.width = "430px";
+  let html = `<span class="mk">기획 카드 (시안용)</span>`, ck = null;
+  if (sc === "dragon") {
+    $("shot").src = IMG + "elite-dragon-wide.jpg";
+    bar("엔더 드래곤", "#c34cff");
+    place($("hitA"), [660, 300, 980, 425]); $("hitA").dataset.k = "dragonHp";
+    place($("n1"), [458, 60, 822, 96]); $("n1").classList.add("on");
+    const hp = +pick.dragonHp;
+    html += `<div class="t">강화 엔더 드래곤 (준최종)</div><div class="s">진행: … → 위더 → <b>엔더 드래곤</b> → 무덤지기 → 잿불 군주 → 공허의 사냥꾼(최종)</div>
+      <table><tr><td>체력(1인)</td><td>${hp.toLocaleString()} <span class="v">(바닐라 200)</span></td></tr><tr><td class="v">4인 체력</td><td class="v">${(hp * 2.5).toLocaleString()} (가상 체력, 속성 상한 1,024 넘으면 피해를 나눔)</td></tr>
+      <tr><td>피해 배율</td><td>×${pick.dragonDmg}</td></tr><tr><td>원거리 감쇠</td><td>없음 (날아다니는 보스라 활·총을 깎지 않음)</td></tr>
+      <tr><td>보상</td><td>참가자마다 드래곤 비늘 (겉날개 수리 재료${pick.gate === "none" ? "" : " + 새 보스 소환 재료"}), 재소환 드래곤도 같음</td></tr></table>
+      <div class="sec">날아다닐 때 원거리 (대략, 맞히는 비율 포함)</div>
+      <table><tr><td>활 (힘 V, 완충 1초)</td><td class="v">초당 18 × 맞히기 50% ≈ 9</td></tr><tr><td>권총 (풀 인챈트, 즉시 명중 48칸)</td><td class="v">초당 13 × 맞히기 90% ≈ 11.7</td></tr></table>
+      <div class="s">권총은 탄이 바로 닿아서 움직이는 드래곤 상대로 활보다 조금 나음. 근접은 착지했을 때만.</div>`;
+    ck = "dragonDmg";
+    $("lbl").textContent = "1/7 강화 엔더 드래곤 · 크기 비교 (왼쪽부터 잿불 군주·위더·철 골렘·플레이어 크기 갑옷 거치대)";
+  } else if (sc === "patterns") {
+    $("shot").src = IMG + "elite-dragon-ground.jpg";
+    bar("엔더 드래곤", "#c34cff");
+    const tk = TELLS[tell];
+    let svg = "";
+    if (tk === "dive") svg = `<ellipse cx="640" cy="640" rx="270" ry="46" fill="rgba(170,60,255,.28)" stroke="#c070ff" stroke-width="4" stroke-dasharray="14 8"/><ellipse cx="640" cy="640" rx="150" ry="25" fill="none" stroke="#c070ff" stroke-width="2"/><line x1="640" y1="360" x2="640" y2="610" stroke="#c070ff" stroke-width="3" stroke-dasharray="6 8"/>`;
+    if (tk === "rain") svg = [[420, 590, 70], [640, 660, 90], [860, 600, 75], [520, 690, 80], [770, 560, 55], [980, 680, 85], [300, 650, 70]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r / 5.5}" fill="rgba(255,120,40,.25)" stroke="#ff8a3d" stroke-width="3"/><line x1="${x + 20}" y1="${y - 200}" x2="${x}" y2="${y - 12}" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="4 8"/>`).join("");
+    if (tk === "wing") svg = [[640, 640, 360, 700], [640, 640, 920, 700], [640, 640, 640, 715], [640, 640, 380, 590], [640, 640, 900, 590]].map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#e8f0ff" stroke-width="5" marker-end="url(#ar)" opacity=".85"/>`).join("") + `<ellipse cx="640" cy="640" rx="120" ry="20" fill="rgba(255,255,255,.18)"/>`;
+    ov.innerHTML = `<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#e8f0ff"/></marker></defs>` + svg;
+    place($("hitC"), [460, 545, 1270, 715]);
+    place($("n2"), [300, 545, 1000, 715]); $("n2").classList.add("on");
+    html += `<div class="t">드래곤 새 패턴</div><div class="s">체크 해제 = 빼기, 숫자 = 피해(×배율 적용 전). 바닥 예고: <b>${PATS.find(p => p.k === tk).name}</b> (Shift+바닥 클릭으로 다음)</div>` +
+      PATS.map((p, i) => `<div class="pat${patOff[p.k] ? " off" : ""}"><input type="checkbox" data-pk="${p.k}" ${patOff[p.k] ? "" : "checked"}><div><b>${p.name}</b> <span class="d">${p.when}</span><div class="d">${p.d}</div></div><div>${p.dmg === "-" ? "" : edI("pd:" + p.k, p.dmg)}</div></div>`).join("");
+    $("lbl").textContent = "2/7 드래곤 패턴 예고 (바닥 그림은 시안용으로 그린 것)";
+  } else if (sc === "laser") {
+    $("shot").src = IMG + "elite-dragon-laser.jpg";
+    bar("엔더 드래곤", "#c34cff");
+    if (pick.laserLook === "mod") ov.innerHTML = `<rect x="626" y="360" width="28" height="248" fill="rgba(190,80,255,.75)"/><rect x="634" y="360" width="12" height="248" fill="rgba(255,220,255,.8)"/>`;
+    if (pick.laserLook === "off") ov.innerHTML = `<rect x="610" y="340" width="60" height="280" fill="#8fb8ff"/>`;
+    ov.innerHTML += `<path d="M640 610 Q 760 650 900 640" fill="none" stroke="#ffcf4d" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#ar2)"/><defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ffcf4d"/></marker></defs><text x="700" y="625" fill="#ffcf4d" font-size="16" font-family="Malgun Gothic">빔이 쓸고 가는 방향 (시안용)</text>`;
+    place($("hitA"), [600, 340, 680, 615]); $("hitA").dataset.k = "laserLook";
+    place($("n1"), [600, 340, 680, 615]); $("n1").classList.add("on");
+    html += `<div class="t">드래곤 레이저</div><div class="s">50% 아래부터, 25% 아래 두 줄</div>
+      <div>① 공중에서 멈춤 → 1.5초 충전: 머리에 보라 입자가 모이고, 표적 쪽으로 얇은 예고선이 천천히 따라옴<br>② 2~3초 굵은 빔이 바닥을 천천히 쓸고 지나감, 지나간 자리 숨결 장판 잠깐<br>③ 맞는 동안 0.25초마다 마법 피해 ${edits["pd:laser"] ?? "3"} (×배율)</div>
+      <div class="sec">대처법</div><div>흑요석 기둥·블록 뒤에 숨으면 막힘 (시야 판정). 빔 방향 옆으로 달리기.</div>
+      <div class="sec">구현 확인</div><div class="s">투명 엔드 크리스탈을 드래곤 머리에 붙이고 빔 대상을 매 틱 바닥으로 옮기면 바닐라 빔이 그대로 그려짐 (이 캡처). 빔 시작점에 크리스탈 무늬가 조금 보임. 가디언 빔은 대상 몹이 필요하고 가늘어서 안 씀.</div>`;
+    $("lbl").textContent = "3/7 레이저 · 실제 캡처 (투명 엔드 크리스탈 빔)";
+  } else if (sc === "ladder") {
+    $("shot").src = IMG + "elite-boss-all.jpg";
+    card.style.width = "560px";
+    place($("hitA"), [700, 230, 1120, 560]); $("hitA").dataset.k = "gate";
+    html += `<div class="t">보스 순서 · 체력 · 처치 시간</div><div class="s">새 보스 체력 후보는 카드 제목에 Shift. 노란 숫자 고치면 시간 바로 바뀜. 인원 배율 +50%</div>${ladder()}
+      <div class="sec">드래곤 뒤로 묶기: <span class="y">${OPTS.gate.list.find(o => o.id === pick.gate).name}</span></div>`;
+    ck = "bossHp";
+    $("lbl").textContent = "4/7 보스 순서 (뒤 그림은 새 보스 3종 크기 감, 블록으로 대충 조립)";
+  } else if (sc === "zdoor") {
+    $("shot").src = IMG + "elite-zdoor.jpg";
+    place($("hitA"), [589, 425, 691, 604], 4); $("hitA").dataset.k = "zSize";
+    if (pick.zSize === "1.02") ov.innerHTML = `<rect x="560" y="405" width="160" height="34" fill="rgba(0,0,0,.6)"/><text x="640" y="428" text-anchor="middle" fill="#fff" font-size="15" font-family="Malgun Gothic">1.02면 머리가 문틀 아래로 들어와 통과</text>`;
+    html += `<div class="t">광전사 좀비 · 2칸 문</div><div class="s">크기 1.1 = 키 1.95 × 1.1 ≈ 2.15칸</div>
+      <div>2칸 높이 문·통로는 머리가 걸려 못 지나감 (캡처: 문틀에 머리가 가려짐). 좁은 통로로 피하는 약점이 됨. 대폭발 크리퍼(1.3, 키 약 2.2칸)도 같음.</div>`;
+    $("lbl").textContent = "5/7 광전사 좀비 1.1이 2칸 문 앞에 선 모습 (빨간 색은 임시)";
+  } else if (sc === "zwall") {
+    $("shot").src = IMG + "elite-zwall.jpg";
+    ov.innerHTML = `<g stroke="#111" stroke-width="3" fill="none" opacity=".85"><path d="M688 498 L660 520 L670 545 L640 570 L652 598"/><path d="M660 520 L628 512"/><path d="M670 545 L690 560"/><path d="M688 410 L668 432 L676 455"/></g>`;
+    place($("hitA"), [592, 366, 692, 608], 4); $("hitA").dataset.k = "pillar";
+    place($("n1"), [592, 366, 786, 608], 4); $("n1").classList.add("on");
+    html += `<div class="t">광전사 좀비 · 막은 블록 부수기</div><div class="s">사용자 요청, 문 부수기처럼 금 가는 모습</div>
+      <table><tr><td>언제</td><td>추적 중 길이 막혔을 때만 (길찾기 실패 + 1초 제자리)</td></tr>
+      <tr><td>대상</td><td>플레이어가 최근 ${edI("z:recent", "1분")} 안에 놓은 블록만. 원래 지형·오래된 기지 블록은 안 건드림</td></tr>
+      <tr><td>단단함 상한</td><td>${edI("z:hard", "흙·모래·조약돌·나무판자·유리까지 (철·흑요석 X)")}</td></tr>
+      <tr><td>걸리는 시간</td><td>${edI("z:time", "단단함 비례 2~6초")}</td></tr>
+      <tr><td>부서진 블록</td><td>아이템으로 떨어짐 (손해 없음)</td></tr>
+      <tr><td>안 하는 곳</td><td>mobGriefing 꺼짐, 스폰 보호 구역</td></tr></table>`;
+    $("lbl").textContent = "6/7 방금 쌓은 조약돌 벽을 부수는 광전사 좀비 (금은 시안용으로 그린 것)";
+  } else {
+    $("shot").src = IMG + "elite-creeper-1.30-t.jpg";
+    if (pick.notice === "on") { $("chat").style.display = "block"; $("chat").innerHTML = `<span style="color:#ff5555">[강화 몹]</span> 이제부터 밤의 몹 중 일부가 더 강하게, 다른 모습으로 나타납니다.`; }
+    place($("hitB"), [4, 610, 760, 640]); $("hitB").dataset.k = "notice";
+    place($("n2"), [4, 610, 760, 640]); $("n2").classList.add("on");
+    html += `<div class="t">강화 몹 시작 조건</div><div>누군가 네더에 처음 들어감 <b>그리고</b> 게임 시간 3일(72,000틱) 지남 → 둘 다 된 순간부터 나옴 (늦게 오는 쪽)</div>
+      <div class="s">월드에 저장, 월드 초기화(#51) 때 같이 지움. 빈 서버 시간 멈춤(#55)이 들어가면 아무도 없을 때는 날짜가 안 감.</div>
+      <div class="sec">소리 높낮이 (확정, 모드가 바꿈)</div><table><tr><td>대폭발 크리퍼 1.3</td><td class="v">× 0.77 (낮게)</td></tr><tr><td>광전사 좀비 1.1</td><td class="v">× 0.91</td></tr><tr><td>명사수 해골 0.9</td><td class="v">× 1.11 (높게)</td></tr><tr><td>1.0 (거미·드라운드·블레이즈)</td><td class="v">그대로</td></tr></table>`;
+    $("lbl").textContent = "7/7 강화 몹이 나오기 시작할 때 (채팅 문구는 예시)";
+  }
+  card.innerHTML = html;
+  if (ck) { place($("cardHit"), [14, 70, 14 + parseInt(card.style.width), 96]); $("cardHit").dataset.k = ck; } else $("cardHit").style.display = "none";
+  card.querySelectorAll("input[type=text]").forEach(inp => {
+    inp.oninput = () => { if (inp.value === inp.dataset.def) delete edits[inp.dataset.ek]; else edits[inp.dataset.ek] = inp.value; inp.classList.toggle("mod", edits[inp.dataset.ek] !== undefined); };
+    inp.onchange = () => draw();
+  });
+  card.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => { if (cb.checked) delete patOff[cb.dataset.pk]; else patOff[cb.dataset.pk] = true; draw(); });
+  const bt = $("buildTog"); if (bt) bt.onclick = () => { build = 1 - build; draw(); };
+}
+
+// ---------- note ----------
+function renderNote() {
+  const list = $("noteList"), top = list.scrollTop;
+  list.innerHTML = "";
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${gr.title}</h3>`;
+    gr.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" data-nk="${k}:${o.id}" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { choose(k, o.id); const n = document.querySelector(`textarea[data-nk="${k}:${o.id}"]`); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    list.appendChild(box);
+  }
+  const fx = document.createElement("div"); fx.className = "item";
+  fx.innerHTML = `<h3>1차에서 확정 (고르지 않음)</h3>` + FIXED.map(t => `<div class="orow" style="cursor:default"><div class="d">${t}<span class="fixed">확정</span></div></div>`).join("");
+  list.appendChild(fx);
+  list.scrollTop = top;
+}
+const SCENE_OF = { dragonHp: 0, dragonDmg: 0, laserLook: 2, bossHp: 3, gate: 3, zSize: 4, pillar: 5, notice: 6 };
+function choose(k, id) { pick[k] = id; renderNote(); si = SCENE_OF[k]; draw(); }
+
+// ---------- interaction ----------
+const ctip = $("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); $("cardHit").style.pointerEvents = "auto"; } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); $("cardHit").style.pointerEvents = "none"; } });
+$("cardHit").style.pointerEvents = "none";
+$("prev").onclick = () => { if (shift) { si = (si + SCENES.length - 1) % SCENES.length; ctip.style.display = "none"; draw(); } };
+$("next").onclick = () => { if (shift) { si = (si + 1) % SCENES.length; ctip.style.display = "none"; draw(); } };
+$("hitC").onclick = () => { if (shift) { tell = (tell + 1) % TELLS.length; draw(); } };
+function openTip(k, e) {
+  const gr = OPTS[k];
+  if (ctip.style.display === "block" && ctip.dataset.k === k) return;
+  ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${gr.title}</div>` + gr.list.map(o =>
+    `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+  ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { choose(k, o.dataset.id); ctip.style.display = "none"; });
+  ctip.dataset.k = k; ctip.style.display = "block";
+  ctip.style.left = Math.min(e.clientX + 4, innerWidth - 410) + "px"; ctip.style.top = Math.max(8, Math.min(e.clientY + 4, innerHeight - 320)) + "px";
+}
+["hitA", "hitB", "cardHit"].forEach(id => $(id).addEventListener("mousemove", e => { if (shift) openTip($(id).dataset.k, e); }));
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+$("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+function toast() { const t = $("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }
+$("copy").onclick = () => {
+  const out = ["[강화 몹·보스 시안 2차 결과]"];
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const o = gr.list.find(x => x.id === pick[k]);
+    out.push(`- ${gr.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+  }
+  const off = PATS.filter(p => patOff[p.k]).map(p => p.name);
+  out.push(`- 드래곤 새 패턴: ${off.length ? "빼기 " + off.join(", ") : "전부 넣음"}`);
+  const ch = [];
+  PATS.forEach(p => { const v = edits["pd:" + p.k]; if (v !== undefined) ch.push(`- 드래곤 ${p.name} 피해: ${p.dmg} → ${v}`); });
+  const HN = { wither: "위더", dragon: "엔더 드래곤", grave: "무덤지기", ember: "잿불 군주", void: "공허의 사냥꾼" };
+  Object.keys(HN).forEach(h => { const v = edits["hp:" + h]; if (v !== undefined) ch.push(`- ${HN[h]} 1인 체력 → ${v}`); });
+  [["z:recent", "광전사 좀비 부수는 블록(최근)"], ["z:hard", "광전사 좀비 단단함 상한"], ["z:time", "광전사 좀비 부수는 시간"]].forEach(([k, n]) => { if (edits[k] !== undefined) ch.push(`- ${n} → ${edits[k]}`); });
+  if (ch.length) out.push("고친 수치", ...ch);
+  navigator.clipboard.writeText(out.join("\n")).then(toast);
+};
+renderNote(); draw();
+</script>
+</body>
+</html>
