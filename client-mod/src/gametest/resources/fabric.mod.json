@@ -15,6 +15,7 @@
       "dev.shyunku.pyundlekit.gametest.GunCheck",
       "dev.shyunku.pyundlekit.gametest.EliteMockCapture",
       "dev.shyunku.pyundlekit.gametest.BugfixCheck",
+      "dev.shyunku.pyundlekit.gametest.BetterModelCheck",
       "dev.shyunku.pyundlekit.gametest.ThirstLiveTest",
       "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest",
       "dev.shyunku.pyundlekit.gametest.SocialLiveTest",
