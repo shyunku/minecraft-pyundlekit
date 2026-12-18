@@ -28,6 +28,8 @@ import org.bukkit.persistence.PersistentDataType;
 public final class GunItems {
     public static final String PISTOL = "pistol";
     public static final String BULLET = "bullet";
+    public static final String PART = "pistol_part";
+    public static final String CYLINDER = "pistol_cylinder";
     /** Rounds in the magazine, on the pistol itself (custom_data, so the client HUD can read it). */
     public static final NamespacedKey LOADED = new NamespacedKey(OreItems.NS, "loaded");
 
@@ -97,7 +99,19 @@ public final class GunItems {
             line(" " + num(settings.cooldownTicks / 20.0) + "초마다 발사", NamedTextColor.DARK_GREEN),
             line(" 탄창 " + settings.magazine + "발 · 장전 " + num(settings.reloadTicks / 20.0) + "초", NamedTextColor.DARK_GREEN),
             line(" 사거리 " + num(settings.range) + "칸", NamedTextColor.DARK_GREEN),
-            line("좌클릭 발사 · 우클릭 견착 · R 장전", NamedTextColor.GRAY));
+            line("좌클릭 발사(한 발씩) · 우클릭 견착 · R 장전", NamedTextColor.GRAY));
+    }
+
+    public ItemStack part(int amount) {
+        ItemStack stack = base(PART, "권총 부품", amount);
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, 64);
+        return stack;
+    }
+
+    public ItemStack cylinder(int amount) {
+        ItemStack stack = base(CYLINDER, "탄창", amount);
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, 64);
+        return stack;
     }
 
     public ItemStack bullet(int amount) {

@@ -14,7 +14,7 @@ public final class GunSettings {
     public double bossMultiplier = 1.0;
     public int respawnProtectTicks = 200;
     public double underwaterRange = 4;
-    public int bulletsPerCraft = 6;
+    public int bulletsPerCraft = 4;
 
     public double damage = 5;
     public int cooldownTicks = 10;
@@ -25,8 +25,8 @@ public final class GunSettings {
     public double soundRange = 48;
 
     // spread in degrees (half-angle of the cone)
-    public double hipSpread = 4;
-    public double aimSpread = 0.3;
+    public double hipSpread = 6;
+    public double aimSpread = 0.5;
     public int aimSettleTicks = 5;
     public double moveSpread = 1.5;
     public double airSpread = 3;
@@ -35,9 +35,12 @@ public final class GunSettings {
 
     // aiming (right click held): vanilla item use with these effects
     public float aimMoveSpeed = 0.2f;
-    public int aimZoomPercent = 15;
+    public int aimZoomPercent = 10;
 
-    public List<String> pistolShape = List.of("III", " FP", "  P");
+    /** I iron ingot, C copper ingot, M cylinder, K pistol part, S stick, A adamantite fragment, N iron nugget, F flint and steel, W planks. */
+    public List<String> pistolShape = List.of("III", "KMK", "S  ");
+    public List<String> partShape = List.of("ANA");
+    public List<String> cylinderShape = List.of(" I ", "ICI", " I ");
 
     public static GunSettings load(FileConfiguration config, Logger log) {
         GunSettings s = new GunSettings();
@@ -73,6 +76,14 @@ public final class GunSettings {
             List<String> shape = p.getStringList("recipe");
             if (!shape.isEmpty()) {
                 s.pistolShape = shape;
+            }
+            List<String> part = p.getStringList("partRecipe");
+            if (!part.isEmpty()) {
+                s.partShape = part;
+            }
+            List<String> cylinder = p.getStringList("cylinderRecipe");
+            if (!cylinder.isEmpty()) {
+                s.cylinderShape = cylinder;
             }
         }
         // the cap (docs/tasks/0035.md): one shot at most 9, burst at most the Quick Charge III crossbow

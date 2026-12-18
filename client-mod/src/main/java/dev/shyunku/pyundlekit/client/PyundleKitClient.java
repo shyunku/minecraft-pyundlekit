@@ -73,6 +73,7 @@ public final class PyundleKitClient implements ClientModInitializer {
             CATEGORY
         ));
         Guns.register(CATEGORY);
+        GunHud.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             moveMenuKeyToTab(client);
@@ -239,6 +240,11 @@ public final class PyundleKitClient implements ClientModInitializer {
             if (message.has("r")) {
                 ThirstHud.setRelief(message.get("r").getAsInt());
             }
+            return;
+        }
+
+        if (message.get("t").getAsString().startsWith("gun")) {
+            GunHud.handle(message);
             return;
         }
 

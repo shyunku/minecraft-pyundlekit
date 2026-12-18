@@ -35,6 +35,12 @@ public final class GunCheck implements FabricClientGameTest {
         if (address == null || address.isBlank()) {
             return;
         }
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(client -> {
+            client.options.guiScale().set(2);
+            // right monitor, out of the way
+            org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition(client.getWindow().handle(), 2560 + 200, 120);
+        });
         context.runOnClient(client -> ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(address),
             new ServerData("pyundle-test", address, ServerData.Type.OTHER), false, null));
         context.waitFor(client -> client.player != null && client.level != null, 20 * 60);
@@ -106,23 +112,35 @@ public final class GunCheck implements FabricClientGameTest {
         check("armor stand still there (" + stand + "), cow behind not hit (" + health(context, 114.5, 117.5) + ")",
             stand && health(context, 114.5, 117.5) >= 10);
 
-        // holding fire: about one shot per 0.5 s, then the empty magazine reloads by itself
+        // single shot: a click held down fires once; clicks faster than 0.5 s are dropped
         aimOff(context);
         context.runOnClient(client -> KeyMapping.click(R));
         context.waitTicks(30);
         int before = loaded(context);
         cmd(context, "tp @s 120.5 -60 110.5 0 -30");
         context.waitTicks(10);
-        context.runOnClient(client -> KeyMapping.set(LEFT, true));
+        context.runOnClient(client -> {
+            KeyMapping.click(LEFT);
+            KeyMapping.set(LEFT, true);
+        });
         context.waitTicks(31);
         context.runOnClient(client -> KeyMapping.set(LEFT, false));
         context.waitTicks(5);
-        int shots = before - loaded(context);
-        check("holding 1.5 s fired 3-4 shots (" + shots + ")", shots >= 3 && shots <= 4);
-        context.runOnClient(client -> KeyMapping.set(LEFT, true));
-        context.waitTicks(80);
-        context.runOnClient(client -> KeyMapping.set(LEFT, false));
-        context.waitTicks(30);
+        int held = before - loaded(context);
+        check("a click held 1.5 s fires once (" + held + ")", held == 1);
+        before = loaded(context);
+        for (int i = 0; i < 5; i++) {
+            tap(context);
+            context.waitTicks(1);
+        }
+        context.waitTicks(5);
+        int fast = before - loaded(context);
+        check("5 clicks within 0.25 s fire once (" + fast + ")", fast == 1);
+        for (int i = 0; i < 12; i++) {
+            context.waitTicks(11);
+            tap(context);
+        }
+        context.waitTicks(40);
         check("after emptying, it reloaded by itself (" + loaded(context) + " loaded, " + bullets(context) + " bullets)",
             loaded(context) > 0 && bullets(context) < 12);
 
@@ -141,13 +159,55 @@ public final class GunCheck implements FabricClientGameTest {
         cmd(context, "clear @s minecraft:netherite_scrap[minecraft:item_model=\"pyundlekit:bullet\"]");
         cmd(context, "tp @s 120.5 -60 110.5 0 -30");
         context.waitTicks(10);
-        context.runOnClient(client -> KeyMapping.set(LEFT, true));
-        context.waitTicks(80);
-        context.runOnClient(client -> KeyMapping.set(LEFT, false));
+        for (int i = 0; i < 12; i++) {
+            tap(context);
+            context.waitTicks(11);
+        }
         context.waitTicks(30);
         check("no bullets: magazine ends empty and nothing reloads (" + loaded(context) + ", " + bullets(context) + ")",
             loaded(context) == 0 && bullets(context) == 0);
+
+        // HUD captures (first person, GUI 2): hip, aiming, reloading, hit X; third person aiming
+        cmd(context, "pyundle gun give bullet 20");
+        cmd(context, "kill @e[type=!player,x=120,y=-60,z=115,distance=..40]");
+        cmd(context, "summon cow 110.5 -60 118.5 {NoAI:1b}");
+        cmd(context, "tp @s 110.5 -60 110.5 facing 110.5 -60.92 118.5");
+        context.runOnClient(client -> KeyMapping.click(R));
+        context.waitTicks(40);
+        tap(context);
+        context.waitTicks(12);
+        clearChat(context);
+        context.takeScreenshot("gun-hud-hip");
+        aimOn(context);
+        context.waitTicks(15);
+        clearChat(context);
+        context.takeScreenshot("gun-hud-aim");
+        tap(context);
+        context.waitTicks(1);
+        context.takeScreenshot("gun-hud-hit");
+        aimOff(context);
+        context.waitTicks(15);
+        context.runOnClient(client -> KeyMapping.click(R));
+        context.waitTicks(10);
+        context.takeScreenshot("gun-hud-reload");
+        context.waitTicks(20);
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        aimOn(context);
+        context.waitTicks(15);
+        context.takeScreenshot("gun-third-aim");
+        aimOff(context);
+        context.takeScreenshot("gun-third-hold");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        aimOn(context);
+        context.waitTicks(15);
+        context.takeScreenshot("gun-third-aim-back");
+        aimOff(context);
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         finish(context);
+    }
+
+    private static void clearChat(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
     }
 
     private static void tap(ClientGameTestContext context) {

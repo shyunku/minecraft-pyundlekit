@@ -362,7 +362,7 @@ food:
       effects:
         - {type: absorption, level: 1, seconds: 60, chance: 100}
 
-# Pistol (#35). Left click fires (client mod), right click held aims, R reloads. Restart to apply.
+# Pistol (#35). Left click fires one shot per click (client mod), right click held aims, R reloads. Restart to apply.
 guns:
   enabled: true
   pvpMultiplier: 1.0          # damage to players x this
@@ -370,7 +370,7 @@ guns:
   respawnProtectSeconds: 10   # no gun damage right after respawning (ends when they attack)
   underwaterRange: 4
   ammo:
-    perCraft: 6               # copper ingot + gunpowder + paper
+    perCraft: 4               # copper ingot + gunpowder + paper -> bullets (one round each, stacks of 64)
   pistol:
     damage: 5
     cooldownTicks: 10         # 0.5 s between shots
@@ -379,10 +379,13 @@ guns:
     range: 48
     durability: 300           # one per shot; repair with iron ingots
     soundRange: 48
-    recipe: ["III", " FP", "  P"]   # I iron ingot, F flint and steel, P planks, C copper ingot
+    # I iron ingot, C copper ingot, M cylinder, K pistol part, S stick, A adamantite fragment, N iron nugget, F flint and steel, W planks
+    recipe: ["III", "KMK", "S  "]       # barrel / frame with the cylinder / grip
+    partRecipe: ["ANA"]
+    cylinderRecipe: [" I ", "ICI", " I "]
     spread:                   # degrees
-      hip: 4                  # not aiming
-      aim: 0.3                # aiming, after aimSettleTicks
+      hip: 6                  # not aiming
+      aim: 0.5                # aiming, after aimSettleTicks
       aimSettleTicks: 5
       move: 1.5               # moving (half while aiming)
       air: 3
@@ -390,4 +393,4 @@ guns:
       perShotResetTicks: 10
     aim:
       moveSpeed: 0.2          # walking speed while aiming (bow draw is 0.2)
-      zoomPercent: 15         # client mod
+      zoomPercent: 10         # client mod

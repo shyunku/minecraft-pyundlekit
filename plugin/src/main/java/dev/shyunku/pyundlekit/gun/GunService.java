@@ -121,6 +121,7 @@ public final class GunService implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         Bukkit.getOnlinePlayers().forEach(p -> p.discoverRecipes(keys));
+        Bukkit.getOnlinePlayers().forEach(this::sendConfig);
         plugin.getLogger().info("[gun] pistol " + settings.damage + " dmg / " + settings.cooldownTicks + "t, mag "
             + settings.magazine + ", reload " + settings.reloadTicks + "t, range " + settings.range);
     }
@@ -133,22 +134,36 @@ public final class GunService implements Listener {
         return key;
     }
 
-    private void registerRecipes() {
-        ShapedRecipe pistol = new ShapedRecipe(key("pistol"), items.pistol());
-        pistol.shape(settings.pistolShape.toArray(String[]::new));
-        String all = String.join("", settings.pistolShape);
+    private ShapedRecipe shaped(String name, ItemStack result, List<String> shape) {
+        ShapedRecipe recipe = new ShapedRecipe(key(name), result);
+        recipe.shape(shape.toArray(String[]::new));
+        String all = String.join("", shape);
         Map<Character, RecipeChoice> legend = Map.of(
             'I', new RecipeChoice.MaterialChoice(Material.IRON_INGOT),
+            'C', new RecipeChoice.MaterialChoice(Material.COPPER_INGOT),
+            'K', new RecipeChoice.ExactChoice(items.part(1)),
+            'M', new RecipeChoice.ExactChoice(items.cylinder(1)),
+            'S', new RecipeChoice.MaterialChoice(Material.STICK),
+            'A', new RecipeChoice.ExactChoice(OreItems.create("adamantite_fragment", 1)),
+            'N', new RecipeChoice.MaterialChoice(Material.IRON_NUGGET),
             'F', new RecipeChoice.MaterialChoice(Material.FLINT_AND_STEEL),
-            'P', new RecipeChoice.MaterialChoice(Tag.PLANKS),
-            'C', new RecipeChoice.MaterialChoice(Material.COPPER_INGOT));
+            'W', new RecipeChoice.MaterialChoice(Tag.PLANKS));
         legend.forEach((c, choice) -> {
             if (all.indexOf(c) >= 0) {
-                pistol.setIngredient(c, choice);
+                recipe.setIngredient(c, choice);
             }
         });
-        Bukkit.removeRecipe(pistol.getKey());
-        Bukkit.addRecipe(pistol);
+        return recipe;
+    }
+
+    private void registerRecipes() {
+        for (ShapedRecipe recipe : List.of(shaped("pistol_part", items.part(1), settings.partShape),
+            shaped("pistol_cylinder", items.cylinder(1), settings.cylinderShape),
+            shaped("pistol", items.pistol(), settings.pistolShape))) {
+            Bukkit.removeRecipe(recipe.getKey());
+            Bukkit.addRecipe(recipe);
+        }
+        // one round per bullet: copper ingot + gunpowder + paper -> bullets (shapeless)
         ShapelessRecipe bullet = new ShapelessRecipe(key("bullet"), items.bullet(settings.bulletsPerCraft));
         bullet.addIngredient(Material.COPPER_INGOT);
         bullet.addIngredient(Material.GUNPOWDER);
@@ -159,7 +174,40 @@ public final class GunService implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        event.getPlayer().discoverRecipes(keys);
+        Player player = event.getPlayer();
+        player.discoverRecipes(keys);
+        // after the client mod has said hello
+        Bukkit.getScheduler().runTaskLater(plugin, () -> sendConfig(player), 60L);
+    }
+
+    private void sendToClient(Player player, JsonObject msg) {
+        if (player.isOnline() && plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getMenuChannel() != null) {
+            kit.getMenuChannel().sendRaw(player, msg);
+        }
+    }
+
+    /** The numbers the client HUD needs to draw the crosshair, magazine and zoom like the server sees them. */
+    private void sendConfig(Player player) {
+        JsonObject msg = new JsonObject();
+        msg.addProperty("t", "gunCfg");
+        msg.addProperty("mag", settings.magazine);
+        msg.addProperty("cooldown", settings.cooldownTicks);
+        msg.addProperty("hip", settings.hipSpread);
+        msg.addProperty("aim", settings.aimSpread);
+        msg.addProperty("settle", settings.aimSettleTicks);
+        msg.addProperty("move", settings.moveSpread);
+        msg.addProperty("air", settings.airSpread);
+        msg.addProperty("perShot", settings.perShotSpread);
+        msg.addProperty("perShotReset", settings.perShotResetTicks);
+        msg.addProperty("zoom", settings.aimZoomPercent);
+        sendToClient(player, msg);
+    }
+
+    private void sendReload(Player player, int ticks) {
+        JsonObject msg = new JsonObject();
+        msg.addProperty("t", "gunReload");
+        msg.addProperty("ticks", ticks);
+        sendToClient(player, msg);
     }
 
     // ---------------------------------------------------------------- input from the client mod
@@ -179,7 +227,8 @@ public final class GunService implements Listener {
                 } else {
                     triggerDown.remove(player.getUniqueId());
                 }
-                if (tap || down) {
+                // single shot: one click, one shot (holding does not keep firing)
+                if (tap) {
                     tryFire(player, true);
                 }
             }
@@ -218,9 +267,6 @@ public final class GunService implements Listener {
             if (st.reloadUntil >= 0 && now >= st.reloadUntil) {
                 finishReload(player, st);
             }
-            if (holding && triggerDown.contains(player.getUniqueId())) {
-                tryFire(player, false);
-            }
         }
     }
 
@@ -255,6 +301,7 @@ public final class GunService implements Listener {
         st.reloadSlot = inv.getHeldItemSlot();
         st.reloadUntil = Bukkit.getCurrentTick() + settings.reloadTicks;
         player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, SoundCategory.PLAYERS, 0.8f, 1.3f);
+        sendReload(player, settings.reloadTicks);
         if (settings.reloadTicks == 0) {
             finishReload(player, st);
         }
@@ -295,7 +342,8 @@ public final class GunService implements Listener {
 
     private void cancelReload(Player player) {
         State st = states.get(player.getUniqueId());
-        if (st != null) {
+        if (st != null && st.reloadUntil >= 0) {
+            sendReload(player, 0);
             st.reloadUntil = -1;
             st.reloadSlot = -1;
         }
@@ -481,6 +529,11 @@ public final class GunService implements Listener {
         } finally {
             shooting = false;
         }
+        // the client mod shows a white X on the crosshair (red when it killed)
+        JsonObject msg = new JsonObject();
+        msg.addProperty("t", "gunHit");
+        msg.addProperty("kill", target.isDead() || target.getHealth() <= 0);
+        sendToClient(player, msg);
     }
 
     private static double maxHealth(LivingEntity e) {
@@ -613,7 +666,7 @@ public final class GunService implements Listener {
     /** /pyundle gun give <pistol|bullet|all> [개수] [플레이어] | info [플레이어] */
     public boolean command(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage(Component.text("/pyundle gun give <pistol|bullet|all> [개수] [플레이어] | info [플레이어]", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("/pyundle gun give <pistol|pistol_part|pistol_cylinder|bullet|all> [개수] [플레이어] | info [플레이어]", NamedTextColor.YELLOW));
             return true;
         }
         switch (args[1].toLowerCase()) {
@@ -630,6 +683,12 @@ public final class GunService implements Listener {
                     for (int i = 0; i < (what.equals("all") ? 1 : n); i++) {
                         give.add(items.pistol());
                     }
+                }
+                if (what.equals(GunItems.PART)) {
+                    give.add(items.part(n));
+                }
+                if (what.equals(GunItems.CYLINDER)) {
+                    give.add(items.cylinder(n));
                 }
                 if (what.equals(GunItems.BULLET) || what.equals("all")) {
                     give.add(items.bullet(what.equals("all") ? 64 : n));
