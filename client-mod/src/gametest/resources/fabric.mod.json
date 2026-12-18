@@ -13,6 +13,7 @@
       "dev.shyunku.pyundlekit.gametest.MushroomOreCheck",
       "dev.shyunku.pyundlekit.gametest.GunMockCapture",
       "dev.shyunku.pyundlekit.gametest.GunCheck",
+      "dev.shyunku.pyundlekit.gametest.EliteMockCapture",
       "dev.shyunku.pyundlekit.gametest.ThirstLiveTest",
       "dev.shyunku.pyundlekit.gametest.JoinMockCaptureTest",
       "dev.shyunku.pyundlekit.gametest.SocialLiveTest",
