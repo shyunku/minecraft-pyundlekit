@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>총 시안 1차</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1280x720, GUI scale 2: 1 GUI px = 2 css px */
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; }
+  .game canvas { position: absolute; left: 0; top: 0; }
+  .hit { position: absolute; z-index: 2; display: none; }
+  .hit.lo { z-index: 1; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shift .clk.cand { outline-color: #ffa24d; box-shadow: 0 0 0 4px rgba(77,163,255,.9); }
+  .new { position: absolute; z-index: 3; pointer-events: none; display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .new.on { display: block; }
+  .lbl { position: absolute; left: 12px; top: 10px; z-index: 4; font-size: 15px; color: #fff; background: rgba(0,0,0,.5); padding: 4px 8px; pointer-events: none; }
+  .tmp { position: absolute; z-index: 4; font: 700 12px/1 "Malgun Gothic", sans-serif; color: #222; background: #ffd84a; padding: 3px 6px; border-radius: 3px; pointer-events: none; }
+  .mctip { position: absolute; z-index: 5; display: none; pointer-events: none; background: rgba(16,0,16,.94); border: 2px solid #2d0a63; outline: 2px solid rgba(16,0,16,.94); padding: 6px 8px 4px; font: 16px/20px "Malgun Gothic", sans-serif; color: #aaa; text-shadow: 2px 2px 0 #2a2a2a; white-space: nowrap; }
+  .mctip .nm { color: #fff; } .mctip .dg { color: #00aa00; } .mctip .gy { color: #aaaaaa; } .mctip .dk { color: #555; } .mctip .y { color: #ffff55; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 300px; max-width: 380px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .note { flex: 1; min-width: 330px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top .btns { display: flex; gap: 6px; }
+  .note-top button { flex: 1; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top button.sec { background: #2c3644; color: #e9ecef; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .sl { display: grid; grid-template-columns: 118px 1fr 70px; gap: 6px; align-items: center; font-size: 12px; margin: 3px 0; }
+  .sl input { width: 100%; }
+  .sl .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .sl .v.mod { color: #ffcf4d; }
+  .cmp { margin-top: 8px; font-size: 12px; }
+  .cmp h4 { margin: 8px 0 3px; font-size: 12px; color: #c7cdd3; font-weight: 600; }
+  .bar { display: grid; grid-template-columns: 118px 1fr 44px; gap: 6px; align-items: center; margin: 2px 0; }
+  .bar .tr { height: 10px; background: #111317; border-radius: 3px; position: relative; }
+  .bar .fl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #6d7a88; }
+  .bar.gun .fl { background: #4da3ff; } .bar.gun.over .fl { background: #ff5c5c; } .bar.gun.over { color: #ff8080; }
+  .bar .cap { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #ffcf4d; }
+  .bar .vv { text-align: right; font-variant-numeric: tabular-nums; }
+  .warn { color: #ff8080; font-size: 12px; margin-top: 4px; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div class="lbl" id="lbl"></div>
+  <div class="tmp" id="tmpHand">임시 그림</div>
+  <div class="hit clk" id="handHit"></div>
+  <div class="hit cand lo" data-k="reload" id="reloadHit"></div>
+  <div class="hit cand" data-k="cross" id="crossHit"></div>
+  <div class="hit cand" data-k="hitmark" id="markHit"></div>
+  <div class="hit cand" data-k="ammo" id="ammoHit"></div>
+  <div class="hit clk" id="gunSlotHit"></div>
+  <div class="hit clk" id="resultHit"></div>
+  <div class="hit clk" id="outsideHit"></div>
+  <div class="new" id="n1"></div><div class="new" id="n2"></div><div class="new" id="n3"></div><div class="new" id="n4"></div><div class="new" id="n5"></div>
+  <div class="mctip" id="mctip"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <div class="btns"><button id="copy">결과 복사</button><button class="sec" id="copyJson">수치 JSON 복사</button></div>
+    <p>확정: 총은 1종. Shift를 누른 채 주황 점선에 올리면 후보, 파란 점선은 클릭으로 바뀝니다. Shift+총(손) 클릭: 장전됨 → 쏘는 순간 → 장전 중 → 탄 없음. Shift+핫바 총 칸 클릭: 작업대 화면(결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 총/탄환 조합법, Shift+바깥 클릭 = 닫기). 총·탄환 그림은 임시입니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+// ---------- images ----------
+const V = "../../.local/vanilla-gun/";
+const SRC = { range: V + "range.png", hotbar: V + "gui_sprites_hud_hotbar.png", sel: V + "gui_sprites_hud_hotbar_selection.png", cross: V + "gui_sprites_hud_crosshair.png",
+  xpbg: V + "gui_sprites_hud_experience_bar_background.png", xp: V + "gui_sprites_hud_experience_bar_progress.png", heart: V + "gui_sprites_hud_heart_full.png", heartbg: V + "gui_sprites_hud_heart_container.png",
+  food: V + "gui_sprites_hud_food_full.png", foodbg: V + "gui_sprites_hud_food_empty.png", craft: V + "gui_container_crafting_table.png",
+  iron: V + "item_iron_ingot.png", spyglass: V + "item_spyglass.png", flint: V + "item_flint_and_steel.png", planks: V + "block_oak_planks.png", diamond: V + "item_diamond.png",
+  copper: V + "item_copper_ingot.png", gunpowder: V + "item_gunpowder.png", paper: V + "item_paper.png", nugget: V + "item_iron_nugget.png", star: V + "item_nether_star.png", arrow: V + "item_arrow.png" };
+const IMG = {}; let left = 0;
+for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.onload = im.onerror = () => { if (--left === 0) render(); }; im.src = v; IMG[k] = im; }
+
+// ---------- temporary 16x16 art ----------
+const PAL = { k: "#1b1b1b", m: "#4c5259", l: "#8e969f", h: "#c4cbd2", w: "#8a5a2e", d: "#5c3a1c", c: "#c8743c", b: "#b8892c", y: "#e8c25a", s: "#2e3a46", g: "#6fb6d8" };
+const ART = {
+  pistol: ["", "", "", "", "..kkkkkkkkkkkk..", ".khhllllllllllk.", ".kmmmmmmmmmmmmk.", "..kkkkmmkmmkkk..", ".....kmkkwwk....", ".....kkkwwdk....", "........kwwdk...", "........kwwdk...", "........kwddk...", "........kkkkk...", "", ""],
+  rifle: ["", "", "", "......kkkk......", ".....kgssgk.....", "kkkkkkkkkkkkk...", "khllllllllllmkkk", "kmmmmmmmmmmmmwwk", ".kkkkkkmkkkmwwwk", "......kmmkkkwwdk", "......kmmk..kwdk", "......kkkk...kkk", "", "", "", ""],
+  sniper: ["", "", "", "........kkkk....", ".......kgssgk...", "kkkkkkkkkkkkkk..", "khllllllllllmkkk", "kmmmmmmmmmmmwwwk", ".kkkkkkkkkkmwwwk", "..........kkwwdk", "...........kkwdk", ".............kkk", "", "", "", ""],
+  bullet: ["", "", "......kk........", ".....kcck.......", ".....kcck.......", "....kbbbbk......", "....kbyybk......", "....kbyybk......", "....kbyybk...kk.", "....kbyybk..kcck", "....kbbbbk..kcck", "....kkkkkk.kbbbb", "...........kbyyb", "...........kbyyb", "...........kbbbb", "...........kkkkk"],
+};
+function artCanvas(name) {
+  const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d");
+  ART[name].forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[i]; if (ch && ch !== ".") { x.fillStyle = PAL[ch]; x.fillRect(i, j, 1, 1); } } });
+  return c;
+}
+const ARTC = {}; for (const k of Object.keys(ART)) ARTC[k] = artCanvas(k);
+
+// ---------- options ----------
+const KINDS = {
+  pistol: { name: "권총", icon: "pistol", dmg: 5, gap: 0.8, mag: 6, reload: 2.5, range: 32, pvp: 0.75,
+    recipe: ["iron", "iron", "iron", null, "flint", "planks", null, null, "planks"] },
+  rifle: { name: "소총", icon: "rifle", dmg: 7, gap: 1.2, mag: 5, reload: 3.0, range: 48, pvp: 0.75,
+    recipe: ["iron", "iron", "iron", "spyglass", "flint", "planks", null, null, "planks"] },
+  sniper: { name: "장총", icon: "sniper", dmg: 9, gap: 2.25, mag: 1, reload: 0, range: 64, pvp: 0.75,
+    recipe: [null, "diamond", "iron", null, "iron", "spyglass", "planks", "flint", null] },
+};
+const OPTS = {
+  kind: { title: "총 성격 (하나만)", list: [
+    { id: "pistol", name: "권총형 (가깝고 빠름)", desc: "한 발 5, 6발, 0.8초마다, 장전 2.5초, 32칸. 철 단계" },
+    { id: "rifle", name: "중간형 소총", rec: true, desc: "한 발 7, 5발, 1.2초마다, 장전 3초, 48칸. 철 + 망원경. 탐험·중거리 싸움을 하나로 맡음" },
+    { id: "sniper", name: "장총형 (멀고 느림, 한 방)", desc: "한 발 9, 한 발씩 장전 2.25초마다, 64칸. 다이아 단계" },
+  ]},
+  ammo: { title: "남은 탄 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "남은 탄은 툴팁에서만 봄" },
+    { id: "cross", name: "조준점 오른쪽 아래 숫자", rec: true, desc: "눈을 안 떼고 봄. 총을 들었을 때만 보임" },
+    { id: "slot", name: "핫바 총 칸 위 숫자", desc: "총 칸 바로 위 '5 / 5'. 화면 가운데는 깨끗함" },
+    { id: "bar", name: "총 칸 안 노란 막대", desc: "내구도 막대 위에 탄 수 막대. 숫자 없음" },
+  ]},
+  reload: { title: "장전 중 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "따로 안 보임" },
+    { id: "ring", name: "조준점 둘레 원이 차오름", rec: true, desc: "장전 시간만큼 원이 시계 방향으로 참" },
+    { id: "bar", name: "총 칸 위 가로 막대", desc: "핫바 총 칸 위 작은 막대가 참" },
+    { id: "text", name: "탄 수 자리에 '장전 중'", desc: "글자만 깜박임" },
+  ]},
+  cross: { title: "조준점", list: [
+    { id: "keep", name: "기존", old: true, desc: "바닐라 + 그대로" },
+    { id: "spread", name: "퍼짐 따라 벌어지는 4갈래", rec: true, desc: "쏘거나 움직이면 벌어지고 멈추면 모임(총 들었을 때만)" },
+    { id: "dot", name: "바닐라 + 가운데 점", desc: "모양은 그대로, 가운데 작은 점" },
+  ]},
+  hitmark: { title: "맞힘 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "바닐라처럼 맞은 몹이 빨개지는 것만" },
+    { id: "x", name: "조준점에 흰 X (0.2초)", rec: true, desc: "맞히면 짧게 X, 처치하면 빨간 X" },
+    { id: "trail", name: "X 없이 궤적만", desc: "총구에서 맞은 곳까지 옅은 선만" },
+  ]},
+  bullet: { title: "탄환 조합법", list: [
+    { id: "paper", name: "구리 주괴 + 화약 + 종이 → 6발", rec: true, desc: "모양 없음. 구리 쓸 곳이 생김" },
+    { id: "nugget", name: "구리 주괴 + 화약 + 철 조각 2 → 8발", desc: "다른 초안 안. 한 발당 조금 쌈" },
+  ]},
+};
+const pick = { kind: "rifle", ammo: "cross", reload: "ring", cross: "spread", hitmark: "x", bullet: "paper" };
+const notes = {};
+let stats = { ...KINDS.rifle };
+const STATES = ["ready", "fire", "reload", "empty"], STATE_NAME = { ready: "장전됨", fire: "쏘는 순간", reload: "장전 중", empty: "탄 없음" };
+let state = "fire", screen = "hud", recipeOf = "gun", mouse = null;
+
+// ---------- drawing helpers (canvas is 1280x720, 1 GUI px = 2) ----------
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+g.imageSmoothingEnabled = false;
+const U = 2;
+function img(im, x, y, w, h, sx, sy, sw, sh) { if (!im || !im.naturalWidth && !(im instanceof HTMLCanvasElement)) return; if (sw) g.drawImage(im, sx, sy, sw, sh, x * U, y * U, w * U, h * U); else g.drawImage(im, x * U, y * U, (w || im.width) * U, (h || im.height) * U); }
+function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x * U, y * U, w * U, h * U); }
+function text(s, x, y, color, align = "left", size = 16) {
+  g.font = `${size}px "Malgun Gothic", sans-serif`; g.textAlign = align; g.textBaseline = "top";
+  g.fillStyle = "rgba(0,0,0,.75)"; g.fillText(s, x * U + 2, y * U + 2); g.fillStyle = color; g.fillText(s, x * U, y * U);
+}
+function itemIcon(id, x, y) { if (ART[id]) img(ARTC[id], x, y, 16, 16); else img(IMG[id], x, y, 16, 16); }
+function count(n, x, y) { if (n > 1) text(String(n), x + 17, y + 9, "#fff", "right"); }
+const kind = () => KINDS[pick.kind];
+
+const HB = { x: 229, y: 338 }, GUN = 1, BUL = 2, STAR = 8;
+const slotX = i => HB.x + 3 + i * 20, slotY = HB.y + 3;
+const CX = 320, CY = 180;
+
+function ammoNow() { return state === "empty" ? 0 : state === "reload" ? 0 : state === "fire" ? stats.mag - 1 : stats.mag; }
+
+function drawHud() {
+  if (IMG.range.naturalWidth) g.drawImage(IMG.range, 0, 0); else { g.fillStyle = "#6c95d6"; g.fillRect(0, 0, 1280, 720); }
+  const firing = state === "fire", reloading = state === "reload";
+  // held gun (temporary art), bottom right, tilted toward the crosshair
+  const recoil = firing ? 14 : 0, lower = reloading ? 70 : 0;
+  g.save(); g.translate(1010 + recoil, 560 + recoil * 0.6 + lower); g.rotate(reloading ? 0.75 : 0.32);
+  g.drawImage(ARTC[kind().icon], -150, -150, 300, 300);
+  const muzzle = new DOMMatrix().translate(1010 + recoil, 560 + recoil * 0.6 + lower).rotate((reloading ? 0.75 : 0.32) * 180 / Math.PI).transformPoint(new DOMPoint(-150 + 0 * 18.75, -150 + 6.5 * 18.75));
+  g.restore();
+  const T = document.getElementById("tmpHand"); T.style.left = "1060px"; T.style.top = "430px";
+  if (firing) {
+    // muzzle flash and tracer to the armor stand
+    g.fillStyle = "rgba(255,220,120,.95)"; g.beginPath(); g.arc(muzzle.x - 10, muzzle.y - 4, 22, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.arc(muzzle.x - 10, muzzle.y - 4, 10, 0, Math.PI * 2); g.fill();
+    if (pick.hitmark !== "none") {
+      const grad = g.createLinearGradient(muzzle.x, muzzle.y, 640, 352); grad.addColorStop(0, "rgba(255,240,180,.0)"); grad.addColorStop(1, "rgba(255,240,180,.85)");
+      g.strokeStyle = grad; g.lineWidth = 3; g.beginPath(); g.moveTo(muzzle.x - 20, muzzle.y - 8); g.lineTo(640, 352); g.stroke();
+      g.fillStyle = "rgba(255,255,255,.9)"; for (let i = 0; i < 6; i++) g.fillRect(636 + (i * 7 % 11) - 4, 346 + (i * 5 % 9) - 2, 3, 3);
+    }
+  }
+  // crosshair
+  const open = firing ? 8 : state === "ready" ? 2 : 4;
+  if (pick.cross === "spread") {
+    rect(CX - 0.5, CY - open - 5, 1, 5, "#fff"); rect(CX - 0.5, CY + open, 1, 5, "#fff");
+    rect(CX - open - 5, CY - 0.5, 5, 1, "#fff"); rect(CX + open, CY - 0.5, 5, 1, "#fff");
+  } else {
+    img(IMG.cross, CX - 7.5, CY - 7.5, 15, 15);
+    if (pick.cross === "dot") rect(CX - 1, CY - 1, 2, 2, "#ff5555");
+  }
+  if (firing && pick.hitmark === "x") {
+    g.strokeStyle = "#fff"; g.lineWidth = 3;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(640 + dx * 10, 360 + dy * 10); g.lineTo(640 + dx * 20, 360 + dy * 20); g.stroke(); }
+  }
+  if (reloading && pick.reload === "ring") {
+    g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 4; g.beginPath(); g.arc(640, 360, 24, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = "#fff"; g.beginPath(); g.arc(640, 360, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.6); g.stroke();
+  }
+  // hotbar, hearts, food, xp (vanilla sprites)
+  img(IMG.hotbar, HB.x, HB.y);
+  img(IMG.sel, slotX(GUN) - 4, HB.y - 1);
+  itemIcon(kind().icon, slotX(GUN), slotY);
+  itemIcon("bullet", slotX(BUL), slotY); count(pick.bullet === "paper" ? 24 : 32, slotX(BUL), slotY);
+  itemIcon("star", slotX(STAR), slotY);
+  const gx = slotX(GUN) + 2, ammo = ammoNow();
+  rect(gx, slotY + 13, 13, 2, "#000"); rect(gx, slotY + 13, 12, 1, "#3cff3c");
+  if (pick.ammo === "bar") { rect(gx, slotY + 10, 13, 2, "#000"); rect(gx, slotY + 10, Math.round(13 * ammo / stats.mag), 1, "#ffd84a"); }
+  img(IMG.xpbg, HB.x, HB.y - 7); img(IMG.xp, HB.x, HB.y - 7, 110, 5, 0, 0, 110, 5); text("23", 320, HB.y - 15, "#80ff20", "center");
+  for (let i = 0; i < 10; i++) { img(IMG.heartbg, HB.x + i * 8, HB.y - 17); img(IMG.heart, HB.x + i * 8, HB.y - 17); }
+  for (let i = 0; i < 10; i++) { const x = HB.x + 182 - 9 - i * 8; img(IMG.foodbg, x, HB.y - 17); if (i < 8) img(IMG.food, x, HB.y - 17); }
+  // ammo / reload text
+  const red = ammo === 0;
+  let ammoBox = [CX + 7, CY + 6, 34, 11];
+  const label = `${ammo} / ${stats.mag}`;
+  const blink = reloading && pick.reload === "text";
+  if (pick.ammo === "cross") { text(blink ? "장전 중" : label, CX + 8, CY + 7, red ? "#ff5555" : "#fff", "left", 15); }
+  else if (pick.ammo === "slot") { text(blink ? "장전 중" : label, slotX(GUN) + 8, HB.y - 32, red ? "#ff5555" : "#fff", "center"); ammoBox = [slotX(GUN) - 10, HB.y - 33, 36, 11]; }
+  else if (pick.ammo === "bar") { ammoBox = [slotX(GUN), slotY + 9, 16, 4]; if (blink) text("장전 중", CX + 8, CY + 7, "#ff5555", "left", 15); }
+  else if (blink) text("장전 중", CX + 8, CY + 7, "#ff5555", "left", 15);
+  if (reloading && pick.reload === "bar") { const bx = slotX(GUN) - 2, by = HB.y - (pick.ammo === "slot" ? 38 : 25); rect(bx, by, 20, 3, "#000"); rect(bx + 1, by + 1, 11, 1, "#fff"); }
+  if (state === "empty") text("탄 없음 · 구리 탄환이 없습니다", 320, HB.y - 50, "#ff5555", "center");
+  // hit areas
+  H("handHit", 900 / U, 400 / U, 360 / U, 300 / U); H("crossHit", CX - 7, CY - 7, 14, 14); H("reloadHit", CX - 16, CY - 16, 32, 32);
+  H("markHit", 600 / U, 300 / U, 40 / U, 30 / U, false); H("ammoHit", ...ammoBox); H("gunSlotHit", slotX(GUN) - 1, slotY - 1, 18, pick.ammo === "bar" ? 10 : 18);
+  H("resultHit", 0, 0, 0, 0, false); H("outsideHit", 0, 0, 0, 0, false);
+  H("markHit", CX + 9, CY - 18, 14, 12, true);
+  newBox("n1", slotX(GUN) - 1, slotY - 1, 18, 18); newBox("n2", slotX(BUL) - 1, slotY - 1, 18, 18); newBox("n3", ...ammoBox, pick.ammo !== "none");
+  newBox("n4", CX - 16, CY - 16, 32, 32, pick.cross !== "keep" || pick.reload === "ring" || pick.hitmark === "x"); newBox("n5", 450, 200, 190, 150);
+  document.getElementById("mctip").style.display = "none";
+  document.getElementById("lbl").textContent = `손에 든 ${kind().name} · ${STATE_NAME[state]} (Shift+총 클릭으로 상태 바꾸기)`;
+}
+
+const SLOT = (i) => ({ x: 30 + (i % 3) * 18, y: 17 + Math.floor(i / 3) * 18 });
+function drawCraft() {
+  g.save(); g.filter = "blur(6px)"; if (IMG.range.naturalWidth) g.drawImage(IMG.range, 0, 0); g.restore();
+  g.fillStyle = "rgba(16,16,16,.55)"; g.fillRect(0, 0, 1280, 720);
+  const L = 232, T = 97;
+  img(IMG.craft, L, T, 176, 166, 0, 0, 176, 166);
+  g.font = '16px "Malgun Gothic", sans-serif'; g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = "#404040";
+  g.fillText("제작", (L + 29) * U, (T + 4) * U); g.fillText("인벤토리", (L + 8) * U, (T + 70) * U); // vanilla draws these flat
+  const gunRecipe = kind().recipe;
+  const bulletRecipe = pick.bullet === "paper" ? ["copper", "gunpowder", "paper", null, null, null, null, null, null] : ["copper", "gunpowder", "nugget", "nugget", null, null, null, null, null];
+  const r = recipeOf === "gun" ? gunRecipe : bulletRecipe;
+  r.forEach((id, i) => { if (id) itemIcon(id, L + SLOT(i).x, T + SLOT(i).y); });
+  const res = recipeOf === "gun" ? kind().icon : "bullet";
+  itemIcon(res, L + 124, T + 35); if (recipeOf !== "gun") count(pick.bullet === "paper" ? 6 : 8, L + 124, T + 35);
+  // a few inventory items
+  const inv = [["iron", 12], ["copper", 9], ["gunpowder", 14], ["paper", 20], ["spyglass", 1], ["flint", 1], ["planks", 32], ["nugget", 18], ["diamond", 3]];
+  inv.forEach(([id, n], i) => { const x = L + 8 + i * 18, y = T + 84; itemIcon(id, x, y); count(n, x, y); });
+  ["sword", kind().icon, "bullet", null, null, null, null, null, "star"].forEach((id, i) => { if (!id || id === "sword") return; const x = L + 8 + i * 18, y = T + 142; itemIcon(id, x, y); if (id === "bullet") count(24, x, y); });
+  H("handHit", 0, 0, 0, 0, false); H("crossHit", 0, 0, 0, 0, false); H("reloadHit", 0, 0, 0, 0, false); H("markHit", 0, 0, 0, 0, false); H("ammoHit", 0, 0, 0, 0, false); H("gunSlotHit", 0, 0, 0, 0, false);
+  H("resultHit", L + 120, T + 31, 24, 24); H("outsideHit", 0, 0, 120, 60);
+  newBox("n1", L + 29, T + 16, 56, 56); newBox("n2", L + 119, T + 30, 26, 26); newBox("n3", 0, 0, 0, 0, false); newBox("n4", 0, 0, 0, 0, false); newBox("n5", 0, 0, 0, 0, false);
+  // hover tooltip on the result slot, like vanilla
+  const tip = document.getElementById("mctip");
+  const over = mouse && mouse.x >= (L + 124) * U && mouse.x < (L + 140) * U && mouse.y >= (T + 35) * U && mouse.y < (T + 51) * U;
+  if (over) {
+    g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect((L + 124) * U, (T + 35) * U, 32, 32);
+    tip.style.display = "block"; tip.style.left = (mouse.x + 24) + "px"; tip.style.top = (mouse.y - 30) + "px";
+    tip.innerHTML = recipeOf === "gun" ? gunTip() : bulletTip();
+  } else tip.style.display = "none";
+  document.getElementById("lbl").textContent = `작업대 · ${recipeOf === "gun" ? kind().name : "구리 탄환"} 조합법 (결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 바꾸기, Shift+왼쪽 위 클릭 = 닫기)`;
+}
+function gunTip() {
+  const s = stats;
+  return `<div class="nm">${kind().name}</div>`
+    + `<div class="gy">구리 탄환 사용 · 남은 탄 <span class="y">${s.mag} / ${s.mag}</span></div>`
+    + `<div>&nbsp;</div><div class="gy">주로 사용하는 손에 있을 때:</div>`
+    + `<div class="dg">&nbsp;${fmt(s.dmg)} 피해 (한 발)</div>`
+    + `<div class="dg">&nbsp;${s.reload ? fmt(s.gap) + "초마다 발사" : fmt(s.gap) + "초마다 한 발씩 장전"}</div>`
+    + (s.reload ? `<div class="dg">&nbsp;탄창 ${s.mag}발 · 장전 ${fmt(s.reload)}초</div>` : "")
+    + `<div class="dg">&nbsp;사거리 ${s.range}칸</div>`
+    + `<div class="dg">&nbsp;플레이어에게 ${Math.round(s.pvp * 100)}% 피해</div>`
+    + `<div class="dk">인챈트할 수 없음</div>`;
+}
+function bulletTip() { return `<div class="nm">구리 탄환</div><div class="gy">총에 쓰는 탄환</div>`; }
+const fmt = v => (Math.round(v * 100) / 100).toString();
+function H(id, x, y, w, h, on = true) { Object.assign(document.getElementById(id).style, { left: x * U + "px", top: y * U + "px", width: w * U + "px", height: h * U + "px", display: on && w > 0 ? "block" : "none" }); }
+function newBox(id, x, y, w, h, on = true) { const el = document.getElementById(id); Object.assign(el.style, { left: x * U + "px", top: y * U + "px", width: w * U + "px", height: h * U + "px" }); el.classList.toggle("on", on && w > 0); }
+function draw() { g.clearRect(0, 0, 1280, 720); screen === "hud" ? drawHud() : drawCraft(); document.getElementById("tmpHand").style.display = screen === "hud" ? "block" : "none"; }
+
+// ---------- note ----------
+const SLIDERS = [
+  { k: "dmg", name: "한 발 피해", min: 1, max: 12, step: 0.5, unit: "" },
+  { k: "gap", name: "발사 간격(초)", min: 0.25, max: 3, step: 0.05, unit: "초" },
+  { k: "mag", name: "탄창(발)", min: 1, max: 12, step: 1, unit: "발" },
+  { k: "reload", name: "재장전(초)", min: 0, max: 6, step: 0.25, unit: "초" },
+  { k: "range", name: "사거리(칸)", min: 8, max: 96, step: 4, unit: "칸" },
+  { k: "pvp", name: "플레이어 상대 배율", min: 0.25, max: 1, step: 0.05, unit: "×" },
+];
+// vanilla references (close range, no enchantments unless noted)
+const REF = [
+  { name: "활(완충)", shot: 8, burst: 7.5, sus: 7.5, range: 64 },
+  { name: "석궁", shot: 9, burst: 6.8, sus: 6.8, range: 64 },
+  { name: "석궁 빠른 장전 III", shot: 9, burst: 16, sus: 16, range: 64 },
+];
+const CAP = { shot: 9, burst: 6.8 };
+function gunNumbers() {
+  const s = stats, burst = s.dmg / s.gap;
+  const sus = s.reload ? (s.dmg * s.mag) / ((s.mag - 1) * s.gap + s.reload + s.gap) : s.dmg / s.gap;
+  return { shot: s.dmg, burst, sus, range: s.range };
+}
+function cmpBlock() {
+  const n = gunNumbers();
+  const rows = (key, label, max, cap) => {
+    const all = [...REF.map(r => ({ name: r.name, v: r[key] })), { name: "총(" + kind().name + ")", v: n[key], gun: true }];
+    return `<h4>${label}${cap ? ` · 상한 ${cap}` : ""}</h4>` + all.map(r => {
+      const over = r.gun && cap && r.v > cap + 1e-9;
+      return `<div class="bar${r.gun ? " gun" : ""}${over ? " over" : ""}"><span>${r.name}</span><span class="tr"><span class="fl" style="width:${Math.min(100, r.v / max * 100)}%"></span>${cap ? `<span class="cap" style="left:${cap / max * 100}%"></span>` : ""}</span><span class="vv">${fmt(Math.round(r.v * 10) / 10)}</span></div>`;
+    }).join("");
+  };
+  const warn = [];
+  if (n.shot > CAP.shot) warn.push("한 발 피해가 9를 넘음");
+  if (n.burst > CAP.burst + 1e-9) warn.push("연사 초당 피해가 석궁(6.8)을 넘음");
+  return `<div class="cmp">${rows("burst", "연사 초당 피해", 18, CAP.burst)}${rows("sus", "장전 포함 초당 피해", 18)}${rows("shot", "한 발 피해", 12, CAP.shot)}${rows("range", "사거리(칸, 대략)", 100)}${warn.length ? `<div class="warn">${warn.join(" · ")}</div>` : ""}</div>`;
+}
+function renderNote() {
+  const list = document.getElementById("noteList");
+  list.innerHTML = "";
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const box = document.createElement("div"); box.className = "item";
+    box.innerHTML = `<h3>${gr.title}</h3>`;
+    gr.list.forEach(o => {
+      const r = document.createElement("div"); r.className = "orow" + (pick[k] === o.id ? " sel" : "");
+      r.innerHTML = `<div class="n">${o.name}${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}</div><div class="d">${o.desc}</div><textarea rows="1" data-nk="${k}:${o.id}" placeholder="의견(선택)"></textarea>`;
+      const ta = r.querySelector("textarea");
+      ta.value = notes[k + ":" + o.id] || "";
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.oninput = () => { notes[k + ":" + o.id] = ta.value; fit(); };
+      ta.onclick = e => e.stopPropagation();
+      r.onclick = () => { choose(k, o.id); const n = document.querySelector(`textarea[data-nk="${k}:${o.id}"]`); n && n.focus(); };
+      box.appendChild(r);
+      requestAnimationFrame(fit);
+    });
+    if (k === "kind") {
+      const panel = document.createElement("div"); panel.id = "panel";
+      box.appendChild(panel);
+    }
+    list.appendChild(box);
+  }
+  renderPanel();
+}
+function renderPanel() {
+  const panel = document.getElementById("panel"); if (!panel) return;
+  const base = kind();
+  panel.innerHTML = `<div style="margin:8px 0 4px;color:#c7cdd3;font-size:12px;font-weight:600">수치 (노란 값 = 성격 기본값에서 바꿈)</div>` + SLIDERS.map(s =>
+    `<div class="sl"><span>${s.name}</span><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${stats[s.k]}" data-k="${s.k}"><span class="v${stats[s.k] !== base[s.k] ? " mod" : ""}">${fmt(stats[s.k])}${s.unit === "×" ? "×" : s.unit}</span></div>`).join("") + cmpBlock();
+  panel.querySelectorAll("input").forEach(inp => inp.oninput = e => { e.stopPropagation(); stats[inp.dataset.k] = +inp.value; renderPanel(); draw(); });
+  panel.onclick = e => e.stopPropagation();
+}
+function choose(k, id) {
+  pick[k] = id;
+  if (k === "kind") stats = { ...KINDS[id] };
+  renderNote(); draw();
+}
+function render() { draw(); renderNote(); }
+
+// ---------- interaction ----------
+const ctip = document.getElementById("ctip");
+let shift = false;
+document.addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+document.addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+document.getElementById("handHit").addEventListener("click", () => { if (shift) { state = STATES[(STATES.indexOf(state) + 1) % STATES.length]; draw(); } });
+document.getElementById("gunSlotHit").addEventListener("click", () => { if (shift) { screen = "craft"; recipeOf = "gun"; draw(); } });
+document.getElementById("resultHit").addEventListener("click", () => { if (shift) { recipeOf = recipeOf === "gun" ? "bullet" : "gun"; draw(); } });
+document.getElementById("outsideHit").addEventListener("click", () => { if (shift) { screen = "hud"; draw(); } });
+const game = document.getElementById("game");
+game.addEventListener("mousemove", e => { const r = game.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; if (screen === "craft") draw(); });
+game.addEventListener("mouseleave", () => { mouse = null; if (screen === "craft") draw(); });
+function openTip(k, e) {
+  const gr = OPTS[k];
+  ctip.innerHTML = `<div style="color:#9aa3ab;margin:0 4px 4px">${gr.title}</div>` + gr.list.map(o =>
+    `<div class="o${pick[k] === o.id ? " cur" : ""}" data-id="${o.id}"><b>${o.name}</b>${o.old ? '<span class="badge b-old">기존</span>' : ""}${o.rec ? '<span class="badge b-rec">추천</span>' : ""}<div style="color:#9aa3ab;font-size:12px">${o.desc}</div></div>`).join("");
+  ctip.querySelectorAll(".o").forEach(o => o.onclick = () => { choose(k, o.dataset.id); ctip.style.display = "none"; });
+  if (ctip.style.display !== "block" || ctip.dataset.k !== k) {
+    ctip.dataset.k = k; ctip.style.display = "block";
+    ctip.style.left = Math.min(e.clientX + 4, innerWidth - 390) + "px"; ctip.style.top = Math.max(8, Math.min(e.clientY + 4, innerHeight - 300)) + "px";
+  }
+}
+document.querySelectorAll(".cand").forEach(el => el.addEventListener("mousemove", e => { if (shift) openTip(el.dataset.k, e); }));
+document.addEventListener("mousedown", e => { if (!ctip.contains(e.target)) ctip.style.display = "none"; });
+document.getElementById("showNew").onchange = e => document.body.classList.toggle("shownew", e.target.checked);
+function toast() { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }
+function json() {
+  const n = gunNumbers();
+  return JSON.stringify({ kind: pick.kind, damage: stats.dmg, shotInterval: stats.gap, magazine: stats.mag, reload: stats.reload, range: stats.range, playerMultiplier: stats.pvp,
+    burstDps: +n.burst.toFixed(2), sustainedDps: +n.sus.toFixed(2), ammoDisplay: pick.ammo, reloadDisplay: pick.reload, crosshair: pick.cross, hitMarker: pick.hitmark, bulletRecipe: pick.bullet }, null, 2);
+}
+document.getElementById("copyJson").onclick = () => navigator.clipboard.writeText(json()).then(toast);
+document.getElementById("copy").onclick = () => {
+  const out = ["[총 시안 1차 결과]"];
+  for (const [k, gr] of Object.entries(OPTS)) {
+    const o = gr.list.find(x => x.id === pick[k]);
+    out.push(`- ${gr.title}: ${o.name}`);
+    const n = (notes[k + ":" + o.id] || "").trim();
+    if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
+    if (k === "kind") out.push("  수치: " + SLIDERS.map(s => `${s.name} ${fmt(stats[s.k])}`).join(", "));
+  }
+  navigator.clipboard.writeText(out.join("\n")).then(toast);
+};
+</script>
+</body>
+</html>
