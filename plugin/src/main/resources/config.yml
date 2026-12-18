@@ -145,6 +145,9 @@ ores:
     dropMin: 2
     dropMax: 5
     fragmentsPerIngot: 9
+  # Astrite, adamantite and meteor blocks are known by position (#49). legacyScan: once per chunk, register
+  # blocks placed before that (all-faces-off mushroom blocks), except positions in ore-legacy-exclude.txt.
+  legacyScan: true
 
 # New food and the cooking pot (#44). Every value can be changed here; restart the server to apply.
 # ingredients: item ids; "name*2" = two of it, "#tag" = any item of a tag below,

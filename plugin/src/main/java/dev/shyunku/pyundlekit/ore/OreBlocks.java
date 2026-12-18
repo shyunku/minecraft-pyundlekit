@@ -1,9 +1,12 @@
 package dev.shyunku.pyundlekit.ore;
 
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -14,9 +17,13 @@ import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.Chunk;
+import org.bukkit.ChunkSnapshot;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -26,18 +33,29 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
 
 /**
  * Our blocks live in vanilla block states that never occur on their own (a double petrified oak slab,
  * mushroom blocks with every face off). The client mod draws those states as our blocks. The server
  * gives them our hardness, mining tier, drops and blast behaviour.
+ *
+ * <p>A vanilla mushroom block turns a face off when the same block touches it and never turns it back on, so a
+ * player can make one with every face off (#49 B1). For the three mushroom carriers the state is therefore not
+ * enough: the position must also be in {@link OreRegistry}. A vanilla mushroom block that ends up with every face
+ * off gets one face turned back on, so it does not look like ours either. Our blocks cannot be pushed by pistons.
  */
 public final class OreBlocks implements Listener {
     /** One of our blocks. minTier is the pickaxe tier needed for drops; ore blocks break in explosions without drops. */
@@ -46,11 +64,16 @@ public final class OreBlocks implements Listener {
 
     private static final NamespacedKey SPEED_KEY = new NamespacedKey(OreItems.NS, "custom_block_speed");
     private static final BlockData REFERENCE = Material.OBSIDIAN.createBlockData(); // a plain pickaxe block
+    private static final Set<Material> MUSHROOMS = EnumSet.of(Material.MUSHROOM_STEM, Material.BROWN_MUSHROOM_BLOCK, Material.RED_MUSHROOM_BLOCK);
+    private static final BlockFace[] FACES = {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
 
     private final Map<String, Spec> byId = new HashMap<>();
     private final Map<UUID, Double> applied = new HashMap<>();
     private int oreDropMin = 2;
     private int oreDropMax = 4;
+    private Plugin plugin;
+    private boolean legacyScan;
+    private Set<String> legacyExclude = new HashSet<>();
 
     /** How many items an ore drops (uniform, inclusive); Fortune does not change it. */
     public void setOreDrops(int min, int max) {
@@ -79,11 +102,34 @@ public final class OreBlocks implements Listener {
         return byId.get(id);
     }
 
+    /**
+     * Turns on the registry checks. legacyScan: blocks placed before the registry existed are found once per chunk
+     * when the chunk loads (positions in exclude, "world x y z", are made vanilla instead).
+     */
+    public void enable(Plugin plugin, boolean legacyScan, Set<String> exclude) {
+        this.plugin = plugin;
+        this.legacyScan = legacyScan;
+        this.legacyExclude = exclude;
+        for (org.bukkit.World world : Bukkit.getWorlds()) {
+            for (Chunk chunk : world.getLoadedChunks()) {
+                scanLegacy(chunk);
+            }
+        }
+    }
+
     /** Which of our blocks this is, if any. */
     public Spec at(Block block) {
+        Spec spec = carrierSpec(block);
+        if (spec != null && MUSHROOMS.contains(spec.carrier().getMaterial()) && !OreRegistry.has(block)) {
+            return null;
+        }
+        return spec;
+    }
+
+    /** The spec whose block state this block has, without asking the registry. */
+    private Spec carrierSpec(Block block) {
         Material type = block.getType();
-        if (type != Material.PETRIFIED_OAK_SLAB && type != Material.MUSHROOM_STEM
-            && type != Material.BROWN_MUSHROOM_BLOCK && type != Material.RED_MUSHROOM_BLOCK) {
+        if (type != Material.PETRIFIED_OAK_SLAB && !MUSHROOMS.contains(type)) {
             return null;
         }
         BlockData data = block.getBlockData();
@@ -96,7 +142,180 @@ public final class OreBlocks implements Listener {
     }
 
     public void place(Block block, String id) {
-        block.setBlockData(byId.get(id).carrier(), false);
+        Spec spec = byId.get(id);
+        block.setBlockData(spec.carrier(), false);
+        if (MUSHROOMS.contains(spec.carrier().getMaterial())) {
+            OreRegistry.add(block);
+        }
+    }
+
+    /** Admin: marks the block as ours if it has one of our mushroom states. Returns the spec id, or null. */
+    public String mark(Block block) {
+        Spec spec = carrierSpec(block);
+        if (spec == null || !MUSHROOMS.contains(spec.carrier().getMaterial())) {
+            return null;
+        }
+        OreRegistry.add(block);
+        return spec.id();
+    }
+
+    /** Admin: forgets the block and turns one face on, so it is a plain vanilla mushroom block. */
+    public boolean unmark(Block block) {
+        boolean had = OreRegistry.has(block);
+        OreRegistry.remove(block);
+        fixVanilla(block);
+        return had;
+    }
+
+    // ---------- vanilla mushroom blocks ----------
+
+    /** A vanilla mushroom block with every face off looks like ours; turn one face back on. */
+    private void fixVanilla(Block block) {
+        if (!MUSHROOMS.contains(block.getType()) || !(block.getBlockData() instanceof MultipleFacing facing)
+            || !facing.getFaces().isEmpty() || OreRegistry.has(block)) {
+            return;
+        }
+        BlockFace pick = BlockFace.UP;
+        for (BlockFace face : FACES) {
+            if (block.getRelative(face).getType() != block.getType()) {
+                pick = face;
+                break;
+            }
+        }
+        facing.setFace(pick, true);
+        block.setBlockData(facing, false);
+    }
+
+    /** Next tick (after vanilla has updated the neighbours' faces), fixes the block and its six neighbours. */
+    private void fixAround(Block block) {
+        if (plugin == null) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            fixVanilla(block);
+            for (BlockFace face : FACES) {
+                fixVanilla(block.getRelative(face));
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAnyPlace(BlockPlaceEvent event) {
+        Block block = event.getBlockPlaced();
+        Spec spec = carrierSpec(block);
+        if ((spec == null || !MUSHROOMS.contains(spec.carrier().getMaterial())) && OreRegistry.has(block)) {
+            OreRegistry.remove(block); // something else now stands where one of ours was
+        }
+        if (MUSHROOMS.contains(block.getType())) {
+            fixAround(block);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        piston(event.getBlocks(), event.getDirection(), event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        piston(event.getBlocks(), event.getDirection(), event);
+    }
+
+    /** Our blocks do not move; moved vanilla mushroom blocks are checked where they land. */
+    private void piston(List<Block> moved, BlockFace direction, org.bukkit.event.Cancellable event) {
+        for (Block block : moved) {
+            if (at(block) != null) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        for (Block block : moved) {
+            if (MUSHROOMS.contains(block.getType())) {
+                fixAround(block.getRelative(direction));
+                fixAround(block.getRelative(direction.getOppositeFace()));
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGrow(StructureGrowEvent event) {
+        for (BlockState state : event.getBlocks()) {
+            if (MUSHROOMS.contains(state.getType())) {
+                fixAround(state.getBlock());
+            }
+        }
+    }
+
+    /** Withers and other mobs do not break our blocks (they would drop the vanilla carrier). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityChange(EntityChangeBlockEvent event) {
+        if (at(event.getBlock()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---------- blocks placed before the registry ----------
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent event) {
+        if (event.isNewChunk()) {
+            OreRegistry.markScanned(event.getChunk());
+            return;
+        }
+        scanLegacy(event.getChunk());
+    }
+
+    /** Admin: scans this chunk again with a fresh exclusion list. Returns how many blocks were registered. */
+    public int rescan(Chunk chunk, Set<String> exclude) {
+        this.legacyExclude = exclude;
+        return scan(chunk);
+    }
+
+    /** Once per chunk: registers our mushroom states found in it, except the excluded positions (fixed to vanilla). */
+    private void scanLegacy(Chunk chunk) {
+        if (!legacyScan || OreRegistry.scanned(chunk)) {
+            return;
+        }
+        scan(chunk);
+    }
+
+    private int scan(Chunk chunk) {
+        int found = 0;
+        int excluded = 0;
+        for (Spec spec : byId.values()) {
+            if (!MUSHROOMS.contains(spec.carrier().getMaterial()) || !chunk.contains(spec.carrier())) {
+                continue;
+            }
+            ChunkSnapshot snap = chunk.getChunkSnapshot(false, false, false);
+            org.bukkit.World world = chunk.getWorld();
+            for (int y = world.getMinHeight(); y < world.getMaxHeight(); y++) {
+                if (snap.isSectionEmpty((y - world.getMinHeight()) >> 4)) {
+                    y |= 15;
+                    continue;
+                }
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        if (snap.getBlockType(x, y, z) != spec.carrier().getMaterial() || !snap.getBlockData(x, y, z).equals(spec.carrier())) {
+                            continue;
+                        }
+                        Block block = chunk.getBlock(x, y, z);
+                        if (legacyExclude.contains(world.getName() + " " + block.getX() + " " + block.getY() + " " + block.getZ())) {
+                            fixVanilla(block);
+                            excluded++;
+                        } else {
+                            OreRegistry.add(block);
+                            found++;
+                        }
+                    }
+                }
+            }
+        }
+        OreRegistry.markScanned(chunk);
+        if ((found > 0 || excluded > 0) && plugin != null) {
+            plugin.getLogger().info("ore registry: chunk " + chunk.getWorld().getName() + " " + chunk.getX() + "," + chunk.getZ()
+                + " registered " + found + " old block(s), made " + excluded + " excluded block(s) vanilla");
+        }
+        return found;
     }
 
     // ---------- mining speed ----------
@@ -181,6 +400,11 @@ public final class OreBlocks implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreakDone(BlockBreakEvent event) {
+        OreRegistry.remove(event.getBlock());
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
         explode(event.blockList());
@@ -239,6 +463,7 @@ public final class OreBlocks implements Listener {
         BlockPlaceEvent placeEvent = new BlockPlaceEvent(target, before, clicked, item, player, true, event.getHand());
         Bukkit.getPluginManager().callEvent(placeEvent);
         if (placeEvent.isCancelled() || !placeEvent.canBuild()) {
+            OreRegistry.remove(target);
             before.update(true, false);
             return;
         }

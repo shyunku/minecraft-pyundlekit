@@ -41,6 +41,7 @@ public final class OreService implements Listener {
         var pm = Bukkit.getPluginManager();
         pm.registerEvents(this, plugin);
         pm.registerEvents(blocks, plugin);
+        blocks.enable(plugin, plugin.getConfig().getBoolean("ores.legacyScan", true), legacyExclude());
         pm.registerEvents(new OreGuards(recipes.keys()), plugin);
         OreEffects effects = new OreEffects(plugin);
         pm.registerEvents(effects, plugin);
@@ -49,6 +50,27 @@ public final class OreService implements Listener {
         for (World world : Bukkit.getWorlds()) {
             addGenerator(world);
         }
+    }
+
+    /** plugins/PyundleKit/ore-legacy-exclude.txt: "world x y z" per line, # for comments. */
+    private java.util.Set<String> legacyExclude() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        java.io.File file = new java.io.File(plugin.getDataFolder(), "ore-legacy-exclude.txt");
+        if (!file.isFile()) {
+            return out;
+        }
+        try {
+            for (String line : java.nio.file.Files.readAllLines(file.toPath())) {
+                String t = line.trim().replaceAll("\\s+", " ");
+                if (!t.isEmpty() && !t.startsWith("#")) {
+                    out.add(t);
+                }
+            }
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("ore-legacy-exclude.txt: " + e.getMessage());
+        }
+        plugin.getLogger().info("ore registry: " + out.size() + " excluded position(s)");
+        return out;
     }
 
     @EventHandler
@@ -105,6 +127,27 @@ public final class OreService implements Listener {
                 }
                 blocks.place(target, args[2]);
                 sender.sendMessage(Component.text("놓았습니다: " + args[2], NamedTextColor.GREEN));
+            }
+            case "mark", "unmark" -> {
+                Block target = sender instanceof Player player ? player.getTargetBlockExact(8) : null;
+                if (target == null) {
+                    sender.sendMessage(Component.text("보고 있는 블록이 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                if (args[1].equalsIgnoreCase("mark")) {
+                    String id = blocks.mark(target);
+                    sender.sendMessage(id == null ? Component.text("우리 블록 모양이 아닙니다.", NamedTextColor.RED)
+                        : Component.text("등록했습니다: " + id, NamedTextColor.GREEN));
+                } else {
+                    sender.sendMessage(Component.text(blocks.unmark(target) ? "등록을 지우고 바닐라 블록으로 바꿨습니다." : "등록된 블록이 아닙니다.", NamedTextColor.GREEN));
+                }
+            }
+            case "rescan" -> {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                int n = blocks.rescan(player.getLocation().getChunk(), legacyExclude());
+                sender.sendMessage(Component.text("이 청크를 다시 훑었습니다: " + n + "개 등록", NamedTextColor.GREEN));
             }
             case "count" -> count(sender, args.length >= 3 ? Integer.parseInt(args[2]) : 8,
                 args.length >= 5 ? Integer.parseInt(args[3]) : 0, args.length >= 5 ? Integer.parseInt(args[4]) : 0);
