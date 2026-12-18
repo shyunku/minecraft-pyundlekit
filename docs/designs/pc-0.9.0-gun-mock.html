@@ -80,7 +80,7 @@
 <aside class="note">
   <div class="note-top">
     <div class="btns"><button id="copy">결과 복사</button><button class="sec" id="copyJson">수치 JSON 복사</button></div>
-    <p>확정: 총 1종 권총형(한 발 5, 0.5초마다, 8발, 장전 1초, 48칸, 플레이어 100%), 남은 탄은 조준점 오른쪽 아래 탄창 칸(노랑 = 남음, 회색 = 씀), 장전은 조준점 둘레 원, 총 들면 4갈래 조준점(바닐라 조준점 없음), 맞히면 흰 X, 탄환은 구리 + 화약 + 종이 → 6발. Shift를 누른 채 주황 점선(탄창 칸, 작업대 결과 칸)에 올리면 후보. Shift+총 클릭: 장전됨 → 쏘는 순간 → 장전 중 → 탄 없음. Shift+핫바 총 칸 클릭: 작업대(결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 총/탄환, Shift+왼쪽 위 클릭 = 닫기). 총·탄환 그림은 임시입니다.</p>
+    <p>확정: 총 1종 권총형(한 발 5, 0.5초마다, 8발, 장전 1초, 48칸, 플레이어 100%), 남은 탄은 조준점 오른쪽 아래 탄창 칸(노랑 = 남음, 회색 = 씀), 장전은 조준점 둘레 원, 총 들면 4갈래 조준점(바닐라 조준점 없음), 맞히면 흰 X, 탄환은 구리 + 화약 + 종이 → 6발. Shift를 누른 채 주황 점선(탄창 칸, 작업대 결과 칸)에 올리면 후보. Shift+총 클릭: 장전됨(지향) → 견착 → 쏘는 순간 → 장전 중 → 탄 없음. Shift+핫바 총 칸 클릭: 작업대(결과 칸에 마우스 = 툴팁, Shift+결과 칸 클릭 = 총/탄환, Shift+왼쪽 위 클릭 = 닫기). 총·탄환 그림은 임시입니다.</p>
   </div>
   <div class="note-list" id="noteList"></div>
   <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
@@ -121,7 +121,7 @@ const RECIPES = {
 };
 const KINDS = { pistol: { name: "권총", icon: "pistol" } };
 const PRESETS = {
-  chosen: { dmg: 5, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 1 },
+  chosen: { dmg: 5, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 1, zoom: 15, aimMove: 20, hip: 4, aimSpread: 0.3, settle: 0.25 },
   slower: { dmg: 5, gap: 0.8, mag: 8, reload: 1.5, range: 48, pvp: 0.75 },
   weaker: { dmg: 3, gap: 0.5, mag: 8, reload: 1, range: 48, pvp: 0.75 },
 };
@@ -139,7 +139,7 @@ const OPTS = {
 const pick = { pips: "row", recipe: "a", bullet: "paper" };
 const notes = {};
 let stats = { ...PRESETS.chosen };
-const STATES = ["ready", "fire", "reload", "empty"], STATE_NAME = { ready: "장전됨", fire: "쏘는 순간", reload: "장전 중", empty: "탄 없음" };
+const STATES = ["ready", "aim", "fire", "reload", "empty"], STATE_NAME = { ready: "장전됨(지향)", aim: "견착(우클릭 누르는 중)", fire: "쏘는 순간", reload: "장전 중", empty: "탄 없음" };
 let state = "fire", screen = "hud", recipeOf = "gun", mouse = null;
 
 // ---------- drawing helpers (canvas is 1280x720, 1 GUI px = 2) ----------
@@ -163,13 +163,14 @@ const CX = 320, CY = 180;
 function ammoNow() { return state === "empty" ? 0 : state === "reload" ? 0 : state === "fire" ? stats.mag - 1 : stats.mag; }
 
 function drawHud() {
-  if (IMG.range.naturalWidth) g.drawImage(IMG.range, 0, 0); else { g.fillStyle = "#6c95d6"; g.fillRect(0, 0, 1280, 720); }
+  const aiming = state === "aim", zf = aiming ? 1 + stats.zoom / 100 : 1;
+  if (IMG.range.naturalWidth) g.drawImage(IMG.range, 640 - 640 * zf, 360 - 360 * zf, 1280 * zf, 720 * zf); else { g.fillStyle = "#6c95d6"; g.fillRect(0, 0, 1280, 720); }
   const firing = state === "fire", reloading = state === "reload";
   // held gun (temporary art), bottom right, tilted toward the crosshair
-  const recoil = firing ? 14 : 0, lower = reloading ? 70 : 0;
-  g.save(); g.translate(1010 + recoil, 560 + recoil * 0.6 + lower); g.rotate(reloading ? 0.75 : 0.32);
+  const recoil = firing ? 14 : 0, lower = reloading ? 70 : 0, gx0 = aiming ? 760 : 1010, gy0 = aiming ? 590 : 560, rot = reloading ? 0.75 : aiming ? 0.08 : 0.32;
+  g.save(); g.translate(gx0 + recoil, gy0 + recoil * 0.6 + lower); g.rotate(rot);
   g.drawImage(ARTC[kind().icon], -150, -150, 300, 300);
-  const muzzle = new DOMMatrix().translate(1010 + recoil, 560 + recoil * 0.6 + lower).rotate((reloading ? 0.75 : 0.32) * 180 / Math.PI).transformPoint(new DOMPoint(-150 + 0 * 18.75, -150 + 6.5 * 18.75));
+  const muzzle = new DOMMatrix().translate(gx0 + recoil, gy0 + recoil * 0.6 + lower).rotate(rot * 180 / Math.PI).transformPoint(new DOMPoint(-150 + 0 * 18.75, -150 + 6.5 * 18.75));
   g.restore();
   const T = document.getElementById("tmpHand"); T.style.left = "1060px"; T.style.top = "430px";
   if (firing) {
@@ -183,7 +184,9 @@ function drawHud() {
     }
   }
   // crosshair
-  const open = firing ? 8 : state === "ready" ? 2 : 4;
+  // spread in degrees -> GUI px gap (rough: 1 degree ~ 2 GUI px at 70 FOV, GUI 2)
+  const spreadDeg = aiming ? stats.aimSpread : firing ? stats.hip + 1.5 : reloading || state === "empty" ? stats.hip : stats.hip;
+  const open = Math.max(1, Math.round(spreadDeg * 2));
   rect(CX - 0.5, CY - open - 5, 1, 5, "#fff"); rect(CX - 0.5, CY + open, 1, 5, "#fff");
   rect(CX - open - 5, CY - 0.5, 5, 1, "#fff"); rect(CX + open, CY - 0.5, 5, 1, "#fff");
   if (firing) {
@@ -217,6 +220,7 @@ function drawHud() {
   const pipsW = per * 4, pipsH = two ? 11 : 5;
   if (pick.pips === "rownum") text(String(ammo), ox + pipsW + 2, oy - 2, ammo === 0 ? "#ff5555" : "#fff", "left", 14);
   const ammoBox = [ox - 1, oy - 1, pipsW + (pick.pips === "rownum" ? 10 : 1), pipsH + 2];
+  if (aiming) text(`견착: 화면 ${stats.zoom}% 확대 · 이동 ${stats.aimMove}% · 달리기 불가`, 320, 40, "#e0e0e0", "center", 14);
   if (state === "empty") text("탄 없음 · 구리 탄환이 없습니다", 320, HB.y - 50, "#ff5555", "center");
   // hit areas
   H("handHit", 900 / U, 400 / U, 360 / U, 300 / U); H("crossHit", 0, 0, 0, 0, false); H("reloadHit", 0, 0, 0, 0, false);
@@ -285,6 +289,11 @@ const SLIDERS = [
   { k: "reload", name: "재장전(초)", min: 0, max: 6, step: 0.25, unit: "초" },
   { k: "range", name: "사거리(칸)", min: 8, max: 96, step: 4, unit: "칸" },
   { k: "pvp", name: "플레이어 상대 배율", min: 0.25, max: 1, step: 0.05, unit: "×" },
+  { k: "zoom", name: "견착 확대율(%)", min: 0, max: 40, step: 5, unit: "%" },
+  { k: "aimMove", name: "견착 이동속도(%)", min: 10, max: 100, step: 5, unit: "%" },
+  { k: "hip", name: "지향 퍼짐(°)", min: 0, max: 10, step: 0.5, unit: "°" },
+  { k: "aimSpread", name: "견착 퍼짐(°)", min: 0, max: 3, step: 0.1, unit: "°" },
+  { k: "settle", name: "모이는 시간(초)", min: 0, max: 1, step: 0.05, unit: "초" },
 ];
 // vanilla references (close range, no enchantments unless noted)
 const REF = [
@@ -292,7 +301,7 @@ const REF = [
   { name: "석궁", shot: 9, burst: 6.8, sus: 6.8, range: 64 },
   { name: "석궁 빠른 장전 III", shot: 9, burst: 16, sus: 16, range: 64 },
 ];
-const CAP = { shot: 9, burst: 6.8 };
+const CAP = { shot: 9, burst: 16 };
 function gunNumbers() {
   const s = stats, burst = s.dmg / s.gap;
   const sus = s.reload ? (s.dmg * s.mag) / ((s.mag - 1) * s.gap + s.reload + s.gap) : s.dmg / s.gap;
@@ -309,7 +318,7 @@ function cmpBlock() {
   };
   const warn = [];
   if (n.shot > CAP.shot) warn.push("한 발 피해가 9를 넘음");
-  if (n.burst > CAP.burst + 1e-9) warn.push("연사 초당 피해가 석궁(6.8)을 넘음");
+  if (n.burst > CAP.burst + 1e-9) warn.push("연사 초당 피해가 빠른 장전 III 석궁(16)을 넘음");
   return `<div class="cmp">${rows("burst", "연사 초당 피해", 18, CAP.burst)}${rows("sus", "장전 포함 초당 피해", 18)}${rows("shot", "한 발 피해", 12, CAP.shot)}${rows("range", "사거리(칸, 대략)", 100)}${warn.length ? `<div class="warn">${warn.join(" · ")}</div>` : ""}</div>`;
 }
 function renderNote() {
@@ -330,17 +339,16 @@ function renderNote() {
       box.appendChild(r);
       requestAnimationFrame(fit);
     });
-    if (k === "cap") {
-      const panel = document.createElement("div"); panel.id = "panel";
-      box.appendChild(panel);
-    }
     list.appendChild(box);
   }
+  const nb = document.createElement("div"); nb.className = "item";
+  nb.innerHTML = `<h3>권총 수치 (1차에서 고른 값 + 견착, 슬라이더로 바꿔 보기)</h3><div class="d" style="font-size:12px;color:#9aa3ab">좌클릭 = 발사, 우클릭 누르는 동안 = 견착. 견착 수치는 새로 정할 것(기본값은 추천)</div>`;
+  const panel = document.createElement("div"); panel.id = "panel"; nb.appendChild(panel); list.appendChild(nb);
   renderPanel();
 }
 function renderPanel() {
   const panel = document.getElementById("panel"); if (!panel) return;
-  const base = PRESETS[pick.cap];
+  const base = PRESETS.chosen;
   panel.innerHTML = `<div style="margin:8px 0 4px;color:#c7cdd3;font-size:12px;font-weight:600">수치 (노란 값 = 성격 기본값에서 바꿈)</div>` + SLIDERS.map(s =>
     `<div class="sl"><span>${s.name}</span><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${stats[s.k]}" data-k="${s.k}"><span class="v${stats[s.k] !== base[s.k] ? " mod" : ""}">${fmt(stats[s.k])}${s.unit === "×" ? "×" : s.unit}</span></div>`).join("") + cmpBlock();
   panel.querySelectorAll("input").forEach(inp => inp.oninput = e => { e.stopPropagation(); stats[inp.dataset.k] = +inp.value; renderPanel(); draw(); });
@@ -348,8 +356,7 @@ function renderPanel() {
 }
 function choose(k, id) {
   pick[k] = id;
-  if (k === "cap") stats = { ...PRESETS[id] };
-  renderNote(); draw();
+    renderNote(); draw();
 }
 function render() { draw(); renderNote(); }
 
@@ -381,7 +388,7 @@ document.getElementById("showNew").onchange = e => document.body.classList.toggl
 function toast() { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); }
 function json() {
   const n = gunNumbers();
-  return JSON.stringify({ kind: "pistol", damage: stats.dmg, shotInterval: stats.gap, magazine: stats.mag, reload: stats.reload, range: stats.range, playerMultiplier: stats.pvp,
+  return JSON.stringify({ kind: "pistol", damage: stats.dmg, shotInterval: stats.gap, magazine: stats.mag, reload: stats.reload, range: stats.range, playerMultiplier: stats.pvp, aimZoomPercent: stats.zoom, aimMovePercent: stats.aimMove, hipSpreadDeg: stats.hip, aimSpreadDeg: stats.aimSpread, aimSettleSeconds: stats.settle,
     burstDps: +n.burst.toFixed(2), sustainedDps: +n.sus.toFixed(2), ammoPips: pick.pips, gunRecipe: pick.recipe, bulletRecipe: pick.bullet }, null, 2);
 }
 document.getElementById("copyJson").onclick = () => navigator.clipboard.writeText(json()).then(toast);
@@ -392,7 +399,7 @@ document.getElementById("copy").onclick = () => {
     out.push(`- ${gr.title}: ${o.name}`);
     const n = (notes[k + ":" + o.id] || "").trim();
     if (n) out.push("  의견: " + n.replace(/\n/g, "\n  "));
-    if (k === "cap") out.push("  수치: " + SLIDERS.map(s => `${s.name} ${fmt(stats[s.k])}`).join(", "));
+    if (k === "pips") out.push("  수치: " + SLIDERS.map(s => `${s.name} ${fmt(stats[s.k])}`).join(", "));
   }
   navigator.clipboard.writeText(out.join("\n")).then(toast);
 };
