@@ -28,6 +28,7 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.Allay;
 import org.bukkit.entity.ArmorStand;
@@ -119,6 +120,7 @@ public final class GunService implements Listener {
         }
         registerRecipes();
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getPluginManager().registerEvents(new GunEnchants(items), plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         Bukkit.getOnlinePlayers().forEach(p -> p.discoverRecipes(keys));
         Bukkit.getOnlinePlayers().forEach(this::sendConfig);
@@ -298,11 +300,12 @@ public final class GunService implements Listener {
             }
             return;
         }
+        int ticks = GunEnchants.reloadTicks(settings, gun);
         st.reloadSlot = inv.getHeldItemSlot();
-        st.reloadUntil = Bukkit.getCurrentTick() + settings.reloadTicks;
+        st.reloadUntil = Bukkit.getCurrentTick() + ticks;
         player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, SoundCategory.PLAYERS, 0.8f, 1.3f);
-        sendReload(player, settings.reloadTicks);
-        if (settings.reloadTicks == 0) {
+        sendReload(player, ticks);
+        if (ticks == 0) {
             finishReload(player, st);
         }
     }
@@ -421,6 +424,7 @@ public final class GunService implements Listener {
             return;
         }
         double spread = spread(player);
+        ItemStack fired = gun.clone();
         GunItems.setLoaded(gun, loaded - 1);
         inv.setItemInMainHand(gun);
         player.damageItemStack(EquipmentSlot.HAND, 1);
@@ -430,7 +434,7 @@ public final class GunService implements Listener {
         st.nextShotTick = now + settings.cooldownTicks;
         protectedUntil.remove(player.getUniqueId());
 
-        shoot(player, spread);
+        shoot(player, spread, fired);
         if (loaded - 1 <= 0 && bulletsIn(inv) > 0) {
             // empty: start reloading right away, like holding R
             Bukkit.getScheduler().runTaskLater(plugin, () -> startReload(player, false), Math.max(1, settings.cooldownTicks / 2));
@@ -489,28 +493,72 @@ public final class GunService implements Listener {
         return e.customName() != null && !(e instanceof Boss);
     }
 
-    private void shoot(Player player, double spread) {
+    private void shoot(Player player, double spread, ItemStack gun) {
         World world = player.getWorld();
         Location eye = player.getEyeLocation();
         Vector dir = cone(eye.getDirection(), spread);
         double range = eye.getBlock().isLiquid() ? settings.underwaterRange : settings.range;
-        RayTraceResult hit = world.rayTrace(eye, dir, range, FluidCollisionMode.NEVER, true, 0.2, e -> stops(player, e));
+        // Piercing: the shot goes on through one more living target per level; blocks, armor stands, frames stop it
+        int pierce = 1 + GunEnchants.level(gun, Enchantment.PIERCING);
+        List<LivingEntity> targets = new ArrayList<>();
+        Set<Entity> passed = new HashSet<>();
+        Location from = eye.clone();
+        double left = range;
+        RayTraceResult hit;
+        Vector end;
+        while (true) {
+            hit = world.rayTrace(from, dir, left, FluidCollisionMode.NEVER, true, 0.2, e -> !passed.contains(e) && stops(player, e));
+            if (hit == null) {
+                end = from.toVector().add(dir.clone().multiply(left));
+                break;
+            }
+            end = hit.getHitPosition();
+            if (!(hit.getHitEntity() instanceof LivingEntity target) || target instanceof ArmorStand) {
+                break;
+            }
+            targets.add(target);
+            passed.add(target);
+            if (targets.size() >= pierce) {
+                break;
+            }
+            left -= end.distance(from.toVector());
+            from = end.toLocation(world);
+            if (left <= 0) {
+                break;
+            }
+        }
 
-        Vector end = hit != null ? hit.getHitPosition() : eye.toVector().add(dir.clone().multiply(range));
+        RayTraceResult last = hit;
         debug(String.format("%s shot yaw=%.1f pitch=%.1f spread=%.2f aiming=%s hit=%s", player.getName(), eye.getYaw(), eye.getPitch(), spread, aiming(player),
-            hit == null ? "none" : hit.getHitEntity() != null ? hit.getHitEntity().getType() + "@" + hit.getHitEntity().getLocation().toVector()
-                : "block " + hit.getHitBlock().getType()));
-        effects(player, eye, dir, end, hit);
+            targets.isEmpty() ? (last == null ? "none" : last.getHitBlock() != null ? "block " + last.getHitBlock().getType() : String.valueOf(last.getHitEntity().getType()))
+                : targets.stream().map(t -> t.getType() + "@" + t.getLocation().toVector()).toList().toString()));
+        effects(player, eye, dir, end, last);
         world.sendGameEvent(player, GameEvent.PROJECTILE_SHOOT, eye.toVector());
 
-        if (hit == null || !(hit.getHitEntity() instanceof LivingEntity target) || target instanceof ArmorStand) {
-            return;
+        boolean hitAny = false;
+        boolean killed = false;
+        for (LivingEntity target : targets) {
+            if (damage(player, target, dir, gun)) {
+                hitAny = true;
+                killed |= target.isDead() || target.getHealth() <= 0;
+            }
         }
-        double amount = settings.damage;
+        if (hitAny) {
+            // the client mod shows a white X on the crosshair (red when it killed)
+            JsonObject msg = new JsonObject();
+            msg.addProperty("t", "gunHit");
+            msg.addProperty("kill", killed);
+            sendToClient(player, msg);
+        }
+    }
+
+    /** One target's share of a shot: Power raises the damage, Flame sets it on fire, Punch pushes it back. */
+    private boolean damage(Player player, LivingEntity target, Vector dir, ItemStack gun) {
+        double amount = GunEnchants.damage(settings, gun);
         if (target instanceof Player victim) {
             Integer until = protectedUntil.get(victim.getUniqueId());
             if (until != null && Bukkit.getCurrentTick() < until) {
-                return;
+                return false;
             }
             amount *= settings.pvpMultiplier;
         }
@@ -518,10 +566,10 @@ public final class GunService implements Listener {
             amount *= settings.bossMultiplier;
         }
         if (target instanceof Wither wither && wither.getHealth() <= maxHealth(wither) / 2) {
-            return; // armored wither shrugs off shots, like arrows
+            return false; // armored wither shrugs off shots, like arrows
         }
         if (amount <= 0) {
-            return;
+            return false;
         }
         shooting = true;
         try {
@@ -529,11 +577,23 @@ public final class GunService implements Listener {
         } finally {
             shooting = false;
         }
-        // the client mod shows a white X on the crosshair (red when it killed)
-        JsonObject msg = new JsonObject();
-        msg.addProperty("t", "gunHit");
-        msg.addProperty("kill", target.isDead() || target.getHealth() <= 0);
-        sendToClient(player, msg);
+        if (target.isDead()) {
+            return true;
+        }
+        if (GunEnchants.level(gun, Enchantment.FLAME) > 0 && !(target instanceof org.bukkit.entity.Enderman)) {
+            target.setFireTicks(Math.max(target.getFireTicks(), settings.flameTicks));
+        }
+        int punch = GunEnchants.level(gun, Enchantment.PUNCH);
+        if (punch > 0) {
+            var resist = target.getAttribute(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+            double scale = punch * settings.punchPerLevel * Math.max(0, 1 - (resist == null ? 0 : resist.getValue()));
+            Vector flat = dir.clone().setY(0);
+            if (scale > 0 && flat.lengthSquared() > 1e-6) {
+                flat.normalize().multiply(scale);
+                target.setVelocity(target.getVelocity().add(new Vector(flat.getX(), 0.1, flat.getZ())));
+            }
+        }
+        return true;
     }
 
     private static double maxHealth(LivingEntity e) {

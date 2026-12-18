@@ -203,7 +203,242 @@ public final class GunCheck implements FabricClientGameTest {
         context.takeScreenshot("gun-third-aim-back");
         aimOff(context);
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        enchantments(context);
         finish(context);
+    }
+
+    private static final String ALL_BOOK = "enchanted_book[stored_enchantments={\"minecraft:power\":5,\"minecraft:quick_charge\":3,"
+        + "\"minecraft:piercing\":4,\"minecraft:flame\":1,\"minecraft:punch\":2,\"minecraft:unbreaking\":3,\"minecraft:mending\":1}]";
+    private static final BlockPos ANVIL = new BlockPos(112, -60, 104);
+    private static final BlockPos GRINDSTONE = new BlockPos(114, -60, 104);
+
+    /** Anvil + book only, vanilla costs and merging; each allowed enchantment changes the shot; grindstone takes them off. */
+    private void enchantments(ClientGameTestContext context) {
+        cmd(context, "kill @e[type=!player,x=120,y=-60,z=115,distance=..40]");
+        cmd(context, "clear @s");
+        cmd(context, "setblock 112 -60 104 minecraft:anvil");
+        cmd(context, "setblock 114 -60 104 minecraft:grindstone[face=floor]");
+        cmd(context, "tp @s 113 -60 106.5 180 30");
+        cmd(context, "xp set @s 60 levels");
+        cmd(context, "pyundle gun give pistol 1");
+        cmd(context, "give @s enchanted_book[stored_enchantments={\"minecraft:sharpness\":5,\"minecraft:infinity\":1}]");
+        context.waitTicks(10);
+
+        // a book of enchantments the pistol does not take: no result
+        open(context, ANVIL);
+        moveIn(context, true);
+        moveIn(context, false);
+        check("sharpness + infinity book: no anvil result", resultSlot(context).isEmpty());
+        close(context);
+        cmd(context, "clear @s minecraft:enchanted_book");
+        cmd(context, "give @s " + ALL_BOOK);
+        context.waitTicks(5);
+
+        // all seven at once: vanilla book cost 5+3+4+2+4+3+2 = 23 levels
+        open(context, ANVIL);
+        moveIn(context, true);
+        moveIn(context, false);
+        ItemStack result = resultSlot(context);
+        int cost = context.computeOnClient(client -> ((net.minecraft.world.inventory.AnvilMenu) client.player.containerMenu).getCost());
+        String tip = tooltip(context, result);
+        System.out.println("[GunCheck] enchanted tooltip: " + tip);
+        check("all-seven book: 7 enchantments (" + result.getEnchantments().size() + "), cost 23 (" + cost + ")",
+            result.getEnchantments().size() == 7 && cost == 23);
+        boolean ko = tip.contains("힘 V") && tip.contains("빠른 장전 III") && tip.contains("관통 IV") && tip.contains("화염")
+            && tip.contains("밀어내기 II") && tip.contains("내구성 III") && tip.contains("수선");
+        boolean en = tip.contains("Power V") && tip.contains("Quick Charge III") && tip.contains("Piercing IV") && tip.contains("Flame")
+            && tip.contains("Punch II") && tip.contains("Unbreaking III") && tip.contains("Mending");
+        check("tooltip names them like vanilla (Power V ... Mending)", ko || en);
+        check("lore shows 7 damage and 0.4 s reload", tip.contains("7 피해") && tip.contains("장전 0.4초"));
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 2, 0,
+            net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(5);
+        int levels = context.computeOnClient(client -> client.player.experienceLevel);
+        check("took it for 23 levels (60 -> " + levels + ")", levels == 37);
+        close(context);
+        selectPistol(context);
+        boolean foil = context.computeOnClient(client -> client.player.getMainHandItem().hasFoil());
+        check("enchanted pistol has the glint", foil);
+        clearChat(context);
+        context.takeScreenshot("gun-enchanted-hand");
+
+        // Quick Charge III: reload in 0.4 s
+        cmd(context, "pyundle gun give bullet 64");
+        cmd(context, "tp @s 110.5 -60 110.5 0 -30");
+        context.waitTicks(5);
+        context.runOnClient(client -> KeyMapping.click(R));
+        context.waitTicks(11);
+        check("Quick Charge III reloads within 11 ticks (" + loaded(context) + ")", loaded(context) == 8);
+
+        // Power V + Piercing + Flame: three cows in a row each take 7 and burn
+        cmd(context, "summon cow 110.5 -60 114.5 {NoAI:1b}");
+        cmd(context, "summon cow 110.5 -60 116.5 {NoAI:1b}");
+        cmd(context, "summon cow 110.5 -60 118.5 {NoAI:1b}");
+        context.waitTicks(10);
+        cmd(context, "tp @s 110.5 -60 110.5 facing 110.5 -60.92 118.5");
+        context.waitTicks(5);
+        aimOn(context);
+        context.waitTicks(15);
+        tap(context);
+        context.waitTicks(4);
+        float c1 = health(context, 110.5, 114.5);
+        float c2 = health(context, 110.5, 116.5);
+        float c3 = health(context, 110.5, 118.5);
+        boolean fire = context.computeOnClient(client -> client.level.getEntitiesOfClass(net.minecraft.world.entity.animal.cow.Cow.class,
+            new AABB(109, -61, 113, 112, -57, 120)).stream().filter(Entity::isOnFire).count() == 3);
+        check(String.format("Power V + Piercing: three cows hit for 7 (%.1f %.1f %.1f), Flame: all burning (%s)", c1, c2, c3, fire),
+            c1 > 0 && c1 <= 3.01 && c2 > 0 && c2 <= 3.01 && c3 > 0 && c3 <= 3.01 && fire);
+        aimOff(context);
+        cmd(context, "kill @e[type=cow]");
+
+        // Punch II: a walking cow is thrown back a few blocks
+        cmd(context, "summon cow 110.5 -60 113.5");
+        context.waitTicks(10);
+        double z0 = cowZ(context);
+        cmd(context, "tp @s 110.5 -60 110.5 facing 110.5 -60.92 " + z0);
+        context.waitTicks(5);
+        aimOn(context);
+        context.waitTicks(15);
+        tap(context);
+        context.waitTicks(25);
+        aimOff(context);
+        double z1 = cowZ(context);
+        check(String.format("Punch II knocks the cow back (%.2f -> %.2f)", z0, z1), z1 - z0 > 2);
+        cmd(context, "kill @e[type=cow]");
+
+        // Unbreaking III: far less than one durability per shot
+        cmd(context, "tp @s 110.5 -60 110.5 0 -30");
+        context.waitTicks(5);
+        int d0 = damage(context);
+        int ammo0 = loaded(context) + bullets(context);
+        for (int i = 0; i < 30; i++) {
+            context.waitTicks(11);
+            tap(context);
+        }
+        context.waitTicks(20);
+        int shots = ammo0 - loaded(context) - bullets(context);
+        int used = damage(context) - d0;
+        check("Unbreaking III: " + shots + " shots used " + used + " durability", shots >= 20 && used * 2 <= shots);
+
+        // Mending: experience repairs it
+        if (damage(context) == 0) {
+            cmd(context, "pyundle gun give bullet 1"); // keep going; nothing to mend
+        }
+        int before = damage(context);
+        cmd(context, "summon experience_orb ~ ~ ~ {Value:20}");
+        context.waitTicks(20);
+        check("Mending: experience repaired it (" + before + " -> " + damage(context) + ")", before == 0 || damage(context) < before);
+
+        // two pistols merge like vanilla: enchantments kept, durability added
+        cmd(context, "pyundle gun give pistol 1");
+        cmd(context, "tp @s 113 -60 106.5 180 30");
+        context.waitTicks(5);
+        int worn = damage(context);
+        open(context, ANVIL);
+        moveIn(context, true);
+        moveIn(context, true);
+        ItemStack merged = resultSlot(context);
+        check("pistol + pistol: enchantments kept (" + merged.getEnchantments().size() + "), worn " + worn + " -> "
+            + merged.getDamageValue(), merged.getEnchantments().size() == 7 && (worn == 0 || merged.getDamageValue() < worn));
+        close(context);
+        cmd(context, "clear @s");
+
+        // same level twice goes one up: Unbreaking II + II = III; prior work raises the second cost (1 + 3)
+        cmd(context, "pyundle gun give pistol 1");
+        cmd(context, "give @s enchanted_book[stored_enchantments={\"minecraft:unbreaking\":2}] 2");
+        context.waitTicks(5);
+        open(context, ANVIL);
+        moveIn(context, true);
+        moveIn(context, false);
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 2, 0,
+            net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(5);
+        moveIn(context, true);
+        moveIn(context, false);
+        ItemStack twice = resultSlot(context);
+        int cost2 = context.computeOnClient(client -> ((net.minecraft.world.inventory.AnvilMenu) client.player.containerMenu).getCost());
+        String tip2 = tooltip(context, twice);
+        boolean ub3 = tip2.contains("내구성 III") || tip2.contains("Unbreaking III");
+        check("Unbreaking II + II = III (" + ub3 + "), second cost 4 (" + cost2 + ")", ub3 && cost2 == 4);
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 2, 0,
+            net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(5);
+        close(context);
+
+        // the grindstone takes them off and the lore goes back to the base numbers
+        cmd(context, "clear @s");
+        cmd(context, "pyundle gun give pistol 1");
+        cmd(context, "give @s " + ALL_BOOK);
+        context.waitTicks(5);
+        open(context, ANVIL);
+        moveIn(context, true);
+        moveIn(context, false);
+        context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 2, 0,
+            net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player));
+        context.waitTicks(5);
+        close(context);
+        open(context, GRINDSTONE);
+        moveIn(context, true);
+        ItemStack ground = resultSlot(context);
+        String tip3 = tooltip(context, ground);
+        check("grindstone: no enchantments left (" + ground.getEnchantments().size() + "), lore back to 5 damage / 1 s",
+            !ground.isEmpty() && ground.getEnchantments().isEmpty() && tip3.contains("5 피해") && tip3.contains("장전 1초"));
+        close(context);
+        cmd(context, "setblock 112 -60 104 air");
+        cmd(context, "setblock 114 -60 104 air");
+    }
+
+    private static void open(ClientGameTestContext context, BlockPos pos) {
+        context.runOnClient(client -> client.gameMode.useItemOn(client.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false)));
+        context.waitTicks(10);
+    }
+
+    private static void close(ClientGameTestContext context) {
+        context.runOnClient(client -> client.player.closeContainer());
+        context.waitTicks(5);
+    }
+
+    /** Shift-clicks the first pistol (or enchanted book) from the inventory part of the open menu. */
+    private static void moveIn(ClientGameTestContext context, boolean pistol) {
+        context.runOnClient(client -> {
+            var menu = client.player.containerMenu;
+            for (int i = 3; i < menu.slots.size(); i++) {
+                ItemStack s = menu.getSlot(i).getItem();
+                boolean match = pistol ? dev.shyunku.pyundlekit.client.Guns.isPistol(s) : s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+                if (match) {
+                    client.gameMode.handleContainerInput(menu.containerId, i, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player);
+                    return;
+                }
+            }
+        });
+        context.waitTicks(8);
+    }
+
+    private static ItemStack resultSlot(ClientGameTestContext context) {
+        return context.computeOnClient(client -> client.player.containerMenu.getSlot(2).getItem().copy());
+    }
+
+    private static String tooltip(ClientGameTestContext context, ItemStack stack) {
+        return context.computeOnClient(client -> String.join(" | ", stack.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(client.level),
+            client.player, net.minecraft.world.item.TooltipFlag.Default.NORMAL).stream().map(net.minecraft.network.chat.Component::getString).toList()));
+    }
+
+    private static void selectPistol(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            for (int i = 0; i < 9; i++) {
+                if (dev.shyunku.pyundlekit.client.Guns.isPistol(client.player.getInventory().getItem(i))) {
+                    client.player.getInventory().setSelectedSlot(i);
+                    return;
+                }
+            }
+        });
+        context.waitTicks(5);
+    }
+
+    private static double cowZ(ClientGameTestContext context) {
+        return context.computeOnClient(client -> client.level.getEntitiesOfClass(net.minecraft.world.entity.animal.cow.Cow.class,
+            new AABB(100, -61, 100, 140, -55, 130)).stream().findFirst().map(Entity::getZ).orElse(-1.0));
     }
 
     private static void clearChat(ClientGameTestContext context) {

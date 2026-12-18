@@ -37,6 +37,12 @@ public final class GunSettings {
     public float aimMoveSpeed = 0.2f;
     public int aimZoomPercent = 10;
 
+    // enchantments (anvil + book only): Power, Quick Charge, Piercing, Flame, Punch, Unbreaking, Mending
+    public double powerPerLevel = 0.4;
+    public int quickChargeTicksPerLevel = 4;
+    public int flameTicks = 80;
+    public double punchPerLevel = 0.6;
+
     /** I iron ingot, C copper ingot, M cylinder, K pistol part, S stick, A adamantite fragment, N iron nugget, F flint and steel, W planks. */
     public List<String> pistolShape = List.of("III", "KMK", "S  ");
     public List<String> partShape = List.of("ANA");
@@ -73,6 +79,10 @@ public final class GunSettings {
             s.perShotResetTicks = Math.max(1, p.getInt("spread.perShotResetTicks", s.perShotResetTicks));
             s.aimMoveSpeed = (float) p.getDouble("aim.moveSpeed", s.aimMoveSpeed);
             s.aimZoomPercent = p.getInt("aim.zoomPercent", s.aimZoomPercent);
+            s.powerPerLevel = p.getDouble("enchant.powerPerLevel", s.powerPerLevel);
+            s.quickChargeTicksPerLevel = Math.max(0, p.getInt("enchant.quickChargeTicksPerLevel", s.quickChargeTicksPerLevel));
+            s.flameTicks = Math.max(0, p.getInt("enchant.flameTicks", s.flameTicks));
+            s.punchPerLevel = p.getDouble("enchant.punchPerLevel", s.punchPerLevel);
             List<String> shape = p.getStringList("recipe");
             if (!shape.isEmpty()) {
                 s.pistolShape = shape;

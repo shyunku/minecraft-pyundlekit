@@ -86,18 +86,25 @@ public final class GunItems {
             .speedMultiplier(settings.aimMoveSpeed)
             .interactVibrations(false)
             .build());
-        stack.setData(DataComponentTypes.LORE, ItemLore.lore(lore()));
+        stack.setData(DataComponentTypes.LORE, ItemLore.lore(lore(settings.damage, settings.reloadTicks)));
         setLoaded(stack, 0);
         return stack;
     }
 
-    private List<Component> lore() {
+    /** Rewrites the stats lines for the pistol's Power and Quick Charge levels. */
+    public void refreshLore(ItemStack stack) {
+        if (isPistol(stack)) {
+            stack.setData(DataComponentTypes.LORE, ItemLore.lore(lore(GunEnchants.damage(settings, stack), GunEnchants.reloadTicks(settings, stack))));
+        }
+    }
+
+    private List<Component> lore(double damage, int reloadTicks) {
         return List.of(
             Component.empty(),
             line("주로 사용하는 손에 있을 때:", NamedTextColor.GRAY),
-            line(" " + num(settings.damage) + " 피해 (한 발)", NamedTextColor.DARK_GREEN),
+            line(" " + num(damage) + " 피해 (한 발)", NamedTextColor.DARK_GREEN),
             line(" " + num(settings.cooldownTicks / 20.0) + "초마다 발사", NamedTextColor.DARK_GREEN),
-            line(" 탄창 " + settings.magazine + "발 · 장전 " + num(settings.reloadTicks / 20.0) + "초", NamedTextColor.DARK_GREEN),
+            line(" 탄창 " + settings.magazine + "발 · 장전 " + num(reloadTicks / 20.0) + "초", NamedTextColor.DARK_GREEN),
             line(" 사거리 " + num(settings.range) + "칸", NamedTextColor.DARK_GREEN),
             line("좌클릭 발사(한 발씩) · 우클릭 견착 · R 장전", NamedTextColor.GRAY));
     }
