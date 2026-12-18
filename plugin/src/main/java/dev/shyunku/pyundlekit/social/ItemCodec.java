@@ -2,6 +2,7 @@ package dev.shyunku.pyundlekit.social;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.ore.OreItems;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -89,13 +90,16 @@ public final class ItemCodec {
         return wants;
     }
 
-    /** How many of each material the player carries in the 36 main slots. */
+    /**
+     * How many of each material the player carries in the 36 main slots. Our items (ores, food, guns) sit on
+     * netherite bases and never count as the vanilla item a want names.
+     */
     public static Map<Material, Integer> carried(Player player) {
         Map<Material, Integer> counts = new HashMap<>();
         PlayerInventory inventory = player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack != null && !stack.getType().isAir()) {
+            if (stack != null && !stack.getType().isAir() && OreItems.id(stack) == null) {
                 counts.merge(stack.getType(), stack.getAmount(), Integer::sum);
             }
         }
@@ -116,7 +120,7 @@ public final class ItemCodec {
             for (int pass = 0; pass < 2 && left > 0; pass++) {
                 for (int slot = 0; slot < 36 && left > 0; slot++) {
                     ItemStack stack = inventory.getItem(slot);
-                    if (stack == null || stack.getType() != want.material()) {
+                    if (stack == null || stack.getType() != want.material() || OreItems.id(stack) != null) {
                         continue;
                     }
                     boolean plain = !stack.hasItemMeta() || !stack.getItemMeta().hasEnchants() && !stack.getItemMeta().hasDisplayName();

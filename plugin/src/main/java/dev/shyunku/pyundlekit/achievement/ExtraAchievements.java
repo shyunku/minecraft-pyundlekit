@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.achievement;
 
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
+import dev.shyunku.pyundlekit.ore.OreItems;
 import io.papermc.paper.event.block.BeaconActivatedEvent;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import java.time.Duration;
@@ -982,7 +983,8 @@ public final class ExtraAchievements implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSmith(SmithItemEvent event) {
         ItemStack result = event.getInventory().getResult();
-        if (event.getWhoClicked() instanceof Player player && result != null && result.getType() == Material.NETHERITE_PICKAXE) {
+        if (event.getWhoClicked() instanceof Player player && result != null && result.getType() == Material.NETHERITE_PICKAXE
+            && OreItems.id(result) == null) {
             mark(player, "netherite_tool");
         }
     }

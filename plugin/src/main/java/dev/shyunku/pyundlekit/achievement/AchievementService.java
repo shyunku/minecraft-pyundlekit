@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.achievement;
 
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
+import dev.shyunku.pyundlekit.ore.OreItems;
 import java.util.ArrayDeque;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -1155,7 +1156,8 @@ public final class AchievementService {
             && DIAMOND_ARMOR.contains(leggings.getType()) && DIAMOND_ARMOR.contains(boots.getType());
         boolean fullNetherite = helmet != null && chestplate != null && leggings != null && boots != null
             && NETHERITE_ARMOR.contains(helmet.getType()) && NETHERITE_ARMOR.contains(chestplate.getType())
-            && NETHERITE_ARMOR.contains(leggings.getType()) && NETHERITE_ARMOR.contains(boots.getType());
+            && NETHERITE_ARMOR.contains(leggings.getType()) && NETHERITE_ARMOR.contains(boots.getType())
+            && Arrays.stream(armor).allMatch(item -> OreItems.id(item) == null); // adamantite/astrite sit on netherite bases
         boolean fullEnchantArmor = fullArmor && Arrays.stream(armor).allMatch(this::hasAnyEnchant);
         boolean lowDurability = Arrays.stream(armor).anyMatch(this::isArmorLowDurability);
 

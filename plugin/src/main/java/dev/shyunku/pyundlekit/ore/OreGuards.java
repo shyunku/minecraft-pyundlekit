@@ -6,10 +6,12 @@ import java.util.Objects;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Container;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -48,6 +50,20 @@ public final class OreGuards implements Listener {
         for (ItemStack stack : event.getInventory().getMatrix()) {
             if (OreItems.id(stack) != null) {
                 event.getInventory().setResult(null);
+                return;
+            }
+        }
+    }
+
+    /** The crafter has its own event: without this, our netherite-scrap based items craft netherite ingots there. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCrafterCraft(CrafterCraftEvent event) {
+        if (ours(event.getRecipe()) || !(event.getBlock().getState() instanceof Container crafter)) {
+            return;
+        }
+        for (ItemStack stack : crafter.getInventory().getContents()) {
+            if (OreItems.id(stack) != null) {
+                event.setCancelled(true);
                 return;
             }
         }
