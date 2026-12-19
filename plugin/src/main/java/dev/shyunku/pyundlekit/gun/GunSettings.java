@@ -20,7 +20,7 @@ public final class GunSettings {
     public int cooldownTicks = 10;
     public int magazine = 8;
     public int reloadTicks = 20;
-    public double range = 48;
+    public double range = 96;
     public int durability = 300;
     public double soundRange = 48;
 

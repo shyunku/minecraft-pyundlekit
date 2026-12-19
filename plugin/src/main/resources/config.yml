@@ -380,7 +380,7 @@ guns:
     cooldownTicks: 10         # 0.5 s between shots
     magazine: 8
     reloadTicks: 20           # 1 s
-    range: 48
+    range: 96
     durability: 300           # one per shot; repair with iron ingots
     soundRange: 48
     # I iron ingot, C copper ingot, M cylinder, K pistol part, S stick, A adamantite fragment, N iron nugget, F flint and steel, W planks
