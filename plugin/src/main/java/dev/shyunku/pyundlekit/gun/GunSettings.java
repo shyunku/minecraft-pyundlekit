@@ -25,13 +25,16 @@ public final class GunSettings {
     public double soundRange = 48;
 
     // spread in degrees (half-angle of the cone)
-    public double hipSpread = 6;
-    public double aimSpread = 0.5;
+    // one value per state (owner, 2026-12-20); aiming settles from the hip value to the aim value
+    public double hipSpread = 0.8;
+    public double aimSpread = 0.25;
     public int aimSettleTicks = 5;
-    public double moveSpread = 1.5;
-    public double airSpread = 3;
+    public double moveSpread = 6;
+    public double aimMoveSpread = 0.6;
+    public double airSpread = 9;
+    public double moveAirSpread = 12;
     /** Elytra flight: fixed spread, aiming does not narrow it. */
-    public double glideSpread = 24;
+    public double glideSpread = 20;
     /** Shots on the head (eyes and up) do this much more, on players and mobs alike. */
     public double headshotMultiplier = 1.25;
     public double perShotSpread = 0.5;
@@ -79,6 +82,8 @@ public final class GunSettings {
             s.aimSettleTicks = Math.max(0, p.getInt("spread.aimSettleTicks", s.aimSettleTicks));
             s.moveSpread = p.getDouble("spread.move", s.moveSpread);
             s.airSpread = p.getDouble("spread.air", s.airSpread);
+            s.aimMoveSpread = p.getDouble("spread.aimMove", s.aimMoveSpread);
+            s.moveAirSpread = p.getDouble("spread.moveAir", s.moveAirSpread);
             s.glideSpread = p.getDouble("spread.glide", s.glideSpread);
             s.headshotMultiplier = p.getDouble("headshot", s.headshotMultiplier);
             s.perShotSpread = p.getDouble("spread.perShot", s.perShotSpread);

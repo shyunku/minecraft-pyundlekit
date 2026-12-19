@@ -199,6 +199,8 @@ public final class GunService implements Listener {
         msg.addProperty("settle", settings.aimSettleTicks);
         msg.addProperty("move", settings.moveSpread);
         msg.addProperty("air", settings.airSpread);
+        msg.addProperty("aimMove", settings.aimMoveSpread);
+        msg.addProperty("moveAir", settings.moveAirSpread);
         msg.addProperty("glide", settings.glideSpread);
         msg.addProperty("perShot", settings.perShotSpread);
         msg.addProperty("perShotReset", settings.perShotResetTicks);
@@ -369,21 +371,22 @@ public final class GunService implements Listener {
     public double spread(Player player) {
         State st = state(player);
         int now = Bukkit.getCurrentTick();
-        double base = settings.hipSpread;
         boolean aiming = aiming(player);
+        boolean moving = st.speed > 0.06;
+        boolean air = !((Entity) player).isOnGround() && !player.isInsideVehicle();
+        double base;
         if (player.isGliding()) {
             // elytra flight: allowed like a bow, but wild; aiming does not help (#35 decision 2026-12-20)
             base = settings.glideSpread;
-            aiming = false;
-        } else if (aiming) {
-            double t = settings.aimSettleTicks <= 0 ? 1 : Math.min(1, player.getActiveItemUsedTime() / (double) settings.aimSettleTicks);
-            base = settings.hipSpread + (settings.aimSpread - settings.hipSpread) * t;
-        }
-        if (!player.isGliding() && st.speed > 0.06) {
-            base += settings.moveSpread * (aiming ? 0.5 : 1);
-        }
-        if (!player.isGliding() && !((Entity) player).isOnGround() && !player.isInsideVehicle()) {
-            base += settings.airSpread;
+        } else if (air) {
+            base = moving ? settings.moveAirSpread : settings.airSpread;
+        } else {
+            double hip = moving ? settings.moveSpread : settings.hipSpread;
+            base = hip;
+            if (aiming) {
+                double t = settings.aimSettleTicks <= 0 ? 1 : Math.min(1, player.getActiveItemUsedTime() / (double) settings.aimSettleTicks);
+                base = hip + ((moving ? settings.aimMoveSpread : settings.aimSpread) - hip) * t;
+            }
         }
         if (now - st.lastShotTick <= settings.perShotResetTicks) {
             base += settings.perShotSpread * st.streak;

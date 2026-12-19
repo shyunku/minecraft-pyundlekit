@@ -25,12 +25,14 @@ public final class GunHud {
     // numbers from the server ("gunCfg"); defaults match config.yml
     private static int magazine = 8;
     private static int cooldown = 10;
-    private static double hip = 6;
-    private static double aim = 0.5;
+    private static double hip = 0.8;
+    private static double aim = 0.25;
+    private static double aimMove = 0.6;
+    private static double moveAir = 12;
     private static int settle = 5;
-    private static double move = 1.5;
-    private static double air = 3;
-    private static double glide = 24;
+    private static double move = 6;
+    private static double air = 9;
+    private static double glide = 20;
     private static double perShot = 0.5;
     private static int perShotReset = 10;
     private static int zoomPercent = 10;
@@ -73,6 +75,10 @@ public final class GunHud {
                 settle = m.get("settle").getAsInt();
                 move = m.get("move").getAsDouble();
                 air = m.get("air").getAsDouble();
+                if (m.has("aimMove")) {
+                    aimMove = m.get("aimMove").getAsDouble();
+                    moveAir = m.get("moveAir").getAsDouble();
+                }
                 if (m.has("glide")) {
                     glide = m.get("glide").getAsDouble();
                 }
@@ -155,12 +161,15 @@ public final class GunHud {
         float t = aimProgress(partialTick);
         boolean aiming = t > 0 || (player.isUsingItem() && Guns.isPistol(player.getUseItem()));
         boolean gliding = player.isFallFlying();
-        double base = gliding ? glide : aiming ? hip + (aim - hip) * t : hip;
-        if (!gliding && speed > 0.06) {
-            base += move * (aiming ? 0.5 : 1);
-        }
-        if (!gliding && !player.onGround() && !player.isPassenger()) {
-            base += air;
+        boolean moving = speed > 0.06;
+        double base;
+        if (gliding) {
+            base = glide;
+        } else if (!player.onGround() && !player.isPassenger()) {
+            base = moving ? moveAir : air;
+        } else {
+            double from = moving ? move : hip;
+            base = aiming ? from + ((moving ? aimMove : aim) - from) * t : from;
         }
         if (lastShotAge <= perShotReset) {
             base += perShot * streak;

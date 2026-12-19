@@ -388,13 +388,15 @@ guns:
     partRecipe: ["ANA"]
     cylinderRecipe: [" I ", "ICI", " I "]
     headshot: 1.25            # damage on head hits (players and mobs)
-    spread:                   # degrees
-      hip: 6                  # not aiming
-      aim: 0.5                # aiming, after aimSettleTicks
+    spread:                   # degrees, cone half-angle, one value per state
+      hip: 0.8                # standing, not aiming
+      move: 6                 # moving (over 1.2 blocks/s), not aiming
+      air: 9                  # jumping or falling
+      moveAir: 12             # moving while in the air
+      aim: 0.25               # aiming, standing (after aimSettleTicks)
+      aimMove: 0.6            # aiming while moving
       aimSettleTicks: 5
-      move: 1.5               # moving (half while aiming)
-      air: 3
-      glide: 24               # elytra flight (aiming does not narrow it)
+      glide: 20               # elytra flight (aiming does not narrow it)
       perShot: 0.5            # per shot in a row
       perShotResetTicks: 10
     aim:
