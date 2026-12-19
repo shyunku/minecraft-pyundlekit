@@ -1,0 +1,96 @@
+package dev.shyunku.pyundlekit.boss;
+
+import java.util.List;
+import java.util.function.Function;
+import net.kyori.adventure.bossbar.BossBar;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+
+/**
+ * The new bosses (#36): their model, sounds, where they may be summoned and how they fight. Numbers follow
+ * docs/tasks/0036.md (3.2-3.6, "보스 에셋 확정").
+ *
+ * @param id         boss id, also the BetterModel model name
+ * @param label      shown name
+ * @param sound      prefix of its sounds (boss.&lt;sound&gt;_idle ...)
+ * @param footSpeed  ground speed that matches its walk animation, blocks/s
+ * @param moveSpeed  ground speed it really walks at, blocks/s (the walk animation is sped up to match)
+ * @param sealLook   vanilla item model the summon seal borrows until the client mod has its own
+ * @param place      null when a seal may be used at this spot, else the reason it may not
+ * @param brain      makes the fight's pattern logic
+ */
+public record BossKind(String id, String label, String sound, double footSpeed, double moveSpeed, BossBar.Color color,
+        String sealLook, Function<Location, String> place, Function<BossFight, BossBrain> brain) {
+
+    public static final BossKind GRAVEKEEPER = new BossKind("gravekeeper", "무덤지기", "gk", 0.39, 1.2, BossBar.Color.BLUE,
+        "minecraft:echo_shard", BossKind::gravekeeperPlace, GravekeeperBrain::new);
+    public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 군주", "el", 0.26, 0.9, BossBar.Color.RED,
+        "minecraft:magma_cream", BossKind::emberPlace,
+        fight -> new SimpleBrain(fight, "fist_slam", 1.32, 3.4, 16, 6));
+    public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
+        "minecraft:ender_eye", BossKind::voidPlace,
+        fight -> new SimpleBrain(fight, "scythe_dash", 1.0, 2.2, 14, 5));
+
+    public static final List<BossKind> ALL = List.of(GRAVEKEEPER, EMBER_LORD, VOID_HUNTER);
+
+    public static BossKind of(String id) {
+        for (BossKind kind : ALL) {
+            if (kind.id.equalsIgnoreCase(id)) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    public String sealId() {
+        return id + "_seal";
+    }
+
+    /** Overworld surface at night, under open sky. */
+    private static String gravekeeperPlace(Location at) {
+        World world = at.getWorld();
+        if (world.getEnvironment() != World.Environment.NORMAL) {
+            return "무덤지기는 오버월드에서만 부를 수 있습니다.";
+        }
+        long time = world.getTime() % 24000;
+        if (time < 13000 || time >= 23000) {
+            return "무덤지기는 밤에만 부를 수 있습니다.";
+        }
+        if (world.getHighestBlockYAt(at) >= at.getBlockY()) {
+            return "하늘이 보이는 곳에서만 부를 수 있습니다.";
+        }
+        return null;
+    }
+
+    /** Nether, Y 32-110. */
+    private static String emberPlace(Location at) {
+        if (at.getWorld().getEnvironment() != World.Environment.NETHER) {
+            return "잿불 군주는 네더에서만 부를 수 있습니다.";
+        }
+        if (at.getBlockY() < 32 || at.getBlockY() > 110) {
+            return "잿불 군주는 Y 32~110에서만 부를 수 있습니다.";
+        }
+        return null;
+    }
+
+    /** The End's outer islands, after the dragon has been killed once. */
+    private static String voidPlace(Location at) {
+        World world = at.getWorld();
+        if (world.getEnvironment() != World.Environment.THE_END) {
+            return "공허의 사냥꾼은 엔드에서만 부를 수 있습니다.";
+        }
+        if (Math.hypot(at.getX(), at.getZ()) < 1000) {
+            return "공허의 사냥꾼은 엔드 바깥 섬에서만 부를 수 있습니다.";
+        }
+        if (world.getEnderDragonBattle() != null && !world.getEnderDragonBattle().hasBeenPreviouslyKilled()) {
+            return "엔더 드래곤을 한 번 잡은 뒤에 부를 수 있습니다.";
+        }
+        return null;
+    }
+
+    /** Item the seal is made of (stand-in look, real art comes with the client mod). */
+    public Material sealBase() {
+        return Material.NETHERITE_SCRAP;
+    }
+}

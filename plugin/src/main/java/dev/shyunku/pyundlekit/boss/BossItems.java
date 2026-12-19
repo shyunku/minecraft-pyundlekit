@@ -1,0 +1,77 @@
+package dev.shyunku.pyundlekit.boss;
+
+import dev.shyunku.pyundlekit.ore.OreItems;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
+import io.papermc.paper.datacomponent.item.ItemLore;
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+
+/**
+ * Boss items (#36.5): summon seals, first-kill trophies and boss drops. They carry the shared item id tag, so the
+ * ore guards keep them out of vanilla recipes. Until the client mod has their art they borrow a vanilla look.
+ */
+public final class BossItems {
+    private BossItems() {
+    }
+
+    public static ItemStack seal(BossKind kind) {
+        ItemStack stack = base(kind.sealId(), kind.label() + " 소환 인장", Material.NETHERITE_SCRAP, kind.sealLook());
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
+        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.setData(DataComponentTypes.LORE, lore(
+            "땅에 대고 우클릭하면 5초 뒤 " + kind.label() + "가 나타납니다.",
+            "혼자 잡기는 어렵습니다. 여럿이 모여서 부르세요."));
+        return stack;
+    }
+
+    /** First-kill trophy: worn on the head as decoration. */
+    public static ItemStack trophy(BossKind kind) {
+        ItemStack stack = base(kind.id() + "_trophy", kind.label() + " 트로피", Material.NETHERITE_SCRAP, "minecraft:wither_skeleton_skull");
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
+        stack.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.HEAD).build());
+        stack.setData(DataComponentTypes.LORE, lore(kind.label() + "를 처음 쓰러뜨린 기념입니다.", "머리에 쓸 수 있습니다."));
+        return stack;
+    }
+
+    /** The Gravekeeper's lantern (its spawn-thinning effect comes with the Gravekeeper, #36.6). */
+    public static ItemStack gravekeeperLantern() {
+        ItemStack stack = base("gravekeeper_lantern", "무덤지기 등불", Material.NETHERITE_SCRAP, "minecraft:soul_lantern");
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
+        stack.setData(DataComponentTypes.LORE, lore("놓아 두면 반경 32칸에 적대 몹이 덜 생깁니다.", "무덤지기에게서만 얻을 수 있습니다."));
+        return stack;
+    }
+
+    public static BossKind sealKind(ItemStack stack) {
+        String id = OreItems.id(stack);
+        if (id == null || !id.endsWith("_seal")) {
+            return null;
+        }
+        return BossKind.of(id.substring(0, id.length() - "_seal".length()));
+    }
+
+    private static ItemStack base(String id, String name, Material material, String look) {
+        ItemStack stack = ItemStack.of(material);
+        stack.editMeta(meta -> meta.getPersistentDataContainer().set(OreItems.ID_KEY, PersistentDataType.STRING, id));
+        stack.setData(DataComponentTypes.ITEM_MODEL, Key.key(look));
+        stack.setData(DataComponentTypes.ITEM_NAME, Component.text(name));
+        stack.unsetData(DataComponentTypes.DAMAGE_RESISTANT);
+        return stack;
+    }
+
+    private static ItemLore lore(String... lines) {
+        List<Component> list = new ArrayList<>();
+        for (String line : lines) {
+            list.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        }
+        return ItemLore.lore(list);
+    }
+}

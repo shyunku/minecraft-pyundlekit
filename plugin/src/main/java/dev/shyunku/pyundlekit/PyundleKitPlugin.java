@@ -88,6 +88,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.social.MarketService marketService;
     private ThirstService thirstService;
     private Runnable bossTestShutdown;
+    private dev.shyunku.pyundlekit.boss.BossService bossService;
     private dev.shyunku.pyundlekit.ore.OreService oreService;
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
@@ -146,6 +147,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         disableAdvancementMessages();
         initializeSocial();
         enableBossTest();
+        enableBosses();
         if (backendApiClient.isEnabled()) {
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingServerActions, 20L, 10L);
@@ -187,6 +189,16 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         bossTestShutdown = dev.shyunku.pyundlekit.boss.BossTestMenu.enable(this);
     }
 
+    // Boss fights (#36.5): summon seals, shared fight rules, rewards. The bosses are BetterModel models.
+    private void enableBosses() {
+        if (!getServer().getPluginManager().isPluginEnabled("BetterModel")) {
+            getLogger().warning("BetterModel is not loaded; boss fights are off.");
+            return;
+        }
+        bossService = new dev.shyunku.pyundlekit.boss.BossService(this);
+        bossService.enable();
+    }
+
     public dev.shyunku.pyundlekit.social.SocialService getSocialService() {
         return socialService;
     }
@@ -205,6 +217,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (bossService != null) {
+            bossService.disable();
+        }
         if (bossTestShutdown != null) {
             bossTestShutdown.run();
         }
@@ -463,6 +478,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("gun") && gunService != null) {
             return gunService.command(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("boss") && bossService != null) {
+            return bossService.command(sender, args);
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("ore") && oreService != null) {
             return oreService.command(sender, args);

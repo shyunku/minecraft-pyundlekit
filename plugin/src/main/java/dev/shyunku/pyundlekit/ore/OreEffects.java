@@ -34,6 +34,8 @@ import org.bukkit.plugin.Plugin;
 public final class OreEffects implements Listener {
     /** Scoreboard tag that elite mobs (#36) will carry. */
     public static final String ELITE_TAG = "pyundle_elite";
+    /** Scoreboard tag of the new bosses (#36, boss/BossFight). */
+    public static final String BOSS_TAG = "pyundle_boss";
     private static final Set<EntityType> BOSSES = Set.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN, EntityType.WARDEN);
     private static final NamespacedKey SET_SPEED = new NamespacedKey(OreItems.NS, "astrite_set_speed");
     private static final NamespacedKey SET_FALL = new NamespacedKey(OreItems.NS, "astrite_set_fall");
@@ -124,7 +126,8 @@ public final class OreEffects implements Listener {
             OreItems.Def weapon = OreItems.def(attacker.getInventory().getItemInMainHand());
             if (weapon != null && weapon.mat() == OreItems.Mat.ASTRITE && OreItems.WEAPONS.contains(weapon.part())) {
                 double bonus = 0;
-                if (BOSSES.contains(victim.getType()) || victim.getScoreboardTags().contains(ELITE_TAG)) {
+                if (BOSSES.contains(victim.getType()) || victim.getScoreboardTags().contains(ELITE_TAG)
+                    || victim.getScoreboardTags().contains(BOSS_TAG)) {
                     bonus += 0.20;
                 }
                 if (isNight(victim.getWorld())) {

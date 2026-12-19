@@ -409,3 +409,52 @@ guns:
 dev:
   # /보스테스트 (op): boss model motion test menu with a target dummy. Needs BetterModel.
   bossTest: false
+
+# Boss fights (#36.5, docs/tasks/0036.md 3.1). Needs BetterModel. Shared rules for every new boss; the boss
+# patterns are in the code. Health per boss is for one player and grows by health.perPlayer for each extra player.
+bosses:
+  enabled: true
+  debug: false
+  maxActiveFights: 1
+  summon:
+    ritualSeconds: 5
+    minSpawnDistance: 200
+    floorRadius: 10
+    floorSolidShare: 0.70
+    floorLiquidShare: 0.20
+    clearHeight: 6
+    clearShare: 0.90
+  health:
+    perPlayer: 0.5
+    countAfterSeconds: 20
+    countRadius: 48
+    base:
+      gravekeeper: 2500
+      ember_lord: 4000
+      void_hunter: 7000
+  arena:
+    radius: 30
+    returnHealShare: 0.03
+    abandonRadius: 64
+    abandonSeconds: 60
+    barRadius: 64
+  damage:
+    hitCapShare: 0.02
+    ranged: 0.7
+    explosion: 0.3
+    mob: 0.5
+    unreachable: 0.25
+    unreachableDistance: 20
+    unreachableHeight: 5
+    pullCooldownSeconds: 10
+  time:
+    enrageSeconds: 600
+    leaveSeconds: 900
+    enrageDamage: 1.5
+    enrageSpeed: 1.2
+  reward:
+    contributeDamageShare: 0.05
+    contributeSeconds: 30
+    idleSeconds: 60
+    cooldownHours: 20
+    despawnSeconds: 600

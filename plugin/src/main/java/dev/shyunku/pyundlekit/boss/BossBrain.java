@@ -1,0 +1,34 @@
+package dev.shyunku.pyundlekit.boss;
+
+/** A boss's pattern logic. {@link BossFight} owns the shared rules and calls this every tick. */
+public interface BossBrain {
+    /** Called every tick while the fight runs. */
+    void tick();
+
+    /** Short phase label for the boss bar ("1단계"), or null for none. */
+    default String phase() {
+        return null;
+    }
+
+    /** The boss took this much virtual damage (after all the shared rules). */
+    default void onHurt(double amount) {
+    }
+
+    /** True while the brain plays an animation it must not be interrupted in (no idle or walk switch). */
+    default boolean busy() {
+        return false;
+    }
+
+    /** A ranged hit landed (arrow, trident, pistol). {@code at} is where the projectile was, null for pistol shots. */
+    default void onRangedHit(org.bukkit.entity.Player attacker, org.bukkit.Location at) {
+    }
+
+    /** While true the boss takes no damage at all (it is under the ground, for example). */
+    default boolean invulnerable() {
+        return false;
+    }
+
+    /** The fight is over (killed, reset or left). */
+    default void onEnd(BossFight.End end) {
+    }
+}
