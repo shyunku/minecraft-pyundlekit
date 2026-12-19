@@ -387,12 +387,14 @@ guns:
     recipe: ["III", "KMK", "S  "]       # barrel / frame with the cylinder / grip
     partRecipe: ["ANA"]
     cylinderRecipe: [" I ", "ICI", " I "]
+    headshot: 1.25            # damage on head hits (players and mobs)
     spread:                   # degrees
       hip: 6                  # not aiming
       aim: 0.5                # aiming, after aimSettleTicks
       aimSettleTicks: 5
       move: 1.5               # moving (half while aiming)
       air: 3
+      glide: 24               # elytra flight (aiming does not narrow it)
       perShot: 0.5            # per shot in a row
       perShotResetTicks: 10
     aim:

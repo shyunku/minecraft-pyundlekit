@@ -199,6 +199,7 @@ public final class GunService implements Listener {
         msg.addProperty("settle", settings.aimSettleTicks);
         msg.addProperty("move", settings.moveSpread);
         msg.addProperty("air", settings.airSpread);
+        msg.addProperty("glide", settings.glideSpread);
         msg.addProperty("perShot", settings.perShotSpread);
         msg.addProperty("perShotReset", settings.perShotResetTicks);
         msg.addProperty("zoom", settings.aimZoomPercent);
@@ -370,14 +371,18 @@ public final class GunService implements Listener {
         int now = Bukkit.getCurrentTick();
         double base = settings.hipSpread;
         boolean aiming = aiming(player);
-        if (aiming) {
+        if (player.isGliding()) {
+            // elytra flight: allowed like a bow, but wild; aiming does not help (#35 decision 2026-12-20)
+            base = settings.glideSpread;
+            aiming = false;
+        } else if (aiming) {
             double t = settings.aimSettleTicks <= 0 ? 1 : Math.min(1, player.getActiveItemUsedTime() / (double) settings.aimSettleTicks);
             base = settings.hipSpread + (settings.aimSpread - settings.hipSpread) * t;
         }
-        if (st.speed > 0.06) {
+        if (!player.isGliding() && st.speed > 0.06) {
             base += settings.moveSpread * (aiming ? 0.5 : 1);
         }
-        if (!((Entity) player).isOnGround() && !player.isInsideVehicle()) {
+        if (!player.isGliding() && !((Entity) player).isOnGround() && !player.isInsideVehicle()) {
             base += settings.airSpread;
         }
         if (now - st.lastShotTick <= settings.perShotResetTicks) {
@@ -410,8 +415,8 @@ public final class GunService implements Listener {
             }
             return;
         }
-        if (player.isGliding() || player.isBlocking() || eyeInBlock(player)) {
-            debug(player.getName() + " blocked: gliding/blocking/eye in block");
+        if (player.isBlocking() || eyeInBlock(player)) {
+            debug(player.getName() + " blocked: blocking/eye in block");
             return;
         }
         int loaded = Math.min(settings.magazine, GunItems.loaded(gun));
@@ -501,6 +506,7 @@ public final class GunService implements Listener {
         // Piercing: the shot goes on through one more living target per level; blocks, armor stands, frames stop it
         int pierce = 1 + GunEnchants.level(gun, Enchantment.PIERCING);
         List<LivingEntity> targets = new ArrayList<>();
+        List<Vector> hitAt = new ArrayList<>();
         Set<Entity> passed = new HashSet<>();
         Location from = eye.clone();
         double left = range;
@@ -517,6 +523,7 @@ public final class GunService implements Listener {
                 break;
             }
             targets.add(target);
+            hitAt.add(end.clone());
             passed.add(target);
             if (targets.size() >= pierce) {
                 break;
@@ -537,8 +544,9 @@ public final class GunService implements Listener {
 
         boolean hitAny = false;
         boolean killed = false;
-        for (LivingEntity target : targets) {
-            if (damage(player, target, dir, gun)) {
+        for (int i = 0; i < targets.size(); i++) {
+            LivingEntity target = targets.get(i);
+            if (damage(player, target, dir, gun, headshot(target, hitAt.get(i)))) {
                 hitAny = true;
                 killed |= target.isDead() || target.getHealth() <= 0;
             }
@@ -553,8 +561,11 @@ public final class GunService implements Listener {
     }
 
     /** One target's share of a shot: Power raises the damage, Flame sets it on fire, Punch pushes it back. */
-    private boolean damage(Player player, LivingEntity target, Vector dir, ItemStack gun) {
+    private boolean damage(Player player, LivingEntity target, Vector dir, ItemStack gun, boolean head) {
         double amount = GunEnchants.damage(settings, gun);
+        if (head) {
+            amount *= settings.headshotMultiplier;
+        }
         if (target instanceof Player victim) {
             Integer until = protectedUntil.get(victim.getUniqueId());
             if (until != null && Bukkit.getCurrentTick() < until) {
@@ -594,6 +605,14 @@ public final class GunService implements Listener {
             }
         }
         return true;
+    }
+
+    /** The shot landed on the head: from the eyes up to the top of the hitbox (half a block below the eyes at most). */
+    private static boolean headshot(LivingEntity target, Vector at) {
+        double eyeY = target.getEyeLocation().getY();
+        double top = target.getBoundingBox().getMaxY();
+        double below = Math.min(0.5, Math.max(0.15, (top - eyeY) * 2));
+        return at.getY() >= eyeY - below;
     }
 
     private static double maxHealth(LivingEntity e) {

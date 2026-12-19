@@ -30,6 +30,7 @@ public final class GunHud {
     private static int settle = 5;
     private static double move = 1.5;
     private static double air = 3;
+    private static double glide = 24;
     private static double perShot = 0.5;
     private static int perShotReset = 10;
     private static int zoomPercent = 10;
@@ -72,6 +73,9 @@ public final class GunHud {
                 settle = m.get("settle").getAsInt();
                 move = m.get("move").getAsDouble();
                 air = m.get("air").getAsDouble();
+                if (m.has("glide")) {
+                    glide = m.get("glide").getAsDouble();
+                }
                 perShot = m.get("perShot").getAsDouble();
                 perShotReset = m.get("perShotReset").getAsInt();
                 zoomPercent = m.get("zoom").getAsInt();
@@ -150,15 +154,20 @@ public final class GunHud {
         LocalPlayer player = Minecraft.getInstance().player;
         float t = aimProgress(partialTick);
         boolean aiming = t > 0 || (player.isUsingItem() && Guns.isPistol(player.getUseItem()));
-        double base = aiming ? hip + (aim - hip) * t : hip;
-        if (speed > 0.06) {
+        boolean gliding = player.isFallFlying();
+        double base = gliding ? glide : aiming ? hip + (aim - hip) * t : hip;
+        if (!gliding && speed > 0.06) {
             base += move * (aiming ? 0.5 : 1);
         }
-        if (!player.onGround() && !player.isPassenger()) {
+        if (!gliding && !player.onGround() && !player.isPassenger()) {
             base += air;
         }
         if (lastShotAge <= perShotReset) {
             base += perShot * streak;
+        }
+        if (player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
+            || player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) {
+            base *= 2;
         }
         return base;
     }

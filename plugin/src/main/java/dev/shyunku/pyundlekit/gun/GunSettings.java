@@ -30,6 +30,10 @@ public final class GunSettings {
     public int aimSettleTicks = 5;
     public double moveSpread = 1.5;
     public double airSpread = 3;
+    /** Elytra flight: fixed spread, aiming does not narrow it. */
+    public double glideSpread = 24;
+    /** Shots on the head (eyes and up) do this much more, on players and mobs alike. */
+    public double headshotMultiplier = 1.25;
     public double perShotSpread = 0.5;
     public int perShotResetTicks = 10;
 
@@ -75,6 +79,8 @@ public final class GunSettings {
             s.aimSettleTicks = Math.max(0, p.getInt("spread.aimSettleTicks", s.aimSettleTicks));
             s.moveSpread = p.getDouble("spread.move", s.moveSpread);
             s.airSpread = p.getDouble("spread.air", s.airSpread);
+            s.glideSpread = p.getDouble("spread.glide", s.glideSpread);
+            s.headshotMultiplier = p.getDouble("headshot", s.headshotMultiplier);
             s.perShotSpread = p.getDouble("spread.perShot", s.perShotSpread);
             s.perShotResetTicks = Math.max(1, p.getInt("spread.perShotResetTicks", s.perShotResetTicks));
             s.aimMoveSpeed = (float) p.getDouble("aim.moveSpeed", s.aimMoveSpeed);
