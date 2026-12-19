@@ -404,3 +404,8 @@ guns:
       flameTicks: 80          # Flame: sets the target on fire for 4 s
       punchPerLevel: 0.6      # Punch I-II: knockback like a Punch arrow
       # Piercing I-IV: the shot goes through one more target per level
+
+# Developer tools. Keep off on the live server.
+dev:
+  # /보스테스트 (op): boss model motion test menu with a target dummy. Needs BetterModel.
+  bossTest: false

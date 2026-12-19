@@ -15,6 +15,7 @@
     <gson.version>2.11.0</gson.version>
     <sqlite.jdbc.version>3.50.3.0</sqlite.jdbc.version>
     <voicechat.api.version>2.6.27</voicechat.api.version>
+    <bettermodel.version>3.8.0</bettermodel.version>
     <junit.version>5.10.2</junit.version>
   </properties>
 
@@ -51,6 +52,18 @@
       <groupId>de.maxhenkel.voicechat</groupId>
       <artifactId>voicechat-api</artifactId>
       <version>${voicechat.api.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.toxicity188</groupId>
+      <artifactId>bettermodel-api</artifactId>
+      <version>${bettermodel.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.toxicity188</groupId>
+      <artifactId>bettermodel-bukkit-api</artifactId>
+      <version>${bettermodel.version}</version>
       <scope>provided</scope>
     </dependency>
     <dependency>

@@ -87,6 +87,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.social.TradeService tradeService;
     private dev.shyunku.pyundlekit.social.MarketService marketService;
     private ThirstService thirstService;
+    private Runnable bossTestShutdown;
     private dev.shyunku.pyundlekit.ore.OreService oreService;
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
@@ -144,6 +145,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
         initializeSocial();
+        enableBossTest();
         if (backendApiClient.isEnabled()) {
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingServerActions, 20L, 10L);
@@ -173,6 +175,18 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    // Boss motion test menu (/보스테스트): local test servers only (dev.bossTest), needs BetterModel.
+    private void enableBossTest() {
+        if (!getConfig().getBoolean("dev.bossTest", false)) {
+            return;
+        }
+        if (!getServer().getPluginManager().isPluginEnabled("BetterModel")) {
+            getLogger().warning("dev.bossTest is on but BetterModel is not loaded; /보스테스트 is not registered.");
+            return;
+        }
+        bossTestShutdown = dev.shyunku.pyundlekit.boss.BossTestMenu.enable(this);
+    }
+
     public dev.shyunku.pyundlekit.social.SocialService getSocialService() {
         return socialService;
     }
@@ -191,6 +205,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (bossTestShutdown != null) {
+            bossTestShutdown.run();
+        }
         if (emptyServerPause != null) {
             emptyServerPause.stop();
         }

@@ -3,7 +3,7 @@ main: dev.shyunku.pyundlekit.PyundleKitPlugin
 version: ${project.version}
 api-version: "26.3"
 description: Pyundle server kit (members, achievements, leaderboard, random spawn).
-softdepend: [voicechat]
+softdepend: [voicechat, BetterModel]
 commands:
   pyundle:
     description: Pyundle admin commands.
