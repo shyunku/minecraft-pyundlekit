@@ -1376,6 +1376,9 @@ public final class ExtraAchievements implements Listener {
                 tagJockey(living);
                 checkMaceSmash(attacker, living, event.getFinalDamage());
             }
+            if (attacker != null && ok(attacker) && victim instanceof LivingEntity living && !(victim instanceof Player)) {
+                checkOneShot(attacker, living, event);
+            }
         }
 
         if (!(victim instanceof Player player) || !ok(player)) {
@@ -1420,6 +1423,24 @@ public final class ExtraAchievements implements Listener {
         boolean fullHealth = maxHealth == null || victim.getHealth() >= maxHealth.getValue() - 0.01D;
         if (fullHealth && finalDamage >= victim.getHealth()) {
             mark(attacker, "mace_smash");
+        }
+    }
+
+    /** One hit (melee, arrow, trident, pistol) kills a mob of 20+ max health from full health. Bosses keep a fake health. */
+    private void checkOneShot(Player attacker, LivingEntity victim, EntityDamageEvent event) {
+        DamageCause cause = event.getCause();
+        if (cause != DamageCause.ENTITY_ATTACK && cause != DamageCause.ENTITY_SWEEP_ATTACK && cause != DamageCause.PROJECTILE) {
+            return;
+        }
+        if (victim.getScoreboardTags().contains("pyundle_boss") || victim.getScoreboardTags().contains("pyundle_boss_clone")) {
+            return;
+        }
+        AttributeInstance maxHealth = victim.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth == null || maxHealth.getValue() < 20.0D) {
+            return;
+        }
+        if (victim.getHealth() >= maxHealth.getValue() - 0.01D && event.getFinalDamage() >= victim.getHealth()) {
+            mark(attacker, "one_shot");
         }
     }
 

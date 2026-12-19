@@ -345,6 +345,7 @@ public final class AchievementDefs {
         add(defs, "ominous_vault", "불길한 예감은 틀리지 않아", "ominous_vault", 1L, 800);
         add(defs, "heavy_core", "무겁네요..", "heavy_core", 1L, 1200);
         add(defs, "mace_smash", "묵직한 한 방", "mace_smash", 1L, 600);
+        add(defs, "one_shot", "한방컷", "one_shot", 1L, 300);
         add(defs, "wind_charge_jump", "바람따라 구름따라", "wind_charge_jump", 1L, 150);
         add(defs, "ancient_city", "쉿, 정숙하세요", "ancient_city", 1L, 300);
         add(defs, "stronghold", "THE END", "stronghold", 1L, 300);

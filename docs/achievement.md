@@ -520,6 +520,7 @@
 | `ominous_vault` | `ominous_vault` | 1 | 800 | 불길한 금고(Ominous Vault)를 연다 |
 | `heavy_core` | `heavy_core` | 1 | 1,200 | 무거운 코어(Heavy Core)를 얻는다 |
 | `mace_smash` | `mace_smash` | 1 | 600 | 철퇴(Mace) 낙하 공격으로 몹을 한 방에 처치한다 |
+| `one_shot` | `one_shot` | 1 | 300 | 최대 체력 20 이상인 몹을 체력이 가득 찬 상태에서 한 번의 공격(근접·화살·삼지창·권총)으로 처치한다. 폭발·낙하 같은 환경 피해와 보스는 셈하지 않는다 |
 | `wind_charge_jump` | `wind_charge_jump` | 1 | 150 | 돌풍구(Wind Charge)로 자기 몸을 날려 10블록 이상 올라간다 |
 | `ancient_city` | `ancient_city` | 1 | 300 | 고대 도시 구조물 안에 들어간다 |
 | `stronghold` | `stronghold` | 1 | 300 | 요새 안에 들어간다 |

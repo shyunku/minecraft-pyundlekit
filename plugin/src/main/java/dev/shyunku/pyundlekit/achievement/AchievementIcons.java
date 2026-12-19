@@ -395,6 +395,7 @@ icons.put("trial_first", "minecraft:trial_key");
         icons.put("ominous_vault", "minecraft:ominous_trial_key");
         icons.put("heavy_core", "minecraft:heavy_core");
         icons.put("mace_smash", "minecraft:mace");
+        icons.put("one_shot", "minecraft:netherite_sword");
         icons.put("wind_charge_jump", "minecraft:wind_charge");
         icons.put("ancient_city", "minecraft:sculk_shrieker");
         icons.put("stronghold", "minecraft:ender_eye");
