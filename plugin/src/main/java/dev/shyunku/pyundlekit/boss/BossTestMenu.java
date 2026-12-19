@@ -55,8 +55,8 @@ public final class BossTestMenu implements Listener {
     /** core_open (held on its last frame) -> core_hold looped for CORE_HOLD_SECONDS -> core_close. */
     private static final String CORE_FULL = "core_full";
     private static final double CORE_HOLD_SECONDS = 4.0;
-    /** Seconds into core_close when the plate meets the chest. */
-    private static final double CORE_SHUT_AT = 0.9;
+    /** Seconds into core_close when the plate meets the chest (the bang); before it the plate creaks up. */
+    private static final double CORE_SHUT_AT = 1.35;
     private static final long HURT_SOUND_GAP_MS = 250;
     /** The walk button puts the dummy this far away so the boss walks long enough to measure its steady speed. */
     private static final double WALK_DUMMY = 7.0;
@@ -210,7 +210,7 @@ public final class BossTestMenu implements Listener {
             }
             if (m.id().equals(CORE_FULL)) {
                 lore.add("core_open → core_hold " + (int) CORE_HOLD_SECONDS + "초 (코어에서 불꽃) → core_close");
-                lore.add("닫히는 소리 (임시: 철문 + 철골렘) " + CORE_SHUT_AT + "초");
+                lore.add("닫힘: 끼익(임시 숫돌·철 다락문) → 쾅 " + CORE_SHUT_AT + "초 (임시 철문 + 철골렘)");
             }
             if (m.reach() > 0) {
                 lore.add(String.format(Locale.ROOT, "허수아비를 %.1f칸 앞에 세움", m.reach()));
@@ -503,6 +503,7 @@ public final class BossTestMenu implements Listener {
             private int tick;
             private int phase;
             private boolean shutPlayed;
+            private boolean creakPlayed;
 
             @Override
             public void run() {
@@ -529,6 +530,10 @@ public final class BossTestMenu implements Listener {
                         tracker.stopAnimation("core_hold");
                     }
                 }
+                if (phase == 2 && !creakPlayed) {
+                    creakPlayed = true;
+                    playCoreCreak();
+                }
                 if (phase == 2 && !shutPlayed && t >= holdEnd + CORE_SHUT_AT) {
                     shutPlayed = true;
                     playCoreShut();
@@ -540,6 +545,18 @@ public final class BossTestMenu implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** Placeholder creak while the plate rises (until boss.el_core_close exists). */
+    private void playCoreCreak() {
+        Location at = coreLocation();
+        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_GRINDSTONE_USE, SoundCategory.HOSTILE, 1.0f, 0.5f);
+        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_IRON_TRAPDOOR_OPEN, SoundCategory.HOSTILE, 0.8f, 0.5f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (bossEntity != null && bossEntity.isValid()) {
+                bossEntity.getWorld().playSound(coreLocation(), org.bukkit.Sound.BLOCK_IRON_TRAPDOOR_OPEN, SoundCategory.HOSTILE, 0.8f, 0.55f);
+            }
+        }, slow ? 20L : 10L);
     }
 
     /**
