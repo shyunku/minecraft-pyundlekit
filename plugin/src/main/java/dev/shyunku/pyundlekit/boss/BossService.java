@@ -500,6 +500,7 @@ public final class BossService implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerDeath(PlayerDeathEvent event) {
+        keepOnVoidDeath(event);
         BossFight fight = fightOf(event.getDamageSource().getCausingEntity());
         if (fight == null) {
             return;
@@ -512,6 +513,25 @@ public final class BossService implements Listener {
             default -> name + "님이 " + fight.kind.label() + "에게 당했습니다";
         };
         event.deathMessage(Component.text(line));
+    }
+
+    /** Falling into the void near a Void Hunter arena keeps the items and levels (docs/tasks/0036.md 3.5). */
+    private void keepOnVoidDeath(PlayerDeathEvent event) {
+        Player p = event.getPlayer();
+        if (p.getLastDamageCause() == null
+            || p.getLastDamageCause().getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.VOID) {
+            return;
+        }
+        for (BossFight fight : fights.values()) {
+            if (fight.kind == BossKind.VOID_HUNTER && fight.center.getWorld().equals(p.getWorld())
+                && BossFight.horizontal(p.getLocation(), fight.center) <= settings.arenaRadius + 24) {
+                event.setKeepInventory(true);
+                event.getDrops().clear();
+                event.setKeepLevel(true);
+                event.setDroppedExp(0);
+                return;
+            }
+        }
     }
 
     @EventHandler(ignoreCancelled = true)

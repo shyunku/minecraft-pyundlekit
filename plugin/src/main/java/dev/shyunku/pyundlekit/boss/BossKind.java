@@ -30,7 +30,7 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
         EmberLordBrain::new);
     public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
         "minecraft:ender_eye", BossKind::voidPlace,
-        fight -> new SimpleBrain(fight, "scythe_dash", 1.0, 2.2, 14, 5));
+        VoidHunterBrain::new);
 
     public static final List<BossKind> ALL = List.of(GRAVEKEEPER, EMBER_LORD, VOID_HUNTER);
 
