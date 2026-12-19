@@ -436,6 +436,20 @@ public final class BossService implements Listener {
         }
     }
 
+    /** No single boss hit takes more than playerHitCapShare of a player's max health (after armor). */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerHitByBoss(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player p) || fightOf(event.getDamageSource().getCausingEntity()) == null) {
+            return;
+        }
+        double max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+        double cap = max * settings.playerHitCapShare;
+        double finalDamage = event.getFinalDamage();
+        if (finalDamage > cap && finalDamage > 0) {
+            event.setDamage(event.getDamage() * cap / finalDamage);
+        }
+    }
+
     static boolean isHarmlessProjectile(Projectile projectile) {
         return projectile instanceof Snowball || projectile instanceof Egg || projectile instanceof ThrownPotion
             || projectile instanceof EnderPearl;

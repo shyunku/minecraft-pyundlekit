@@ -35,6 +35,8 @@ public final class BossSettings {
 
     // damage taken
     public double hitCapShare = 0.02;
+    /** One boss hit takes at most this share of the player's max health (a full-health player survives any one hit). */
+    public double playerHitCapShare = 0.9;
     public double rangedMultiplier = 0.7;
     public double explosionMultiplier = 0.3;
     public double mobMultiplier = 0.5;
@@ -91,6 +93,7 @@ public final class BossSettings {
         s.abandonSeconds = Math.max(5, b.getInt("arena.abandonSeconds", s.abandonSeconds));
         s.barRadius = b.getDouble("arena.barRadius", s.barRadius);
         s.hitCapShare = b.getDouble("damage.hitCapShare", s.hitCapShare);
+        s.playerHitCapShare = b.getDouble("damage.playerHitCapShare", s.playerHitCapShare);
         s.rangedMultiplier = b.getDouble("damage.ranged", s.rangedMultiplier);
         s.explosionMultiplier = b.getDouble("damage.explosion", s.explosionMultiplier);
         s.mobMultiplier = b.getDouble("damage.mob", s.mobMultiplier);

@@ -488,16 +488,27 @@ public final class BossFight {
         return best;
     }
 
-    /** Ordinary hit: armor and Protection apply. Enrage adds 50%. */
+    /**
+     * Ordinary hit: armor and Protection apply. Enrage adds 50%. The amounts in the brains are for Normal difficulty;
+     * mob attacks are scaled by difficulty (Hard x1.5), so that is divided out here.
+     */
     public void meleeHit(Player p, double amount) {
         double dealt = amount * (enraged ? settings.enrageDamage : 1);
+        if (p.getWorld().getDifficulty() == org.bukkit.Difficulty.HARD) {
+            dealt /= 1.5;
+        }
+        // each pattern hits a player once; the vanilla hurt cooldown would swallow a second hit in the same tick
+        p.setNoDamageTicks(0);
         p.damage(dealt, DamageSource.builder(DamageType.MOB_ATTACK).withCausingEntity(entity).withDirectEntity(entity).build());
+        log("hit %s melee %.1f -> health %.1f", p.getName(), dealt, p.getHealth());
     }
 
     /** Piercing hit: goes through armor and Protection (the sonic boom damage type). Enrage adds 50%. */
     public void pierceHit(Player p, double amount) {
         double dealt = amount * (enraged ? settings.enrageDamage : 1);
+        p.setNoDamageTicks(0);
         p.damage(dealt, DamageSource.builder(DamageType.SONIC_BOOM).withCausingEntity(entity).withDirectEntity(entity).build());
+        log("hit %s pierce %.1f -> health %.1f", p.getName(), dealt, p.getHealth());
     }
 
     /** Pattern cooldowns get shorter by this when enraged (not by the shared rules; brains may use it). */
@@ -588,8 +599,9 @@ public final class BossFight {
         bar.name(Component.text(kind.label() + (phase == null ? "" : " · " + phase) + (enraged ? " · 격노" : "") + " · " + percent + "%"));
         bar.progress((float) Math.max(0, Math.min(1, healthShare())));
         Set<UUID> now = new HashSet<>();
-        for (Player p : center.getWorld().getPlayers()) {
-            if (horizontal(p.getLocation(), center) <= settings.barRadius || parts.containsKey(p.getUniqueId())) {
+        Location boss = entity.getLocation();
+        for (Player p : boss.getWorld().getPlayers()) {
+            if (!p.isDead() && horizontal(p.getLocation(), boss) <= settings.barRadius) {
                 now.add(p.getUniqueId());
                 if (barViewers.add(p.getUniqueId())) {
                     p.showBossBar(bar);
