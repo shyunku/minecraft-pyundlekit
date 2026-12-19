@@ -44,6 +44,7 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -492,6 +493,26 @@ public final class BossService implements Listener {
     }
 
     // ---- players ----
+
+    /**
+     * Our own death line for boss kills (the piercing hits would otherwise read as a warden's sonic boom). Runs before
+     * the plugin's HIGHEST handler, which swaps the account name for the registered name.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        BossFight fight = fightOf(event.getDamageSource().getCausingEntity());
+        if (fight == null) {
+            return;
+        }
+        String name = event.getPlayer().getName();
+        String line = switch (fight.kind.id()) {
+            case "gravekeeper" -> name + "님이 무덤지기에게 묻혔습니다";
+            case "ember_lord" -> name + "님이 잿불 군주에게 불타 쓰러졌습니다";
+            case "void_hunter" -> name + "님이 공허의 사냥꾼에게 사냥당했습니다";
+            default -> name + "님이 " + fight.kind.label() + "에게 당했습니다";
+        };
+        event.deathMessage(Component.text(line));
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
