@@ -1,0 +1,1142 @@
+{
+  "boss.gk_chain": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_chain",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_chain_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_chain_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_chain_3",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_chain_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_chain.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_chain",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_chain_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_chain.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_chain",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_chain_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_chain.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_chain",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_chain_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_chain.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_chain",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_chain_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_death": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_death_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/gk_death_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/gk_death_3",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/gk_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.gk_death.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.gk_death.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_death_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.gk_death.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_death_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.gk_death.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.gk_hurt": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_hurt_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_hurt_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_hurt_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_hurt.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_hurt_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_hurt.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_hurt_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_hurt.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_hurt_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_hurt.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_idle": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_idle_1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/gk_idle_2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/gk_idle_3",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/gk_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.gk_idle.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_idle_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.gk_idle.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_idle_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.gk_idle.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_idle_3",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.gk_idle.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.gk_lantern": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_lantern",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_lantern_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_lantern_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_lantern_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_lantern_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_lantern.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_lantern",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_lantern_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_lantern.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_lantern",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_lantern_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_lantern.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_lantern",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_lantern_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_lantern.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_lantern",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_lantern_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_shovel_slam": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_shovel_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_shovel_slam.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_shovel_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_shovel_slam.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_shovel_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_shovel_slam.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_shovel_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_shovel_slam.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_shovel_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_shovel_slam_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.gk_step": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_step_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_step_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_step_3",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/gk_step_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_step.1": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_step_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_step.2": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_step_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_step.3": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_step_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.gk_step.4": {
+    "subtitle": "subtitles.pyundlekit.boss.gk_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/gk_step_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.el_core_open": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_open",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_open_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_open_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_open_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_open_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_open.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_open",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_open_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_open.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_open",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_open_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_open.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_open",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_open_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_open.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_open",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_open_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_death": {
+    "subtitle": "subtitles.pyundlekit.boss.el_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_death_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/el_death_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/el_death_3",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/el_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.el_death.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.el_death.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_death_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.el_death.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_death_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.el_death.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.el_fist_slam": {
+    "subtitle": "subtitles.pyundlekit.boss.el_fist_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_fist_slam_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_fist_slam_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_fist_slam_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_fist_slam_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_fist_slam.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_fist_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_fist_slam_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_fist_slam.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_fist_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_fist_slam_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_fist_slam.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_fist_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_fist_slam_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_fist_slam.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_fist_slam",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_fist_slam_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_hurt": {
+    "subtitle": "subtitles.pyundlekit.boss.el_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_hurt_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_hurt_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_hurt_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_hurt.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_hurt_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_hurt.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_hurt_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_hurt.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_hurt_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_hurt.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_idle": {
+    "subtitle": "subtitles.pyundlekit.boss.el_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_idle_1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/el_idle_2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/el_idle_3",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/el_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.el_idle.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_idle_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.el_idle.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_idle_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.el_idle.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_idle_3",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.el_idle.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.el_magma_throw": {
+    "subtitle": "subtitles.pyundlekit.boss.el_magma_throw",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_magma_throw_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_magma_throw_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_magma_throw_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_magma_throw_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_magma_throw.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_magma_throw",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_magma_throw_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_magma_throw.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_magma_throw",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_magma_throw_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_magma_throw.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_magma_throw",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_magma_throw_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_magma_throw.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_magma_throw",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_magma_throw_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_step": {
+    "subtitle": "subtitles.pyundlekit.boss.el_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_step_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/el_step_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/el_step_3",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "pyundlekit:boss/el_step_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.el_step.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_step_1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.el_step.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_step_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.el_step.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_step_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.el_step.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_step",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_step_4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "boss.vh_cast": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_cast",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_cast_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_cast_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_cast_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_cast_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_cast.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_cast",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_cast_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_cast.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_cast",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_cast_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_cast.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_cast",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_cast_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_cast.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_cast",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_cast_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_dash": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_dash",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_dash_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_dash_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_dash_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_dash_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_dash.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_dash",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_dash_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_dash.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_dash",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_dash_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_dash.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_dash",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_dash_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_dash.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_dash",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_dash_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_death": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_death_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/vh_death_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/vh_death_3",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "pyundlekit:boss/vh_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.vh_death.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.vh_death.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_death_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.vh_death.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_death_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.vh_death.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_death",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_death_4",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.vh_hurt": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_hurt_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_hurt_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_hurt_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_hurt.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_hurt_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_hurt.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_hurt_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_hurt.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_hurt_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_hurt.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_hurt",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_hurt_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_idle": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_idle_1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/vh_idle_2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/vh_idle_3",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:boss/vh_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.vh_idle.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_idle_1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.vh_idle.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_idle_2",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.vh_idle.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_idle_3",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.vh_idle.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_idle",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_idle_4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "boss.vh_scythe": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_scythe",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_scythe_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_scythe_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_scythe_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_scythe_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_scythe.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_scythe",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_scythe_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_scythe.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_scythe",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_scythe_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_scythe.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_scythe",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_scythe_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_scythe.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_scythe",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_scythe_4",
+        "attenuation_distance": 32
+      }
+    ]
+  }
+}

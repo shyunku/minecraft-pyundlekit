@@ -1,5 +1,25 @@
 {
   "key.pyundlekit.reload": "Reload gun",
   "key.pyundlekit.open_menu": "Open Pyundle menu",
-  "key.category.pyundlekit.main": "Pyundle Server"
+  "key.category.pyundlekit.main": "Pyundle Server",
+  "subtitles.pyundlekit.boss.gk_chain": "Chain rattles",
+  "subtitles.pyundlekit.boss.gk_death": "Gravekeeper dies",
+  "subtitles.pyundlekit.boss.gk_hurt": "Gravekeeper hurts",
+  "subtitles.pyundlekit.boss.gk_idle": "Gravekeeper breathes",
+  "subtitles.pyundlekit.boss.gk_lantern": "Gravekeeper lantern flares",
+  "subtitles.pyundlekit.boss.gk_shovel_slam": "Gravekeeper slams shovel",
+  "subtitles.pyundlekit.boss.gk_step": "Footsteps",
+  "subtitles.pyundlekit.boss.el_core_open": "Ember Lord core opens",
+  "subtitles.pyundlekit.boss.el_death": "Ember Lord dies",
+  "subtitles.pyundlekit.boss.el_fist_slam": "Ember Lord slams fist",
+  "subtitles.pyundlekit.boss.el_hurt": "Ember Lord hurts",
+  "subtitles.pyundlekit.boss.el_idle": "Ember Lord breathes",
+  "subtitles.pyundlekit.boss.el_magma_throw": "Ember Lord hurls magma",
+  "subtitles.pyundlekit.boss.el_step": "Footsteps",
+  "subtitles.pyundlekit.boss.vh_cast": "Void Hunter casts",
+  "subtitles.pyundlekit.boss.vh_dash": "Void Hunter dashes",
+  "subtitles.pyundlekit.boss.vh_death": "Void Hunter dies",
+  "subtitles.pyundlekit.boss.vh_hurt": "Void Hunter hurts",
+  "subtitles.pyundlekit.boss.vh_idle": "Void Hunter breathes",
+  "subtitles.pyundlekit.boss.vh_scythe": "Void Hunter swings scythe"
 }
