@@ -52,6 +52,13 @@ public final class BossTestMenu implements Listener {
     private static final double BOSS_DISTANCE = 9.0;
     private static final double DEFAULT_DUMMY_REACH = 3.0;
 
+    /** core_open (held on its last frame) -> core_hold looped for CORE_HOLD_SECONDS -> core_close. */
+    private static final String CORE_FULL = "core_full";
+    private static final double CORE_HOLD_SECONDS = 4.0;
+    private static final long HURT_SOUND_GAP_MS = 250;
+    /** The walk button puts the dummy this far away so the boss walks long enough to measure its steady speed. */
+    private static final double WALK_DUMMY = 7.0;
+
     /** One timed event inside an animation, in animation seconds. */
     private record Cue(double time, String sound, boolean hit) {
     }
@@ -68,21 +75,21 @@ public final class BossTestMenu implements Listener {
     private static final List<Boss> BOSSES = List.of(
         new Boss("gravekeeper", "무덤지기", Material.IRON_SHOVEL, "gk", 0.39, 2.13, 1.4, 3.625, List.of(
             new Motion("idle", "대기", Material.LANTERN, 0, List.of(new Cue(0.3, "idle", false))),
-            new Motion("walk", "걷기", Material.LEATHER_BOOTS, 0, List.of()),
+            new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("shovel_slam", "삽 내려찍기", Material.IRON_SHOVEL, 2.5, List.of(new Cue(1.1, "shovel_slam", true))),
             new Motion("lantern_raise", "등불 들기", Material.SOUL_LANTERN, 0, List.of(new Cue(0.6, "lantern", false)))
         )),
-        new Boss("ember_lord", "잿불 군주", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.5, 4.81, List.of(
+        new Boss("ember_lord", "잿불 군주", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.8, 4.81, List.of(
             new Motion("idle", "대기", Material.CAMPFIRE, 0, List.of(new Cue(0.3, "idle", false))),
-            new Motion("walk", "걷기", Material.LEATHER_BOOTS, 0, List.of()),
+            new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("fist_slam", "주먹 내려찍기", Material.ANVIL, 3.4, List.of(new Cue(1.32, "fist_slam", true))),
             new Motion("magma_throw", "마그마 던지기", Material.MAGMA_CREAM, 7.0,
                 List.of(new Cue(0.82, "magma_throw", false), new Cue(1.3, null, true))),
-            new Motion("core_expose", "코어 열기", Material.BLAZE_POWDER, 0, List.of(new Cue(0.0, "core_open", false)))
+            new Motion(CORE_FULL, "코어 열기(전체)", Material.BLAZE_POWDER, 0, List.of(new Cue(0.0, "core_open", false)))
         )),
         new Boss("void_hunter", "공허의 사냥꾼", Material.ENDER_EYE, "vh", 3.54, 1.33, 1.5, 4.0, List.of(
             new Motion("idle", "대기", Material.ENDER_PEARL, 0, List.of(new Cue(0.3, "idle", false))),
-            new Motion("walk", "걷기", Material.LEATHER_BOOTS, 0, List.of()),
+            new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("scythe_dash", "낫 돌진", Material.NETHERITE_HOE, 2.2,
                 List.of(new Cue(0.0, "dash", false), new Cue(1.0, "scythe", true))),
             new Motion("cast", "주문 시전", Material.ENCHANTED_BOOK, 6.0,
@@ -111,6 +118,7 @@ public final class BossTestMenu implements Listener {
     private boolean slow;
     private BukkitTask running;
     private String runningMotion;
+    private long lastHurtSound;
 
     private BossTestMenu(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -198,6 +206,9 @@ public final class BossTestMenu implements Listener {
                     lore.add(String.format(Locale.ROOT, "소리 boss.%s_%s (%.2f초)", boss.soundPrefix(), cue.sound(), cue.time()));
                 }
             }
+            if (m.id().equals(CORE_FULL)) {
+                lore.add("core_open → core_hold " + (int) CORE_HOLD_SECONDS + "초 (코어에서 불꽃) → core_close");
+            }
             if (m.reach() > 0) {
                 lore.add(String.format(Locale.ROOT, "허수아비를 %.1f칸 앞에 세움", m.reach()));
             }
@@ -218,6 +229,29 @@ public final class BossTestMenu implements Listener {
         meta.lore(lines);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    /** The test boss does not lose health; a hit plays its hurt sound (at most every 0.25 s) and the model's red tint. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBossDamaged(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (bossEntity == null || event.getEntity() != bossEntity) {
+            return;
+        }
+        event.setDamage(0);
+        long now = System.currentTimeMillis();
+        if (now - lastHurtSound >= HURT_SOUND_GAP_MS) {
+            lastHurtSound = now;
+            playBossSound(boss.soundPrefix() + "_hurt", bossEntity.getLocation());
+        }
+        if (tracker != null) {
+            tracker.damageTint();
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (bossEntity != null && bossEntity.isValid()) {
+                AttributeInstance health = bossEntity.getAttribute(Attribute.MAX_HEALTH);
+                bossEntity.setHealth(health != null ? health.getValue() : bossEntity.getHealth());
+            }
+        });
     }
 
     @EventHandler
@@ -382,7 +416,13 @@ public final class BossTestMenu implements Listener {
             running = null;
         }
         if (tracker != null && runningMotion != null) {
-            tracker.stopAnimation(runningMotion);
+            if (runningMotion.equals(CORE_FULL)) {
+                tracker.stopAnimation("core_open");
+                tracker.stopAnimation("core_hold");
+                tracker.stopAnimation("core_close");
+            } else {
+                tracker.stopAnimation(runningMotion);
+            }
         }
         if (bossEntity != null && bossEntity.isValid()) {
             bossEntity.getPathfinder().stopPathfinding();
@@ -392,6 +432,10 @@ public final class BossTestMenu implements Listener {
 
     private void play(Player player, Motion motion) {
         stopMotion();
+        if (motion.id().equals(CORE_FULL)) {
+            playCore(motion);
+            return;
+        }
         float speed = slow ? 0.5f : 1f;
         double length = BetterModel.model(boss.model()).flatMap(r -> r.animation(motion.id())).map(a -> (double) a.length()).orElse(0.0);
         if (length <= 0) {
@@ -440,6 +484,59 @@ public final class BossTestMenu implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void playCore(Motion motion) {
+        float speed = slow ? 0.5f : 1f;
+        double open = BetterModel.model(boss.model()).flatMap(r -> r.animation("core_open")).map(a -> (double) a.length()).orElse(2.6);
+        double close = BetterModel.model(boss.model()).flatMap(r -> r.animation("core_close")).map(a -> (double) a.length()).orElse(1.2);
+        tracker.animate("core_open", AnimationModifier.builder().type(AnimationIterator.Type.HOLD_ON_LAST).speed(speed).start(1).end(1).build());
+        runningMotion = CORE_FULL;
+        for (Cue cue : motion.cues()) {
+            fire(cue);
+        }
+        double holdEnd = open + CORE_HOLD_SECONDS;
+        running = new org.bukkit.scheduler.BukkitRunnable() {
+            private int tick;
+            private int phase;
+
+            @Override
+            public void run() {
+                tick++;
+                double t = tick / 20.0 * speed;
+                if (tracker == null || bossEntity == null || !bossEntity.isValid()) {
+                    cancel();
+                    return;
+                }
+                if (phase == 0 && t >= open) {
+                    phase = 1;
+                    tracker.animate("core_hold", AnimationModifier.builder().type(AnimationIterator.Type.LOOP).speed(speed).start(0).end(1).build());
+                    tracker.stopAnimation("core_open");
+                }
+                if (phase == 1) {
+                    if (tick % 4 == 0) {
+                        Location core = coreLocation();
+                        core.getWorld().spawnParticle(Particle.FLAME, core, 4, 0.25, 0.2, 0.1, 0.01);
+                        core.getWorld().spawnParticle(Particle.LAVA, core, 1, 0.2, 0.15, 0.1, 0);
+                    }
+                    if (t >= holdEnd) {
+                        phase = 2;
+                        tracker.animate("core_close", AnimationModifier.builder().type(AnimationIterator.Type.PLAY_ONCE).speed(speed).start(0).end(1).build());
+                        tracker.stopAnimation("core_hold");
+                    }
+                }
+                if (phase == 2 && t >= holdEnd + close) {
+                    cancel();
+                    running = null;
+                    runningMotion = null;
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** The Ember Lord's core: about 2.9 blocks up and 1 block in front of its pivot. */
+    private Location coreLocation() {
+        return bossEntity.getLocation().clone().add(facing.clone().multiply(1.0)).add(0, 2.9, 0);
     }
 
     private List<Cue> stepCues(double length) {
@@ -493,7 +590,7 @@ public final class BossTestMenu implements Listener {
     private void startWalk(Player player, float speed) {
         Location from = bossEntity.getLocation();
         double distance = dummy != null && dummy.isValid() ? from.distance(dummy.getLocation()) - 1.5 : 4;
-        double steps = Math.max(1.5, Math.min(4, distance));
+        double steps = Math.max(1.5, Math.min(6, distance));
         Location target = from.clone().add(facing.clone().multiply(steps));
         double guess = walkAttribute.getOrDefault(boss.model(), boss.footSpeed() / 43.17 * 2);
         AttributeInstance move = bossEntity.getAttribute(Attribute.MOVEMENT_SPEED);
@@ -502,25 +599,34 @@ public final class BossTestMenu implements Listener {
         }
         move.setBaseValue(guess * speed);
         bossEntity.getPathfinder().moveTo(target, 1.0);
-        final long startTick = Bukkit.getCurrentTick();
-        final Location start = from.clone();
+        final long[] startTick = {-1};
+        final Location[] start = {null};
         new org.bukkit.scheduler.BukkitRunnable() {
             private int ticks;
 
             @Override
             public void run() {
                 ticks++;
+                if (ticks == 10 && bossEntity != null) {
+                    startTick[0] = Bukkit.getCurrentTick();
+                    start[0] = bossEntity.getLocation().clone();
+                }
                 if (bossEntity == null || !bossEntity.isValid() || !"walk".equals(runningMotion)) {
                     cancel();
                     return;
                 }
-                boolean arrived = bossEntity.getLocation().distance(target) < 0.3 || !bossEntity.getPathfinder().hasPath();
+                boolean arrived = bossEntity.getLocation().distance(target) < 1.0 || !bossEntity.getPathfinder().hasPath();
                 if (!arrived && ticks < 20 * 30) {
                     return;
                 }
                 cancel();
-                double moved = horizontal(bossEntity.getLocation(), start);
-                double seconds = (Bukkit.getCurrentTick() - startTick) / 20.0;
+                if (start[0] == null) {
+                    player.sendMessage(Component.text("[걷기] 너무 짧게 걸어서 못 잼. 허수아비를 멀리 두고 다시 눌러 주세요.", NamedTextColor.YELLOW));
+                    stopMotion();
+                    return;
+                }
+                double moved = horizontal(bossEntity.getLocation(), start[0]);
+                double seconds = (Bukkit.getCurrentTick() - startTick[0]) / 20.0;
                 double measured = seconds > 0 ? moved / seconds : 0;
                 double wanted = boss.footSpeed() * speed;
                 double used = guess * speed;
