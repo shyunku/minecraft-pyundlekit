@@ -14,8 +14,9 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 /**
  * #36 boss modeling: shows our own BetterModel models (PYUNDLE_BOSS_MODELS, comma separated model ids) in a plain white
  * room next to a player mannequin and an iron golem, front, side and three-quarter, then walking and one named
- * animation. Loads the pack BetterModel generated (PYUNDLE_BM_PACK) as a local resource pack. Runs only when
- * PYUNDLE_BOSS_CAP (host:port) is set. 1280x720, HUD hidden.
+ * animation, plus close-ups of the lower, middle and upper body. A model entry may be {@code id:animation:height} to
+ * pick the animation and the close-up heights (blocks) per model. Loads the pack BetterModel generated
+ * (PYUNDLE_BM_PACK) as a local resource pack. Runs only when PYUNDLE_BOSS_CAP (host:port) is set. 1280x720, HUD hidden.
  */
 public final class BossModelCapture implements FabricClientGameTest {
     private static final double X = 400.5;
@@ -78,7 +79,11 @@ public final class BossModelCapture implements FabricClientGameTest {
         cmd(context, "effect give @s night_vision infinite 0 true");
         cmd(context, "bm help");
 
-        for (String model : models) {
+        for (String entry : models) {
+            String[] parts = entry.split(":");
+            String model = parts[0];
+            String anim = parts.length > 1 ? parts[1] : attack;
+            double height = parts.length > 2 ? Double.parseDouble(parts[2]) : 3.0;
             cmd(context, "kill @e[tag=cap]");
             cmd(context, "gamemode creative");
             cmd(context, String.format("tp @s %.1f -60 %.1f 180 0", X, Z));
@@ -110,10 +115,26 @@ public final class BossModelCapture implements FabricClientGameTest {
             context.waitTicks(30);
             context.takeScreenshot("boss-" + model + "-back");
 
+            // close-ups: lower body from the front and the back, middle from three-quarter, upper body from the front
+            double[][] close = {{0, 0.22, 0}, {180, 0.22, 0}, {45, 0.5, 0}, {0, 0.82, 0}, {-45, 0.82, 0}};
+            String[] closeNames = {"close-front-low", "close-back-low", "close-quarter-mid", "close-front-high", "close-quarter-high"};
+            for (int i = 0; i < close.length; i++) {
+                double yaw = close[i][0];
+                double dist = 2.2 + height * 0.45;
+                double cx = X + Math.sin(Math.toRadians(yaw)) * dist;
+                double cz = Z - Math.cos(Math.toRadians(yaw)) * dist;
+                double cy = -60 + height * close[i][1] - 1.62;
+                cmd(context, String.format("tp @s %.2f %.2f %.2f %.1f 0", X + 1.5, eye, Z + (yaw == 180 ? 4.0 : -4.0), yaw));
+                context.waitTicks(4);
+                cmd(context, String.format("tp @s %.2f %.2f %.2f %.1f 0", cx, cy, cz, yaw));
+                context.waitTicks(30);
+                context.takeScreenshot("boss-" + model + "-" + closeNames[i]);
+            }
+
             // named animation: try the BetterModel test command on the spawned model
             cmd(context, String.format("tp @s %.2f %.2f %.2f -30 0", X - 4.0, eye, Z - 7.0));
             cmd(context, "gamemode creative");
-            cmd(context, "bm test " + model + " " + attack);
+            cmd(context, "bm test " + model + " " + anim);
             cmd(context, "gamemode spectator");
             for (int i = 0; i < 5; i++) {
                 context.waitTicks(6);
