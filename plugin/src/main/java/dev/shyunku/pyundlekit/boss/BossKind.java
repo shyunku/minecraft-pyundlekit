@@ -27,7 +27,7 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
         "minecraft:echo_shard", BossKind::gravekeeperPlace, GravekeeperBrain::new);
     public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 군주", "el", 0.26, 0.9, BossBar.Color.RED,
         "minecraft:magma_cream", BossKind::emberPlace,
-        fight -> new SimpleBrain(fight, "fist_slam", 1.32, 3.4, 16, 6));
+        EmberLordBrain::new);
     public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
         "minecraft:ender_eye", BossKind::voidPlace,
         fight -> new SimpleBrain(fight, "scythe_dash", 1.0, 2.2, 14, 5));

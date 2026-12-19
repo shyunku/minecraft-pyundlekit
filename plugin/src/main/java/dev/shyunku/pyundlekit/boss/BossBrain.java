@@ -23,6 +23,14 @@ public interface BossBrain {
     default void onRangedHit(org.bukkit.entity.Player attacker, org.bukkit.Location at) {
     }
 
+    /**
+     * Extra multiplier for one hit before the per-hit cap (a weak spot, for example). {@code at} is the projectile's
+     * position, null for melee and pistol shots.
+     */
+    default double damageMultiplier(org.bukkit.entity.Player attacker, org.bukkit.Location at, boolean ranged) {
+        return 1.0;
+    }
+
     /** While true the boss takes no damage at all (it is under the ground, for example). */
     default boolean invulnerable() {
         return false;

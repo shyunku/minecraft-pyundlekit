@@ -364,6 +364,10 @@ public final class BossFight {
                 brain.onRangedHit(attacker, at);
             }
         }
+        if (attacker != null) {
+            Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;
+            amount *= brain.damageMultiplier(attacker, at, ranged);
+        }
         if (attacker != null && unreachable(attacker)) {
             amount *= settings.unreachableMultiplier;
             pull(attacker);
