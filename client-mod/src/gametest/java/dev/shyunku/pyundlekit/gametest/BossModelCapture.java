@@ -79,7 +79,9 @@ public final class BossModelCapture implements FabricClientGameTest {
         cmd(context, "effect give @s night_vision infinite 0 true");
         cmd(context, "bm help");
 
-        for (String entry : models) {
+        if ("1".equals(System.getenv("PYUNDLE_BOSS_LITE"))) {
+            lite(context, models, attack);
+        } else for (String entry : models) {
             String[] parts = entry.split(":");
             String model = parts[0];
             String anim = parts.length > 1 ? parts[1] : attack;
@@ -169,6 +171,56 @@ public final class BossModelCapture implements FabricClientGameTest {
         context.runOnClient(Minecraft::reloadResourcePacks);
         context.waitTicks(200);
         context.setScreen(TitleScreen::new);
+    }
+
+    /**
+     * Lite pass (PYUNDLE_BOSS_LITE=1): for each model, at noon and at midnight, front, three-quarter and side views of
+     * the idle model, then frames of its named animation. Night shots drop night vision so only the model's own
+     * light (glow bones) shows.
+     */
+    private static void lite(ClientGameTestContext context, String[] models, String attack) {
+        double d = 9.0;
+        double eye = -60 + 2.6 - 1.62;
+        double q = d / Math.sqrt(2);
+        for (String entry : models) {
+            String[] parts = entry.split(":");
+            String model = parts[0];
+            String anim = parts.length > 1 ? parts[1] : attack;
+            for (String[] time : new String[][] {{"day", "6000"}, {"night", "18000"}}) {
+                String tag = "boss-" + model + "-" + time[0];
+                cmd(context, "kill @e[tag=cap]");
+                cmd(context, "kill @e[type=husk]");
+                cmd(context, "gamemode creative");
+                cmd(context, "time set " + time[1]);
+                cmd(context, time[0].equals("day") ? "effect give @s night_vision infinite 0 true" : "effect clear @s night_vision");
+                cmd(context, String.format("tp @s %.1f -60 %.1f 180 0", X, Z));
+                cmd(context, "bm spawn " + model + " husk 1");
+                context.waitTicks(10);
+                cmd(context, String.format("execute as @e[type=husk,x=%.1f,y=-60,z=%.1f,distance=..2] run data merge entity @s "
+                    + "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],Tags:[\"cap\"]}", X, Z));
+                cmd(context, "gamemode spectator");
+                context.getInput().pressKey(options -> options.keyToggleGui);
+                cmd(context, String.format("tp @s %.2f %.2f %.2f 0 0", X, eye, Z - d));
+                context.waitTicks(40);
+                context.takeScreenshot(tag + "-front");
+                cmd(context, String.format("tp @s %.2f %.2f %.2f 45 0", X + q, eye, Z - q));
+                context.waitTicks(30);
+                context.takeScreenshot(tag + "-quarter");
+                cmd(context, String.format("tp @s %.2f %.2f %.2f 90 0", X + d, eye, Z));
+                context.waitTicks(30);
+                context.takeScreenshot(tag + "-side");
+                cmd(context, String.format("tp @s %.2f %.2f %.2f -30 0", X - 4.0, eye, Z - 7.0));
+                context.waitTicks(10);
+                cmd(context, "gamemode creative");
+                cmd(context, "bm test " + model + " " + anim);
+                cmd(context, "gamemode spectator");
+                for (int i = 0; i < 8; i++) {
+                    context.waitTicks(5);
+                    context.takeScreenshot(tag + "-anim-" + i);
+                }
+                context.getInput().pressKey(options -> options.keyToggleGui);
+            }
+        }
     }
 
     private static void cmd(ClientGameTestContext context, String command) {
