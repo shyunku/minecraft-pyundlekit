@@ -307,7 +307,6 @@ public final class BossService implements Listener {
             if (p != null && p.getWorld() == fight.center.getWorld()) {
                 dropFor(p, items);
                 p.giveExp(xp);
-                p.sendMessage(Component.text("보상이 발밑에 떨어졌습니다. 10분 안에 주우세요.", NamedTextColor.YELLOW));
             } else {
                 addPending(part.id, items, xp);
             }
@@ -403,7 +402,6 @@ public final class BossService implements Listener {
         if (xp > 0) {
             p.giveExp(xp);
         }
-        p.sendMessage(Component.text("접속하지 않은 동안 받을 보스 보상·인장을 받았습니다.", NamedTextColor.YELLOW));
     }
 
     private static void give(Player p, List<ItemStack> items) {
