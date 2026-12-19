@@ -120,6 +120,7 @@ public final class BossFight {
         World world = center.getWorld();
         entity = world.spawn(center, Husk.class, h -> {
             h.addScoreboardTag(TAG);
+            h.addScoreboardTag(BossHitBoxes.KIND_TAG + kind.id());
             h.setSilent(true);
             h.setPersistent(false);
             h.setRemoveWhenFarAway(false);

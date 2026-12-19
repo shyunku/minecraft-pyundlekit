@@ -254,6 +254,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             Location at = circlePoint(i + 1);
             Husk h = world.spawn(at, Husk.class, c -> {
                 c.addScoreboardTag(CLONE_TAG);
+                c.addScoreboardTag(BossHitBoxes.KIND_TAG + BossKind.VOID_HUNTER.id());
                 c.setSilent(true);
                 c.setPersistent(false);
                 c.setRemoveWhenFarAway(false);

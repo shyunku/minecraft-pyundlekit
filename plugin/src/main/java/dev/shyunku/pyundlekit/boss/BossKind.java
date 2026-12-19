@@ -43,6 +43,24 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
         return null;
     }
 
+    /** Width of the model's hit box, blocks (the real husk is much smaller). */
+    public double hitWidth() {
+        return switch (id) {
+            case "ember_lord" -> 3.8;
+            case "void_hunter" -> 1.5;
+            default -> 1.4;
+        };
+    }
+
+    /** Height of the model's hit box, blocks. */
+    public double hitHeight() {
+        return switch (id) {
+            case "ember_lord" -> 4.81;
+            case "void_hunter" -> 4.0;
+            default -> 3.63;
+        };
+    }
+
     public String sealId() {
         return id + "_seal";
     }

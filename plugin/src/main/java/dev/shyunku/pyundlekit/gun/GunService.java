@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.gun;
 
 import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.boss.BossHitBoxes;
 import dev.shyunku.pyundlekit.ore.OreItems;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -516,7 +517,14 @@ public final class GunService implements Listener {
         RayTraceResult hit;
         Vector end;
         while (true) {
-            hit = world.rayTrace(from, dir, left, FluidCollisionMode.NEVER, true, 0.2, e -> !passed.contains(e) && stops(player, e));
+            hit = world.rayTrace(from, dir, left, FluidCollisionMode.NEVER, true, 0.2,
+                e -> !passed.contains(e) && !BossHitBoxes.isBody(e) && stops(player, e));
+            // boss bodies are tiny husks under big models: test the model box instead (#36)
+            double reach = hit == null ? left : hit.getHitPosition().distance(from.toVector());
+            BossHitBoxes.Hit boss = BossHitBoxes.trace(world, from.toVector(), dir, reach, passed::contains);
+            if (boss != null) {
+                hit = new RayTraceResult(boss.at(), boss.body(), null);
+            }
             if (hit == null) {
                 end = from.toVector().add(dir.clone().multiply(left));
                 break;
@@ -549,7 +557,7 @@ public final class GunService implements Listener {
         boolean killed = false;
         for (int i = 0; i < targets.size(); i++) {
             LivingEntity target = targets.get(i);
-            if (damage(player, target, dir, gun, headshot(target, hitAt.get(i)))) {
+            if (damage(player, target, dir, gun, !BossHitBoxes.isBody(target) && headshot(target, hitAt.get(i)))) {
                 hitAny = true;
                 killed |= target.isDead() || target.getHealth() <= 0;
             }

@@ -428,6 +428,41 @@ public final class BossService implements Listener {
         return entity == null ? null : byEntity.get(entity.getUniqueId());
     }
 
+    /**
+     * Swings that reach the boss model but miss the small husk inside it still hit the boss, with the usual
+     * reach measured to the model's surface. A swing that meets the husk itself is left to vanilla.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSwingAtModel(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND
+            || (event.getAction() != Action.LEFT_CLICK_AIR && event.getAction() != Action.LEFT_CLICK_BLOCK)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (byEntity.isEmpty() || player.getGameMode() == org.bukkit.GameMode.SPECTATOR
+            || dev.shyunku.pyundlekit.gun.GunItems.isPistol(player.getInventory().getItemInMainHand())) {
+            return;
+        }
+        var range = player.getAttribute(org.bukkit.attribute.Attribute.ENTITY_INTERACTION_RANGE);
+        double reach = range == null ? 3 : range.getValue();
+        org.bukkit.Location eye = player.getEyeLocation();
+        org.bukkit.util.Vector dir = eye.getDirection();
+        var block = player.getWorld().rayTraceBlocks(eye, dir, reach, org.bukkit.FluidCollisionMode.NEVER, true);
+        if (block != null) {
+            reach = block.getHitPosition().distance(eye.toVector());
+        }
+        BossHitBoxes.Hit hit = BossHitBoxes.trace(player.getWorld(), eye.toVector(), dir, reach, e -> false);
+        if (hit == null) {
+            return;
+        }
+        // the husk's own box is what vanilla aims at; a swing that meets it is already an attack
+        var real = hit.body().getBoundingBox().rayTrace(eye.toVector(), dir, reach);
+        if (real != null || hit.body().getBoundingBox().contains(eye.toVector())) {
+            return;
+        }
+        player.attack(hit.body());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBossDamaged(EntityDamageEvent event) {
         BossFight fight = fightOf(event.getEntity());
