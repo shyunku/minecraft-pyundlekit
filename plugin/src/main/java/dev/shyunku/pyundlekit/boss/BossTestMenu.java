@@ -55,6 +55,8 @@ public final class BossTestMenu implements Listener {
     /** core_open (held on its last frame) -> core_hold looped for CORE_HOLD_SECONDS -> core_close. */
     private static final String CORE_FULL = "core_full";
     private static final double CORE_HOLD_SECONDS = 4.0;
+    /** Seconds into core_close when the plate meets the chest. */
+    private static final double CORE_SHUT_AT = 0.9;
     private static final long HURT_SOUND_GAP_MS = 250;
     /** The walk button puts the dummy this far away so the boss walks long enough to measure its steady speed. */
     private static final double WALK_DUMMY = 7.0;
@@ -208,6 +210,7 @@ public final class BossTestMenu implements Listener {
             }
             if (m.id().equals(CORE_FULL)) {
                 lore.add("core_open → core_hold " + (int) CORE_HOLD_SECONDS + "초 (코어에서 불꽃) → core_close");
+                lore.add("닫히는 소리 (임시: 철문 + 철골렘) " + CORE_SHUT_AT + "초");
             }
             if (m.reach() > 0) {
                 lore.add(String.format(Locale.ROOT, "허수아비를 %.1f칸 앞에 세움", m.reach()));
@@ -499,6 +502,7 @@ public final class BossTestMenu implements Listener {
         running = new org.bukkit.scheduler.BukkitRunnable() {
             private int tick;
             private int phase;
+            private boolean shutPlayed;
 
             @Override
             public void run() {
@@ -525,6 +529,10 @@ public final class BossTestMenu implements Listener {
                         tracker.stopAnimation("core_hold");
                     }
                 }
+                if (phase == 2 && !shutPlayed && t >= holdEnd + CORE_SHUT_AT) {
+                    shutPlayed = true;
+                    playCoreShut();
+                }
                 if (phase == 2 && t >= holdEnd + close) {
                     cancel();
                     running = null;
@@ -532,6 +540,17 @@ public final class BossTestMenu implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /**
+     * The plate hitting the chest. Placeholder until boss.el_core_close exists: a low iron door slam over an iron
+     * golem hit.
+     */
+    private void playCoreShut() {
+        Location at = coreLocation();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.HOSTILE, 1.5f, 0.5f + random.nextFloat() * 0.1f);
+        at.getWorld().playSound(at, org.bukkit.Sound.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.HOSTILE, 1.0f, 0.6f);
     }
 
     /** The Ember Lord's core: about 2.9 blocks up and 1 block in front of its pivot. */
