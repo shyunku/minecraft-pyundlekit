@@ -445,7 +445,7 @@ public final class BossService implements Listener {
         double max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
         double cap = max * settings.playerHitCapShare;
         double finalDamage = event.getFinalDamage();
-        if (finalDamage > cap && finalDamage > 0) {
+        if (settings.playerHitCapShare < 1.0 && finalDamage > cap && finalDamage > 0) {
             event.setDamage(event.getDamage() * cap / finalDamage);
         }
     }

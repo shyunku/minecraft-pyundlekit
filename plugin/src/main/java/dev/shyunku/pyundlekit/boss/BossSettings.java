@@ -35,8 +35,8 @@ public final class BossSettings {
 
     // damage taken
     public double hitCapShare = 0.02;
-    /** One boss hit takes at most this share of the player's max health (a full-health player survives any one hit). */
-    public double playerHitCapShare = 0.9;
+    /** One boss hit takes at most this share of the player's max health; 1.0 or more = no cap (owner, 2026-12-20). */
+    public double playerHitCapShare = 1.0;
     public double rangedMultiplier = 0.7;
     public double explosionMultiplier = 0.3;
     public double mobMultiplier = 0.5;

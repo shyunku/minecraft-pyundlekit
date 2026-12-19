@@ -440,8 +440,8 @@ bosses:
     barRadius: 64
   damage:
     hitCapShare: 0.02
-    # one boss hit on a player takes at most this share of the player's max health
-    playerHitCapShare: 0.9
+    # one boss hit on a player takes at most this share of the player's max health (1.0 = no cap)
+    playerHitCapShare: 1.0
     ranged: 0.7
     explosion: 0.3
     mob: 0.5
