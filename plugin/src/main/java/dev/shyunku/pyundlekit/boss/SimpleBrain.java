@@ -22,6 +22,9 @@ public class SimpleBrain implements BossBrain {
     private int impactAt = -1;
     private int readyAt;
     private int repathAt;
+    private java.util.List<Location> path;
+    private int pathIndex;
+    private Location lastSpot;
 
     /**
      * @param attack   animation name
@@ -81,16 +84,63 @@ public class SimpleBrain implements BossBrain {
 
     // ---- movement and helpers for brains ----
 
+    /**
+     * Walks toward a spot at the boss's own speed. Vanilla path following gives up at our very low speed attribute
+     * (it counts the mob as stuck), so the path is only used for its points and the boss is steered along them with
+     * its velocity. The walk animation plays only while it really moves.
+     */
     protected void walkTo(Location at) {
-        if (fight.ticks() >= repathAt || !fight.entity().getPathfinder().hasPath()) {
-            fight.entity().getPathfinder().moveTo(at, 1.0);
+        org.bukkit.entity.Husk e = fight.entity();
+        e.getPathfinder().stopPathfinding();
+        if (fight.ticks() >= repathAt || path == null) {
+            com.destroystokyo.paper.entity.Pathfinder.PathResult result = e.getPathfinder().findPath(at);
+            path = result == null ? null : result.getPoints();
+            pathIndex = 1;
             repathAt = fight.ticks() + 10;
         }
-        loop("walk");
+        Location from = e.getLocation();
+        Location next = at;
+        if (path != null) {
+            while (pathIndex < path.size() && horizontalSq(path.get(pathIndex).toCenterLocation(), from) < 0.36) {
+                pathIndex++;
+            }
+            if (pathIndex < path.size()) {
+                next = path.get(pathIndex).toCenterLocation();
+            }
+        }
+        Vector dir = next.toVector().subtract(from.toVector()).setY(0);
+        if (dir.lengthSquared() < 1e-4) {
+            stand();
+            return;
+        }
+        dir.normalize();
+        double perTick = fight.kind.moveSpeed() / 20.0;
+        Vector v = e.getVelocity();
+        double y = v.getY();
+        if (e.isOnGround()) {
+            Location ahead = from.clone().add(dir.clone().multiply(0.8));
+            if (ahead.getBlock().getType().isSolid() && !ahead.clone().add(0, 1, 0).getBlock().getType().isSolid()) {
+                y = 0.42;
+            }
+        }
+        e.setVelocity(dir.clone().multiply(perTick).setY(y));
+        face(from.clone().add(dir));
+        Location last = lastSpot;
+        lastSpot = from;
+        boolean moving = last != null && horizontalSq(from, last) > 0.0004;
+        loop(moving || last == null ? "walk" : "idle");
+    }
+
+    private static double horizontalSq(Location a, Location b) {
+        double dx = a.getX() - b.getX();
+        double dz = a.getZ() - b.getZ();
+        return dx * dx + dz * dz;
     }
 
     protected void stand() {
         fight.entity().getPathfinder().stopPathfinding();
+        path = null;
+        lastSpot = null;
         loop("idle");
     }
 
