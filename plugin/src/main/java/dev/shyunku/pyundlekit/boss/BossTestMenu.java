@@ -211,7 +211,7 @@ public final class BossTestMenu implements Listener {
                 }
             }
             if (m.id().equals(CORE_FULL)) {
-                lore.add("core_open → core_hold " + (int) CORE_HOLD_SECONDS + "초 (코어에서 불꽃) → core_close");
+                lore.add("애니메이션 core_full: 열기 → " + (int) CORE_HOLD_SECONDS + "초 유지 (코어에서 불꽃) → 닫기");
                 lore.add("닫힘 소리 boss.el_core_close: 쾅이 닫히는 순간(" + CORE_SHUT_AT + "초)에 맞게 재생");
             }
             if (m.reach() > 0) {
@@ -421,13 +421,7 @@ public final class BossTestMenu implements Listener {
             running = null;
         }
         if (tracker != null && runningMotion != null) {
-            if (runningMotion.equals(CORE_FULL)) {
-                tracker.stopAnimation("core_open");
-                tracker.stopAnimation("core_hold");
-                tracker.stopAnimation("core_close");
-            } else {
-                tracker.stopAnimation(runningMotion);
-            }
+            tracker.stopAnimation(runningMotion);
         }
         if (bossEntity != null && bossEntity.isValid()) {
             bossEntity.getPathfinder().stopPathfinding();
@@ -491,21 +485,30 @@ public final class BossTestMenu implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    /**
+     * One play-once animation, core_full (core_open, the open pose held CORE_HOLD_SECONDS, core_close), so nothing is
+     * stopped or swapped in between. Flames come out of the core while it is open, and the close sound is started so
+     * its bang lands on the frame the plate shuts.
+     */
     private void playCore(Motion motion) {
         float speed = slow ? 0.5f : 1f;
+        double length = BetterModel.model(boss.model()).flatMap(r -> r.animation(CORE_FULL)).map(a -> (double) a.length()).orElse(0.0);
         double open = BetterModel.model(boss.model()).flatMap(r -> r.animation("core_open")).map(a -> (double) a.length()).orElse(2.6);
-        double close = BetterModel.model(boss.model()).flatMap(r -> r.animation("core_close")).map(a -> (double) a.length()).orElse(1.2);
-        tracker.animate("core_open", AnimationModifier.builder().type(AnimationIterator.Type.HOLD_ON_LAST).speed(speed).start(1).end(1).build());
+        if (length <= 0) {
+            return;
+        }
+        boolean started = tracker.animate(CORE_FULL, AnimationModifier.builder().type(AnimationIterator.Type.PLAY_ONCE).speed(speed).start(1).end(1).build());
+        plugin.getLogger().info(String.format(Locale.ROOT, "[bosstest] tick %d animate %s once (%.1fs) -> %s", Bukkit.getCurrentTick(), CORE_FULL, length, started));
         runningMotion = CORE_FULL;
         for (Cue cue : motion.cues()) {
             fire(cue);
         }
-        double holdEnd = open + CORE_HOLD_SECONDS;
+        double closeStart = open + CORE_HOLD_SECONDS;
+        int variant = pickVariant("el_core_close");
+        double soundAt = closeStart + CORE_SHUT_AT - CORE_CLOSE_BANG[variant - 1];
         running = new org.bukkit.scheduler.BukkitRunnable() {
             private int tick;
-            private int phase;
-            private boolean shutPlayed;
-            private int closeVariant = -1;
+            private boolean soundPlayed;
 
             @Override
             public void run() {
@@ -515,34 +518,19 @@ public final class BossTestMenu implements Listener {
                     cancel();
                     return;
                 }
-                if (phase == 0 && t >= open) {
-                    phase = 1;
-                    tracker.animate("core_hold", AnimationModifier.builder().type(AnimationIterator.Type.LOOP).speed(speed).start(0).end(1).build());
-                    tracker.stopAnimation("core_open");
+                if (t >= open && t < closeStart && tick % 4 == 0) {
+                    Location core = coreLocation();
+                    core.getWorld().spawnParticle(Particle.FLAME, core, 4, 0.25, 0.2, 0.1, 0.01);
+                    core.getWorld().spawnParticle(Particle.LAVA, core, 1, 0.2, 0.15, 0.1, 0);
                 }
-                if (phase == 1) {
-                    if (tick % 4 == 0) {
-                        Location core = coreLocation();
-                        core.getWorld().spawnParticle(Particle.FLAME, core, 4, 0.25, 0.2, 0.1, 0.01);
-                        core.getWorld().spawnParticle(Particle.LAVA, core, 1, 0.2, 0.15, 0.1, 0);
-                    }
-                    if (t >= holdEnd) {
-                        phase = 2;
-                        tracker.animate("core_close", AnimationModifier.builder().type(AnimationIterator.Type.PLAY_ONCE).speed(speed).start(0).end(1).build());
-                        tracker.stopAnimation("core_hold");
-                    }
-                }
-                // the close sound starts early enough that its bang lands on the frame the plate shuts
-                if (phase >= 1 && closeVariant < 0) {
-                    closeVariant = pickVariant("el_core_close");
-                }
-                if (phase >= 1 && !shutPlayed && closeVariant >= 0
-                    && t >= holdEnd + (CORE_SHUT_AT - CORE_CLOSE_BANG[closeVariant - 1]) * 1.0) {
-                    shutPlayed = true;
+                if (!soundPlayed && t >= soundAt) {
+                    soundPlayed = true;
                     Location at = coreLocation();
-                    at.getWorld().playSound(at, "pyundlekit:boss.el_core_close." + closeVariant, SoundCategory.HOSTILE, 1.5f, 1.0f);
+                    at.getWorld().playSound(at, "pyundlekit:boss.el_core_close." + variant, SoundCategory.HOSTILE, 1.5f, 1.0f);
+                    plugin.getLogger().info(String.format(Locale.ROOT, "[bosstest] tick %d el_core_close.%d at %.2fs", Bukkit.getCurrentTick(), variant, t));
                 }
-                if (phase == 2 && t >= holdEnd + close) {
+                if (t >= length) {
+                    plugin.getLogger().info(String.format(Locale.ROOT, "[bosstest] tick %d %s done", Bukkit.getCurrentTick(), CORE_FULL));
                     cancel();
                     running = null;
                     runningMotion = null;
