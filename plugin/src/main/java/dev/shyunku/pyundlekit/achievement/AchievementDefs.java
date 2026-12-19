@@ -516,8 +516,8 @@ public final class AchievementDefs {
         // 거래 (이름은 임시)
         add(defs, "direct_trade_1", "첫 거래", "direct_trade", 1L, 50);
         add(defs, "direct_trade_10", "단골 손님", "direct_trade", 10L, 300);
-        add(defs, "market_sold_1", "첫 판매", "market_sold", 1L, 80);
-        add(defs, "market_sold_10", "장사꾼", "market_sold", 10L, 400);
+        add(defs, "market_sold_1", "첫 손님", "market_sold", 1L, 80);
+        add(defs, "market_sold_10", "장사의 신", "market_sold", 10L, 400);
         add(defs, "market_bought_1", "첫 구매", "market_bought", 1L, 50);
 
         // 평판
