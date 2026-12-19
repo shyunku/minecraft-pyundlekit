@@ -389,7 +389,7 @@ guns:
     cylinderRecipe: [" I ", "ICI", " I "]
     headshot: 1.25            # damage on head hits (players and mobs)
     spread:                   # degrees, cone half-angle, one value per state
-      hip: 0.8                # standing, not aiming
+      hip: 1.2                # standing, not aiming
       move: 6                 # moving (over 1.2 blocks/s), not aiming
       air: 9                  # jumping or falling
       moveAir: 12             # moving while in the air

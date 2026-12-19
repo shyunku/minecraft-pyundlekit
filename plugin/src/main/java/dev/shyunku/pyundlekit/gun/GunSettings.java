@@ -26,7 +26,7 @@ public final class GunSettings {
 
     // spread in degrees (half-angle of the cone)
     // one value per state (owner, 2026-12-20); aiming settles from the hip value to the aim value
-    public double hipSpread = 0.8;
+    public double hipSpread = 1.2;
     public double aimSpread = 0.25;
     public int aimSettleTicks = 5;
     public double moveSpread = 6;

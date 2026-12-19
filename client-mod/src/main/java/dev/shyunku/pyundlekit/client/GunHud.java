@@ -25,7 +25,7 @@ public final class GunHud {
     // numbers from the server ("gunCfg"); defaults match config.yml
     private static int magazine = 8;
     private static int cooldown = 10;
-    private static double hip = 0.8;
+    private static double hip = 1.2;
     private static double aim = 0.25;
     private static double aimMove = 0.6;
     private static double moveAir = 12;
