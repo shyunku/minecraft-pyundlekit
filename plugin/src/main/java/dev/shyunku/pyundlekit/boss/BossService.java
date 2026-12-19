@@ -649,6 +649,14 @@ public final class BossService implements Listener {
                 settings = BossSettings.load(plugin.getConfig());
                 sender.sendMessage(Component.text("보스 설정을 다시 불러왔습니다(진행 중인 전투는 다음 전투부터).", NamedTextColor.GREEN));
             }
+            case "kit" -> {
+                Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player p ? p : null;
+                if (target == null) {
+                    sender.sendMessage(Component.text("대상 플레이어가 없습니다.", NamedTextColor.RED));
+                    return true;
+                }
+                sender.sendMessage(Component.text(BossTestKit.give(plugin, target), NamedTextColor.GREEN));
+            }
             case "cooldown" -> {
                 Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player p ? p : null;
                 if (target != null) {
@@ -658,7 +666,7 @@ public final class BossService implements Listener {
                 }
             }
             default -> sender.sendMessage(Component.text(
-                "/pyundle boss <seal|summon|info|health <퍼센트>|reset|reload|cooldown [플레이어]>", NamedTextColor.YELLOW));
+                "/pyundle boss <seal|summon|info|health <퍼센트>|reset|reload|cooldown [플레이어]|kit [플레이어]>", NamedTextColor.YELLOW));
         }
         return true;
     }
