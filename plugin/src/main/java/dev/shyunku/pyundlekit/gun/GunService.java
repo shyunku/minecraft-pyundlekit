@@ -473,42 +473,11 @@ public final class GunService implements Listener {
     }
 
     /** Shootable: takes the shot. Skipped ones (villagers, pets, named mobs, made golems) let it pass behind them. */
-    private boolean stops(Player shooter, Entity e) {
-        if (e == shooter || e.isDead()) {
-            return false;
-        }
-        if (e instanceof Player p) {
-            return p.getGameMode() != GameMode.SPECTATOR;
-        }
-        if (e instanceof ArmorStand || e instanceof Hanging || e instanceof Vehicle) {
-            return true; // blocks the shot, takes nothing
-        }
-        if (!(e instanceof LivingEntity)) {
-            return false;
-        }
-        return !skipped(e);
+    /** What one shot meets: living targets in order (Piercing lets it go on), where each was hit, where it stopped. */
+    record Trace(List<LivingEntity> targets, List<Vector> hitAt, Vector end, RayTraceResult last) {
     }
 
-    private static boolean skipped(Entity e) {
-        if (e instanceof AbstractVillager || e instanceof Allay || e instanceof Snowman) {
-            return true;
-        }
-        if (e instanceof Tameable t && t.isTamed()) {
-            return true;
-        }
-        if (e instanceof IronGolem g && g.isPlayerCreated()) {
-            return true;
-        }
-        return e.customName() != null && !(e instanceof Boss);
-    }
-
-    private void shoot(Player player, double spread, ItemStack gun) {
-        World world = player.getWorld();
-        Location eye = player.getEyeLocation();
-        Vector dir = cone(eye.getDirection(), spread);
-        double range = eye.getBlock().isLiquid() ? settings.underwaterRange : settings.range;
-        // Piercing: the shot goes on through one more living target per level; blocks, armor stands, frames stop it
-        int pierce = 1 + GunEnchants.level(gun, Enchantment.PIERCING);
+    Trace trace(World world, Location eye, Vector dir, double range, int pierce, Player player) {
         List<LivingEntity> targets = new ArrayList<>();
         List<Vector> hitAt = new ArrayList<>();
         Set<Entity> passed = new HashSet<>();
@@ -546,6 +515,53 @@ public final class GunService implements Listener {
             }
         }
 
+        return new Trace(targets, hitAt, end, hit);
+    }
+
+    private boolean stops(Player shooter, Entity e) {
+        if (e == shooter || e.isDead()) {
+            return false;
+        }
+        if (e instanceof Player p) {
+            return p.getGameMode() != GameMode.SPECTATOR;
+        }
+        if (e instanceof ArmorStand stand && stand.isInvisible()) {
+            return false; // model hit boxes (BetterModel) and floating labels: the shot passes through
+        }
+        if (e instanceof ArmorStand || e instanceof Hanging || e instanceof Vehicle) {
+            return true; // blocks the shot, takes nothing
+        }
+        if (!(e instanceof LivingEntity)) {
+            return false;
+        }
+        return !skipped(e);
+    }
+
+    private static boolean skipped(Entity e) {
+        if (e instanceof AbstractVillager || e instanceof Allay || e instanceof Snowman) {
+            return true;
+        }
+        if (e instanceof Tameable t && t.isTamed()) {
+            return true;
+        }
+        if (e instanceof IronGolem g && g.isPlayerCreated()) {
+            return true;
+        }
+        return e.customName() != null && !(e instanceof Boss);
+    }
+
+    private void shoot(Player player, double spread, ItemStack gun) {
+        World world = player.getWorld();
+        Location eye = player.getEyeLocation();
+        Vector dir = cone(eye.getDirection(), spread);
+        double range = eye.getBlock().isLiquid() ? settings.underwaterRange : settings.range;
+        // Piercing: the shot goes on through one more living target per level; blocks, armor stands, frames stop it
+        int pierce = 1 + GunEnchants.level(gun, Enchantment.PIERCING);
+        Trace tr = trace(world, eye, dir, range, pierce, player);
+        List<LivingEntity> targets = tr.targets();
+        List<Vector> hitAt = tr.hitAt();
+        Vector end = tr.end();
+        RayTraceResult hit = tr.last();
         RayTraceResult last = hit;
         debug(String.format("%s shot yaw=%.1f pitch=%.1f spread=%.2f aiming=%s hit=%s", player.getName(), eye.getYaw(), eye.getPitch(), spread, aiming(player),
             targets.isEmpty() ? (last == null ? "none" : last.getHitBlock() != null ? "block " + last.getHitBlock().getType() : String.valueOf(last.getHitEntity().getType()))
@@ -803,7 +819,27 @@ public final class GunService implements Listener {
                     target.getName(), GunItems.loaded(gun), bulletsIn(target.getInventory()), aiming(target), spread(target),
                     st.reloadUntil >= 0), NamedTextColor.YELLOW));
             }
-            default -> sender.sendMessage(Component.text("/pyundle gun give | info", NamedTextColor.YELLOW));
+            case "trace" -> {
+                // /pyundle gun trace <world> <x> <y> <z> <yaw> <pitch>: where a shot from that eye would land (no damage)
+                if (args.length < 8) {
+                    sender.sendMessage(Component.text("/pyundle gun trace <월드> <x> <y> <z> <yaw> <pitch>", NamedTextColor.YELLOW));
+                    return true;
+                }
+                World world = Bukkit.getWorld(args[2]);
+                if (world == null) {
+                    sender.sendMessage(Component.text("없는 월드: " + args[2], NamedTextColor.RED));
+                    return true;
+                }
+                Location eye = new Location(world, Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]),
+                    Float.parseFloat(args[6]), Float.parseFloat(args[7]));
+                Trace tr = trace(world, eye, eye.getDirection(), settings.range, 1, null);
+                String what = !tr.targets().isEmpty() ? tr.targets().get(0).getType() + " " + tr.targets().get(0).getScoreboardTags()
+                    : tr.last() == null ? "none" : tr.last().getHitBlock() != null ? "block " + tr.last().getHitBlock().getType()
+                    : String.valueOf(tr.last().getHitEntity().getType());
+                sender.sendMessage(Component.text(String.format("trace -> %s at %.2f %.2f %.2f", what, tr.end().getX(), tr.end().getY(), tr.end().getZ()),
+                    NamedTextColor.YELLOW));
+            }
+            default -> sender.sendMessage(Component.text("/pyundle gun give | info | trace", NamedTextColor.YELLOW));
         }
         return true;
     }
