@@ -306,7 +306,6 @@ public final class EmberLordBrain extends SimpleBrain {
         fight.animate("core_fight", AnimationIterator.Type.PLAY_ONCE, 1f);
         fight.playSound("core_open");
         closeVariant = 1 + ThreadLocalRandom.current().nextInt(4);
-        fight.broadcast(Component.text("잿불 군주의 가슴이 열렸습니다! 코어를 노리세요!", NamedTextColor.GOLD));
         enter(State.CORE);
     }
 

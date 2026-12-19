@@ -106,6 +106,7 @@ public final class GravekeeperBrain extends SimpleBrain {
                     fight.entity().getWorld().spawnParticle(Particle.SOUL, fight.entity().getLocation().add(0, 3.6, 0), 6, 0.4, 0.1, 0.4, 0.01);
                 }
                 if (in >= 40) {
+                    fight.stopAnimation("stun");
                     toFree();
                 }
             }
@@ -235,6 +236,8 @@ public final class GravekeeperBrain extends SimpleBrain {
             }
         }
         handsReady = fight.ticks() + cd(12);
+        stopLoop();
+        fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 1f);
         enter(State.HANDS);
     }
 
@@ -270,7 +273,6 @@ public final class GravekeeperBrain extends SimpleBrain {
     private void root(Player p, int ticks) {
         rooted.put(p.getUniqueId(), p.getLocation().clone());
         rootedUntil.put(p.getUniqueId(), fight.ticks() + ticks);
-        p.sendActionBar(Component.text("손이 발목을 붙잡았습니다!", NamedTextColor.DARK_RED));
     }
 
     /** Rooted players stay where they were (they can still look around and fight). */
@@ -306,7 +308,6 @@ public final class GravekeeperBrain extends SimpleBrain {
         fight.entity().getPathfinder().stopPathfinding();
         stopLoop();
         fight.animate("lantern_raise", AnimationIterator.Type.HOLD_ON_LAST, 1f);
-        fight.broadcast(Component.text("무덤지기가 등불을 치켜듭니다! 등불을 쏘아 맞히세요!", NamedTextColor.AQUA));
         enter(State.LANTERN);
     }
 
@@ -333,7 +334,6 @@ public final class GravekeeperBrain extends SimpleBrain {
                 spawnMinion();
             }
             world.playSound(fight.entity().getLocation(), Sound.ENTITY_WARDEN_SONIC_CHARGE, SoundCategory.HOSTILE, 1.5f, 0.6f);
-            fight.broadcast(Component.text("등불이 어둠을 불러냈습니다!", NamedTextColor.DARK_PURPLE));
             toFree();
         }
     }
@@ -375,8 +375,9 @@ public final class GravekeeperBrain extends SimpleBrain {
         world.playSound(lamp, Sound.BLOCK_GLASS_BREAK, SoundCategory.HOSTILE, 1.5f, 0.7f);
         world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 30, 0.3, 0.3, 0.3, 0.08);
         fight.stopAnimation("lantern_raise");
-        fight.broadcast(Component.text(attacker.getName() + "가 등불을 맞혔습니다! 무덤지기가 비틀거립니다.", NamedTextColor.GREEN));
         fight.log("lantern broken by %s", attacker.getName());
+        stopLoop();
+        fight.animate("stun", AnimationIterator.Type.LOOP, 1f);
         enter(State.STUN);
     }
 
@@ -418,6 +419,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         fight.entity().getPathfinder().stopPathfinding();
         stopLoop();
         diveTo = null;
+        fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
         enter(State.DIVE);
         fight.log("dive toward %s", far.getName());
         diveTarget = far.getUniqueId();
@@ -465,6 +467,8 @@ public final class GravekeeperBrain extends SimpleBrain {
                 up.setDirection(near.getLocation().toVector().subtract(up.toVector()).setY(0));
             }
             fight.entity().teleport(up);
+            fight.stopAnimation("dive");
+            fight.animate("emerge", AnimationIterator.Type.PLAY_ONCE, 1f);
             setHidden(false);
             world.spawnParticle(Particle.BLOCK, up.clone().add(0, 0.5, 0), 60, 1.2, 0.6, 1.2, 0, DIRT);
             world.playSound(up, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.HOSTILE, 1.5f, 0.5f);

@@ -506,7 +506,8 @@ public final class BossService implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onCombust(EntityCombustEvent event) {
-        if (fightOf(event.getEntity()) != null) {
+        // clones too: a burning shadow would give away which one is the real boss
+        if (fightOf(event.getEntity()) != null || event.getEntity().getScoreboardTags().contains(VoidHunterBrain.CLONE_TAG)) {
             event.setCancelled(true);
         }
     }

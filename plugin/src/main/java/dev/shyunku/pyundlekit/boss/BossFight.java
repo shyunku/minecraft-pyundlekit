@@ -122,6 +122,7 @@ public final class BossFight {
             h.addScoreboardTag(TAG);
             h.addScoreboardTag(BossHitBoxes.KIND_TAG + kind.id());
             h.setSilent(true);
+            h.setVisualFire(net.kyori.adventure.util.TriState.FALSE);
             h.setPersistent(false);
             h.setRemoveWhenFarAway(false);
             h.setShouldBurnInDay(false);
@@ -294,6 +295,9 @@ public final class BossFight {
             return;
         }
         ticks++;
+        if (entity.getFireTicks() > 0) {
+            entity.setFireTicks(0); // fire set directly (not through a combust event) would show on the model
+        }
         brain.tick();
         if (ended) {
             return;
@@ -351,7 +355,6 @@ public final class BossFight {
             if (speed != null) {
                 speed.setBaseValue(attributeFor(kind.moveSpeed()) * settings.enrageSpeed);
             }
-            broadcast(Component.text(kind.label() + "가 격노했습니다!", NamedTextColor.RED));
         }
         if (seconds >= settings.leaveSeconds) {
             broadcast(Component.text(kind.label() + "가 지쳐 떠났습니다. 인장은 돌아오지 않습니다.", NamedTextColor.GRAY));
@@ -512,7 +515,6 @@ public final class BossFight {
             toward.normalize().multiply(1.6);
         }
         p.setVelocity(toward.setY(0.35));
-        p.sendActionBar(Component.text(kind.label() + "가 끌어당깁니다!", NamedTextColor.RED));
         log("pulled %s", p.getName());
     }
 

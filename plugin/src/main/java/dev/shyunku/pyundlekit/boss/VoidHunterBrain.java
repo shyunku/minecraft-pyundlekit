@@ -256,6 +256,7 @@ public final class VoidHunterBrain extends SimpleBrain {
                 c.addScoreboardTag(CLONE_TAG);
                 c.addScoreboardTag(BossHitBoxes.KIND_TAG + BossKind.VOID_HUNTER.id());
                 c.setSilent(true);
+                c.setVisualFire(net.kyori.adventure.util.TriState.FALSE);
                 c.setPersistent(false);
                 c.setRemoveWhenFarAway(false);
                 c.setShouldBurnInDay(false);
@@ -279,7 +280,6 @@ public final class VoidHunterBrain extends SimpleBrain {
         }
         loop("walk");
         fight.playSound("cast");
-        fight.broadcast(Component.text("공허의 사냥꾼이 분신을 만들었습니다. 그림자를 찾으세요!", NamedTextColor.LIGHT_PURPLE));
         cloneReady = fight.ticks() + cd(25);
         enter(State.CLONES);
     }

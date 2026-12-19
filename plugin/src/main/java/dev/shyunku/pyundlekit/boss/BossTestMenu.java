@@ -82,6 +82,10 @@ public final class BossTestMenu implements Listener {
             new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("shovel_slam", "삽 내려찍기", Material.IRON_SHOVEL, 2.5, List.of(new Cue(1.1, "shovel_slam", true))),
             new Motion("lantern_raise", "등불 들기", Material.SOUL_LANTERN, 0, List.of(new Cue(0.6, "lantern", false))),
+            new Motion("bind_hands", "묶는 손", Material.ROOTED_DIRT, 0, List.of(new Cue(1.0, "chain", false))),
+            new Motion("dive", "잠수", Material.DIRT, 0, List.of()),
+            new Motion("emerge", "솟아오름", Material.COARSE_DIRT, 2.5, List.of(new Cue(0.0, "shovel_slam", true))),
+            new Motion("stun", "기절", Material.SOUL_TORCH, 0, List.of()),
             new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         )),
         new Boss("ember_lord", "잿불 군주", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.8, 4.81, List.of(
