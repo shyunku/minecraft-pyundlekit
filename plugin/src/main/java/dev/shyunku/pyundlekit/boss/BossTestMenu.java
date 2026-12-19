@@ -56,7 +56,9 @@ public final class BossTestMenu implements Listener {
     private static final String CORE_FULL = "core_full";
     private static final double CORE_HOLD_SECONDS = 4.0;
     /** Seconds into core_close when the plate meets the chest (the bang); before it the plate creaks up. */
-    private static final double CORE_SHUT_AT = 1.35;
+    private static final double CORE_SHUT_AT = 0.8;
+    /** Where the bang is inside boss.el_core_close.1-4 (measured: last strong onset), seconds. */
+    private static final double[] CORE_CLOSE_BANG = {0.72, 0.93, 0.72, 0.64};
     private static final long HURT_SOUND_GAP_MS = 250;
     /** The walk button puts the dummy this far away so the boss walks long enough to measure its steady speed. */
     private static final double WALK_DUMMY = 7.0;
@@ -210,7 +212,7 @@ public final class BossTestMenu implements Listener {
             }
             if (m.id().equals(CORE_FULL)) {
                 lore.add("core_open → core_hold " + (int) CORE_HOLD_SECONDS + "초 (코어에서 불꽃) → core_close");
-                lore.add("닫힘: 끼익(임시 숫돌·철 다락문) → 쾅 " + CORE_SHUT_AT + "초 (임시 철문 + 철골렘)");
+                lore.add("닫힘 소리 boss.el_core_close: 쾅이 닫히는 순간(" + CORE_SHUT_AT + "초)에 맞게 재생");
             }
             if (m.reach() > 0) {
                 lore.add(String.format(Locale.ROOT, "허수아비를 %.1f칸 앞에 세움", m.reach()));
@@ -503,7 +505,7 @@ public final class BossTestMenu implements Listener {
             private int tick;
             private int phase;
             private boolean shutPlayed;
-            private boolean creakPlayed;
+            private int closeVariant = -1;
 
             @Override
             public void run() {
@@ -530,13 +532,15 @@ public final class BossTestMenu implements Listener {
                         tracker.stopAnimation("core_hold");
                     }
                 }
-                if (phase == 2 && !creakPlayed) {
-                    creakPlayed = true;
-                    playCoreCreak();
+                // the close sound starts early enough that its bang lands on the frame the plate shuts
+                if (phase >= 1 && closeVariant < 0) {
+                    closeVariant = pickVariant("el_core_close");
                 }
-                if (phase == 2 && !shutPlayed && t >= holdEnd + CORE_SHUT_AT) {
+                if (phase >= 1 && !shutPlayed && closeVariant >= 0
+                    && t >= holdEnd + (CORE_SHUT_AT - CORE_CLOSE_BANG[closeVariant - 1]) * 1.0) {
                     shutPlayed = true;
-                    playCoreShut();
+                    Location at = coreLocation();
+                    at.getWorld().playSound(at, "pyundlekit:boss.el_core_close." + closeVariant, SoundCategory.HOSTILE, 1.5f, 1.0f);
                 }
                 if (phase == 2 && t >= holdEnd + close) {
                     cancel();
@@ -545,29 +549,6 @@ public final class BossTestMenu implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
-    }
-
-    /** Placeholder creak while the plate rises (until boss.el_core_close exists). */
-    private void playCoreCreak() {
-        Location at = coreLocation();
-        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_GRINDSTONE_USE, SoundCategory.HOSTILE, 1.0f, 0.5f);
-        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_IRON_TRAPDOOR_OPEN, SoundCategory.HOSTILE, 0.8f, 0.5f);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (bossEntity != null && bossEntity.isValid()) {
-                bossEntity.getWorld().playSound(coreLocation(), org.bukkit.Sound.BLOCK_IRON_TRAPDOOR_OPEN, SoundCategory.HOSTILE, 0.8f, 0.55f);
-            }
-        }, slow ? 20L : 10L);
-    }
-
-    /**
-     * The plate hitting the chest. Placeholder until boss.el_core_close exists: a low iron door slam over an iron
-     * golem hit.
-     */
-    private void playCoreShut() {
-        Location at = coreLocation();
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        at.getWorld().playSound(at, org.bukkit.Sound.BLOCK_IRON_DOOR_CLOSE, SoundCategory.HOSTILE, 1.5f, 0.5f + random.nextFloat() * 0.1f);
-        at.getWorld().playSound(at, org.bukkit.Sound.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.HOSTILE, 1.0f, 0.6f);
     }
 
     /** The Ember Lord's core: about 2.9 blocks up and 1 block in front of its pivot. */
@@ -594,14 +575,21 @@ public final class BossTestMenu implements Listener {
 
     /** boss.<name>.<n>, never the same variant twice in a row, pitch 0.9-1.1. */
     private void playBossSound(String name, Location at) {
+        int n = pickVariant(name);
+        at.getWorld().playSound(at, "pyundlekit:boss." + name + "." + n, SoundCategory.HOSTILE, 1.5f,
+            0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
+    }
+
+    /** 1-4, never the same as the last one picked for this sound. */
+    private int pickVariant(String name) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         String previous = lastSound.get(name);
-        String pick;
+        int n;
         do {
-            pick = "pyundlekit:boss." + name + "." + (1 + random.nextInt(4));
-        } while (pick.equals(previous));
-        lastSound.put(name, pick);
-        at.getWorld().playSound(at, pick, SoundCategory.HOSTILE, 1.5f, 0.9f + random.nextFloat() * 0.2f);
+            n = 1 + random.nextInt(4);
+        } while (String.valueOf(n).equals(previous));
+        lastSound.put(name, String.valueOf(n));
+        return n;
     }
 
     private void hitDummy() {

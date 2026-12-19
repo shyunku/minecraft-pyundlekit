@@ -398,6 +398,63 @@
       }
     ]
   },
+  "boss.el_core_close": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_close",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_close_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_close_2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_close_3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/el_core_close_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_close.1": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_close",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_close_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_close.2": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_close",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_close_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_close.3": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_close",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_close_3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.el_core_close.4": {
+    "subtitle": "subtitles.pyundlekit.boss.el_core_close",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/el_core_close_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
   "boss.el_core_open": {
     "subtitle": "subtitles.pyundlekit.boss.el_core_open",
     "sounds": [
