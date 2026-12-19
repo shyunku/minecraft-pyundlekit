@@ -161,6 +161,12 @@ public final class BossFight {
     /** Ends the fight once. The service hands out rewards (KILLED) or the seal (RESET, SHUTDOWN). */
     void end(End end) {
         if (ended) {
+            if (end == End.SHUTDOWN && deathFinish != null) {
+                // the server stops while the death animation plays: hand out the rewards now
+                Runnable finish = deathFinish;
+                deathFinish = null;
+                finish.run();
+            }
             return;
         }
         ended = true;
@@ -178,18 +184,93 @@ public final class BossFight {
             }
         }
         barViewers.clear();
+        if (end == End.KILLED && entity != null && entity.isValid() && plugin.isEnabled() && tracker != null && !tracker.isClosed()) {
+            // play the death animation, then particles, then the model goes away and the rewards come (#36)
+            entity.setAI(false);
+            entity.addScoreboardTag(BossHitBoxes.DEAD_TAG);
+            for (String name : List.of("idle", "walk")) {
+                tracker.stopAnimation(name);
+            }
+            tracker.animate("death", AnimationModifier.builder().type(AnimationIterator.Type.HOLD_ON_LAST).start(2).end(0).build());
+            long length = Math.round(deathSeconds() * 20);
+            deathFinish = () -> {
+                deathParticles(true);
+                removeEntity();
+                releaseChunks();
+                service.onEnded(this, End.KILLED);
+            };
+            BukkitTask[] fx = new BukkitTask[1];
+            int[] tick = {0};
+            fx[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+                tick[0]++;
+                if (deathFinish == null) {
+                    fx[0].cancel();
+                    return;
+                }
+                if (tick[0] >= length + 4) {
+                    fx[0].cancel();
+                    Runnable finish = deathFinish;
+                    deathFinish = null;
+                    finish.run();
+                    return;
+                }
+                if (tick[0] % 2 == 0 && tick[0] >= length * 0.6) {
+                    deathParticles(false);
+                }
+            }, 1L, 1L);
+            return;
+        }
+        removeEntity();
+        releaseChunks();
+        service.onEnded(this, end);
+    }
+
+    private void releaseChunks() {
         for (long[] c : chunkTickets) {
             center.getWorld().removePluginChunkTicket((int) c[0], (int) c[1], plugin);
         }
         chunkTickets.clear();
-        if (end == End.KILLED && entity != null && entity.isValid() && plugin.isEnabled()) {
-            // let the death sound and the last frame play before the model goes away
-            entity.setAI(false);
-            Bukkit.getScheduler().runTaskLater(plugin, this::removeEntity, 40L);
-        } else {
-            removeEntity();
+    }
+
+    /** Set while the death animation plays: removes the model and hands out the rewards. */
+    private Runnable deathFinish;
+
+    private double deathSeconds() {
+        return switch (kind.id()) {
+            case "ember_lord" -> 3.2;
+            case "void_hunter" -> 2.6;
+            default -> 3.0;
+        };
+    }
+
+    /** Wisps while the body goes still, a burst when it goes away. */
+    private void deathParticles(boolean burst) {
+        if (entity == null || !entity.isValid()) {
+            return;
         }
-        service.onEnded(this, end);
+        World world = entity.getWorld();
+        double w = kind.hitWidth() / 2;
+        Location at = entity.getLocation().add(0, burst ? 0.6 : 0.4, 0);
+        int n = burst ? 40 : 4;
+        switch (kind.id()) {
+            case "ember_lord" -> {
+                world.spawnParticle(org.bukkit.Particle.LARGE_SMOKE, at, n, w * 0.6, 0.5, w * 0.6, 0.02);
+                world.spawnParticle(org.bukkit.Particle.LAVA, at, burst ? 16 : 1, w * 0.5, 0.3, w * 0.5, 0);
+                if (burst) {
+                    world.spawnParticle(org.bukkit.Particle.FLAME, at, 30, w * 0.5, 0.4, w * 0.5, 0.04);
+                }
+            }
+            case "void_hunter" -> {
+                org.bukkit.Particle.DustOptions purple = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(150, 60, 220), 1.4f);
+                Location mid = entity.getLocation().add(0, 1.0, 0);
+                world.spawnParticle(org.bukkit.Particle.DUST, mid, burst ? 80 : 14, 0.5, 0.7, 0.5, 0, purple);
+                world.spawnParticle(org.bukkit.Particle.REVERSE_PORTAL, mid, burst ? 60 : 8, 0.4, 0.6, 0.4, 0.05);
+            }
+            default -> {
+                world.spawnParticle(org.bukkit.Particle.SOUL, at, burst ? 24 : 2, w, 0.3, w * 2, 0.02);
+                world.spawnParticle(org.bukkit.Particle.SMOKE, at, n, w, 0.3, w * 2, 0.01);
+            }
+        }
     }
 
     private void removeEntity() {

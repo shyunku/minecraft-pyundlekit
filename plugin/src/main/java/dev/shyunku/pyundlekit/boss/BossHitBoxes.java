@@ -14,13 +14,15 @@ import org.bukkit.util.Vector;
 public final class BossHitBoxes {
 
     static final String KIND_TAG = "pyundle_kind_";
+    /** Set on a body that plays its death animation: shots and swings pass through it. */
+    static final String DEAD_TAG = "pyundle_boss_dead";
 
     private BossHitBoxes() {
     }
 
     /** The model box of a boss body or clone, or null for any other entity. */
     public static BoundingBox box(Entity e) {
-        if (!(e instanceof Husk)) {
+        if (!(e instanceof Husk) || e.getScoreboardTags().contains(DEAD_TAG)) {
             return null;
         }
         for (String tag : e.getScoreboardTags()) {

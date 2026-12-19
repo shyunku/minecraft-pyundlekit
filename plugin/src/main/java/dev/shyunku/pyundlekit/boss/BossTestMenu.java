@@ -81,7 +81,8 @@ public final class BossTestMenu implements Listener {
             new Motion("idle", "대기", Material.LANTERN, 0, List.of(new Cue(0.3, "idle", false))),
             new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("shovel_slam", "삽 내려찍기", Material.IRON_SHOVEL, 2.5, List.of(new Cue(1.1, "shovel_slam", true))),
-            new Motion("lantern_raise", "등불 들기", Material.SOUL_LANTERN, 0, List.of(new Cue(0.6, "lantern", false)))
+            new Motion("lantern_raise", "등불 들기", Material.SOUL_LANTERN, 0, List.of(new Cue(0.6, "lantern", false))),
+            new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         )),
         new Boss("ember_lord", "잿불 군주", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.8, 4.81, List.of(
             new Motion("idle", "대기", Material.CAMPFIRE, 0, List.of(new Cue(0.3, "idle", false))),
@@ -89,7 +90,8 @@ public final class BossTestMenu implements Listener {
             new Motion("fist_slam", "주먹 내려찍기", Material.ANVIL, 3.4, List.of(new Cue(1.32, "fist_slam", true))),
             new Motion("magma_throw", "마그마 던지기", Material.MAGMA_CREAM, 7.0,
                 List.of(new Cue(0.82, "magma_throw", false), new Cue(1.3, null, true))),
-            new Motion(CORE_FULL, "코어 열기(전체)", Material.BLAZE_POWDER, 0, List.of(new Cue(0.0, "core_open", false)))
+            new Motion(CORE_FULL, "코어 열기(전체)", Material.BLAZE_POWDER, 0, List.of(new Cue(0.0, "core_open", false))),
+            new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         )),
         new Boss("void_hunter", "공허의 사냥꾼", Material.ENDER_EYE, "vh", 3.54, 1.33, 1.5, 4.0, List.of(
             new Motion("idle", "대기", Material.ENDER_PEARL, 0, List.of(new Cue(0.3, "idle", false))),
@@ -97,7 +99,8 @@ public final class BossTestMenu implements Listener {
             new Motion("scythe_dash", "낫 돌진", Material.NETHERITE_HOE, 2.2,
                 List.of(new Cue(0.0, "dash", false), new Cue(1.0, "scythe", true))),
             new Motion("cast", "주문 시전", Material.ENCHANTED_BOOK, 6.0,
-                List.of(new Cue(0.0, "cast", false), new Cue(0.7, null, true)))
+                List.of(new Cue(0.0, "cast", false), new Cue(0.7, null, true))),
+            new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         ))
     );
 
