@@ -1,0 +1,422 @@
+package dev.shyunku.pyundlekit.party;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Parties for the boss arenas (#36 plan 3): invite, accept or decline, leave, kick, hand over the lead. Kept in memory
+ * only (a restart breaks every party). The party leader enters an arena for the whole party.
+ * Command: /파티 (/party).
+ */
+public final class PartyService implements Listener {
+    public static final int MAX_SIZE = 10;
+    private static final long INVITE_MILLIS = 60_000;
+
+    /** One party: the leader first, then the others in the order they joined. */
+    public static final class Party {
+        private UUID leader;
+        private final Set<UUID> members = new LinkedHashSet<>();
+
+        public UUID leader() {
+            return leader;
+        }
+
+        public List<UUID> members() {
+            return new ArrayList<>(members);
+        }
+
+        public List<Player> online() {
+            List<Player> list = new ArrayList<>();
+            for (UUID id : members) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) {
+                    list.add(p);
+                }
+            }
+            return list;
+        }
+    }
+
+    private record Invite(UUID party, UUID from, long until) {
+    }
+
+    private final JavaPlugin plugin;
+    private final Map<UUID, Party> byPlayer = new HashMap<>();
+    /** Invited player -> invites, newest last. */
+    private final Map<UUID, List<Invite>> invites = new HashMap<>();
+    private final Map<UUID, Party> byId = new HashMap<>();
+    private Runnable onChange = () -> {
+    };
+
+    public PartyService(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void enable() {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        Command command = new Command("파티", "파티 초대·수락·나가기", "/파티 <초대|수락|거절|나가기|내보내기|넘기기> [이름]", List.of("party")) {
+            @Override
+            public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage("플레이어만 쓸 수 있습니다.");
+                    return true;
+                }
+                command(player, args);
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String alias, String[] args) {
+                if (args.length == 1) {
+                    return filter(List.of("초대", "수락", "거절", "나가기", "내보내기", "넘기기", "목록"), args[0]);
+                }
+                if (args.length == 2) {
+                    List<String> names = new ArrayList<>();
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        names.add(p.getName());
+                    }
+                    return filter(names, args[1]);
+                }
+                return List.of();
+            }
+        };
+        plugin.getServer().getCommandMap().register("pyundlekit", command);
+    }
+
+    public void disable() {
+        HandlerList.unregisterAll(this);
+    }
+
+    /** Called after any party change (the menu refreshes). */
+    public void onChange(Runnable onChange) {
+        this.onChange = onChange;
+    }
+
+    public Party partyOf(UUID player) {
+        return byPlayer.get(player);
+    }
+
+    /** Pending invites to this player (still valid), oldest first. */
+    public List<UUID> invitesFrom(UUID player) {
+        List<UUID> from = new ArrayList<>();
+        for (Invite invite : valid(player)) {
+            from.add(invite.from);
+        }
+        return from;
+    }
+
+    // ---- actions (also used by the menu) ----
+
+    public void invite(Player from, Player to) {
+        if (to == null || to.equals(from)) {
+            tell(from, "초대할 사람을 찾을 수 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        Party party = byPlayer.get(from.getUniqueId());
+        if (party != null && !party.leader.equals(from.getUniqueId())) {
+            tell(from, "파티장만 초대할 수 있습니다.", NamedTextColor.RED);
+            return;
+        }
+        if (byPlayer.containsKey(to.getUniqueId())) {
+            tell(from, to.getName() + "님은 이미 다른 파티에 있습니다.", NamedTextColor.RED);
+            return;
+        }
+        if (party == null) {
+            party = new Party();
+            party.leader = from.getUniqueId();
+            party.members.add(from.getUniqueId());
+            byPlayer.put(from.getUniqueId(), party);
+            byId.put(from.getUniqueId(), party);
+        }
+        if (party.members.size() >= MAX_SIZE) {
+            tell(from, "파티는 " + MAX_SIZE + "명까지입니다.", NamedTextColor.RED);
+            return;
+        }
+        UUID partyId = idOf(party);
+        List<Invite> list = invites.computeIfAbsent(to.getUniqueId(), k -> new ArrayList<>());
+        list.removeIf(i -> i.party.equals(partyId));
+        list.add(new Invite(partyId, from.getUniqueId(), System.currentTimeMillis() + INVITE_MILLIS));
+        tell(from, to.getName() + "님을 파티에 초대했습니다.", NamedTextColor.GREEN);
+        to.sendMessage(Component.text(from.getName() + "님이 파티에 초대했습니다. ", NamedTextColor.YELLOW)
+            .append(button("[수락]", NamedTextColor.GREEN, "/파티 수락 " + from.getName()))
+            .append(Component.text(" "))
+            .append(button("[거절]", NamedTextColor.RED, "/파티 거절 " + from.getName())));
+        onChange.run();
+    }
+
+    public void accept(Player player, String fromName) {
+        Invite invite = pick(player, fromName);
+        if (invite == null) {
+            tell(player, "받은 파티 초대가 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        if (byPlayer.containsKey(player.getUniqueId())) {
+            tell(player, "먼저 지금 파티에서 나가야 합니다.", NamedTextColor.RED);
+            return;
+        }
+        Party party = byId.get(invite.party);
+        if (party == null || party.members.isEmpty()) {
+            tell(player, "그 파티는 이제 없습니다.", NamedTextColor.RED);
+            invites.get(player.getUniqueId()).remove(invite);
+            return;
+        }
+        if (party.members.size() >= MAX_SIZE) {
+            tell(player, "파티가 꽉 찼습니다.", NamedTextColor.RED);
+            return;
+        }
+        invites.remove(player.getUniqueId());
+        party.members.add(player.getUniqueId());
+        byPlayer.put(player.getUniqueId(), party);
+        tellParty(party, player.getName() + "님이 파티에 들어왔습니다.", NamedTextColor.GREEN);
+        onChange.run();
+    }
+
+    public void decline(Player player, String fromName) {
+        Invite invite = pick(player, fromName);
+        if (invite == null) {
+            tell(player, "받은 파티 초대가 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        invites.get(player.getUniqueId()).remove(invite);
+        tell(player, "파티 초대를 거절했습니다.", NamedTextColor.GRAY);
+        Player from = Bukkit.getPlayer(invite.from);
+        if (from != null) {
+            tell(from, player.getName() + "님이 파티 초대를 거절했습니다.", NamedTextColor.GRAY);
+        }
+        onChange.run();
+    }
+
+    public void leave(Player player) {
+        Party party = byPlayer.get(player.getUniqueId());
+        if (party == null) {
+            tell(player, "파티에 있지 않습니다.", NamedTextColor.RED);
+            return;
+        }
+        remove(party, player.getUniqueId());
+        tell(player, "파티에서 나왔습니다.", NamedTextColor.GRAY);
+        tellParty(party, player.getName() + "님이 파티에서 나갔습니다.", NamedTextColor.GRAY);
+        onChange.run();
+    }
+
+    public void kick(Player leader, String name) {
+        Party party = byPlayer.get(leader.getUniqueId());
+        if (party == null || !party.leader.equals(leader.getUniqueId())) {
+            tell(leader, "파티장만 내보낼 수 있습니다.", NamedTextColor.RED);
+            return;
+        }
+        UUID target = memberNamed(party, name);
+        if (target == null || target.equals(leader.getUniqueId())) {
+            tell(leader, "파티에 그 사람이 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        remove(party, target);
+        Player p = Bukkit.getPlayer(target);
+        if (p != null) {
+            tell(p, "파티에서 내보내졌습니다.", NamedTextColor.RED);
+        }
+        tellParty(party, nameOf(target) + "님을 파티에서 내보냈습니다.", NamedTextColor.GRAY);
+        onChange.run();
+    }
+
+    public void promote(Player leader, String name) {
+        Party party = byPlayer.get(leader.getUniqueId());
+        if (party == null || !party.leader.equals(leader.getUniqueId())) {
+            tell(leader, "파티장만 넘길 수 있습니다.", NamedTextColor.RED);
+            return;
+        }
+        UUID target = memberNamed(party, name);
+        if (target == null || target.equals(leader.getUniqueId())) {
+            tell(leader, "파티에 그 사람이 없습니다.", NamedTextColor.RED);
+            return;
+        }
+        setLeader(party, target);
+        tellParty(party, nameOf(target) + "님이 파티장이 되었습니다.", NamedTextColor.YELLOW);
+        onChange.run();
+    }
+
+    // ---- command ----
+
+    private void command(Player player, String[] args) {
+        String sub = args.length == 0 ? "목록" : args[0];
+        String name = args.length >= 2 ? args[1] : null;
+        switch (sub) {
+            case "초대", "invite" -> invite(player, name == null ? null : Bukkit.getPlayerExact(name));
+            case "수락", "accept" -> accept(player, name);
+            case "거절", "decline" -> decline(player, name);
+            case "나가기", "leave" -> leave(player);
+            case "내보내기", "kick" -> kick(player, name == null ? "" : name);
+            case "넘기기", "promote" -> promote(player, name == null ? "" : name);
+            default -> list(player);
+        }
+    }
+
+    private void list(Player player) {
+        Party party = byPlayer.get(player.getUniqueId());
+        if (party == null) {
+            tell(player, "파티에 있지 않습니다. /파티 초대 <이름> 으로 파티를 만듭니다.", NamedTextColor.GRAY);
+            return;
+        }
+        StringBuilder line = new StringBuilder("파티 (" + party.members.size() + "명): ");
+        boolean first = true;
+        for (UUID id : party.members) {
+            line.append(first ? "" : ", ").append(nameOf(id)).append(id.equals(party.leader) ? " (파티장)" : "")
+                .append(Bukkit.getPlayer(id) == null ? " (접속 안 함)" : "");
+            first = false;
+        }
+        tell(player, line.toString(), NamedTextColor.YELLOW);
+    }
+
+    // ---- keeping it tidy ----
+
+    /** The leader leaves the game: the lead passes to the next member who is online. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        Party party = byPlayer.get(id);
+        if (party == null || !party.leader.equals(id)) {
+            return;
+        }
+        for (UUID m : party.members) {
+            if (!m.equals(id) && Bukkit.getPlayer(m) != null) {
+                setLeader(party, m);
+                tellParty(party, nameOf(m) + "님이 파티장이 되었습니다(파티장이 나감).", NamedTextColor.YELLOW);
+                onChange.run();
+                return;
+            }
+        }
+    }
+
+    private void remove(Party party, UUID who) {
+        party.members.remove(who);
+        byPlayer.remove(who);
+        if (party.members.size() <= 1) {
+            // a party of one is no party
+            for (UUID m : party.members) {
+                byPlayer.remove(m);
+                Player p = Bukkit.getPlayer(m);
+                if (p != null) {
+                    tell(p, "파티가 해산되었습니다.", NamedTextColor.GRAY);
+                }
+            }
+            party.members.clear();
+            byId.values().removeIf(p -> p == party);
+            return;
+        }
+        if (party.leader.equals(who)) {
+            UUID next = party.members.iterator().next();
+            for (UUID m : party.members) {
+                if (Bukkit.getPlayer(m) != null) {
+                    next = m;
+                    break;
+                }
+            }
+            setLeader(party, next);
+            tellParty(party, nameOf(next) + "님이 파티장이 되었습니다.", NamedTextColor.YELLOW);
+        }
+    }
+
+    private void setLeader(Party party, UUID leader) {
+        party.leader = leader;
+        // the leader is listed first
+        List<UUID> rest = new ArrayList<>(party.members);
+        rest.remove(leader);
+        party.members.clear();
+        party.members.add(leader);
+        party.members.addAll(rest);
+    }
+
+    private UUID idOf(Party party) {
+        for (Map.Entry<UUID, Party> e : byId.entrySet()) {
+            if (e.getValue() == party) {
+                return e.getKey();
+            }
+        }
+        UUID id = UUID.randomUUID();
+        byId.put(id, party);
+        return id;
+    }
+
+    private List<Invite> valid(UUID player) {
+        List<Invite> list = invites.get(player);
+        if (list == null) {
+            return List.of();
+        }
+        long now = System.currentTimeMillis();
+        list.removeIf(i -> i.until < now || !byId.containsKey(i.party));
+        return list;
+    }
+
+    private Invite pick(Player player, String fromName) {
+        List<Invite> list = valid(player.getUniqueId());
+        if (list.isEmpty()) {
+            return null;
+        }
+        if (fromName == null) {
+            return list.get(list.size() - 1);
+        }
+        for (Invite invite : list) {
+            if (nameOf(invite.from).equalsIgnoreCase(fromName)) {
+                return invite;
+            }
+        }
+        return null;
+    }
+
+    private static UUID memberNamed(Party party, String name) {
+        for (UUID id : party.members) {
+            if (nameOf(id).equalsIgnoreCase(name)) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    private static String nameOf(UUID id) {
+        OfflinePlayer p = Bukkit.getOfflinePlayer(id);
+        return p.getName() == null ? id.toString().substring(0, 8) : p.getName();
+    }
+
+    private static void tell(Player p, String text, NamedTextColor color) {
+        p.sendMessage(Component.text(text, color));
+    }
+
+    private static void tellParty(Party party, String text, NamedTextColor color) {
+        for (Player p : party.online()) {
+            tell(p, text, color);
+        }
+    }
+
+    private static Component button(String text, NamedTextColor color, String command) {
+        return Component.text(text, color).clickEvent(ClickEvent.runCommand(command))
+            .hoverEvent(HoverEvent.showText(Component.text(command, NamedTextColor.GRAY)));
+    }
+
+    private static List<String> filter(List<String> options, String prefix) {
+        List<String> out = new ArrayList<>();
+        for (String o : options) {
+            if (o.toLowerCase().startsWith(prefix.toLowerCase())) {
+                out.add(o);
+            }
+        }
+        return out;
+    }
+}

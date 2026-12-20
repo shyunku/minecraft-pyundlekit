@@ -1,0 +1,439 @@
+package dev.shyunku.pyundlekit.boss;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+/**
+ * One boss arena run (#36 plan 3): the slot is built, the party is counted down and moved in, the boss comes, and
+ * the run ends with the kill (everyone back on their feet, out 30 s later), a wipe or the time limit (out at once).
+ * Each player has a number of lives; a death costs one and puts them in spectator mode until they come back at the
+ * arena edge (8 s, then 16 s). Leaving the game during the fight costs a life too.
+ */
+public final class BossArena {
+    public enum State { OPENING, FIGHT, DONE }
+
+    /** One player in the run. */
+    static final class Entry {
+        final UUID id;
+        final String name;
+        int lives;
+        int deaths;
+        /** Waiting to come back (spectator). */
+        boolean down;
+        BukkitTask respawn;
+
+        Entry(UUID id, String name, int lives) {
+            this.id = id;
+            this.name = name;
+            this.lives = lives;
+        }
+    }
+
+    private final JavaPlugin plugin;
+    private final BossService service;
+    private final ArenaWorld arenaWorld;
+    private final BossSettings settings;
+    public final BossKind kind;
+    public final int slot;
+    public final Location center;
+    final UUID leader;
+    final ItemStack seal;
+    private final Map<UUID, Entry> entries = new LinkedHashMap<>();
+    private final List<BukkitTask> tasks = new ArrayList<>();
+    private State state = State.OPENING;
+    private BossFight fight;
+    private boolean built;
+    private int countdown;
+    private int fightSeconds;
+    private boolean closed;
+
+    BossArena(JavaPlugin plugin, BossService service, ArenaWorld arenaWorld, BossKind kind, UUID leader, ItemStack seal,
+              List<Player> players) {
+        this.plugin = plugin;
+        this.service = service;
+        this.arenaWorld = arenaWorld;
+        this.settings = service.settings();
+        this.kind = kind;
+        this.leader = leader;
+        this.seal = seal;
+        this.slot = arenaWorld.claim();
+        this.center = arenaWorld.center(slot);
+        for (Player p : players) {
+            entries.put(p.getUniqueId(), new Entry(p.getUniqueId(), p.getName(), settings.arenaLives));
+        }
+    }
+
+    // ---- opening ----
+
+    /** Builds the arena while the players count down, then moves them in. */
+    void open() {
+        tasks.add(arenaWorld.build(slot, kind, settings.arenaRadius(), settings.arenaHeight, () -> built = true));
+        countdown = settings.arenaCountdownSeconds;
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::second, 0L, 20L));
+    }
+
+    private void second() {
+        if (closed) {
+            return;
+        }
+        switch (state) {
+            case OPENING -> {
+                if (countdown > 0) {
+                    for (Player p : online()) {
+                        p.showTitle(Title.title(Component.text(kind.label(), NamedTextColor.RED),
+                            Component.text(countdown + "초 뒤 아레나로 들어갑니다", NamedTextColor.GRAY),
+                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(200))));
+                        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, SoundCategory.PLAYERS, 1f, 1f);
+                    }
+                    countdown--;
+                } else if (built) {
+                    enter();
+                }
+            }
+            case FIGHT -> {
+                if (fight != null) {
+                    fightSeconds++;
+                    if (fightSeconds >= settings.arenaTimeLimitSeconds) {
+                        fail("제한 시간이 지났습니다.");
+                    }
+                }
+            }
+            case DONE -> {
+            }
+        }
+    }
+
+    private void enter() {
+        state = State.FIGHT;
+        List<Player> in = new ArrayList<>();
+        for (Entry e : entries.values()) {
+            Player p = Bukkit.getPlayer(e.id);
+            if (p == null || p.isDead() || service.arenaOf(p) != this) {
+                continue;
+            }
+            service.saveOrigin(p);
+            in.add(p);
+        }
+        if (in.isEmpty()) {
+            // everyone left during the countdown: the seal goes back
+            close(BossFight.End.RESET);
+            return;
+        }
+        for (int i = 0; i < in.size(); i++) {
+            Player p = in.get(i);
+            service.teleport(p, edge(i, in.size()));
+            p.setGameMode(GameMode.SURVIVAL);
+            p.setFallDistance(0);
+            p.setFireTicks(0);
+        }
+        // entries that never came in drop out
+        entries.values().removeIf(e -> in.stream().noneMatch(p -> p.getUniqueId().equals(e.id)));
+        tasks.add(Bukkit.getScheduler().runTaskLater(plugin, this::spawnBoss, settings.arenaBossDelayTicks));
+    }
+
+    private void spawnBoss() {
+        if (closed || state != State.FIGHT) {
+            return;
+        }
+        fight = service.startArenaFight(this);
+        if (fight == null) {
+            close(BossFight.End.RESET);
+            return;
+        }
+        fight.forcePlayers(Math.max(1, entries.size()));
+        for (Player p : online()) {
+            p.showTitle(Title.title(Component.text(kind.label(), NamedTextColor.RED), Component.empty(),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1500), Duration.ofMillis(500))));
+        }
+    }
+
+    /** Spot i of n around the edge, facing the middle. */
+    Location edge(int i, int n) {
+        double angle = Math.PI * 2 * i / Math.max(1, n) + Math.PI / 2;
+        double r = settings.arenaRadius() - 3;
+        Location at = center.clone().add(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+        Vector toCenter = center.toVector().subtract(at.toVector()).setY(0);
+        return at.setDirection(toCenter);
+    }
+
+    private Location randomEdge() {
+        return edge((int) (Math.random() * 360), 360);
+    }
+
+    // ---- during the fight ----
+
+    /** A death in the arena (the death itself is cancelled by the service). */
+    void onDeath(Player p) {
+        Entry e = entries.get(p.getUniqueId());
+        if (e == null) {
+            service.teleport(p, randomEdge());
+            return;
+        }
+        heal(p);
+        if (state != State.FIGHT) {
+            service.teleport(p, randomEdge());
+            return;
+        }
+        loseLife(e, p);
+    }
+
+    /** Leaving the game during the fight costs a life. */
+    void onQuit(Player p) {
+        Entry e = entries.get(p.getUniqueId());
+        if (e == null || state != State.FIGHT || e.down) {
+            return;
+        }
+        e.lives--;
+        e.deaths++;
+        if (fight != null) {
+            fight.log("%s left the game: %d lives left", e.name, e.lives);
+        }
+        checkWipe();
+    }
+
+    /** Back in the game while the run goes on: at the edge again, or watching when no life is left. */
+    void onJoin(Player p) {
+        Entry e = entries.get(p.getUniqueId());
+        if (e == null) {
+            service.sendHome(p);
+            return;
+        }
+        if (state == State.DONE) {
+            service.teleport(p, randomEdge());
+            p.setGameMode(GameMode.SURVIVAL);
+            return;
+        }
+        if (e.down) {
+            // was waiting to come back: the timer died with the logout
+            if (e.respawn != null) {
+                e.respawn.cancel();
+            }
+            e.down = false;
+        }
+        if (e.lives > 0) {
+            standUp(p);
+            p.sendMessage(Component.text("다시 들어왔습니다. 목숨 " + e.lives + "개 남음.", NamedTextColor.YELLOW));
+        } else {
+            e.down = true;
+            p.setGameMode(GameMode.SPECTATOR);
+            service.teleport(p, center.clone().add(0, 6, 0));
+            p.sendMessage(Component.text("남은 목숨이 없어 관전합니다.", NamedTextColor.GRAY));
+        }
+    }
+
+    private void loseLife(Entry e, Player p) {
+        e.lives--;
+        e.deaths++;
+        e.down = true;
+        p.setGameMode(GameMode.SPECTATOR);
+        if (fight != null) {
+            fight.log("%s died: %d lives left", e.name, e.lives);
+        }
+        if (e.lives <= 0) {
+            p.showTitle(Title.title(Component.text("목숨을 모두 잃었습니다", NamedTextColor.RED),
+                Component.text("끝날 때까지 관전합니다", NamedTextColor.GRAY)));
+            checkWipe();
+            return;
+        }
+        int[] wait = settings.arenaRespawnSeconds;
+        int seconds = wait[Math.min(e.deaths - 1, wait.length - 1)];
+        int[] left = {seconds};
+        e.respawn = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player now = Bukkit.getPlayer(e.id);
+            if (now == null || closed || state != State.FIGHT) {
+                e.respawn.cancel();
+                return;
+            }
+            if (left[0] <= 0) {
+                e.respawn.cancel();
+                e.down = false;
+                standUp(now);
+                return;
+            }
+            now.showTitle(Title.title(Component.text(left[0] + "", NamedTextColor.YELLOW),
+                Component.text("부활까지 · 목숨 " + e.lives + "개 남음", NamedTextColor.GRAY),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ZERO)));
+            left[0]--;
+        }, 0L, 20L);
+        checkWipe();
+    }
+
+    /** At the edge, on foot, and untouchable for a moment. */
+    private void standUp(Player p) {
+        heal(p);
+        service.teleport(p, randomEdge());
+        p.setGameMode(GameMode.SURVIVAL);
+        p.setInvulnerable(true);
+        p.setNoDamageTicks(settings.arenaInvulnerableTicks);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> p.setInvulnerable(false), settings.arenaInvulnerableTicks);
+    }
+
+    private static void heal(Player p) {
+        var max = p.getAttribute(Attribute.MAX_HEALTH);
+        p.setHealth(max == null ? 20 : max.getValue());
+        p.setFireTicks(0);
+        p.setFreezeTicks(0);
+        p.setFallDistance(0);
+        for (PotionEffect effect : p.getActivePotionEffects()) {
+            p.removePotionEffect(effect.getType());
+        }
+    }
+
+    /** Nobody left who can fight: the run fails. */
+    private void checkWipe() {
+        for (Entry e : entries.values()) {
+            if (e.lives > 0 && Bukkit.getPlayer(e.id) != null) {
+                return;
+            }
+        }
+        fail("모두 쓰러졌습니다.");
+    }
+
+    private void fail(String why) {
+        if (state == State.DONE) {
+            return;
+        }
+        state = State.DONE;
+        for (Player p : online()) {
+            p.showTitle(Title.title(Component.text("실패", NamedTextColor.RED), Component.text(why, NamedTextColor.GRAY)));
+        }
+        if (fight != null) {
+            fight.end(BossFight.End.LEFT);
+        }
+        tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> close(BossFight.End.LEFT), settings.arenaFailExitTicks));
+    }
+
+    /** The fight is over (the service has handed out rewards or the seal). */
+    void onFightEnded(BossFight.End end) {
+        switch (end) {
+            case KILLED -> {
+                state = State.DONE;
+                for (Entry e : entries.values()) {
+                    if (e.respawn != null) {
+                        e.respawn.cancel();
+                    }
+                    Player p = Bukkit.getPlayer(e.id);
+                    if (p != null && e.down) {
+                        e.down = false;
+                        standUp(p);
+                    }
+                }
+                int seconds = settings.arenaExitSeconds;
+                for (Player p : online()) {
+                    p.sendMessage(Component.text(seconds + "초 뒤 아레나에서 나갑니다.", NamedTextColor.YELLOW));
+                }
+                tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> close(BossFight.End.KILLED), seconds * 20L));
+            }
+            case RESET -> close(BossFight.End.RESET);
+            case SHUTDOWN -> close(BossFight.End.SHUTDOWN);
+            case LEFT -> {
+                if (state != State.DONE) {
+                    fail("제한 시간이 지났습니다.");
+                }
+            }
+        }
+    }
+
+    /** Everyone goes home, the blocks go away. RESET before the fight gives the seal back (the fight does it later). */
+    void close(BossFight.End why) {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        state = State.DONE;
+        for (BukkitTask t : tasks) {
+            t.cancel();
+        }
+        for (Entry e : entries.values()) {
+            if (e.respawn != null) {
+                e.respawn.cancel();
+            }
+        }
+        if (fight != null && !fight.ended()) {
+            fight.end(why == BossFight.End.SHUTDOWN ? BossFight.End.SHUTDOWN : BossFight.End.RESET);
+        } else if (fight == null && why != BossFight.End.LEFT && why != BossFight.End.KILLED) {
+            service.returnSeal(leader, seal);
+        }
+        for (UUID id : entries.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                service.sendHome(p);
+            }
+        }
+        service.closeArena(this);
+        arenaWorld.clear(slot, settings.arenaRadius(), settings.arenaHeight);
+    }
+
+    // ---- read ----
+
+    public State state() {
+        return state;
+    }
+
+    public boolean has(UUID player) {
+        return entries.containsKey(player);
+    }
+
+    public List<UUID> players() {
+        return new ArrayList<>(entries.keySet());
+    }
+
+    public int lives(UUID player) {
+        Entry e = entries.get(player);
+        return e == null ? 0 : e.lives;
+    }
+
+    public BossFight fight() {
+        return fight;
+    }
+
+    /** "12:34" left, or null before the fight. */
+    public String timeLeft() {
+        if (fight == null) {
+            return null;
+        }
+        int left = Math.max(0, settings.arenaTimeLimitSeconds - fightSeconds);
+        return String.format("%d:%02d", left / 60, left % 60);
+    }
+
+    private List<Player> online() {
+        List<Player> list = new ArrayList<>();
+        for (UUID id : entries.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                list.add(p);
+            }
+        }
+        return list;
+    }
+
+    public String info() {
+        StringBuilder s = new StringBuilder(String.format("#%d %s %s", slot, kind.label(), state));
+        if (timeLeft() != null) {
+            s.append(" 남은 ").append(timeLeft());
+        }
+        for (Entry e : entries.values()) {
+            s.append("  ").append(e.name).append("(목숨 ").append(e.lives).append(e.down ? ", 대기" : "").append(')');
+        }
+        return s.toString();
+    }
+}

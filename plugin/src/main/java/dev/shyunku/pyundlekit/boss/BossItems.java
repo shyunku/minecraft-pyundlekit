@@ -28,7 +28,7 @@ public final class BossItems {
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
         stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.setData(DataComponentTypes.LORE, lore(
-            "땅에 대고 우클릭하면 5초 뒤 " + kind.label() + "가 나타납니다.",
+            "땅에 대고 우클릭하면 5초 뒤 " + kind.subject() + " 나타납니다.",
             "혼자 잡기는 어렵습니다. 여럿이 모여서 부르세요."));
         return stack;
     }
@@ -38,7 +38,7 @@ public final class BossItems {
         ItemStack stack = base(kind.id() + "_trophy", kind.label() + " 트로피", Material.NETHERITE_SCRAP, "minecraft:wither_skeleton_skull");
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         stack.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.HEAD).build());
-        stack.setData(DataComponentTypes.LORE, lore(kind.label() + "를 처음 쓰러뜨린 기념입니다.", "머리에 쓸 수 있습니다."));
+        stack.setData(DataComponentTypes.LORE, lore(kind.object() + " 처음 쓰러뜨린 기념입니다.", "머리에 쓸 수 있습니다."));
         return stack;
     }
 

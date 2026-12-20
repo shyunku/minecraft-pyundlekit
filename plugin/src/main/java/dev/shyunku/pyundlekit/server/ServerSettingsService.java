@@ -102,6 +102,10 @@ public final class ServerSettingsService {
         EmptyServerPause pause = plugin.getEmptyServerPause();
         boolean changed = false;
         for (World world : Bukkit.getWorlds()) {
+            if (dev.shyunku.pyundlekit.boss.ArenaWorld.is(world)) {
+                // the boss arena keeps its own rules (#36)
+                continue;
+            }
             if (pause != null && EmptyServerPause.covers(rule) && pause.isPaused(world)) {
                 // nobody online: the rule is held off; change what it goes back to on the next join
                 Boolean remembered = pause.remembered(world, rule);
@@ -130,6 +134,9 @@ public final class ServerSettingsService {
 
         boolean changed = false;
         for (World world : Bukkit.getWorlds()) {
+            if (dev.shyunku.pyundlekit.boss.ArenaWorld.is(world)) {
+                continue;
+            }
             Integer current = world.getGameRuleValue(rule);
             if (current != null && current == value) {
                 continue;

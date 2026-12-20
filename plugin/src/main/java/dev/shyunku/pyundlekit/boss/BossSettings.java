@@ -8,6 +8,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Shared boss fight rules (#36.5), read from config.yml "bosses". Defaults follow docs/tasks/0036.md 3.1. */
 public final class BossSettings {
     public boolean enabled = true;
+    /** Seals take the party into the arena world (#36 plan 3); off = the old outdoor summon. */
+    public boolean arenaEntry = true;
     /** Logs every hit the boss takes and every pattern it starts (local tests). */
     public boolean debug;
     public int maxActiveFights = 1;
@@ -28,6 +30,22 @@ public final class BossSettings {
 
     // arena
     public double arenaRadius = 30;
+
+    // the arena world (#36 plan 3)
+    public int arenaRoundRadius = 50;
+    public int arenaHeight = 24;
+    public int arenaLives = 3;
+    public int[] arenaRespawnSeconds = {8, 16};
+    public int arenaInvulnerableTicks = 60;
+    public int arenaTimeLimitSeconds = 900;
+    public int arenaCountdownSeconds = 5;
+    public long arenaBossDelayTicks = 60;
+    public int arenaExitSeconds = 30;
+    public long arenaFailExitTicks = 100;
+
+    public int arenaRadius() {
+        return arenaRoundRadius;
+    }
     public double returnHealShare = 0.03;
     public double abandonRadius = 64;
     public int abandonSeconds = 60;
@@ -88,6 +106,18 @@ public final class BossSettings {
             }
         }
         s.arenaRadius = b.getDouble("arena.radius", s.arenaRadius);
+        s.arenaEntry = b.getBoolean("arenaWorld.entry", s.arenaEntry);
+        s.arenaRoundRadius = Math.max(15, b.getInt("arenaWorld.radius", s.arenaRoundRadius));
+        s.arenaHeight = Math.max(8, b.getInt("arenaWorld.height", s.arenaHeight));
+        s.arenaLives = Math.max(1, b.getInt("arenaWorld.lives", s.arenaLives));
+        java.util.List<Integer> wait = b.getIntegerList("arenaWorld.respawnSeconds");
+        if (!wait.isEmpty()) {
+            s.arenaRespawnSeconds = wait.stream().mapToInt(Integer::intValue).toArray();
+        }
+        s.arenaInvulnerableTicks = (int) Math.round(b.getDouble("arenaWorld.invulnerableSeconds", s.arenaInvulnerableTicks / 20.0) * 20);
+        s.arenaTimeLimitSeconds = b.getInt("arenaWorld.timeLimitSeconds", s.arenaTimeLimitSeconds);
+        s.arenaCountdownSeconds = b.getInt("arenaWorld.countdownSeconds", s.arenaCountdownSeconds);
+        s.arenaExitSeconds = b.getInt("arenaWorld.exitSeconds", s.arenaExitSeconds);
         s.returnHealShare = b.getDouble("arena.returnHealShare", s.returnHealShare);
         s.abandonRadius = b.getDouble("arena.abandonRadius", s.abandonRadius);
         s.abandonSeconds = Math.max(5, b.getInt("arena.abandonSeconds", s.abandonSeconds));

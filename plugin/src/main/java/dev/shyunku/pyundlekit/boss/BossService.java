@@ -1,6 +1,10 @@
 package dev.shyunku.pyundlekit.boss;
 
 import dev.shyunku.pyundlekit.social.ItemCodec;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.ClickCallback;
+import dev.shyunku.pyundlekit.party.PartyService;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -77,17 +81,25 @@ public final class BossService implements Listener {
     private final Map<UUID, BossFight> byEntity = new HashMap<>();
     private final Set<Location> rituals = new HashSet<>();
     private final Map<UUID, Long> lastInput = new HashMap<>();
+    private final PartyService parties;
+    private final ArenaWorld arenaWorld;
+    private final List<BossArena> arenas = new ArrayList<>();
+    /** Players our own code is moving right now (teleports out of or into the arena world are blocked otherwise). */
+    private final Set<UUID> moving = new HashSet<>();
     private final File dataFile;
     private final YamlConfiguration data;
 
-    public BossService(JavaPlugin plugin) {
+    public BossService(JavaPlugin plugin, PartyService parties) {
         this.plugin = plugin;
+        this.parties = parties;
+        this.arenaWorld = new ArenaWorld(plugin);
         this.settings = BossSettings.load(plugin.getConfig());
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
     }
 
     public void enable() {
+        arenaWorld.enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         for (Player p : Bukkit.getOnlinePlayers()) {
             lastInput.put(p.getUniqueId(), System.currentTimeMillis());
@@ -97,6 +109,9 @@ public final class BossService implements Listener {
 
     /** Server stop or plugin disable: bosses are not saved; every seal goes back. */
     public void disable() {
+        for (BossArena arena : new ArrayList<>(arenas)) {
+            arena.close(BossFight.End.SHUTDOWN);
+        }
         for (BossFight fight : new ArrayList<>(fights.values())) {
             fight.end(BossFight.End.SHUTDOWN);
         }
@@ -117,7 +132,7 @@ public final class BossService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onUseSeal(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null || event.getItem() == null) {
+        if (event.getItem() == null || (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR)) {
             return;
         }
         BossKind kind = BossItems.sealKind(event.getItem());
@@ -126,6 +141,13 @@ public final class BossService implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
+        if (settings.arenaEntry) {
+            askEntry(player, kind);
+            return;
+        }
+        if (event.getClickedBlock() == null) {
+            return;
+        }
         Block clicked = event.getClickedBlock();
         Location center = clicked.getLocation().add(0.5, 1, 0.5);
         String why = whyNot(kind, center);
@@ -218,7 +240,7 @@ public final class BossService implements Listener {
         world.strikeLightningEffect(center);
         for (Player p : world.getPlayers()) {
             if (BossFight.horizontal(p.getLocation(), center) <= settings.barRadius) {
-                p.sendMessage(Component.text(kind.label() + "가 깨어나고 있습니다...", NamedTextColor.DARK_PURPLE));
+                p.sendMessage(Component.text(kind.subject() + " 깨어나고 있습니다...", NamedTextColor.DARK_PURPLE));
             }
         }
         final int[] t = {0};
@@ -241,6 +263,189 @@ public final class BossService implements Listener {
         }, 10L, 10L);
     }
 
+    // ---- the arena (#36 plan 3) ----
+
+    /** Null when this player may take a party (or themselves) into an arena now. */
+    private String whyNotEnter(Player player) {
+        if (!settings.enabled) {
+            return "보스 소환이 꺼져 있습니다.";
+        }
+        if (arenaWorld.world() == null) {
+            return "보스 아레나를 쓸 수 없습니다.";
+        }
+        if (arenaOf(player) != null || ArenaWorld.is(player.getWorld())) {
+            return "이미 아레나에 있습니다.";
+        }
+        PartyService.Party party = parties == null ? null : parties.partyOf(player.getUniqueId());
+        if (party != null && !party.leader().equals(player.getUniqueId())) {
+            return "파티장만 아레나에 들어갈 수 있습니다.";
+        }
+        for (Player p : entrants(player)) {
+            if (arenaOf(p) != null) {
+                return p.getName() + "님이 이미 다른 아레나에 있습니다.";
+            }
+        }
+        return null;
+    }
+
+    /** The leader and every party member online, or the player alone. */
+    private List<Player> entrants(Player player) {
+        PartyService.Party party = parties == null ? null : parties.partyOf(player.getUniqueId());
+        if (party == null) {
+            return List.of(player);
+        }
+        List<Player> list = new ArrayList<>();
+        for (Player p : party.online()) {
+            if (!p.isDead()) {
+                list.add(p);
+            }
+        }
+        return list;
+    }
+
+    /** Asks in chat; the seal is taken only on yes, and only from the one who said it. */
+    private void askEntry(Player player, BossKind kind) {
+        String why = whyNotEnter(player);
+        if (why != null) {
+            player.sendActionBar(Component.text(why, NamedTextColor.RED));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 1f, 0.6f);
+            return;
+        }
+        int n = entrants(player).size();
+        ClickCallback.Options once = ClickCallback.Options.builder().uses(1).lifetime(java.time.Duration.ofSeconds(60)).build();
+        Component yes = Component.text("[입장]", NamedTextColor.GREEN)
+            .hoverEvent(HoverEvent.showText(Component.text("인장 1개를 씁니다", NamedTextColor.GRAY)))
+            .clickEvent(ClickEvent.callback(audience -> {
+                if (audience instanceof Player p && p.isOnline()) {
+                    Bukkit.getScheduler().runTask(plugin, () -> enter(p, kind));
+                }
+            }, once));
+        Component no = Component.text("[취소]", NamedTextColor.GRAY)
+            .clickEvent(ClickEvent.callback(audience -> audience.sendMessage(Component.text("입장을 취소했습니다.", NamedTextColor.GRAY)), once));
+        player.sendMessage(Component.text(kind.label() + " 아레나에 " + (n == 1 ? "혼자" : "파티 " + n + "명이") + " 들어갑니다. ",
+            NamedTextColor.YELLOW).append(yes).append(Component.text(" ")).append(no));
+    }
+
+    private void enter(Player player, BossKind kind) {
+        String why = whyNotEnter(player);
+        if (why != null) {
+            player.sendMessage(Component.text(why, NamedTextColor.RED));
+            return;
+        }
+        ItemStack seal = takeSeal(player, kind);
+        if (seal == null) {
+            player.sendMessage(Component.text(kind.label() + " 인장이 없습니다.", NamedTextColor.RED));
+            return;
+        }
+        List<Player> who = entrants(player);
+        BossArena arena = new BossArena(plugin, this, arenaWorld, kind, player.getUniqueId(), seal, who);
+        arenas.add(arena);
+        arena.open();
+        plugin.getLogger().info("[boss] arena #" + arena.slot + " " + kind.id() + " opened by " + player.getName() + " for " + who.size());
+    }
+
+    /** One seal of this kind out of the inventory (the main hand first). */
+    private static ItemStack takeSeal(Player player, BossKind kind) {
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (kind.equals(BossItems.sealKind(hand))) {
+            ItemStack one = hand.asOne();
+            hand.subtract(1);
+            return one;
+        }
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && kind.equals(BossItems.sealKind(stack))) {
+                ItemStack one = stack.asOne();
+                stack.subtract(1);
+                return one;
+            }
+        }
+        return null;
+    }
+
+    /** Admin: open an arena without a seal (nothing comes back on a reset). */
+    private BossArena openArena(Player player, BossKind kind) {
+        BossArena arena = new BossArena(plugin, this, arenaWorld, kind, player.getUniqueId(), null, entrants(player));
+        arenas.add(arena);
+        arena.open();
+        return arena;
+    }
+
+    BossFight startArenaFight(BossArena arena) {
+        BossFight fight = new BossFight(plugin, this, arena.kind, arena.center, arena.leader, arena.seal, arena);
+        if (!fight.start()) {
+            return null;
+        }
+        fights.put(fight.id, fight);
+        byEntity.put(fight.entity().getUniqueId(), fight);
+        return fight;
+    }
+
+    BossArena arenaOf(Player p) {
+        for (BossArena arena : arenas) {
+            if (arena.has(p.getUniqueId())) {
+                return arena;
+            }
+        }
+        return null;
+    }
+
+    private BossArena arenaAt(Location at) {
+        if (!ArenaWorld.is(at.getWorld())) {
+            return null;
+        }
+        for (BossArena arena : arenas) {
+            if (BossFight.horizontal(at, arena.center) <= settings.arenaRadius() + 8) {
+                return arena;
+            }
+        }
+        return null;
+    }
+
+    void closeArena(BossArena arena) {
+        arenas.remove(arena);
+    }
+
+    void returnSeal(UUID who, ItemStack seal) {
+        if (who != null && seal != null) {
+            giveSeal(who, seal);
+        }
+    }
+
+    /** Where the player stood before the arena (kept in boss-data.yml so a restart still sends them back). */
+    void saveOrigin(Player p) {
+        if (!data.contains("origin." + p.getUniqueId())) {
+            data.set("origin." + p.getUniqueId(), p.getLocation());
+            save();
+        }
+    }
+
+    /** Back to where they came from (or the main world's spawn). */
+    void sendHome(Player p) {
+        String key = "origin." + p.getUniqueId();
+        Location home = data.getLocation(key);
+        if (home == null || home.getWorld() == null) {
+            home = Bukkit.getWorlds().getFirst().getSpawnLocation();
+        }
+        data.set(key, null);
+        save();
+        if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+            p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+        }
+        p.setInvulnerable(false);
+        p.setFireTicks(0);
+        p.setFallDistance(0);
+        teleport(p, home);
+    }
+
+    void teleport(Player p, Location to) {
+        moving.add(p.getUniqueId());
+        try {
+            p.teleport(to);
+        } finally {
+            moving.remove(p.getUniqueId());
+        }
+    }
+
     private BossFight startFight(BossKind kind, Location center, UUID summoner, ItemStack seal) {
         BossFight fight = new BossFight(plugin, this, kind, center, summoner, seal);
         if (!fight.start()) {
@@ -248,7 +453,7 @@ public final class BossService implements Listener {
         }
         fights.put(fight.id, fight);
         byEntity.put(fight.entity().getUniqueId(), fight);
-        fight.broadcast(Component.text(kind.label() + "가 나타났습니다!", NamedTextColor.RED));
+        fight.broadcast(Component.text(kind.subject() + " 나타났습니다!", NamedTextColor.RED));
         return fight;
     }
 
@@ -269,6 +474,9 @@ public final class BossService implements Listener {
             }
         }
         save();
+        if (fight.arena != null) {
+            fight.arena.onFightEnded(end);
+        }
     }
 
     // ---- rewards ----
@@ -279,7 +487,7 @@ public final class BossService implements Listener {
         for (BossFight.Part part : winners) {
             names.add(part.name);
         }
-        Bukkit.broadcast(Component.text(fight.kind.label() + "를 쓰러뜨렸습니다!" + (winners.isEmpty() ? "" : " 참가: " + names),
+        Bukkit.broadcast(Component.text(fight.kind.object() + " 쓰러뜨렸습니다!" + (winners.isEmpty() ? "" : " 참가: " + names),
             NamedTextColor.GOLD));
         long now = System.currentTimeMillis();
         long cooldown = settings.rewardCooldownHours * 3600_000L;
@@ -304,7 +512,11 @@ public final class BossService implements Listener {
             List<ItemStack> items = drops(fight.kind, firstKill);
             int xp = xp(fight.kind);
             fight.log("reward %s: %d items, %d xp%s", part.name, items.size(), xp, firstKill ? ", first kill" : "");
-            if (p != null && p.getWorld() == fight.center.getWorld()) {
+            if (p != null && fight.arena != null) {
+                // the arena is wiped when the run closes: straight into the bag
+                give(p, items);
+                p.giveExp(xp);
+            } else if (p != null && p.getWorld() == fight.center.getWorld()) {
                 dropFor(p, items);
                 p.giveExp(xp);
             } else {
@@ -547,6 +759,30 @@ public final class BossService implements Listener {
      * Our own death line for boss kills (the piercing hits would otherwise read as a warden's sonic boom). Runs before
      * the plugin's HIGHEST handler, which swaps the account name for the registered name.
      */
+    /**
+     * A death in the arena world does not happen: nothing drops, the death line still goes out, and the arena run
+     * takes a life and puts the player in spectator mode (#36 plan 3). Runs last so the death line is final.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onArenaDeath(PlayerDeathEvent event) {
+        Player p = event.getPlayer();
+        if (!ArenaWorld.is(p.getWorld())) {
+            return;
+        }
+        Component line = event.deathMessage();
+        event.setCancelled(true);
+        if (line != null) {
+            Bukkit.broadcast(line);
+        }
+        BossArena arena = arenaOf(p);
+        if (arena != null) {
+            arena.onDeath(p);
+        } else {
+            p.setHealth(1);
+            sendHome(p);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerDeath(PlayerDeathEvent event) {
         keepOnVoidDeath(event);
@@ -557,7 +793,7 @@ public final class BossService implements Listener {
         String name = event.getPlayer().getName();
         String line = switch (fight.kind.id()) {
             case "gravekeeper" -> name + "님이 무덤지기에게 묻혔습니다";
-            case "ember_lord" -> name + "님이 잿불 군주에게 불타 쓰러졌습니다";
+            case "ember_lord" -> name + "님이 잿불 골렘에게 불타 쓰러졌습니다";
             case "void_hunter" -> name + "님이 공허의 사냥꾼에게 사냥당했습니다";
             default -> name + "님이 " + fight.kind.label() + "에게 당했습니다";
         };
@@ -596,6 +832,19 @@ public final class BossService implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         lastInput.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+        Player joined = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!joined.isOnline()) {
+                return;
+            }
+            BossArena arena = arenaOf(joined);
+            if (arena != null) {
+                arena.onJoin(joined);
+            } else if (ArenaWorld.is(joined.getWorld()) || data.contains("origin." + joined.getUniqueId())) {
+                // the run ended (or the server restarted) while they were away
+                sendHome(joined);
+            }
+        }, 5L);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (event.getPlayer().isOnline()) {
                 deliverPending(event.getPlayer());
@@ -606,6 +855,134 @@ public final class BossService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         lastInput.remove(event.getPlayer().getUniqueId());
+        BossArena arena = arenaOf(event.getPlayer());
+        if (arena != null) {
+            arena.onQuit(event.getPlayer());
+        }
+    }
+
+    // ---- arena world rules (#36 plan 3) ----
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && !bypass(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && !bypass(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBucket(org.bukkit.event.player.PlayerBucketEmptyEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && !bypass(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBucketFill(org.bukkit.event.player.PlayerBucketFillEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && !bypass(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaExplode(org.bukkit.event.entity.EntityExplodeEvent event) {
+        if (ArenaWorld.is(event.getLocation().getWorld())) {
+            event.blockList().clear();
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBlockExplode(org.bukkit.event.block.BlockExplodeEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld())) {
+            event.blockList().clear();
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBlockChange(org.bukkit.event.entity.EntityChangeBlockEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && !(event.getEntity() instanceof org.bukkit.entity.FallingBlock)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaBurn(org.bukkit.event.block.BlockIgniteEvent event) {
+        if (ArenaWorld.is(event.getBlock().getWorld()) && event.getCause() != org.bukkit.event.block.BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Only what the plugin spawns itself (the boss, its minions, model parts). */
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaSpawn(org.bukkit.event.entity.CreatureSpawnEvent event) {
+        if (ArenaWorld.is(event.getLocation().getWorld())
+            && event.getSpawnReason() != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM
+            && event.getSpawnReason() != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.COMMAND) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaGlide(org.bukkit.event.entity.EntityToggleGlideEvent event) {
+        if (event.isGliding() && event.getEntity() instanceof Player p && ArenaWorld.is(p.getWorld())) {
+            event.setCancelled(true);
+            p.sendActionBar(Component.text("아레나에서는 겉날개를 쓸 수 없습니다.", NamedTextColor.RED));
+        }
+    }
+
+    /** Nobody walks in or out except through the plugin (pearls inside are fine). */
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
+        Player p = event.getPlayer();
+        if (moving.contains(p.getUniqueId()) || bypass(p)) {
+            return;
+        }
+        boolean from = ArenaWorld.is(event.getFrom().getWorld());
+        boolean to = event.getTo() != null && ArenaWorld.is(event.getTo().getWorld());
+        if (from != to) {
+            event.setCancelled(true);
+            return;
+        }
+        if (from && p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+            BossArena arena = arenaOf(p);
+            if (arena != null && BossFight.horizontal(event.getTo(), arena.center) > settings.arenaRadius()) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    /** Spectators stay near their arena. */
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaWander(PlayerMoveEvent event) {
+        Player p = event.getPlayer();
+        if (p.getGameMode() != org.bukkit.GameMode.SPECTATOR || !ArenaWorld.is(p.getWorld()) || bypass(p)) {
+            return;
+        }
+        BossArena arena = arenaOf(p);
+        Location to = event.getTo();
+        if (arena != null && (BossFight.horizontal(to, arena.center) > settings.arenaRadius() + 6
+            || to.getY() < ArenaWorld.FLOOR_Y - 4 || to.getY() > ArenaWorld.FLOOR_Y + settings.arenaHeight + 4)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaPortal(org.bukkit.event.player.PlayerPortalEvent event) {
+        if (ArenaWorld.is(event.getFrom().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Ops in creative may build in the arena world (to look at it). */
+    private static boolean bypass(Player p) {
+        return p.isOp() && p.getGameMode() == org.bukkit.GameMode.CREATIVE;
     }
 
     // ---- admin ----
@@ -652,6 +1029,36 @@ public final class BossService implements Listener {
                     fight.forcePlayers(Math.max(1, Integer.parseInt(args[3])));
                 }
                 sender.sendMessage(Component.text(fight.info(), NamedTextColor.GREEN));
+            }
+            case "enter" -> {
+                BossKind kind = args.length >= 3 ? BossKind.of(args[2]) : null;
+                Player target = args.length >= 4 ? Bukkit.getPlayerExact(args[3]) : sender instanceof Player p ? p : null;
+                if (kind == null || target == null) {
+                    sender.sendMessage(Component.text("/pyundle boss enter <gravekeeper|ember_lord|void_hunter> [파티장] (인장 없이 아레나)", NamedTextColor.RED));
+                    return true;
+                }
+                String why = whyNotEnter(target);
+                if (why != null) {
+                    sender.sendMessage(Component.text(why, NamedTextColor.RED));
+                    return true;
+                }
+                BossArena arena = openArena(target, kind);
+                sender.sendMessage(Component.text("아레나 #" + arena.slot + " 열림: " + arena.info(), NamedTextColor.GREEN));
+            }
+            case "arenas" -> {
+                if (arenas.isEmpty()) {
+                    sender.sendMessage(Component.text("열린 아레나 없음", NamedTextColor.GRAY));
+                }
+                for (BossArena arena : arenas) {
+                    sender.sendMessage(Component.text(arena.info(), NamedTextColor.YELLOW));
+                }
+            }
+            case "close" -> {
+                int n = arenas.size();
+                for (BossArena arena : new ArrayList<>(arenas)) {
+                    arena.close(BossFight.End.RESET);
+                }
+                sender.sendMessage(Component.text("아레나 " + n + "개 닫음 (인장 반환)", NamedTextColor.YELLOW));
             }
             case "info" -> {
                 if (fights.isEmpty()) {
@@ -701,7 +1108,7 @@ public final class BossService implements Listener {
                 }
             }
             default -> sender.sendMessage(Component.text(
-                "/pyundle boss <seal|summon|info|health <퍼센트>|reset|reload|cooldown [플레이어]|kit [플레이어]>", NamedTextColor.YELLOW));
+                "/pyundle boss <seal|enter|arenas|close|summon|info|health <퍼센트>|reset|reload|cooldown [플레이어]|kit [플레이어]>", NamedTextColor.YELLOW));
         }
         return true;
     }

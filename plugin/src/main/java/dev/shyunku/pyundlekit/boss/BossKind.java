@@ -25,7 +25,7 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
 
     public static final BossKind GRAVEKEEPER = new BossKind("gravekeeper", "무덤지기", "gk", 0.39, 1.2, BossBar.Color.BLUE,
         "minecraft:echo_shard", BossKind::gravekeeperPlace, GravekeeperBrain::new);
-    public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 군주", "el", 0.26, 0.9, BossBar.Color.RED,
+    public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 골렘", "el", 0.26, 0.9, BossBar.Color.RED,
         "minecraft:magma_cream", BossKind::emberPlace,
         EmberLordBrain::new);
     public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
@@ -61,6 +61,21 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
         };
     }
 
+    /** The label with the subject particle (이/가). */
+    public String subject() {
+        return label + (batchim() ? "이" : "가");
+    }
+
+    /** The label with the object particle (을/를). */
+    public String object() {
+        return label + (batchim() ? "을" : "를");
+    }
+
+    private boolean batchim() {
+        char last = label.charAt(label.length() - 1);
+        return last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 != 0;
+    }
+
     public String sealId() {
         return id + "_seal";
     }
@@ -84,10 +99,10 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     /** Nether, Y 32-110. */
     private static String emberPlace(Location at) {
         if (at.getWorld().getEnvironment() != World.Environment.NETHER) {
-            return "잿불 군주는 네더에서만 부를 수 있습니다.";
+            return "잿불 골렘는 네더에서만 부를 수 있습니다.";
         }
         if (at.getBlockY() < 32 || at.getBlockY() > 110) {
-            return "잿불 군주는 Y 32~110에서만 부를 수 있습니다.";
+            return "잿불 골렘는 Y 32~110에서만 부를 수 있습니다.";
         }
         return null;
     }

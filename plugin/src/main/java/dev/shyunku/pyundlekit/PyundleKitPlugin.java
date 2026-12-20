@@ -89,6 +89,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private ThirstService thirstService;
     private Runnable bossTestShutdown;
     private dev.shyunku.pyundlekit.boss.BossService bossService;
+    private dev.shyunku.pyundlekit.party.PartyService partyService;
     private dev.shyunku.pyundlekit.ore.OreService oreService;
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
@@ -195,8 +196,14 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             getLogger().warning("BetterModel is not loaded; boss fights are off.");
             return;
         }
-        bossService = new dev.shyunku.pyundlekit.boss.BossService(this);
+        partyService = new dev.shyunku.pyundlekit.party.PartyService(this);
+        partyService.enable();
+        bossService = new dev.shyunku.pyundlekit.boss.BossService(this, partyService);
         bossService.enable();
+    }
+
+    public dev.shyunku.pyundlekit.party.PartyService getPartyService() {
+        return partyService;
     }
 
     public dev.shyunku.pyundlekit.social.SocialService getSocialService() {
@@ -219,6 +226,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     public void onDisable() {
         if (bossService != null) {
             bossService.disable();
+        }
+        if (partyService != null) {
+            partyService.disable();
         }
         if (bossTestShutdown != null) {
             bossTestShutdown.run();

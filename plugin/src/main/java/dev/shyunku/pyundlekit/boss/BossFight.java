@@ -75,6 +75,8 @@ public final class BossFight {
     /** Who used the seal (gets it back on a reset), and the seal itself. */
     public final UUID summoner;
     public final ItemStack seal;
+    /** The arena run this fight belongs to, or null for a fight out in the world (admin summon). */
+    public final BossArena arena;
 
     private Husk entity;
     private EntityTracker tracker;
@@ -100,6 +102,12 @@ public final class BossFight {
     private int nextIdleSound;
 
     BossFight(JavaPlugin plugin, BossService service, BossKind kind, Location center, UUID summoner, ItemStack seal) {
+        this(plugin, service, kind, center, summoner, seal, null);
+    }
+
+    BossFight(JavaPlugin plugin, BossService service, BossKind kind, Location center, UUID summoner, ItemStack seal,
+              BossArena arena) {
+        this.arena = arena;
         this.plugin = plugin;
         this.service = service;
         this.settings = service.settings();
@@ -194,8 +202,10 @@ public final class BossFight {
             }
             tracker.animate("death", AnimationModifier.builder().type(AnimationIterator.Type.HOLD_ON_LAST).start(2).end(0).build());
             long length = Math.round(deathSeconds() * 20);
+            int rayStart = (int) Math.max(1, length + 4 - RAY_TICKS);
             deathFinish = () -> {
                 deathParticles(true);
+                deathBlast();
                 removeEntity();
                 releaseChunks();
                 service.onEnded(this, End.KILLED);
@@ -214,6 +224,12 @@ public final class BossFight {
                     deathFinish = null;
                     finish.run();
                     return;
+                }
+                if (tick[0] == rayStart) {
+                    sendRays((int) (length + 4 - rayStart));
+                }
+                if (tick[0] >= rayStart) {
+                    glowStep((tick[0] - rayStart) / (double) Math.max(1, length + 4 - rayStart));
                 }
                 if (tick[0] % 2 == 0 && tick[0] >= length * 0.6) {
                     deathParticles(false);
@@ -245,6 +261,74 @@ public final class BossFight {
     }
 
     /** Wisps while the body goes still, a burst when it goes away. */
+    /** How long the death rays grow before the model bursts (#36 plan 3). */
+    private static final int RAY_TICKS = 50;
+
+    /** Colour of this boss's death rays and burst. */
+    private int rayColor() {
+        return switch (kind.id()) {
+            case "ember_lord" -> 0xFF7A1A;
+            case "void_hunter" -> 0xB04CFF;
+            default -> 0x5FE3E0;
+        };
+    }
+
+    /** Players with the client mod draw rays out of the body (smaller than the dragon's). */
+    private void sendRays(int ticks) {
+        if (entity == null || !(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        Location at = entity.getLocation().add(0, kind.hitHeight() * 0.55, 0);
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("t", "bossRays");
+        m.addProperty("x", at.getX());
+        m.addProperty("y", at.getY());
+        m.addProperty("z", at.getZ());
+        m.addProperty("color", rayColor());
+        m.addProperty("size", kind.hitHeight() * 1.1);
+        m.addProperty("ticks", ticks);
+        for (Player p : at.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(at) <= 160 * 160) {
+                kit.getMenuChannel().sendRaw(p, m);
+            }
+        }
+    }
+
+    /** The body lights up and turns the ray colour while the rays grow (0 to 1). */
+    private void glowStep(double t) {
+        if (tracker == null || tracker.isClosed()) {
+            return;
+        }
+        int c = rayColor();
+        double k = Math.min(1, t * 1.2);
+        int r = (int) Math.round(255 + (((c >> 16) & 0xFF) - 255) * k);
+        int g = (int) Math.round(255 + (((c >> 8) & 0xFF) - 255) * k);
+        int b = (int) Math.round(255 + ((c & 0xFF) - 255) * k);
+        tracker.update(kr.toxicity.model.api.tracker.TrackerUpdateAction.composite(
+            kr.toxicity.model.api.tracker.TrackerUpdateAction.brightness(15, 15),
+            kr.toxicity.model.api.tracker.TrackerUpdateAction.tint((r << 16) | (g << 8) | b)));
+    }
+
+    /** The model bursts: a harmless explosion and a ring of the ray colour. */
+    private void deathBlast() {
+        if (entity == null || !entity.isValid()) {
+            return;
+        }
+        World world = entity.getWorld();
+        Location mid = entity.getLocation().add(0, kind.hitHeight() * 0.5, 0);
+        world.spawnParticle(org.bukkit.Particle.EXPLOSION_EMITTER, mid, 2, 0.5, 0.5, 0.5, 0);
+        world.playSound(mid, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, org.bukkit.SoundCategory.HOSTILE, 3f, 0.7f);
+        int c = rayColor();
+        org.bukkit.Particle.DustOptions dust = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(c), 2.2f);
+        world.spawnParticle(org.bukkit.Particle.DUST, mid, 160, kind.hitWidth() * 0.6, kind.hitHeight() * 0.4, kind.hitWidth() * 0.6, 0, dust);
+        world.spawnParticle(org.bukkit.Particle.FLASH, mid, 1, 0, 0, 0, 0, org.bukkit.Color.fromRGB(c));
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2 * i / 48;
+            Location ring = mid.clone().add(Math.cos(a) * 3, 0, Math.sin(a) * 3);
+            world.spawnParticle(org.bukkit.Particle.DUST, ring, 2, 0.1, 0.1, 0.1, 0, dust);
+        }
+    }
+
     private void deathParticles(boolean burst) {
         if (entity == null || !entity.isValid()) {
             return;
@@ -314,7 +398,7 @@ public final class BossFight {
     private void second() {
         int seconds = ticks / 20;
         // back to the middle when pushed or lured out
-        if (horizontal(entity.getLocation(), center) > settings.arenaRadius) {
+        if (horizontal(entity.getLocation(), center) > arenaRadius()) {
             entity.getPathfinder().stopPathfinding();
             entity.teleport(center);
             heal(maxHealth * settings.returnHealShare);
@@ -330,15 +414,20 @@ public final class BossFight {
             if (d <= settings.abandonRadius) {
                 anyone = true;
             }
-            if (d <= settings.arenaRadius && service.activeWithin(p, settings.idleSeconds)) {
+            if (d <= arenaRadius() && service.activeWithin(p, settings.idleSeconds)) {
                 Part part = part(p);
                 part.activeSeconds++;
                 checkContributor(part);
             }
         }
+        if (arena != null) {
+            // the arena run keeps its own time limit and wipe check
+            updateBar();
+            return;
+        }
         lonelySeconds = anyone ? 0 : lonelySeconds + 1;
         if (lonelySeconds >= settings.abandonSeconds) {
-            broadcast(Component.text(kind.label() + "가 주변에 아무도 없어 사라졌습니다. 인장은 소환한 사람에게 돌아갑니다.", NamedTextColor.GRAY));
+            broadcast(Component.text(kind.subject() + " 주변에 아무도 없어 사라졌습니다. 인장은 소환한 사람에게 돌아갑니다.", NamedTextColor.GRAY));
             end(End.RESET);
             return;
         }
@@ -355,7 +444,7 @@ public final class BossFight {
             }
         }
         if (seconds >= settings.leaveSeconds) {
-            broadcast(Component.text(kind.label() + "가 지쳐 떠났습니다. 인장은 돌아오지 않습니다.", NamedTextColor.GRAY));
+            broadcast(Component.text(kind.subject() + " 지쳐 떠났습니다. 인장은 돌아오지 않습니다.", NamedTextColor.GRAY));
             end(End.LEFT);
             return;
         }
@@ -441,7 +530,7 @@ public final class BossFight {
             amount *= settings.explosionMultiplier;
         }
         if (ranged) {
-            amount *= settings.rangedMultiplier;
+            amount *= arena != null ? 1 : settings.rangedMultiplier;
             if (attacker != null) {
                 Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;
                 brain.onRangedHit(attacker, at);
@@ -451,7 +540,7 @@ public final class BossFight {
             Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;
             amount *= brain.damageMultiplier(attacker, at, ranged);
         }
-        if (attacker != null && unreachable(attacker)) {
+        if (arena == null && attacker != null && unreachable(attacker)) {
             amount *= settings.unreachableMultiplier;
             pull(attacker);
         }
@@ -543,14 +632,18 @@ public final class BossFight {
     }
 
     public double arenaRadius() {
-        return settings.arenaRadius;
+        return arena != null ? settings.arenaRadius() : settings.arenaRadius;
+    }
+
+    public boolean ended() {
+        return ended;
     }
 
     /** Players who can be targeted: alive, survival or adventure, inside the arena. */
     public List<Player> targets() {
         List<Player> list = new ArrayList<>();
         for (Player p : center.getWorld().getPlayers()) {
-            if (fighting(p) && horizontal(p.getLocation(), center) <= settings.arenaRadius + 4) {
+            if (fighting(p) && horizontal(p.getLocation(), center) <= arenaRadius() + 4) {
                 list.add(p);
             }
         }
@@ -678,7 +771,9 @@ public final class BossFight {
         }
         String phase = brain == null ? null : brain.phase();
         int percent = (int) Math.ceil(healthShare() * 100);
-        bar.name(Component.text(kind.label() + (phase == null ? "" : " · " + phase) + (enraged ? " · 격노" : "") + " · " + percent + "%"));
+        String left = arena == null ? null : arena.timeLeft();
+        bar.name(Component.text(kind.label() + (phase == null ? "" : " · " + phase) + (enraged ? " · 격노" : "") + " · " + percent + "%"
+            + (left == null ? "" : " · " + left)));
         bar.progress((float) Math.max(0, Math.min(1, healthShare())));
         Set<UUID> now = new HashSet<>();
         Location boss = entity.getLocation();
