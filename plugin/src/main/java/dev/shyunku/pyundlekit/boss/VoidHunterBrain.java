@@ -712,10 +712,10 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- phase 3: odd or even rows ----
 
-    /** The first cut shows for 2 s, the next two for 1.5 s each. */
+    /** The first cut shows for 2 s, the next five for 1.5 s each (owner 2026-12-21: six cuts, 2-block stripes). */
     private static final int GRID_FIRST = 40;
     private static final int GRID_AGAIN = 30;
-    private static final int GRID_CUTS = 3;
+    private static final int GRID_CUTS = 6;
 
     private void startGrid() {
         begin(Skill.GRID, GRID_FIRST + (GRID_CUTS - 1) * GRID_AGAIN);
@@ -726,16 +726,16 @@ public final class VoidHunterBrain extends SimpleBrain {
         dashReady = fight.ticks() + cd(20);
     }
 
-    /** Every other 1-block row (or column) of the arena, by block coordinate; odd or even at random. */
+    /** Every other 2-block stripe of rows (or columns) of the arena, by block coordinate; which ones at random. */
     private void showGrid(int warn) {
         parity = ThreadLocalRandom.current().nextInt(2);
         double r = fight.arenaRadius();
         double c = rows ? fight.center.getZ() : fight.center.getX();
-        for (int i = (int) Math.floor(c - r); i <= (int) Math.ceil(c + r); i++) {
-            if (Math.floorMod(i, 2) != parity) {
+        for (int i = (int) Math.floor(c - r) - 1; i <= (int) Math.ceil(c + r); i++) {
+            if (Math.floorMod(i, 2) != 0 || Math.floorMod(Math.floorDiv(i, 2), 2) != parity) {
                 continue;
             }
-            double off = i + 0.5 - c;
+            double off = i + 1 - c;
             if (Math.abs(off) >= r) {
                 continue;
             }
@@ -749,13 +749,13 @@ public final class VoidHunterBrain extends SimpleBrain {
                 start.add(off, 0, -half);
                 yaw = 0; // toward +z
             }
-            line(start, yaw, 0.5, half * 2, warn, false);
+            line(start, yaw, 1.0, half * 2, warn, false);
         }
     }
 
     private boolean inStripe(Location at) {
         int i = rows ? at.getBlockZ() : at.getBlockX();
-        return Math.floorMod(i, 2) == parity;
+        return Math.floorMod(Math.floorDiv(i, 2), 2) == parity;
     }
 
     private void grid(int in) {
@@ -771,7 +771,7 @@ public final class VoidHunterBrain extends SimpleBrain {
                 }
             }
             if (k + 1 < GRID_CUTS) {
-                // the next cut turns: rows, then columns, then rows
+                // the next cut turns: rows, then columns, and so on
                 rows = !rows;
                 showGrid(GRID_AGAIN);
             }
@@ -848,7 +848,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         safeCells.clear();
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (Player p : fight.targets()) {
-            for (int tries = 0; tries < 20 && safeCells.size() < 10; tries++) {
+            for (int tries = 0; tries < 20 && safeCells.size() < cellCount(); tries++) {
                 double a = random.nextDouble(Math.PI * 2);
                 double d = random.nextDouble(3, 7);
                 int x = (int) Math.floor(p.getLocation().getX() + Math.cos(a) * d);
@@ -859,7 +859,7 @@ public final class VoidHunterBrain extends SimpleBrain {
                 }
             }
         }
-        for (int tries = 0; tries < 200 && safeCells.size() < 10; tries++) {
+        for (int tries = 0; tries < 200 && safeCells.size() < cellCount(); tries++) {
             Location at = randomSpot(fight.arenaRadius() - 3);
             int x = at.getBlockX();
             int z = at.getBlockZ();
@@ -867,6 +867,11 @@ public final class VoidHunterBrain extends SimpleBrain {
                 safeCells.add(new int[] {x, z});
             }
         }
+    }
+
+    /** 10 cells and one more for each player in the fight (owner 2026-12-21). */
+    private int cellCount() {
+        return 10 + fight.targets().size();
     }
 
     private boolean cellFits(int x, int z) {
@@ -1023,13 +1028,18 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- phase 3: vexes ----
 
+    /** At most 3 vexes a player (owner 2026-12-21), under the shared minion cap. */
+    private int vexCap() {
+        return Math.min(fight.minionCap(), 3 * Math.max(1, fight.targets().size()));
+    }
+
     private void summonVexes(int count) {
-        if (vexes.size() >= fight.minionCap()) {
+        if (vexes.size() >= vexCap()) {
             return;
         }
         Location here = fight.entity().getLocation();
         fight.playSound("vex_summon", here, 1f);
-        for (int i = 0; i < count && vexes.size() < fight.minionCap(); i++) {
+        for (int i = 0; i < count && vexes.size() < vexCap(); i++) {
             double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             Location at = here.clone().add(Math.cos(a) * 2, 2, Math.sin(a) * 2);
             Vex v = here.getWorld().spawn(at, Vex.class, x -> {
