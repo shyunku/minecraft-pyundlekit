@@ -88,7 +88,39 @@ public final class BossArena {
     void open() {
         tasks.add(arenaWorld.build(slot, kind, settings.arenaRadius(), settings.arenaHeight, () -> built = true));
         countdown = settings.arenaCountdownSeconds;
+        for (Player p : online()) {
+            loading(p, true);
+        }
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::second, 0L, 20L));
+    }
+
+    private dev.shyunku.pyundlekit.menu.MenuChannel channel() {
+        return plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit ? kit.getMenuChannel() : null;
+    }
+
+    private boolean mod(Player p) {
+        return channel() != null && channel().hasMod(p);
+    }
+
+    /**
+     * The loading screen of players with the client mod (arena mock round 2): the boss's colour, its name and a bar
+     * over the countdown; the client keeps it up until it stands in the arena. on false takes it down (nobody goes).
+     */
+    private void loading(Player p, boolean on) {
+        if (!mod(p)) {
+            return;
+        }
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("t", "arenaLoad");
+        if (on) {
+            m.addProperty("boss", kind.id());
+            m.addProperty("name", kind.label());
+            m.addProperty("color", kind.mood());
+            m.addProperty("seconds", countdown);
+        } else {
+            m.addProperty("off", true);
+        }
+        channel().sendRaw(p, m);
     }
 
     private void second() {
@@ -99,6 +131,9 @@ public final class BossArena {
             case OPENING -> {
                 if (countdown > 0) {
                     for (Player p : online()) {
+                        if (mod(p)) {
+                            continue;
+                        }
                         p.showTitle(Title.title(Component.text(kind.label(), NamedTextColor.RED),
                             Component.text(countdown + "초 뒤 아레나로 들어갑니다", NamedTextColor.GRAY),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(200))));
@@ -132,6 +167,12 @@ public final class BossArena {
             }
             service.saveOrigin(p);
             in.add(p);
+        }
+        for (Entry e : entries.values()) {
+            Player p = Bukkit.getPlayer(e.id);
+            if (p != null && !in.contains(p)) {
+                loading(p, false);
+            }
         }
         if (in.isEmpty()) {
             // everyone left during the countdown: the seal goes back
@@ -359,6 +400,11 @@ public final class BossArena {
             return;
         }
         closed = true;
+        if (state == State.OPENING) {
+            for (Player p : online()) {
+                loading(p, false);
+            }
+        }
         state = State.DONE;
         for (BukkitTask t : tasks) {
             t.cancel();

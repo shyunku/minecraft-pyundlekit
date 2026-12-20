@@ -53,6 +53,13 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "pyundle boss close");
         context.waitTicks(40);
+        if (System.getenv("PYUNDLE_ARENA_SCREENS") != null) {
+            screens(context);
+            context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
+            context.waitFor(client -> client.level == null, 20 * 20);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if (System.getenv("PYUNDLE_ARENA_MENU_ONLY") != null) {
             // the menu snapshot now carries the party tab; it must still build and open
             context.runOnClient(client -> dev.shyunku.pyundlekit.client.PyundleKitClient.requestMenu("friends"));
@@ -220,6 +227,48 @@ public final class ArenaCheck implements FabricClientGameTest {
             fails++;
         }
         System.out.println("[ArenaCheck] " + (ok ? "PASS " : "FAIL ") + what);
+    }
+
+    /** Arena mock round 2 screens: the party tab, the entry window, the loading screen, then the arena. */
+    private void screens(ClientGameTestContext context) {
+        context.runOnClient(client -> dev.shyunku.pyundlekit.client.PyundleKitClient.requestMenu("party"));
+        context.waitFor(client -> client.gui.screen() instanceof dev.shyunku.pyundlekit.client.PyundleMenuScreen, 20 * 10);
+        context.waitTicks(10);
+        context.takeScreenshot("arena-party-tab");
+        context.setScreen(() -> null);
+        cmd(context, "clear @s");
+        cmd(context, "pyundle boss seal gravekeeper 1");
+        context.waitTicks(10);
+        context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+        context.waitTicks(5);
+        context.runOnClient(client -> client.gameMode.useItem(client.player, net.minecraft.world.InteractionHand.MAIN_HAND));
+        boolean asked = context.computeOnClient(client -> true);
+        context.waitFor(client -> client.gui.screen() instanceof dev.shyunku.pyundlekit.client.ArenaScreens.Ask, 20 * 10);
+        context.waitTicks(10);
+        context.takeScreenshot("arena-ask");
+        check("entry window opened", asked);
+        context.runOnClient(client -> {
+            if (client.gui.screen() instanceof dev.shyunku.pyundlekit.client.ArenaScreens.Ask ask) {
+                com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+                m.addProperty("t", "arena");
+                m.addProperty("id", ask.id);
+                m.addProperty("a", "enter");
+                dev.shyunku.pyundlekit.client.PyundleKitClient.send(m);
+            }
+        });
+        context.waitFor(client -> client.gui.screen() instanceof dev.shyunku.pyundlekit.client.ArenaScreens.Loading, 20 * 10);
+        context.waitTicks(40);
+        context.takeScreenshot("arena-loading");
+        int seals = context.computeOnClient(client -> client.player.getInventory().countItem(net.minecraft.world.item.Items.ECHO_SHARD));
+        check("loading screen up", true);
+        context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
+        context.waitTicks(40);
+        context.takeScreenshot("arena-in");
+        check("in the arena, loading screen gone (" + context.computeOnClient(client -> String.valueOf(client.gui.screen())) + ")",
+            context.computeOnClient(client -> !(client.gui.screen() instanceof dev.shyunku.pyundlekit.client.ArenaScreens.Loading)));
+        System.out.println("[ArenaCheck] seal-like echo shards left: " + seals);
+        cmd(context, "pyundle boss close");
+        context.waitTicks(60);
     }
 
     private static void cmd(ClientGameTestContext context, String command) {

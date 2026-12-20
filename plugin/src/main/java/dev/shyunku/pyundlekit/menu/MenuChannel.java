@@ -280,6 +280,11 @@ public final class MenuChannel implements PluginMessageListener {
             case "admin" -> handleAdmin(player, payload);
             case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
             case "prefs" -> handlePrefs(player, payload);
+            case "arena" -> {
+                if (plugin.getBossService() != null) {
+                    plugin.getBossService().answerEntry(player, payload);
+                }
+            }
             case "party" -> {
                 if (plugin.getPartyService() != null && plugin.isRegisteredPlayer(player)) {
                     plugin.getPartyService().handleMenu(player, payload);

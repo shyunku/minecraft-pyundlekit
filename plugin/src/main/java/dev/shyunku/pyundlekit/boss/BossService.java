@@ -77,6 +77,7 @@ public final class BossService implements Listener {
 
     private final JavaPlugin plugin;
     private BossSettings settings;
+    private final ArenaEntry entry;
     private final Map<UUID, BossFight> fights = new HashMap<>();
     private final Map<UUID, BossFight> byEntity = new HashMap<>();
     private final Set<Location> rituals = new HashSet<>();
@@ -94,6 +95,7 @@ public final class BossService implements Listener {
         this.parties = parties;
         this.arenaWorld = new ArenaWorld(plugin);
         this.settings = BossSettings.load(plugin.getConfig());
+        this.entry = new ArenaEntry(plugin, () -> settings, this::enter);
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
     }
@@ -303,7 +305,7 @@ public final class BossService implements Listener {
         return list;
     }
 
-    /** Asks in chat; the seal is taken only on yes, and only from the one who said it. */
+    /** Asks first (window or chat, then the party's ready check); the seal is taken only when the party goes. */
     private void askEntry(Player player, BossKind kind) {
         String why = whyNotEnter(player);
         if (why != null) {
@@ -311,19 +313,12 @@ public final class BossService implements Listener {
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 1f, 0.6f);
             return;
         }
-        int n = entrants(player).size();
-        ClickCallback.Options once = ClickCallback.Options.builder().uses(1).lifetime(java.time.Duration.ofSeconds(60)).build();
-        Component yes = Component.text("[입장]", NamedTextColor.GREEN)
-            .hoverEvent(HoverEvent.showText(Component.text("인장 1개를 씁니다", NamedTextColor.GRAY)))
-            .clickEvent(ClickEvent.callback(audience -> {
-                if (audience instanceof Player p && p.isOnline()) {
-                    Bukkit.getScheduler().runTask(plugin, () -> enter(p, kind));
-                }
-            }, once));
-        Component no = Component.text("[취소]", NamedTextColor.GRAY)
-            .clickEvent(ClickEvent.callback(audience -> audience.sendMessage(Component.text("입장을 취소했습니다.", NamedTextColor.GRAY)), once));
-        player.sendMessage(Component.text(kind.label() + " 아레나에 " + (n == 1 ? "혼자" : "파티 " + n + "명이") + " 들어갑니다. ",
-            NamedTextColor.YELLOW).append(yes).append(Component.text(" ")).append(no));
+        entry.ask(player, kind, entrants(player));
+    }
+
+    /** An answer from the entry or ready window (menu channel "arena"). */
+    public void answerEntry(Player player, com.google.gson.JsonObject payload) {
+        entry.answer(player, payload);
     }
 
     private void enter(Player player, BossKind kind) {
@@ -855,6 +850,7 @@ public final class BossService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         lastInput.remove(event.getPlayer().getUniqueId());
+        entry.onQuit(event.getPlayer());
         BossArena arena = arenaOf(event.getPlayer());
         if (arena != null) {
             arena.onQuit(event.getPlayer());

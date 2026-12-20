@@ -1,0 +1,7 @@
+{
+  "providers": [
+    { "type": "ttf", "file": "pyundlekit:oxanium-500.ttf", "size": 23.0, "shift": [0.0, 0.0] },
+    { "type": "ttf", "file": "pyundlekit:noto-sans-kr.ttf", "size": 23.0, "shift": [0.0, 0.0] },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

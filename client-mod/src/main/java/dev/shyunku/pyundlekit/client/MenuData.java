@@ -56,8 +56,20 @@ public record MenuData(
     }
 
     public record Social(int rep, int dislikesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints,
-                         int waypointMax, List<Waypoint> received, long nav, List<ItemView> inbox) {
-        static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of());
+                         int waypointMax, List<Waypoint> received, long nav, List<ItemView> inbox, Party party) {
+        static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of(), Party.EMPTY);
+    }
+
+    /**
+     * One row of the party tab. Members: leader. Invites: size (their party), left (seconds). Friends to invite:
+     * busy (in another party), invited (seconds left on my invite, 0 if none).
+     */
+    public record PartyRow(String uuid, String name, boolean online, boolean leader, int size, int left, boolean busy, int invited) {
+    }
+
+    /** role: none, leader, member. */
+    public record Party(int max, String role, List<PartyRow> members, List<PartyRow> invites, List<PartyRow> friends) {
+        public static final Party EMPTY = new Party(10, "none", List.of(), List.of(), List.of());
     }
 
     /** status: open, done. who: "나", a friend's name or "익명". */
@@ -182,7 +194,24 @@ public record MenuData(
             received.add(waypoint(element.getAsJsonObject()));
         }
         return new Social(integer(social, "rep"), social.has("dislikesLeft") ? integer(social, "dislikesLeft") : 3, people(social, "friends"), people(social, "met"),
-            waypoints, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"));
+            waypoints, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"),
+            social.has("party") ? parseParty(social.getAsJsonObject("party")) : Party.EMPTY);
+    }
+
+    private static Party parseParty(JsonObject party) {
+        return new Party(party.has("max") ? integer(party, "max") : 10, party.has("role") ? str(party, "role") : "none",
+            partyRows(party, "members"), partyRows(party, "invites"), partyRows(party, "friends"));
+    }
+
+    private static List<PartyRow> partyRows(JsonObject object, String key) {
+        List<PartyRow> list = new ArrayList<>();
+        for (JsonElement element : array(object, key)) {
+            JsonObject item = element.getAsJsonObject();
+            list.add(new PartyRow(str(item, "u"), str(item, "n"), item.has("online") && item.get("online").getAsBoolean(),
+                item.has("leader") && item.get("leader").getAsBoolean(), integer(item, "size"), integer(item, "left"),
+                item.has("busy") && item.get("busy").getAsBoolean(), integer(item, "invited")));
+        }
+        return list;
     }
 
     private static List<Person> people(JsonObject object, String key) {

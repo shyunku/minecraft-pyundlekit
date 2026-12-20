@@ -244,6 +244,16 @@ public final class PyundleKitClient implements ClientModInitializer {
             return;
         }
 
+        if ("arenaAsk".equals(message.get("t").getAsString())) {
+            ArenaScreens.handleAsk(message);
+            return;
+        }
+
+        if ("arenaLoad".equals(message.get("t").getAsString())) {
+            ArenaScreens.handleLoad(message);
+            return;
+        }
+
         if ("bossRays".equals(message.get("t").getAsString())) {
             BossRays.handle(message);
             return;

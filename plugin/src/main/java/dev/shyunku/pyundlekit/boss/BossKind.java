@@ -126,4 +126,13 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     public Material sealBase() {
         return Material.NETHERITE_SCRAP;
     }
+
+    /** The boss's own colour (death rays, the loading screen): teal, ember orange, void purple. */
+    public int mood() {
+        return switch (id) {
+            case "ember_lord" -> 0xFF7A1A;
+            case "void_hunter" -> 0xB04CFF;
+            default -> 0x5FE3E0;
+        };
+    }
 }

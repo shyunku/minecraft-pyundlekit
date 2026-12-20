@@ -181,6 +181,7 @@ public final class Toasts {
         return switch (tab == null ? "" : tab) {
             case "trade:inbox" -> "받을 물건함";
             case "friends" -> "친구";
+            case "party" -> "파티";
             case "coords" -> "좌표";
             case "trade" -> "거래";
             case "achievements" -> "업적";

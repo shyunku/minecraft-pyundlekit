@@ -336,7 +336,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         );
         List<MenuData.Waypoint> received = List.of(new MenuData.Waypoint(9, "다이아 광맥", -51, -58, 712, "길동"));
         List<MenuData.ItemView> inbox = List.of(item("iron_ingot", 32), item("diamond", 5), item("oak_log", 64), item("bread", 12));
-        return new MenuData.Social(14, 3, friends, met, waypoints, 50, received, 2, inbox);
+        return new MenuData.Social(14, 3, friends, met, waypoints, 50, received, 2, inbox, MenuData.Party.EMPTY);
     }
 
     private static MenuData.Market market(long now) {

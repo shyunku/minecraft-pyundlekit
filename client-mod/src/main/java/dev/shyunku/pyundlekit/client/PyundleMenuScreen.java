@@ -62,6 +62,7 @@ public final class PyundleMenuScreen extends Screen {
     private static final List<Tab> TABS = List.of(
         new Tab("home", "홈", new ItemStack(Items.CAMPFIRE)),
         new Tab("friends", "친구", new ItemStack(Items.PLAYER_HEAD)),
+        new Tab("party", "파티", new ItemStack(Items.TOTEM_OF_UNDYING)),
         new Tab("coords", "좌표", new ItemStack(Items.COMPASS)),
         new Tab("trade", "거래", new ItemStack(Items.EMERALD)),
         new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
@@ -746,6 +747,7 @@ public final class PyundleMenuScreen extends Screen {
             case "coords" -> drawWaypoints(g, cx, top, cw, mouseX, mouseY);
             case "trade" -> drawTrade(g, cx, top, cw, mouseX, mouseY);
             case "friends" -> drawFriends(g, cx, top, cw, mouseX, mouseY);
+            case "party" -> drawParty(g, cx, top, cw, mouseX, mouseY);
             case "admin" -> drawAdmin(g, cx, top, cw);
             case "settings" -> drawSettings(g, cx, top, cw, mouseX, mouseY);
             default -> drawHome(g, cx, top, cw);
@@ -1298,6 +1300,113 @@ public final class PyundleMenuScreen extends Screen {
         x += ui.width(sy) + 5;
         g.text(ui, sz, x, y, color, false);
         return x + ui.width(sz);
+    }
+
+    // ----- party tab (#36 arena mock round 2: one list, members, then received invites, then friends to invite)
+
+    private void partyAction(String action, String uuid) {
+        sendAction("party", action, "target", uuid, "party");
+    }
+
+    private int drawParty(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY) {
+        MenuData.Party party = data.social().party();
+        String me = minecraft.player == null ? "" : minecraft.player.getUUID().toString();
+        boolean none = "none".equals(party.role());
+        boolean leader = "leader".equals(party.role());
+        g.text(ui, "파티", x, y, TEXT, false);
+        int hx = x + ui.width("파티") + 6;
+        if (none) {
+            g.text(ui, "없음", hx, y, MUTED, false);
+            rightText(g, "친구를 초대하면 내가 파티장이 됩니다", x + w, y, DIM);
+        } else {
+            String count = party.members().size() + "명";
+            g.text(ui, count, hx, y, MUTED, false);
+            g.text(ui, "· " + party.max() + "명까지", hx + ui.width(count) + 4, y, DIM, false);
+            buttonsRight(g, x + w, y - 3, mouseX, mouseY, "나가기", true, RED, (Runnable) () -> partyAction("leave", me));
+        }
+        y += 14;
+
+        for (MenuData.PartyRow row : party.members()) {
+            boolean self = row.uuid().equals(me);
+            int left = x + w - 4;
+            if (leader && !self) {
+                left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                    "파티장 넘기기", row.online(), 0, (Runnable) () -> partyAction("promote", row.uuid()),
+                    "내보내기", true, 0, (Runnable) () -> partyAction("kick", row.uuid()));
+            }
+            partyRow(g, x, y, w, left, row, self ? row.name() + " (나)" : row.name(), row.leader(),
+                row.online() ? "접속 중" : "접속 안 함");
+            y += ROW_H;
+        }
+        if (!party.invites().isEmpty()) {
+            y += 2;
+            g.text(ui, "받은 초대", x, y, GOLD, false);
+            y += 12;
+            for (MenuData.PartyRow row : party.invites()) {
+                int left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                    "수락", true, GREEN, (Runnable) () -> partyAction("accept", row.uuid()),
+                    "거절", true, RED, (Runnable) () -> partyAction("decline", row.uuid()));
+                left = rightText(g, row.left() + "초", left - 4, y + 6, MUTED);
+                partyRow(g, x, y, w, left, row, row.name(), false, "님의 파티 · " + Math.max(1, row.size()) + "명");
+                y += ROW_H;
+            }
+        }
+        if ("member".equals(party.role())) {
+            y += 2;
+            g.text(ui, "파티장만 초대·내보내기를 할 수 있습니다.", x, y, DIM, false);
+            y += 14;
+        } else {
+            y += 4;
+            g.text(ui, "초대할 친구", x, y, TEXT, false);
+            g.text(ui, party.friends().size() + "명", x + ui.width("초대할 친구") + 6, y, MUTED, false);
+            y += 14;
+            if (party.friends().isEmpty()) {
+                g.text(ui, "초대할 친구가 없습니다. 친구 탭에서 친구를 먼저 맺어 보세요.", x, y, DIM, false);
+                y += 14;
+            }
+            for (MenuData.PartyRow row : party.friends()) {
+                int left;
+                if (row.invited() > 0) {
+                    left = rightText(g, "초대함 · " + row.invited() + "초", x + w - 6, y + 6, MUTED);
+                } else if (row.busy()) {
+                    left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY, "다른 파티", false, 0, (Runnable) () -> { });
+                } else if (!row.online()) {
+                    left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY, "접속 안 함", false, 0, (Runnable) () -> { });
+                } else {
+                    left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
+                        "초대", true, GREEN, (Runnable) () -> partyAction("invite", row.uuid()));
+                }
+                partyRow(g, x, y, w, left, row, row.name(), false, row.online() ? "친구 · 접속 중" : "친구 · 접속 안 함");
+                y += ROW_H;
+            }
+        }
+        y += 6;
+        for (FormattedCharSequence line : ui.split(Component.literal(
+            "파티장이 보스 인장을 우클릭하면 파티원 모두가 준비를 누른 뒤 5초 뒤 함께 아레나로 갑니다. 파티장이 게임을 나가면 다음 사람이 파티장이 됩니다."), w)) {
+            g.text(ui, line, x, y, DIM, false);
+            y += 11;
+        }
+        return y;
+    }
+
+    /** A party tab row: dot, face, name, the leader mark and a gray status up to left. */
+    private void partyRow(GuiGraphicsExtractor g, int x, int y, int w, int left, MenuData.PartyRow row, String name,
+                          boolean crown, String status) {
+        card(g, x, y, w, ROW_H - 2);
+        int ty = y + 6;
+        g.fill(x + 4, y + 8, x + 8, y + 12, row.online() ? GREEN : DIM);
+        face(g, row.uuid(), x + 11, y + 5, 10);
+        int nx = x + 24;
+        String shown = fit(name, Math.max(30, Math.min(110, left - nx - 60)));
+        g.text(ui, shown, nx, ty, row.online() || crown ? TEXT : DIM, false);
+        nx += ui.width(shown) + 5;
+        if (crown) {
+            g.text(ui, "파티장", nx, ty, GOLD, false);
+            nx += ui.width("파티장") + 6;
+        }
+        if (left - nx > 20) {
+            g.text(ui, fit(status, left - nx - 4), nx, ty, DIM, false);
+        }
     }
 
     // ----- friends tab

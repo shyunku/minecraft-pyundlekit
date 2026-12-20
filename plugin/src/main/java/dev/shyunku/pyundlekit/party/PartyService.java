@@ -176,6 +176,11 @@ public final class PartyService implements Listener {
             .append(button("[수락]", NamedTextColor.GREEN, "/파티 수락 " + from.getName()))
             .append(Component.text(" "))
             .append(button("[거절]", NamedTextColor.RED, "/파티 거절 " + from.getName())));
+        // a card at the bottom right too; M opens the party tab (arena mock round 2)
+        if (plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getMenuChannel() != null) {
+            kit.getMenuChannel().toast(to, "minecraft:totem_of_undying", from.getName() + "님이 파티에 초대",
+                "파티 탭에서 수락·거절 · 60초", "party");
+        }
         onChange.run();
     }
 

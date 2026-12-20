@@ -218,6 +218,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         bossService.enable();
     }
 
+    public dev.shyunku.pyundlekit.boss.BossService getBossService() {
+        return bossService;
+    }
+
     public dev.shyunku.pyundlekit.party.PartyService getPartyService() {
         return partyService;
     }

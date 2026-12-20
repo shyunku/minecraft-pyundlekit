@@ -266,11 +266,7 @@ public final class BossFight {
 
     /** Colour of this boss's death rays and burst. */
     private int rayColor() {
-        return switch (kind.id()) {
-            case "ember_lord" -> 0xFF7A1A;
-            case "void_hunter" -> 0xB04CFF;
-            default -> 0x5FE3E0;
-        };
+        return kind.mood();
     }
 
     /** Players with the client mod draw rays out of the body (smaller than the dragon's). */
