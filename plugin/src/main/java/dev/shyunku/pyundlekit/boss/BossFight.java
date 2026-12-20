@@ -278,6 +278,9 @@ public final class BossFight {
             .add(hitter.getLocation().toVector().subtract(entity.getLocation().toVector()).setY(0).normalize().multiply(0.8));
         spot.getWorld().spawnParticle(org.bukkit.Particle.CRIT, spot, 8, 0.2, 0.2, 0.2, 0.15);
         long now = System.currentTimeMillis();
+        if (settings.debug) {
+            log("focus blocked a hit by %s", hitter.getName());
+        }
         if (now - lastBlocked >= 150) {
             lastBlocked = now;
             spot.getWorld().playSound(spot, "pyundlekit:boss.cm_focus_block", SoundCategory.HOSTILE, 1.2f,

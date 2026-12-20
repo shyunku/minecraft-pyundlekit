@@ -106,8 +106,15 @@ public final class OreEffects implements Listener {
         }
         double after = event.getDamage() - 1;
         if (after <= 0) {
+            // the clang only when the set really stopped something: not for hits that were 0 anyway
+            // (Resistance V and up makes every hit 0, and the clang came out of nowhere)
+            boolean real = event.getDamage() > 0 && event.getFinalDamage() > 0;
             event.setCancelled(true);
-            player.getWorld().playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1f, 1f);
+            if (real) {
+                player.getWorld().playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1f, 1f);
+            }
+            org.bukkit.Bukkit.getLogger().info(String.format(java.util.Locale.ROOT, "[adamantite] %s %s %.2f -> stopped%s",
+                player.getName(), event.getCause(), event.getDamage(), real ? " (clang)" : ""));
         } else {
             event.setDamage(after);
         }
