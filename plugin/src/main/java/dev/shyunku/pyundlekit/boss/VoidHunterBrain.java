@@ -238,9 +238,10 @@ public final class VoidHunterBrain extends SimpleBrain {
         tickBleeds(t);
         tickClones(t);
         vexes.removeIf(v -> !v.isValid());
-        if (phase == 3 && t >= nextVex) {
-            nextVex = t + 100;
-            summonVexes();
+        // owner 2026-12-21: from phase 2, 2 vexes every 10 s; phase 3 as before, 3 every 5 s
+        if (phase >= 2 && t >= nextVex) {
+            nextVex = t + (phase == 2 ? 200 : 100);
+            summonVexes(phase == 2 ? 2 : 3);
         }
         if (phase == 3) {
             fight.entity().setGravity(false);
@@ -270,6 +271,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         removeClones(false);
         if (phase == 2) {
             gazeReady = t + 120;
+            nextVex = t + 100;
         }
         if (phase == 3) {
             nextVex = t + 40;
@@ -1012,13 +1014,13 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- phase 3: vexes ----
 
-    private void summonVexes() {
+    private void summonVexes(int count) {
         if (vexes.size() >= fight.minionCap()) {
             return;
         }
         Location here = fight.entity().getLocation();
         fight.playSound("vex_summon", here, 1f);
-        for (int i = 0; i < 3 && vexes.size() < fight.minionCap(); i++) {
+        for (int i = 0; i < count && vexes.size() < fight.minionCap(); i++) {
             double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             Location at = here.clone().add(Math.cos(a) * 2, 2, Math.sin(a) * 2);
             Vex v = here.getWorld().spawn(at, Vex.class, x -> {
