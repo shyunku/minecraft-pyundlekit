@@ -3,7 +3,6 @@ package dev.shyunku.pyundlekit.boss;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +39,7 @@ import org.bukkit.util.Vector;
  * less the farther, rooted 3 s past 30;</li>
  * <li>king of the undead: zombies around every player (3 grown, then 4 babies whose hits starve), in phase 3 a
  * passive zombie every second anywhere (+50% damage, 25 at most);</li>
- * <li>roar of the earth: a 180 degree half circle (nausea), then 270 degrees that kill, then everything but three
+ * <li>roar of the earth: a 180 degree half circle (slowness), then 270 degrees that kill, then everything but three
  * 3x3 safe cells kills;</li>
  * <li>lantern (phase 3, on entry and every 40 s): everyone's view narrows; a hit on the lantern within 3 s clears it
  * at once, otherwise it stays 12 s;</li>
@@ -246,7 +245,7 @@ public final class GravekeeperBrain extends SimpleBrain {
     private void startSlam(Player target) {
         face(target.getLocation());
         aimAt(target.getLocation());
-        int focus = 12;
+        int focus = slamFocus();
         begin(Skill.SLAM, focus);
         double half = phase == 1 ? 5 : 15;
         sector(from, yaw(dir), half, 0, reach(), focus, false);
@@ -254,8 +253,14 @@ public final class GravekeeperBrain extends SimpleBrain {
         slamReady = fight.ticks() + cd(phase == 1 ? 4 : 3.4);
     }
 
+    /** Time to step out or jump: 0.8 s, then 1 s. */
+    private int slamFocus() {
+        return phase == 1 ? 16 : 20;
+    }
+
     private void slam(int in) {
-        if (in == 12) {
+        int focus = slamFocus();
+        if (in == focus) {
             double half = phase == 1 ? 5 : 15;
             double normal = phase == 1 ? 20 : 24;
             double fixed = phase == 1 ? 2 : 2.4;
@@ -263,12 +268,12 @@ public final class GravekeeperBrain extends SimpleBrain {
             crackLine(from, dir, 18);
             shake(0.35, 6);
             for (Player p : fight.targets()) {
-                if (inSector(p.getLocation(), from, dir, half, 0, reach())) {
+                if (inSector(p.getLocation(), from, dir, half, 0, reach()) && !jumping(p)) {
                     hit(p, normal, fixed);
                 }
             }
         }
-        if (in >= 22) {
+        if (in >= focus + 10) {
             done();
         }
     }
@@ -278,15 +283,18 @@ public final class GravekeeperBrain extends SimpleBrain {
     private void startSweep(Player target) {
         aimAt(target.getLocation());
         yaw0 = yaw(dir) - 135f;
-        begin(Skill.SWEEP, 9 * 8);
+        begin(Skill.SWEEP, 9 * SWEEP_STEP);
         slamReady = fight.ticks() + cd(6);
     }
 
+    /** Ticks per sweep in phase 3 (0.6 s each). */
+    private static final int SWEEP_STEP = 12;
+
     private void sweep(int in) {
-        int i = in / 8;
-        int step = in % 8;
+        int i = in / SWEEP_STEP;
+        int step = in % SWEEP_STEP;
         if (i >= 9) {
-            if (in >= 9 * 8 + 10) {
+            if (in >= 9 * SWEEP_STEP + 10) {
                 done();
             }
             return;
@@ -295,15 +303,15 @@ public final class GravekeeperBrain extends SimpleBrain {
         Vector d = dirOf(center);
         if (step == 0) {
             face(from.clone().add(d));
-            sector(from, center, 15, 0, reach(), 8, false);
-            fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / 8);
+            sector(from, center, 15, 0, reach(), SWEEP_STEP, false);
+            fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / SWEEP_STEP);
         }
-        if (step == 7) {
+        if (step == SWEEP_STEP - 1) {
             fight.playSound("shovel_slam", from, 0.9f + i * 0.03f);
             crackLine(from, d, 14);
             shake(0.3, 4);
             for (Player p : fight.targets()) {
-                if (inSector(p.getLocation(), from, d, 15, 0, reach())) {
+                if (inSector(p.getLocation(), from, d, 15, 0, reach()) && !jumping(p)) {
                     hit(p, 24, 2.4);
                     p.setVelocity(d.clone().multiply(1.1).setY(0.45));
                 }
@@ -317,9 +325,14 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 6 : 9;
     }
 
+    /** 2 s, 2.5 s, 2.5 s. */
+    private int guardFocus() {
+        return phase == 1 ? 40 : 50;
+    }
+
     private void startGuard() {
         from = fight.entity().getLocation();
-        int focus = phase == 3 ? 50 : 30;
+        int focus = guardFocus();
         begin(Skill.GUARD, focus);
         fight.playSound("guard_charge");
         if (phase == 3) {
@@ -333,7 +346,7 @@ public final class GravekeeperBrain extends SimpleBrain {
     }
 
     private void guard(int in) {
-        int focus = phase == 3 ? 50 : 30;
+        int focus = guardFocus();
         World world = fight.entity().getWorld();
         if (in < focus && in % 5 == 0) {
             world.spawnParticle(Particle.SOUL, from.clone().add(0, 0.3, 0), 6, 1.5, 0.1, 1.5, 0.01);
@@ -414,7 +427,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         }
         at.setY(at.getWorld().getHighestBlockYAt(at, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1);
         if (at.getY() > ArenaWorld.FLOOR_Y + 3 && ArenaWorld.is(at.getWorld())) {
-            at.setY(ArenaWorld.FLOOR_Y + 1);
+            at.setY(ArenaWorld.FLOOR_Y);
         }
         Zombie z = at.getWorld().spawn(at, Zombie.class, zombie -> {
             zombie.addScoreboardTag(MINION_TAG);
@@ -460,7 +473,7 @@ public final class GravekeeperBrain extends SimpleBrain {
     // ---- roar of the earth ----
 
     private int roarFocus() {
-        return phase == 1 ? 40 : phase == 2 ? 50 : 60;
+        return phase == 1 ? 60 : phase == 2 ? 80 : 120;
     }
 
     private void startRoar(Player target) {
@@ -498,7 +511,7 @@ public final class GravekeeperBrain extends SimpleBrain {
                 } else if (inSector(p.getLocation(), from, dir, phase == 1 ? 90 : 135, 0, reach())) {
                     if (phase == 1) {
                         hit(p, 18, 4);
-                        p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 200, 0, false, true, true));
+                        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
                     } else {
                         fight.pierceHit(p, KILL);
                     }
@@ -518,19 +531,65 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     /** Three 3x3 cells; one a short run from each of up to three players, the rest anywhere. */
     private void pickSafeCells() {
-        safeCells.clear();
-        ThreadLocalRandom random = ThreadLocalRandom.current();
+        // the best of many tries: every player should have a cell within 15 blocks (#36 test feedback)
         List<Player> players = new ArrayList<>(fight.targets());
-        Collections.shuffle(players);
+        List<int[]> best = null;
+        int bestCovered = -1;
+        for (int attempt = 0; attempt < 60 && bestCovered < players.size(); attempt++) {
+            List<int[]> cells = tryCells(players);
+            int covered = 0;
+            for (Player p : players) {
+                if (nearestCell(cells, p.getLocation()) <= SAFE_REACH) {
+                    covered++;
+                }
+            }
+            if (cells.size() == 3 && covered > bestCovered) {
+                best = cells;
+                bestCovered = covered;
+            }
+        }
+        safeCells.clear();
+        if (best != null) {
+            safeCells.addAll(best);
+        }
+        if (bestCovered < players.size()) {
+            fight.log("roar: %d of %d players have a safe cell within %.0f", bestCovered, players.size(), SAFE_REACH);
+        }
+    }
+
+    private static final double SAFE_REACH = 15;
+
+    /** Three cells 6+ apart; each one goes near players who have none close yet. */
+    private List<int[]> tryCells(List<Player> players) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
         Location c = fight.center;
         double limit = fight.arenaRadius() - 6;
+        List<int[]> cells = new ArrayList<>();
         int tries = 0;
-        while (safeCells.size() < 3 && tries++ < 200) {
+        while (cells.size() < 3 && tries++ < 100) {
+            List<Player> uncovered = new ArrayList<>();
+            for (Player p : players) {
+                if (nearestCell(cells, p.getLocation()) > SAFE_REACH) {
+                    uncovered.add(p);
+                }
+            }
             Location base;
-            if (safeCells.size() < players.size()) {
+            if (!uncovered.isEmpty()) {
+                // the middle of the uncovered players near a random one of them, then a short run away
+                Player pick = uncovered.get(random.nextInt(uncovered.size()));
+                double sx = 0;
+                double sz = 0;
+                int n = 0;
+                for (Player p : uncovered) {
+                    if (BossFight.horizontal(p.getLocation(), pick.getLocation()) <= SAFE_REACH * 1.6) {
+                        sx += p.getLocation().getX();
+                        sz += p.getLocation().getZ();
+                        n++;
+                    }
+                }
                 double a = random.nextDouble(Math.PI * 2);
-                double d = random.nextDouble(5, 9);
-                base = players.get(safeCells.size()).getLocation().add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                double d = random.nextDouble(4, 8);
+                base = new Location(c.getWorld(), sx / n + Math.cos(a) * d, c.getY(), sz / n + Math.sin(a) * d);
             } else {
                 base = randomSpot(limit - 5);
             }
@@ -540,15 +599,26 @@ public final class GravekeeperBrain extends SimpleBrain {
             int x = base.getBlockX() - 1;
             int z = base.getBlockZ() - 1;
             boolean apart = true;
-            for (int[] cell : safeCells) {
+            for (int[] cell : cells) {
                 if (Math.abs(cell[0] - x) < 6 && Math.abs(cell[1] - z) < 6) {
                     apart = false;
                 }
             }
             if (apart) {
-                safeCells.add(new int[] {x, z});
+                cells.add(new int[] {x, z});
             }
         }
+        return cells;
+    }
+
+    private static double nearestCell(List<int[]> cells, Location at) {
+        double best = Double.MAX_VALUE;
+        for (int[] cell : cells) {
+            double dx = cell[0] + 1.5 - at.getX();
+            double dz = cell[1] + 1.5 - at.getZ();
+            best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
+        }
+        return best;
     }
 
     private boolean inSafeCell(Location at) {
@@ -668,7 +738,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         if (in == 40) {
             setHidden(true);
         }
-        if (in >= 60 && in < 64) {
+        if (in >= 44 && in < 52) {
             Player far = touchTarget == null ? null : fight.entity().getServer().getPlayer(touchTarget);
             if (far != null && BossFight.fighting(far)) {
                 touchAt = far.getLocation().clone();
@@ -676,21 +746,21 @@ public final class GravekeeperBrain extends SimpleBrain {
                 touchAt = fight.center.clone();
             }
         }
-        if (in >= 60 && in < 76 && touchAt != null) {
+        if (in >= 52 && in < 76 && touchAt != null) {
             if (in % 2 == 0) {
                 world.spawnParticle(Particle.BLOCK, touchAt.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
             }
-            if (in == 60) {
+            if (in == 52) {
                 world.playSound(touchAt, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.4f, 0.7f);
             }
-            if (in == 64) {
+            if (in == 52) {
                 // where it comes up: fixed from here on, so the target can still step out
-                sector(touchAt, 0, 180, 0, 2.8, 12, false);
+                sector(touchAt, 0, 180, 0, 2.8, 24, false);
             }
         }
         if (in == 76 && touchAt != null) {
             Location up = touchAt.clone();
-            up.setY(ArenaWorld.is(up.getWorld()) ? ArenaWorld.FLOOR_Y + 1 : up.getY());
+            up.setY(ArenaWorld.is(up.getWorld()) ? ArenaWorld.FLOOR_Y : up.getY());
             Player near = nearestTo(up);
             if (near != null) {
                 up.setDirection(near.getLocation().toVector().subtract(up.toVector()).setY(0));
@@ -827,10 +897,15 @@ public final class GravekeeperBrain extends SimpleBrain {
     }
 
     private double floorY(Location at) {
-        return ArenaWorld.is(at.getWorld()) ? ArenaWorld.FLOOR_Y + 1 : at.getY();
+        return ArenaWorld.is(at.getWorld()) ? ArenaWorld.FLOOR_Y : at.getY();
     }
 
     // ---- helpers ----
+
+    /** The shovel runs along the ground: a player in the air (a jump) is over it. */
+    private boolean jumping(Player p) {
+        return p.getLocation().getY() - floorY(p.getLocation()) >= 0.4;
+    }
 
     private void hit(Player p, double normal, double fixed) {
         fight.meleeHit(p, normal);

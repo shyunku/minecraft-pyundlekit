@@ -79,7 +79,9 @@ public final class BossMusic {
             }
             Track t = new Track(target);
             tracks.add(t);
-            client.getSoundManager().play(t);
+            var result = client.getSoundManager().play(t);
+            org.slf4j.LoggerFactory.getLogger("pyundlekit/music").info("[BossMusic] {} -> {} (music {}, master {})", target, result,
+                client.options.getSoundSourceVolume(SoundSource.MUSIC), client.options.getSoundSourceVolume(SoundSource.MASTER));
         }
         // the fade runs here, not in the sound's own tick, so a track that never started still goes away
         for (Track t : tracks) {
