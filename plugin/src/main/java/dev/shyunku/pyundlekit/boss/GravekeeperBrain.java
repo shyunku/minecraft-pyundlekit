@@ -794,21 +794,28 @@ public final class GravekeeperBrain extends SimpleBrain {
     // ---- death's touch (phase 3) ----
 
     private void startTouch() {
-        begin(Skill.TOUCH, TOUCH_WARN);
+        begin(Skill.TOUCH, TOUCH_LANTERN);
         touchTarget = null;
         touchAt = null;
         touchReady = fight.ticks() + cd(30);
     }
 
-    /** 1.2 s from the cast to the hit (owner 2026-12-21): the lantern goes out and the spot shows at once. */
-    private static final int TOUCH_WARN = 24;
+    /** The lantern goes out for 1.5 s, then the spot where it comes up fills for 1 s (owner 2026-12-21). */
+    private static final int TOUCH_LANTERN = 30;
+    private static final int TOUCH_WARN = TOUCH_LANTERN + 20;
 
     private void touch(int in) {
         World world = fight.entity().getWorld();
         Location boss = fight.entity().getLocation();
-        if (in == 0) {
+        if (in < TOUCH_LANTERN && in % 3 == 0) {
+            // the lantern goes out: the warning that it is about to sink
             Location lamp = boss.clone().add(0, 1.6, 0);
-            fight.playSound("lantern_out", lamp, 1f);
+            world.spawnParticle(Particle.LARGE_SMOKE, lamp, 3, 0.2, 0.2, 0.2, 0.01);
+            if (in == 0) {
+                fight.playSound("lantern_out", lamp, 1f);
+            }
+        }
+        if (in == TOUCH_LANTERN) {
             vignette(100);
             fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
             fight.playSound("burrow", boss, 1f);
@@ -817,17 +824,13 @@ public final class GravekeeperBrain extends SimpleBrain {
             touchTarget = far == null ? null : far.getUniqueId();
             // where it comes up: fixed from here on, so the target can still step out
             touchAt = far != null && BossFight.fighting(far) ? far.getLocation().clone() : fight.center.clone();
-            sector(touchAt, 0, 180, 0, 2.8, TOUCH_WARN, false);
+            sector(touchAt, 0, 180, 0, 2.8, TOUCH_WARN - TOUCH_LANTERN, false);
             world.playSound(touchAt, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.4f, 0.7f);
         }
-        if (in < 10 && in % 3 == 0) {
-            // the lantern going out while it sinks
-            world.spawnParticle(Particle.LARGE_SMOKE, boss.clone().add(0, 1.6, 0), 3, 0.2, 0.2, 0.2, 0.01);
-        }
-        if (in == 10) {
+        if (in == TOUCH_LANTERN + 10) {
             setHidden(true);
         }
-        if (in < TOUCH_WARN && in % 2 == 0 && touchAt != null) {
+        if (in > TOUCH_LANTERN && in < TOUCH_WARN && in % 2 == 0 && touchAt != null) {
             world.spawnParticle(Particle.BLOCK, touchAt.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
         }
         if (in == TOUCH_WARN && touchAt != null) {
