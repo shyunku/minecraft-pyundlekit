@@ -595,6 +595,32 @@ public final class EmberLordBrain extends SimpleBrain {
         struck.clear();
     }
 
+    private static final Particle.DustOptions BEAM_CORE = new Particle.DustOptions(Color.fromRGB(255, 236, 160), 1.6f);
+    private static final Particle.DustOptions BEAM_GLOW = new Particle.DustOptions(Color.fromRGB(255, 90, 20), 2.6f);
+
+    /** The laser itself (owner 2026-12-21: only the trail showed): a bright line from the eye to the running head. */
+    private void beam(Location eye, double reach) {
+        World world = eye.getWorld();
+        Location head = from.clone().add(dir.clone().multiply(Math.max(0.5, reach)));
+        head.setY(floorY(head) + 0.2);
+        Vector step = head.toVector().subtract(eye.toVector());
+        double len = step.length();
+        if (len < 1e-3) {
+            return;
+        }
+        step.multiply(0.35 / len);
+        Location at = eye.clone();
+        double spread = gazeHalf() * 0.25;
+        for (double d = 0; d <= len; d += 0.35) {
+            world.spawnParticle(Particle.DUST, at, 1, 0.02, 0.02, 0.02, 0, BEAM_CORE);
+            world.spawnParticle(Particle.DUST, at, 1, spread, spread, spread, 0, BEAM_GLOW);
+            at.add(step);
+        }
+        world.spawnParticle(Particle.FLAME, head, 6, 0.3, 0.2, 0.3, 0.04);
+        world.spawnParticle(Particle.LAVA, head, 1, 0.2, 0.1, 0.2, 0);
+        world.spawnParticle(Particle.FLASH, eye, 1, 0, 0, 0, 0, Color.fromRGB(255, 140, 40));
+    }
+
     /** Each gaze: the warning (1 s, then 0.6 s), then the beam runs out from its feet, slow then fast. */
     private void gaze(int in) {
         int first = GAZE_FOCUS + GAZE_SWEEP;
@@ -644,6 +670,7 @@ public final class EmberLordBrain extends SimpleBrain {
         double r0 = reachToWall() * f0;
         double r1 = reachToWall() * f1;
         World world = from.getWorld();
+        beam(eye, Math.min(r1, reachToWall()));
         for (double r = r0; r <= r1; r += 0.6) {
             Location at = from.clone().add(dir.clone().multiply(r));
             at.setY(floorY(at) + 0.15);
