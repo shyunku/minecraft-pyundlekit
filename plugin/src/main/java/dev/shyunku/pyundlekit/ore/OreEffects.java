@@ -104,6 +104,11 @@ public final class OreEffects implements Listener {
         if (bypassesArmor.contains(TypedKey.create(RegistryKey.DAMAGE_TYPE, type.getKey()))) {
             return;
         }
+        // only hits: an entity, a projectile or an explosion. Ticking damage (thirst, hunger, fire, poison, cactus,
+        // ...) of 1 would otherwise never get through
+        if (!(event instanceof EntityDamageByEntityEvent) && event.getCause() != EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) {
+            return;
+        }
         double after = event.getDamage() - 1;
         if (after <= 0) {
             // the clang only when the set really stopped something: not for hits that were 0 anyway
@@ -113,8 +118,6 @@ public final class OreEffects implements Listener {
             if (real) {
                 player.getWorld().playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1f, 1f);
             }
-            org.bukkit.Bukkit.getLogger().info(String.format(java.util.Locale.ROOT, "[adamantite] %s %s %.2f -> stopped%s",
-                player.getName(), event.getCause(), event.getDamage(), real ? " (clang)" : ""));
         } else {
             event.setDamage(after);
         }
