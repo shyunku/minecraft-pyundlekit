@@ -197,6 +197,11 @@ public final class FoodService implements Listener {
     // ---------------------------------------------------------------- commands
 
     /** /pyundle food give <id|all|cooking_pot> [n] [player] | selftest */
+    /** Food ids for /pyundle food give tab completion. */
+    public java.util.Collection<String> foodIds() {
+        return settings.foods.keySet();
+    }
+
     public boolean command(CommandSender sender, String[] args) {
         if (args.length < 2) {
             sender.sendMessage(Component.text("/pyundle food give <id|all> [개수] [플레이어] | selftest", NamedTextColor.YELLOW));

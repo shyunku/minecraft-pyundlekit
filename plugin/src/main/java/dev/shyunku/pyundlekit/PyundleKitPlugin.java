@@ -497,6 +497,14 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     }
 
     @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission(ADMIN_PERMISSION)) {
+            return List.of();
+        }
+        return new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of()).complete(args);
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             sender.sendMessage(Component.text("권한이 없습니다.", NamedTextColor.RED));

@@ -1,0 +1,93 @@
+package dev.shyunku.pyundlekit;
+
+import dev.shyunku.pyundlekit.boss.BossKind;
+import dev.shyunku.pyundlekit.ore.OreItems;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+/** Tab completion for /pyundle: sub-commands, ids, skill names, player names and number examples. */
+final class PyundleTab {
+
+    private static final List<String> GRAVEKEEPER_SKILLS = List.of("slam", "guard", "undead", "roar", "lantern", "touch");
+
+    private final Supplier<Collection<String>> foods;
+
+    PyundleTab(Supplier<Collection<String>> foods) {
+        this.foods = foods;
+    }
+
+    List<String> complete(String[] a) {
+        int n = a.length;
+        String last = n == 0 ? "" : a[n - 1];
+        if (n <= 1) {
+            return filter(List.of("boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
+        }
+        String top = a[0].toLowerCase(Locale.ROOT);
+        String sub = a[1].toLowerCase(Locale.ROOT);
+        List<String> options = switch (top) {
+            case "boss" -> boss(n, sub, a);
+            case "gun" -> n == 2 ? List.of("give", "info", "trace")
+                : sub.equals("give") ? (n == 3 ? List.of("pistol", "pistol_part", "pistol_cylinder", "bullet", "all")
+                    : n == 4 ? List.of("1", "16", "64") : n == 5 ? players() : List.of())
+                : sub.equals("info") && n == 3 ? players()
+                : sub.equals("trace") && n == 3 ? worlds() : List.of();
+            case "ore" -> n == 2 ? List.of("give", "place", "mark", "unmark", "rescan", "count", "selftest")
+                : sub.equals("give") ? (n == 3 ? with(OreItems.defs().keySet(), "all")
+                    : n == 4 ? List.of("1", "16", "64") : n == 5 ? players() : List.of())
+                : sub.equals("place") && n == 3 ? List.of("adamantite_ore", "astrite_block", "adamantite_block", "meteor_block")
+                : sub.equals("count") && n == 3 ? List.of("4", "8", "16") : List.of();
+            case "food" -> n == 2 ? List.of("give", "selftest")
+                : sub.equals("give") ? (n == 3 ? with(foods.get(), "cooking_pot", "boiled_water", "all")
+                    : n == 4 ? List.of("1", "16", "64") : n == 5 ? players() : List.of())
+                : List.of();
+            case "thirst" -> n == 2 ? players() : n == 3 ? List.of("0", "10", "20") : List.of();
+            case "relief" -> n == 2 ? players() : n == 3 ? List.of("60", "300", "600") : List.of();
+            case "name" -> n == 2 ? players() : n == 3 ? List.of("reset") : List.of();
+            default -> List.of();
+        };
+        return filter(options, last);
+    }
+
+    private static List<String> boss(int n, String sub, String[] a) {
+        if (n == 2) {
+            return List.of("enter", "close", "arenas", "summon", "seal", "info", "health", "skill", "reset", "kit", "cooldown", "reload");
+        }
+        return switch (sub) {
+            case "enter" -> n == 3 ? kinds() : n == 4 ? players() : List.of();
+            case "summon" -> n == 3 ? kinds() : n == 4 ? List.of("1", "2", "4") : List.of();
+            case "seal" -> n == 3 ? kinds() : n == 4 ? List.of("1", "4", "16") : n == 5 ? players() : List.of();
+            case "health" -> n == 3 ? List.of("100", "70", "50", "25", "10", "1", "0") : List.of();
+            case "skill" -> n == 3 ? GRAVEKEEPER_SKILLS : List.of();
+            case "kit", "cooldown" -> n == 3 ? players() : List.of();
+            default -> List.of();
+        };
+    }
+
+    private static List<String> kinds() {
+        return BossKind.ALL.stream().map(BossKind::id).toList();
+    }
+
+    private static List<String> players() {
+        return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+    }
+
+    private static List<String> worlds() {
+        return Bukkit.getWorlds().stream().map(w -> w.getName()).toList();
+    }
+
+    private static List<String> with(Collection<String> ids, String... extra) {
+        List<String> out = new ArrayList<>(ids);
+        out.addAll(List.of(extra));
+        return out;
+    }
+
+    private static List<String> filter(Collection<String> options, String typed) {
+        String t = typed.toLowerCase(Locale.ROOT);
+        return options.stream().filter(o -> o.toLowerCase(Locale.ROOT).startsWith(t)).sorted().toList();
+    }
+}
