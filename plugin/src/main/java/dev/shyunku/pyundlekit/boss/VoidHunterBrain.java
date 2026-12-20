@@ -151,10 +151,10 @@ public final class VoidHunterBrain extends SimpleBrain {
                 }
             }
 
-            /** Phase 3 harvest: vexes cannot knock anyone out of a safe cell (owner 2026-12-21). */
+            /** Phase 3: vexes never knock players back (owner 2026-12-21). */
             @EventHandler(priority = EventPriority.HIGH)
             public void onVexKnock(org.bukkit.event.entity.EntityKnockbackByEntityEvent event) {
-                if (phase == 3 && doing == Skill.HARVEST && event.getEntity() instanceof Player
+                if (phase == 3 && event.getEntity() instanceof Player
                     && event.getSourceEntity() != null && event.getSourceEntity().getScoreboardTags().contains(MINION_TAG)) {
                     event.setCancelled(true);
                 }
