@@ -832,7 +832,50 @@ public final class EmberLordBrain extends SimpleBrain {
 
     private boolean lavaFull() {
         double floor = Math.PI * fight.arenaRadius() * fight.arenaRadius();
-        return pillarLava.size() >= floor * (phase == 3 ? 0.12 : 0.06);
+        // owner 2026-12-21: one 1x1 column a pillar, up to 0.75% of the floor (phase 2) or 1.5% (phase 3)
+        return pillars >= floor * (phase == 3 ? 0.015 : 0.0075);
+    }
+
+    /** Columns standing now (each a 1x1 stream of real lava from the ceiling into a one-block pit). */
+    private int pillars;
+
+    private static BlockData fallingLava() {
+        BlockData d = Material.LAVA.createBlockData();
+        if (d instanceof org.bukkit.block.data.Levelled l) {
+            l.setLevel(8);
+        }
+        return d;
+    }
+
+    private static final BlockData FALLING_LAVA = fallingLava();
+
+    /** The first solid block above the floor at this column (the ceiling), or floor + 24. */
+    private int ceilingY(Location at) {
+        World world = at.getWorld();
+        int y0 = (int) floorY(at);
+        for (int y = y0; y < y0 + 40; y++) {
+            if (!world.getBlockAt(at.getBlockX(), y, at.getBlockZ()).isPassable()) {
+                return y;
+            }
+        }
+        return y0 + 24;
+    }
+
+    /** Real lava pours down from the ceiling: the column grows down to y (a lava source at the top, falling lava below). */
+    private void pour(Location at, int downTo) {
+        World world = at.getWorld();
+        int top = ceilingY(at) - 1;
+        for (int y = top; y >= downTo; y--) {
+            Block b = world.getBlockAt(at.getBlockX(), y, at.getBlockZ());
+            if (b.getType() == Material.LAVA) {
+                continue;
+            }
+            if (!b.isPassable()) {
+                break;
+            }
+            b.setBlockData(y == top ? LAVA : FALLING_LAVA, false);
+            pillarLava.add(b);
+        }
     }
 
     private void startPillar() {
@@ -851,7 +894,7 @@ public final class EmberLordBrain extends SimpleBrain {
             Location spot = pillarSpot();
             if (spot != null) {
                 marks.add(spot);
-                circle(spot, 1.6, PILLAR_FALL, false);
+                circle(spot, 1.0, PILLAR_FALL, false);
             }
         }
         // each column falls for 1.5 s and sinks in where it lands
@@ -863,9 +906,13 @@ public final class EmberLordBrain extends SimpleBrain {
             int age = in - i * every;
             if (age >= 0 && age < PILLAR_FALL) {
                 Location m = marks.get(i);
-                double y = floorY(m) + 24 * (1 - age / (double) PILLAR_FALL);
-                m.getWorld().spawnParticle(Particle.FALLING_LAVA, m.clone().add(0, y - floorY(m), 0), 8, 0.35, 1.2, 0.35, 0);
-                m.getWorld().spawnParticle(Particle.LAVA, m.clone().add(0, y - floorY(m), 0), 2, 0.3, 0.6, 0.3, 0);
+                int floor = (int) floorY(m);
+                int top = ceilingY(m) - 1;
+                int y = (int) Math.round(top - (top - floor) * (age + 1) / (double) PILLAR_FALL);
+                pour(m, Math.max(floor, y));
+                if (age % 3 == 0) {
+                    m.getWorld().spawnParticle(Particle.LAVA, m.clone().add(0, y - floor, 0), 2, 0.2, 0.2, 0.2, 0);
+                }
             }
         }
         if (in >= PILLAR_FOCUS + PILLAR_FALL + 4) {
@@ -877,34 +924,37 @@ public final class EmberLordBrain extends SimpleBrain {
         for (int i = 0; i < 12; i++) {
             Location at = randomSpot(fight.arenaRadius() - 2);
             if (at != null && BossFight.horizontal(at, fight.entity().getLocation()) > 5) {
-                at.setY(floorY(at));
-                return at;
+                // the middle of a block: the column is one block
+                Location c = new Location(at.getWorld(), at.getBlockX() + 0.5, floorY(at), at.getBlockZ() + 0.5);
+                if (c.getBlock().getType() != Material.LAVA) {
+                    return c;
+                }
             }
         }
         return null;
     }
 
-    /** A one-block pit of lava where the column hit (a plus of five blocks), kept for the fight. */
+    /**
+     * Where the column lands: the floor block becomes a lava source (a 1x1 pit) under the stream, so it stands for
+     * the rest of the fight and never spreads (owner 2026-12-21: not a plus, the real lava column stays).
+     */
     private void sink(Location at) {
         World world = at.getWorld();
-        int y = (int) floorY(at) - 1;
-        int[][] plus = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] o : plus) {
-            Block b = world.getBlockAt(at.getBlockX() + o[0], y, at.getBlockZ() + o[1]);
-            if (!inArena(b)) {
-                continue;
-            }
+        pour(at, (int) floorY(at));
+        Block b = world.getBlockAt(at.getBlockX(), (int) floorY(at) - 1, at.getBlockZ());
+        if (inArena(b)) {
             b.setBlockData(LAVA, false);
             pillarLava.add(b);
             for (Patch p : patches) {
                 p.before().remove(b);
             }
         }
+        pillars++;
         world.playSound(at, Sound.BLOCK_LAVA_POP, SoundCategory.HOSTILE, 1.8f, 0.5f);
-        world.spawnParticle(Particle.LAVA, at, 20, 0.8, 0.3, 0.8, 0);
+        world.spawnParticle(Particle.LAVA, at, 12, 0.4, 0.2, 0.4, 0);
         shake(0.2, 6);
         for (Player p : fight.targets()) {
-            if (BossFight.horizontal(p.getLocation(), at) <= 1.6 && p.getLocation().getY() - at.getY() < 3) {
+            if (BossFight.horizontal(p.getLocation(), at) <= 1.0) {
                 p.setFireTicks(Math.max(p.getFireTicks(), 100));
                 fight.pierceHit(p, 4);
             }
