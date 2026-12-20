@@ -508,6 +508,11 @@ public final class BossArena {
         return e == null ? 0 : e.lives;
     }
 
+    /** The fight is on (not counting down, not over). */
+    boolean fighting() {
+        return state == State.FIGHT;
+    }
+
     public BossFight fight() {
         return fight;
     }

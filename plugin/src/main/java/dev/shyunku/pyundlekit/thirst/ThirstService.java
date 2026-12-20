@@ -461,6 +461,9 @@ public final class ThirstService implements Listener {
         return (mode == GameMode.SURVIVAL || mode == GameMode.ADVENTURE) && plugin.isRegisteredPlayer(player);
     }
 
+    /** Extra drain from other systems (the Ember Lord's arena: x5). Set by the boss service. */
+    public static java.util.function.ToDoubleFunction<Player> extraMultiplier = p -> 1.0D;
+
     private void drain(Player player, double amount, boolean scaled) {
         if (amount <= 0) {
             return;
@@ -470,6 +473,7 @@ public final class ThirstService implements Listener {
         if (state.protectSeconds > 0) {
             multiplier *= 0.5D;
         }
+        multiplier *= extraMultiplier.applyAsDouble(player);
         state.exhaustion += amount * multiplier;
         int lost = 0;
         while (state.exhaustion >= settings.exhaustionPerPoint) {

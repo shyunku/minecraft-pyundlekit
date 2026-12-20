@@ -162,6 +162,8 @@ public final class BossFx {
             context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.debugQuads(), (at, vc) -> {
                 if (a.shape().equals("cells")) {
                     cells(at, vc, a, p, flash);
+                } else if (a.shape().equals("line")) {
+                    line(at, vc, a, p, flash);
                 } else {
                     sector(at, vc, a, p, flash);
                 }
@@ -203,6 +205,43 @@ public final class BossFx {
             edge(at, vc, a, Math.toRadians(from), r0, r1, argb(200, rgb));
             edge(at, vc, a, Math.toRadians(from + half * 2), r0, r1, argb(200, rgb));
         }
+    }
+
+    /**
+     * A straight strip (the Ember Lord's gaze): from the point along yaw, half = half its width, r0 to r1 long, cut at
+     * the arena wall. It fills from the near end, full as it hits.
+     */
+    private static void line(PoseStack.Pose at, VertexConsumer vc, Area a, float p, boolean flash) {
+        int rgb = dangerRgb(a);
+        double yaw = Math.toRadians(a.yaw());
+        double dx = -Math.sin(yaw);
+        double dz = Math.cos(yaw);
+        double nx = -dz * a.half();
+        double nz = dx * a.half();
+        double end = Math.min(a.r1(), wallDistance(a, dx, dz));
+        double start = Math.min(a.r0(), end);
+        strip(at, vc, dx, dz, nx, nz, start, end, argb(flash ? 200 : 40, rgb));
+        if (!flash && p > 0) {
+            strip(at, vc, dx, dz, nx, nz, start, start + (end - start) * p, argb(95, rgb));
+        }
+        double w = 0.09 / Math.max(0.1, a.half());
+        strip(at, vc, dx, dz, nx, nz, Math.max(start, end - 0.18), end, argb(200, rgb));
+        // the long edges
+        quad(at, vc, new double[] {dx * start + nx, dz * start + nz}, new double[] {dx * end + nx, dz * end + nz},
+            new double[] {dx * end + nx * (1 - w * 2), dz * end + nz * (1 - w * 2)},
+            new double[] {dx * start + nx * (1 - w * 2), dz * start + nz * (1 - w * 2)}, argb(200, rgb));
+        quad(at, vc, new double[] {dx * start - nx * (1 - w * 2), dz * start - nz * (1 - w * 2)},
+            new double[] {dx * end - nx * (1 - w * 2), dz * end - nz * (1 - w * 2)},
+            new double[] {dx * end - nx, dz * end - nz}, new double[] {dx * start - nx, dz * start - nz}, argb(200, rgb));
+    }
+
+    private static void strip(PoseStack.Pose at, VertexConsumer vc, double dx, double dz, double nx, double nz,
+                              double from, double to, int color) {
+        if (to <= from || (color >>> 24) == 0) {
+            return;
+        }
+        quad(at, vc, new double[] {dx * from - nx, dz * from - nz}, new double[] {dx * to - nx, dz * to - nz},
+            new double[] {dx * to + nx, dz * to + nz}, new double[] {dx * from + nx, dz * from + nz}, color);
     }
 
     /** Offsets from the area's own point; r is cut at the arena wall so long cones stop at the edge. */

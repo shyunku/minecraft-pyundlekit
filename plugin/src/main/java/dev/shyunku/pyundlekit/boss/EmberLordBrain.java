@@ -1,14 +1,16 @@
 package dev.shyunku.pyundlekit.boss;
 
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import kr.toxicity.model.api.animation.AnimationIterator;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -16,123 +18,219 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
-import org.bukkit.entity.Blaze;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.LargeFireball;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 /**
- * The Ember Lord's patterns (docs/tasks/0036.md 3.4, design draft 2026-12-20):
+ * The Ember Lord, plan 3 (docs/tasks/0036.md "잿불 골렘", numbers in docs/tasks/0036-numbers.md). Phases at 70% and
+ * 35% health, never back. Every hit taken is cut 15/20/25%; a hit on the open weak point (the core) is not cut and
+ * does +30%. The core opens for 2 s after each skill (the next skill shuts it) and, every third skill, for 8/7/6 s.
  * <ul>
- * <li>magma throw: three lumps arc to marked circles (1.5 s warning), 6 piercing + fire, a burning patch for 3 s;</li>
- * <li>fist slam: 16 to whoever is right in front, and a ring of fire runs out along the ground (jump over it, 8
- * piercing: heat, fire resistance does not help);</li>
- * <li>core: at 70% and 40% the chest plate opens for 8 s; hits on the core do x3;</li>
- * <li>blazes: two every 30 s, at most four alive.</li>
+ * <li>ground slam (basic): a small hit around it, no warning; then a wider one with 0.4 s warning; in phase 3 a
+ * slice turning clockwise 20 degrees 18 times with a push;</li>
+ * <li>hellfire: after 1.5 s it throws 10/20/30 fireballs over 10 s at the player it looks at; in phase 3 each leaves
+ * a burning patch for 10 s;</li>
+ * <li>death's gaze: a straight strip along the ground toward the target, slow then fast, sets fire and burns; then
+ * two wide, 5 and 10 times, and in phase 3 the fire stays on the player;</li>
+ * <li>magma throw (phase 1): for 10 s a lump every 0.5 s at a player and at a random spot; the lump turns into a
+ * lava patch 2 s after landing, gone 10 s later;</li>
+ * <li>magma pillar (phases 2, 3): 6 s looking up while lava falls from the ceiling every 2 s (1 s) and sinks into a
+ * one-block pit that stays; not used once 6% (12%) of the floor is lava;</li>
+ * <li>phase 3 entry: 8 s focus, then everything within 12 blocks dies; from then on it leaves fire where it walks;</li>
+ * <li>flame leap (phase 3): it jumps onto a marked circle; dead inside 5, hit and thrown up inside 10.</li>
  * </ul>
+ * Focus (the attack area shown, the boss standing still) makes it immune. Fire and lava never hurt it.
  */
 public final class EmberLordBrain extends SimpleBrain {
-    private static final String MINION_TAG = "pyundle_minion";
+    private static final String FIREBALL_TAG = "pyundle_el_fireball";
     private static final Particle.DustOptions EMBER = new Particle.DustOptions(Color.fromRGB(255, 110, 20), 1.4f);
-    /** core_fight: core_open 2.6 s, held CORE_HOLD s, core_close 1.2 s (the plate shuts 0.8 s into it). */
-    private static final double CORE_OPEN = 2.6;
-    private static final double CORE_HOLD = 8.0;
-    private static final double CORE_SHUT = 0.8;
-    /** Where the bang is inside boss.el_core_close.1-4. */
-    private static final double[] CLOSE_BANG = {0.72, 0.93, 0.72, 0.64};
+    private static final BlockData LAVA = Material.LAVA.createBlockData();
+    private static final BlockData FIRE = Material.FIRE.createBlockData();
+    private static final double[] TAKEN = {0.85, 0.80, 0.75};
+    private static final double WEAK = 1.3;
+    private static final int[] LONG_OPEN = {160, 140, 120};
+    private static final int REST = 24;
+    private static final double KILL = 1000;
+    /** core_open 2.6 s, then core_hold loops, core_close 1.2 s (the plate shuts 0.8 s into it). */
+    private static final int CORE_OPEN = 52;
+    private static final int CORE_CLOSE = 24;
 
-    private enum State { FREE, THROW, SLAM, CORE }
+    private enum Skill { NONE, SLAM, SWEEP, FIREBALL, GAZE, THROW, PILLAR, NOVA, LEAP, CORE }
 
-    private State state = State.FREE;
-    private int stateTick;
+    private int phase = 1;
+    private Skill doing = Skill.NONE;
+    private int startedAt;
     private int restUntil;
-    private int throwReady = 60;
-    private int slamReady;
-    private int blazeAt = 600;
-    private boolean core70;
-    private boolean core40;
+    private int focusUntil = -1;
+    private boolean novaDue;
+    private boolean walkFire;
 
-    private final List<Location> throwSpots = new ArrayList<>();
-    private final List<BlockDisplay> lumps = new ArrayList<>();
-    private final List<Location> pools = new ArrayList<>();
-    private final List<Integer> poolEnds = new ArrayList<>();
-    private final Set<UUID> ringHit = new HashSet<>();
-    private Location slamAt;
-    private int closeVariant;
-    private final List<Blaze> blazes = new ArrayList<>();
+    private int slamReady;
+    private int fireballReady = 10 * 20;
+    private int gazeReady = 6 * 20;
+    private int throwReady = 4 * 20;
+    private int pillarReady = Integer.MAX_VALUE;
+    private int leapReady = Integer.MAX_VALUE;
+
+    // the weak point
+    private int skillsDone;
+    private int weakUntil = -1;
+    private int coreHold;
+    private int lastWeakSound = -100;
+
+    // the skill now
+    private Location from;
+    private Vector dir;
+    private float yaw0;
+    private UUID aimed;
+    private int count;
+    private Location leapFrom;
+    private Location leapTo;
+    private final List<Location> marks = new ArrayList<>();
+    private final Set<UUID> struck = new HashSet<>();
+
+    private final List<LargeFireball> fireballs = new ArrayList<>();
+    private final List<Lump> lumps = new ArrayList<>();
+    private final List<Patch> patches = new ArrayList<>();
+    private final List<Aura> auras = new ArrayList<>();
+    private final Map<Block, Integer> fires = new HashMap<>();
+    /** Floor blocks the pillars turned to lava; they stay for the fight. */
+    private final Set<Block> pillarLava = new HashSet<>();
+    private Location lastFireAt;
+    private final Listener listener;
+
+    private record Lump(BlockDisplay display, Location start, Location end, int startTick, int landTick) {
+    }
+
+    /** A landed lump: magma for 2 s, then lava for 10 s, then the floor again. */
+    private record Patch(Location at, BlockDisplay display, int lavaAt, int endAt, Map<Block, BlockData> before) {
+    }
+
+    /** Phase 3 fireball patches: 0.5 piercing a second for 10 s. */
+    private record Aura(Location at, int endAt) {
+    }
 
     public EmberLordBrain(BossFight fight) {
-        super(fight, "fist_slam", 1.32, 3.4, 16, 8);
+        super(fight, "fist_slam", 1.32, 3.4, 12, 3.5);
+        listener = new Listener() {
+            @EventHandler(priority = EventPriority.HIGHEST)
+            public void onFireballHit(ProjectileHitEvent event) {
+                if (event.getEntity() instanceof LargeFireball ball && fireballs.contains(ball)) {
+                    event.setCancelled(true);
+                    if (event.getHitEntity() != null && event.getHitEntity().equals(fight.entity())) {
+                        return; // it flies out of its own body
+                    }
+                    boom(ball.getLocation());
+                    ball.remove();
+                    fireballs.remove(ball);
+                }
+            }
+
+            @EventHandler(priority = EventPriority.HIGHEST)
+            public void onFireballExplode(EntityExplodeEvent event) {
+                if (event.getEntity().getScoreboardTags().contains(FIREBALL_TAG)) {
+                    event.setCancelled(true);
+                }
+            }
+        };
+        fight.plugin().getServer().getPluginManager().registerEvents(listener, fight.plugin());
     }
 
     @Override
     public String phase() {
-        double hp = fight.healthShare();
-        return hp > 0.7 ? "1단계" : hp > 0.4 ? "2단계" : "3단계";
+        return null;
     }
 
     @Override
     public int stage() {
-        double hp = fight.healthShare();
-        return hp > 0.7 ? 1 : hp > 0.4 ? 2 : 3;
+        return phase;
     }
 
     @Override
     public boolean busy() {
-        return state != State.FREE;
+        return doing != Skill.NONE;
+    }
+
+    @Override
+    public boolean focusing() {
+        return fight.ticks() < focusUntil;
+    }
+
+    @Override
+    public boolean invulnerable() {
+        return focusing();
     }
 
     private int cd(double seconds) {
-        double pace = fight.healthShare() <= 0.25 ? 0.75 : 1.0;
-        return (int) Math.round(seconds * 20 * pace * fight.paceScale());
+        return (int) Math.round(seconds * 20 * fight.paceScale());
     }
 
-    private void enter(State next) {
-        state = next;
-        stateTick = fight.ticks();
-    }
-
-    private void toFree() {
-        state = State.FREE;
-        restUntil = fight.ticks() + 30;
-    }
+    // ---- the loop ----
 
     @Override
     public void tick() {
         int t = fight.ticks();
-        tickPools(t);
-        blazes.removeIf(b -> !b.isValid());
-        if (t >= blazeAt) {
-            blazeAt = t + 600;
-            for (int i = 0; i < 2 && blazes.size() < 4; i++) {
-                spawnBlaze();
-            }
+        checkPhase(t);
+        tickFireballs(t);
+        tickLumps(t);
+        tickPatches(t);
+        tickAuras(t);
+        tickFires(t);
+        tickWeak(t);
+        if (walkFire && t % 4 == 0) {
+            trailFire();
         }
-        int in = t - stateTick;
-        switch (state) {
-            case THROW -> magma(in);
+        int in = t - startedAt;
+        switch (doing) {
             case SLAM -> slam(in);
+            case SWEEP -> sweep(in);
+            case FIREBALL -> fireball(in);
+            case GAZE -> gaze(in);
+            case THROW -> magmaThrow(in);
+            case PILLAR -> pillar(in);
+            case NOVA -> nova(in);
+            case LEAP -> leap(in);
             case CORE -> core(in);
-            case FREE -> free(t);
+            case NONE -> choose(t);
         }
     }
 
-    private void free(int t) {
+    private void checkPhase(int t) {
         double hp = fight.healthShare();
-        Player target = fight.nearestTarget();
-        if (target == null) {
-            stand();
+        int now = hp > 0.70 ? 1 : hp > 0.35 ? 2 : 3;
+        if (now <= phase) {
             return;
         }
-        if ((!core70 && hp <= 0.7) || (!core40 && hp <= 0.4)) {
-            core70 = true;
-            if (hp <= 0.4) {
-                core40 = true;
-            }
-            startCore();
+        phase = now;
+        fight.log("phase %d", phase);
+        fight.playSound("phase");
+        throwReady = Integer.MAX_VALUE;
+        if (phase == 2) {
+            pillarReady = t + cd(8);
+        } else {
+            novaDue = true;
+            pillarReady = t + cd(14);
+            leapReady = t + cd(10);
+        }
+    }
+
+    private void choose(int t) {
+        Player target = target();
+        if (target == null) {
+            stand();
             return;
         }
         if (t < restUntil) {
@@ -140,16 +238,26 @@ public final class EmberLordBrain extends SimpleBrain {
             stand();
             return;
         }
-        double d = BossFight.horizontal(target.getLocation(), fight.entity().getLocation());
-        if (d <= 4.5 && t >= slamReady) {
-            startSlam(target);
-            return;
-        }
-        if (d > 4 && t >= throwReady) {
+        double near = horizontalTo(target);
+        if (novaDue) {
+            startNova();
+        } else if (phase == 3 && t >= leapReady) {
+            startLeap(target);
+        } else if (phase >= 2 && t >= pillarReady && !lavaFull()) {
+            startPillar();
+        } else if (phase == 1 && t >= throwReady) {
             startThrow(target);
-            return;
-        }
-        if (d > 3.4) {
+        } else if (t >= gazeReady) {
+            startGaze(target);
+        } else if (t >= fireballReady) {
+            startFireball(target);
+        } else if (t >= slamReady && near <= slamReach() + 0.5) {
+            if (phase == 3) {
+                startSweep(target);
+            } else {
+                startSlam(target);
+            }
+        } else if (near > slamReach() - 0.5) {
             walkTo(target.getLocation());
         } else {
             face(target.getLocation());
@@ -157,170 +265,699 @@ public final class EmberLordBrain extends SimpleBrain {
         }
     }
 
-    // ---- magma throw ----
-
-    private void startThrow(Player target) {
+    private void begin(Skill skill, int focusTicks) {
+        doing = skill;
+        startedAt = fight.ticks();
+        focusUntil = focusTicks > 0 ? startedAt + focusTicks : -1;
         fight.entity().getPathfinder().stopPathfinding();
-        face(target.getLocation());
+        fight.entity().setVelocity(new Vector(0, fight.entity().getVelocity().getY(), 0));
         stopLoop();
-        throwSpots.clear();
-        List<Player> others = new ArrayList<>(fight.targets());
-        others.remove(target);
-        java.util.Collections.shuffle(others);
-        throwSpots.add(ground(target.getLocation()));
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        while (throwSpots.size() < 3) {
-            Location base = !others.isEmpty() ? others.remove(0).getLocation()
-                : target.getLocation().add(random.nextDouble(-4, 4), 0, random.nextDouble(-4, 4));
-            throwSpots.add(ground(base));
-        }
-        fight.animate("magma_throw", AnimationIterator.Type.PLAY_ONCE, 1f);
-        throwReady = fight.ticks() + cd(9);
-        enter(State.THROW);
-    }
-
-    /** 0-16: wind-up (sound at 0.82 s), 16: lumps leave the hand, 16-46: in the air (1.5 s warning), 46: land. */
-    private void magma(int in) {
-        World world = fight.entity().getWorld();
-        if (in % 4 == 0) {
-            for (Location at : throwSpots) {
-                ring(world, at, 1.5, Particle.DUST, EMBER, 16);
-            }
-        }
-        if (in == 16) {
-            fight.playSound("magma_throw");
-            Location hand = fight.entity().getLocation().add(0, 4.2, 0);
-            for (int i = 0; i < throwSpots.size(); i++) {
-                lumps.add(world.spawn(hand, BlockDisplay.class, d -> {
-                    d.setBlock(Material.MAGMA_BLOCK.createBlockData());
-                    d.setPersistent(false);
-                    d.setTeleportDuration(1);
-                    d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-                    d.setTransformation(new Transformation(new Vector3f(-0.35f, -0.35f, -0.35f), new AxisAngle4f(),
-                        new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
-                }));
-            }
-        }
-        if (in > 16 && in <= 46 && !lumps.isEmpty()) {
-            double f = (in - 16) / 30.0;
-            Location hand = fight.entity().getLocation().add(0, 4.2, 0);
-            for (int i = 0; i < lumps.size(); i++) {
-                Location to = throwSpots.get(i);
-                Vector line = to.toVector().subtract(hand.toVector());
-                Location at = hand.clone().add(line.multiply(f)).add(0, 6 * 4 * f * (1 - f), 0);
-                lumps.get(i).teleport(at);
-                world.spawnParticle(Particle.FLAME, at, 2, 0.1, 0.1, 0.1, 0.01);
-            }
-        }
-        if (in == 46) {
-            for (BlockDisplay d : lumps) {
-                d.remove();
-            }
-            lumps.clear();
-            for (Location at : throwSpots) {
-                world.spawnParticle(Particle.LAVA, at, 14, 0.8, 0.2, 0.8, 0);
-                world.spawnParticle(Particle.FLAME, at, 30, 1.0, 0.2, 1.0, 0.04);
-                world.playSound(at, Sound.BLOCK_LAVA_POP, SoundCategory.HOSTILE, 1.5f, 0.6f);
-                world.playSound(at, Sound.ENTITY_GENERIC_BURN, SoundCategory.HOSTILE, 1f, 0.8f);
-                for (Player p : fight.targets()) {
-                    if (BossFight.horizontal(p.getLocation(), at) <= 1.6 && Math.abs(p.getLocation().getY() - at.getY()) < 2.5) {
-                        fight.pierceHit(p, 6);
-                        p.setFireTicks(Math.max(p.getFireTicks(), 60));
-                    }
-                }
-                pools.add(at);
-                poolEnds.add(fight.ticks() + 60);
-            }
-        }
-        if (in >= 50) {
-            toFree();
+        if (skill != Skill.SLAM && skill != Skill.SWEEP && skill != Skill.CORE) {
+            // a new skill shuts the short opening
+            weakUntil = -1;
         }
     }
 
-    /** Burning patches: 2 piercing a second to anyone standing in one, gone after 3 s. */
-    private void tickPools(int t) {
-        for (int i = pools.size() - 1; i >= 0; i--) {
-            if (t >= poolEnds.get(i)) {
-                pools.remove(i);
-                poolEnds.remove(i);
-            }
-        }
-        if (pools.isEmpty() || t % 5 != 0) {
+    /** End of a skill: the core opens for 2 s, or every third skill for longer (the basic attack does not count). */
+    private void done(boolean counts) {
+        doing = Skill.NONE;
+        focusUntil = -1;
+        restUntil = fight.ticks() + REST;
+        if (!counts) {
             return;
         }
-        World world = fight.entity().getWorld();
-        for (Location at : pools) {
-            world.spawnParticle(Particle.FLAME, at.clone().add(0, 0.1, 0), 6, 0.9, 0.02, 0.9, 0.005);
-            world.spawnParticle(Particle.LAVA, at, 1, 0.6, 0.0, 0.6, 0);
+        if (++skillsDone % 3 == 0) {
+            startCore();
+        } else {
+            weakUntil = fight.ticks() + 40;
+        }
+    }
+
+    // ---- ground slam (basic) ----
+
+    private double slamReach() {
+        return phase == 1 ? 4 : phase == 2 ? 6 : 8;
+    }
+
+    /** The fist lands 1.32 s into fist_slam (tick 26). Phase 2 shows the circle for the last 0.4 s. */
+    private void startSlam(Player target) {
+        face(target.getLocation());
+        from = fight.entity().getLocation();
+        begin(Skill.SLAM, 0);
+        fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 1f);
+        slamReady = fight.ticks() + cd(phase == 1 ? 3.5 : 3);
+    }
+
+    private void slam(int in) {
+        if (phase >= 2 && in == 18) {
+            focusUntil = fight.ticks() + 8;
+            circle(from, slamReach(), 8, false);
+        }
+        if (in == 26) {
+            from = fight.entity().getLocation();
+            fight.playSound("fist_slam");
+            World world = from.getWorld();
+            world.spawnParticle(Particle.EXPLOSION, from.clone().add(0, 0.3, 0), 3, 1.0, 0.2, 1.0, 0);
+            world.spawnParticle(Particle.FLAME, from.clone().add(0, 0.2, 0), 40, slamReach() / 2, 0.1, slamReach() / 2, 0.02);
+            shake(phase == 1 ? 0.2 : 0.3, 6);
+            for (Player p : fight.targets()) {
+                if (BossFight.horizontal(p.getLocation(), from) <= slamReach() + 0.4 && Math.abs(p.getLocation().getY() - from.getY()) < 2.5) {
+                    hit(p, phase == 1 ? 12 : 15, phase == 1 ? 1 : 1.5);
+                }
+            }
+        }
+        if (in >= 36) {
+            done(false);
+        }
+    }
+
+    // ---- phase 3: the slice turning clockwise ----
+
+    private static final int SWEEP_STEP = 6;
+    private static final int SWEEP_TURNS = 18;
+    private static final double SWEEP_HALF = 15;
+
+    private void startSweep(Player target) {
+        face(target.getLocation());
+        aimAt(target.getLocation());
+        yaw0 = GravekeeperBrain.yaw(dir);
+        begin(Skill.SWEEP, SWEEP_TURNS * SWEEP_STEP);
+        fight.playSound("slam_quick");
+        slamReady = fight.ticks() + cd(5);
+    }
+
+    private void sweep(int in) {
+        int i = in / SWEEP_STEP;
+        int step = in % SWEEP_STEP;
+        if (i >= SWEEP_TURNS) {
+            if (in >= SWEEP_TURNS * SWEEP_STEP + 10) {
+                done(false);
+            }
+            return;
+        }
+        float yaw = yaw0 + 20f * i;
+        if (step == 0) {
+            sector(from, yaw, SWEEP_HALF, 0, slamReach(), SWEEP_STEP, false);
+            if (i % 3 == 0) {
+                fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 26f / (SWEEP_STEP * 3));
+            }
+        }
+        if (step == SWEEP_STEP - 1) {
+            Vector d = GravekeeperBrain.dirOf(yaw);
+            World world = from.getWorld();
+            world.spawnParticle(Particle.FLAME, from.clone().add(d.clone().multiply(slamReach() / 2)).add(0, 0.2, 0), 20,
+                1.2, 0.1, 1.2, 0.02);
+            world.playSound(from, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 0.5f, 1.6f);
+            shake(0.2, 4);
+            for (Player p : fight.targets()) {
+                if (GravekeeperBrain.inSector(p.getLocation(), from, d, SWEEP_HALF, 0, slamReach())) {
+                    hit(p, 18, 1.8);
+                    p.setVelocity(d.clone().multiply(1.1).setY(0.45));
+                }
+            }
+        }
+    }
+
+    // ---- hellfire ----
+
+    private static final int FIREBALL_FOCUS = 30;
+    private static final int FIREBALL_TIME = 200;
+
+    private int fireballCount() {
+        return phase * 10;
+    }
+
+    private void startFireball(Player target) {
+        face(target.getLocation());
+        aimed = target.getUniqueId();
+        begin(Skill.FIREBALL, FIREBALL_FOCUS);
+        fight.playSound("fireball_charge");
+        fight.animate("magma_throw", AnimationIterator.Type.PLAY_ONCE, 1.4f * 20 / FIREBALL_FOCUS);
+        fight.cue("telegraph");
+        count = 0;
+        fireballReady = fight.ticks() + cd(18);
+    }
+
+    private void fireball(int in) {
+        Location hand = handSpot();
+        if (in < FIREBALL_FOCUS) {
+            if (in % 3 == 0) {
+                hand.getWorld().spawnParticle(Particle.FLAME, hand, 8, 0.4, 0.4, 0.4, 0.03);
+            }
+            return;
+        }
+        Player target = aimedTarget();
+        if (target != null) {
+            face(target.getLocation());
+        }
+        int n = fireballCount();
+        double every = FIREBALL_TIME / (double) n;
+        int k = (int) Math.floor((in - FIREBALL_FOCUS) / every);
+        if (count < n && k >= count && target != null) {
+            count++;
+            shoot(hand, target);
+        }
+        if (in >= FIREBALL_FOCUS + FIREBALL_TIME + 10 || target == null && in > FIREBALL_FOCUS + 10) {
+            done(true);
+        }
+    }
+
+    private void shoot(Location hand, Player target) {
+        Vector to = target.getEyeLocation().toVector().subtract(new Vector(0, 0.6, 0)).subtract(hand.toVector());
+        if (to.lengthSquared() < 1e-6) {
+            return;
+        }
+        Vector v = to.normalize();
+        LargeFireball ball = hand.getWorld().spawn(hand.clone().add(v.clone().multiply(1.5)), LargeFireball.class, f -> {
+            f.addScoreboardTag(FIREBALL_TAG);
+            f.setPersistent(false);
+            f.setYield(0);
+            f.setIsIncendiary(false);
+            f.setShooter(fight.entity());
+            f.setAcceleration(v.clone().multiply(0.12));
+            f.setVelocity(v.clone().multiply(0.9));
+        });
+        fireballs.add(ball);
+        fight.playSound("fireball_shoot", hand, 0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f, 1.4f);
+    }
+
+    private void tickFireballs(int t) {
+        for (Iterator<LargeFireball> it = fireballs.iterator(); it.hasNext(); ) {
+            LargeFireball ball = it.next();
+            if (!ball.isValid()) {
+                it.remove();
+                continue;
+            }
+            if (ball.getTicksLived() > 120 || BossFight.horizontal(ball.getLocation(), fight.center) > fight.arenaRadius() + 2) {
+                ball.remove();
+                it.remove();
+            }
+        }
+    }
+
+    /** Where a fireball lands: the vanilla fireball blast, 2.5 blocks, and in phase 3 a burning patch. */
+    private void boom(Location at) {
+        World world = at.getWorld();
+        world.spawnParticle(Particle.EXPLOSION, at, 2, 0.3, 0.3, 0.3, 0);
+        world.spawnParticle(Particle.FLAME, at, 20, 0.8, 0.5, 0.8, 0.05);
+        world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 1.4f, 1.0f);
+        double normal = phase == 1 ? 12 : phase == 2 ? 14 : 16;
+        double fixed = phase == 1 ? 1 : phase == 2 ? 1.2 : 1.4;
+        for (Player p : fight.targets()) {
+            if (p.getLocation().add(0, 0.9, 0).distance(at) <= 2.5) {
+                hit(p, normal, fixed);
+            }
+        }
+        if (phase == 3) {
+            Location g = at.clone();
+            g.setY(floorY(at));
+            auras.add(new Aura(g, fight.ticks() + 200));
+        }
+    }
+
+    private void tickAuras(int t) {
+        auras.removeIf(a -> t >= a.endAt());
+        if (auras.isEmpty() || t % 5 != 0) {
+            return;
+        }
+        for (Aura a : auras) {
+            a.at().getWorld().spawnParticle(Particle.DUST, a.at().clone().add(0, 0.15, 0), 6, 1.0, 0.05, 1.0, 0, EMBER);
+            a.at().getWorld().spawnParticle(Particle.LAVA, a.at(), 1, 0.6, 0, 0.6, 0);
             if (t % 20 == 0) {
                 for (Player p : fight.targets()) {
-                    if (BossFight.horizontal(p.getLocation(), at) <= 1.5 && Math.abs(p.getLocation().getY() - at.getY()) < 1.2) {
-                        fight.pierceHit(p, 2);
+                    if (BossFight.horizontal(p.getLocation(), a.at()) <= 2 && p.getLocation().getY() - a.at().getY() < 1.5) {
+                        fight.pierceHit(p, 0.5);
                     }
                 }
             }
         }
     }
 
-    // ---- fist slam and the ring of fire ----
+    // ---- death's gaze ----
 
-    private void startSlam(Player target) {
-        fight.entity().getPathfinder().stopPathfinding();
-        face(target.getLocation());
-        stopLoop();
-        fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 1f);
-        slamReady = fight.ticks() + cd(8);
-        ringHit.clear();
-        enter(State.SLAM);
+    private static final int GAZE_FOCUS = 20;
+    private static final int GAZE_AGAIN = 12;
+    private static final int GAZE_SWEEP = 12;
+
+    private int gazeTimes() {
+        return phase == 1 ? 1 : phase == 2 ? 5 : 10;
     }
 
-    /** Impact at 1.32 s (tick 26); the ring runs from 1 to 12 blocks over 16 ticks. */
-    private void slam(int in) {
-        World world = fight.entity().getWorld();
-        if (in == 26) {
-            fight.playSound("fist_slam");
-            slamAt = fight.entity().getLocation();
-            world.spawnParticle(Particle.EXPLOSION, slamAt.clone().add(slamAt.getDirection().setY(0).normalize().multiply(3)), 2, 0.5, 0.2, 0.5, 0);
-            hitFront(3.4, 45, p -> fight.meleeHit(p, 16));
-        }
-        if (in >= 26 && in <= 42 && slamAt != null) {
-            double r = 1 + 11 * (in - 26) / 16.0;
-            ring(world, slamAt.clone().add(0, 0.15, 0), r, Particle.FLAME, null, (int) (r * 7));
-            for (Player p : fight.targets()) {
-                if (ringHit.contains(p.getUniqueId())) {
-                    continue;
+    private double gazeHalf() {
+        return phase == 1 ? 0.5 : 1.0;
+    }
+
+    private void startGaze(Player target) {
+        aimed = target.getUniqueId();
+        count = 0;
+        begin(Skill.GAZE, GAZE_FOCUS);
+        aimGaze(target, GAZE_FOCUS);
+        gazeReady = fight.ticks() + cd(phase == 1 ? 16 : phase == 2 ? 20 : 24);
+    }
+
+    private void aimGaze(Player target, int warn) {
+        face(target.getLocation());
+        aimAt(target.getLocation());
+        yaw0 = GravekeeperBrain.yaw(dir);
+        line(from, yaw0, gazeHalf(), reach(), warn, false);
+        struck.clear();
+    }
+
+    /** Each gaze: the warning (1 s, then 0.6 s), then the beam runs out from its feet, slow then fast. */
+    private void gaze(int in) {
+        int first = GAZE_FOCUS + GAZE_SWEEP;
+        int warn;
+        int local;
+        if (in < first) {
+            warn = GAZE_FOCUS;
+            local = in;
+        } else {
+            int k = (in - first) / (GAZE_AGAIN + GAZE_SWEEP);
+            warn = GAZE_AGAIN;
+            local = (in - first) % (GAZE_AGAIN + GAZE_SWEEP);
+            int index = k + 1;
+            if (index >= gazeTimes()) {
+                if (in >= first + (gazeTimes() - 1) * (GAZE_AGAIN + GAZE_SWEEP) + 6) {
+                    done(true);
                 }
-                double d = BossFight.horizontal(p.getLocation(), slamAt);
-                double above = p.getLocation().getY() - slamAt.getY();
-                if (Math.abs(d - r) <= 0.7 && above < 0.6 && above > -1.5) {
-                    ringHit.add(p.getUniqueId());
-                    fight.pierceHit(p, 8);
-                    p.setFireTicks(Math.max(p.getFireTicks(), 40));
+                return;
+            }
+            if (local == 0) {
+                Player target = aimedTarget();
+                if (target == null) {
+                    target = target();
+                }
+                if (target == null) {
+                    done(true);
+                    return;
+                }
+                aimGaze(target, GAZE_AGAIN);
+            }
+        }
+        Location eye = fight.entity().getLocation().add(0, 3.4, 0);
+        if (local < warn) {
+            if (local % 4 == 0) {
+                eye.getWorld().spawnParticle(Particle.DUST, eye, 6, 0.3, 0.3, 0.3, 0, EMBER);
+            }
+            return;
+        }
+        int s = local - warn;
+        if (s == 0) {
+            fight.playSound("beam");
+            shake(0.25, 8);
+        }
+        // slow, then fast: the head runs out along s^2
+        double f0 = Math.pow(s / (double) GAZE_SWEEP, 2);
+        double f1 = Math.pow((s + 1) / (double) GAZE_SWEEP, 2);
+        double r0 = reachToWall() * f0;
+        double r1 = reachToWall() * f1;
+        World world = from.getWorld();
+        for (double r = r0; r <= r1; r += 0.6) {
+            Location at = from.clone().add(dir.clone().multiply(r));
+            at.setY(floorY(at) + 0.15);
+            world.spawnParticle(Particle.FLAME, at, 3, gazeHalf() * 0.6, 0.05, gazeHalf() * 0.6, 0.01);
+            if (((int) (r * 10)) % 20 < 6) {
+                setFire(at, 100);
+                if (gazeHalf() >= 1) {
+                    Vector side = new Vector(-dir.getZ(), 0, dir.getX());
+                    setFire(at.clone().add(side), 100);
+                    setFire(at.clone().subtract(side), 100);
                 }
             }
         }
-        if (in >= 44) {
-            toFree();
+        for (Player p : fight.targets()) {
+            if (struck.contains(p.getUniqueId())) {
+                continue;
+            }
+            Vector to = p.getLocation().toVector().subtract(from.toVector()).setY(0);
+            double along = to.dot(dir);
+            double side = to.clone().subtract(dir.clone().multiply(along)).length();
+            if (along >= -0.5 && along <= r1 + 0.5 && side <= gazeHalf() + 0.35 && p.getLocation().getY() - floorY(p.getLocation()) < 3) {
+                struck.add(p.getUniqueId());
+                hit(p, phase == 1 ? 20 : phase == 2 ? 26 : 30, phase == 1 ? 2 : phase == 2 ? 2.6 : 3);
+                // phase 3: it does not go out by itself (water or a potion does)
+                p.setFireTicks(Math.max(p.getFireTicks(), phase == 3 ? 20 * 600 : 100));
+            }
         }
     }
 
-    // ---- the core ----
+    // ---- magma throw (phase 1) ----
+
+    private static final int THROW_FOCUS = 16;
+    private static final int THROW_TIME = 200;
+    private static final int THROW_FLIGHT = 20;
+
+    private void startThrow(Player target) {
+        face(target.getLocation());
+        begin(Skill.THROW, THROW_FOCUS);
+        fight.animate("magma_throw", AnimationIterator.Type.PLAY_ONCE, 1.4f * 20 / THROW_FOCUS);
+        fight.cue("telegraph");
+        throwReady = fight.ticks() + cd(22);
+    }
+
+    private void magmaThrow(int in) {
+        if (in >= THROW_FOCUS && in < THROW_FOCUS + THROW_TIME && (in - THROW_FOCUS) % 10 == 0) {
+            List<Player> players = fight.targets();
+            if (!players.isEmpty()) {
+                Player p = players.get(((in - THROW_FOCUS) / 10) % players.size());
+                face(p.getLocation());
+                lob(p.getLocation());
+            }
+            Location spot = randomSpot(fight.arenaRadius() - 3);
+            if (spot != null) {
+                lob(spot);
+            }
+            if ((in - THROW_FOCUS) % 20 == 0) {
+                fight.animate("magma_throw", AnimationIterator.Type.PLAY_ONCE, 1.4f);
+            }
+        }
+        if (in >= THROW_FOCUS + THROW_TIME + THROW_FLIGHT) {
+            done(true);
+        }
+    }
+
+    private void lob(Location target) {
+        Location end = target.clone();
+        end.setY(floorY(target));
+        Location hand = handSpot();
+        circle(end, 1.5, THROW_FLIGHT, false);
+        BlockDisplay d = hand.getWorld().spawn(hand, BlockDisplay.class, b -> {
+            b.setBlock(Material.MAGMA_BLOCK.createBlockData());
+            b.setPersistent(false);
+            b.setTeleportDuration(1);
+            b.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            b.setTransformation(new Transformation(new Vector3f(-0.4f, -0.4f, -0.4f), new AxisAngle4f(),
+                new Vector3f(0.8f, 0.8f, 0.8f), new AxisAngle4f()));
+        });
+        lumps.add(new Lump(d, hand, end, fight.ticks(), fight.ticks() + THROW_FLIGHT));
+        fight.playSound("magma_throw", hand, 0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f, 1.2f);
+    }
+
+    private void tickLumps(int t) {
+        for (Iterator<Lump> it = lumps.iterator(); it.hasNext(); ) {
+            Lump l = it.next();
+            double f = Math.min(1, (t - l.startTick()) / (double) (l.landTick() - l.startTick()));
+            Vector line = l.end().toVector().subtract(l.start().toVector());
+            Location at = l.start().clone().add(line.multiply(f)).add(0, 8 * f * (1 - f), 0);
+            l.display().teleport(at);
+            at.getWorld().spawnParticle(Particle.FLAME, at, 1, 0.1, 0.1, 0.1, 0.01);
+            if (t >= l.landTick()) {
+                it.remove();
+                land(l);
+            }
+        }
+    }
+
+    private void land(Lump l) {
+        Location at = l.end();
+        World world = at.getWorld();
+        world.spawnParticle(Particle.LAVA, at, 10, 0.6, 0.2, 0.6, 0);
+        world.playSound(at, Sound.BLOCK_LAVA_POP, SoundCategory.HOSTILE, 1.4f, 0.6f);
+        for (Player p : fight.targets()) {
+            if (BossFight.horizontal(p.getLocation(), at) <= 1.6 && Math.abs(p.getLocation().getY() - at.getY()) < 2.5) {
+                hit(p, 14, 1.5);
+            }
+        }
+        // the lump sits on the floor for 2 s, then melts into lava
+        l.display().teleport(at.clone().add(0, 0.4, 0));
+        patches.add(new Patch(at, l.display(), fight.ticks() + 40, fight.ticks() + 40 + 200, new HashMap<>()));
+    }
+
+    private void tickPatches(int t) {
+        for (Iterator<Patch> it = patches.iterator(); it.hasNext(); ) {
+            Patch p = it.next();
+            if (t == p.lavaAt()) {
+                p.display().remove();
+                melt(p);
+            }
+            if (t >= p.endAt()) {
+                restore(p.before());
+                it.remove();
+            }
+        }
+    }
+
+    private void melt(Patch p) {
+        World world = p.at().getWorld();
+        int bx = p.at().getBlockX();
+        int bz = p.at().getBlockZ();
+        int y = (int) floorY(p.at()) - 1;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                Block b = world.getBlockAt(bx + dx, y, bz + dz);
+                if (b.getType() == Material.LAVA || pillarLava.contains(b) || !inArena(b)) {
+                    continue;
+                }
+                p.before().put(b, b.getBlockData());
+                b.setBlockData(LAVA, false);
+            }
+        }
+        world.playSound(p.at(), Sound.BLOCK_LAVA_AMBIENT, SoundCategory.HOSTILE, 1.2f, 0.8f);
+    }
+
+    private static void restore(Map<Block, BlockData> before) {
+        for (Map.Entry<Block, BlockData> e : before.entrySet()) {
+            if (e.getKey().getType() == Material.LAVA) {
+                e.getKey().setBlockData(e.getValue(), false);
+            }
+        }
+        before.clear();
+    }
+
+    // ---- magma pillar (phases 2, 3) ----
+
+    private static final int PILLAR_FOCUS = 120;
+    private static final int PILLAR_FALL = 30;
+
+    private boolean lavaFull() {
+        double floor = Math.PI * fight.arenaRadius() * fight.arenaRadius();
+        return pillarLava.size() >= floor * (phase == 3 ? 0.12 : 0.06);
+    }
+
+    private void startPillar() {
+        begin(Skill.PILLAR, PILLAR_FOCUS);
+        fight.playSound("pillar_charge");
+        fight.animate("magma_throw", AnimationIterator.Type.PLAY_ONCE, 0.4f);
+        marks.clear();
+        pillarReady = fight.ticks() + cd(phase == 2 ? 26 : 22);
+    }
+
+    private void pillar(int in) {
+        int every = phase == 2 ? 40 : 20;
+        if (in < PILLAR_FOCUS && in % every == 0) {
+            Location spot = pillarSpot();
+            if (spot != null) {
+                marks.add(spot);
+                circle(spot, 1.6, PILLAR_FALL, false);
+            }
+        }
+        // each column falls for 1.5 s and sinks in where it lands
+        int k = (in - PILLAR_FALL) / every;
+        if (in >= PILLAR_FALL && (in - PILLAR_FALL) % every == 0 && k < marks.size()) {
+            sink(marks.get(k));
+        }
+        for (int i = 0; i < marks.size(); i++) {
+            int age = in - i * every;
+            if (age >= 0 && age < PILLAR_FALL) {
+                Location m = marks.get(i);
+                double y = floorY(m) + 24 * (1 - age / (double) PILLAR_FALL);
+                m.getWorld().spawnParticle(Particle.FALLING_LAVA, m.clone().add(0, y - floorY(m), 0), 8, 0.35, 1.2, 0.35, 0);
+                m.getWorld().spawnParticle(Particle.LAVA, m.clone().add(0, y - floorY(m), 0), 2, 0.3, 0.6, 0.3, 0);
+            }
+        }
+        if (in >= PILLAR_FOCUS + PILLAR_FALL + 4) {
+            done(true);
+        }
+    }
+
+    private Location pillarSpot() {
+        for (int i = 0; i < 12; i++) {
+            Location at = randomSpot(fight.arenaRadius() - 2);
+            if (at != null && BossFight.horizontal(at, fight.entity().getLocation()) > 5) {
+                at.setY(floorY(at));
+                return at;
+            }
+        }
+        return null;
+    }
+
+    /** A one-block pit of lava where the column hit (a plus of five blocks), kept for the fight. */
+    private void sink(Location at) {
+        World world = at.getWorld();
+        int y = (int) floorY(at) - 1;
+        int[][] plus = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] o : plus) {
+            Block b = world.getBlockAt(at.getBlockX() + o[0], y, at.getBlockZ() + o[1]);
+            if (!inArena(b)) {
+                continue;
+            }
+            b.setBlockData(LAVA, false);
+            pillarLava.add(b);
+            for (Patch p : patches) {
+                p.before().remove(b);
+            }
+        }
+        world.playSound(at, Sound.BLOCK_LAVA_POP, SoundCategory.HOSTILE, 1.8f, 0.5f);
+        world.spawnParticle(Particle.LAVA, at, 20, 0.8, 0.3, 0.8, 0);
+        shake(0.2, 6);
+        for (Player p : fight.targets()) {
+            if (BossFight.horizontal(p.getLocation(), at) <= 1.6 && p.getLocation().getY() - at.getY() < 3) {
+                p.setFireTicks(Math.max(p.getFireTicks(), 100));
+                fight.pierceHit(p, 4);
+            }
+        }
+    }
+
+    // ---- phase 3 entry ----
+
+    private static final int NOVA_FOCUS = 160;
+    private static final double NOVA_RADIUS = 12;
+
+    private void startNova() {
+        novaDue = false;
+        from = fight.entity().getLocation();
+        begin(Skill.NOVA, NOVA_FOCUS);
+        fight.playSound("nova_charge");
+        circle(from, NOVA_RADIUS, NOVA_FOCUS, true);
+        fight.animate("core_open", AnimationIterator.Type.PLAY_ONCE, 2.6f * 20 / NOVA_FOCUS);
+    }
+
+    private void nova(int in) {
+        World world = from.getWorld();
+        if (in < NOVA_FOCUS && in % 5 == 0) {
+            double r = NOVA_RADIUS * (1 - in / (double) NOVA_FOCUS);
+            ring(world, from.clone().add(0, 0.2, 0), Math.max(1, r), Particle.FLAME, null, 40);
+            if (in % 20 == 0) {
+                shake(0.1 + 0.5 * in / NOVA_FOCUS, 20);
+            }
+        }
+        if (in == NOVA_FOCUS) {
+            fight.playSound("nova_boom", from, 1f);
+            world.spawnParticle(Particle.EXPLOSION_EMITTER, from.clone().add(0, 1, 0), 3, 2, 0.5, 2, 0);
+            world.spawnParticle(Particle.FLAME, from.clone().add(0, 0.5, 0), 300, NOVA_RADIUS / 2, 0.5, NOVA_RADIUS / 2, 0.1);
+            shake(1.6, 24);
+            for (Player p : fight.targets()) {
+                if (BossFight.horizontal(p.getLocation(), from) <= NOVA_RADIUS + 0.4 && Math.abs(p.getLocation().getY() - from.getY()) < 6) {
+                    fight.pierceHit(p, KILL);
+                }
+            }
+            walkFire = true;
+        }
+        if (in >= NOVA_FOCUS + 20) {
+            done(false);
+            leapReady = Math.min(leapReady, fight.ticks() + cd(6));
+        }
+    }
+
+    private void trailFire() {
+        Location at = fight.entity().getLocation();
+        if (lastFireAt != null && lastFireAt.getWorld() == at.getWorld() && lastFireAt.distanceSquared(at) < 0.8) {
+            return;
+        }
+        lastFireAt = at.clone();
+        Vector back = at.getDirection().setY(0);
+        if (back.lengthSquared() > 1e-6) {
+            at = at.clone().subtract(back.normalize().multiply(1.2));
+        }
+        at.setY(floorY(at));
+        setFire(at, 100);
+    }
+
+    // ---- flame leap (phase 3) ----
+
+    private static final int LEAP_FOCUS = 30;
+
+    private void startLeap(Player target) {
+        leapFrom = fight.entity().getLocation();
+        leapTo = target.getLocation().clone();
+        leapTo.setY(floorY(leapTo));
+        if (BossFight.horizontal(leapTo, fight.center) > fight.arenaRadius() - 3) {
+            Vector in = fight.center.toVector().subtract(leapTo.toVector()).setY(0).normalize();
+            leapTo.add(in.multiply(3));
+        }
+        face(leapTo);
+        begin(Skill.LEAP, LEAP_FOCUS);
+        circle(leapTo, 10, LEAP_FOCUS, false);
+        circle(leapTo, 5, LEAP_FOCUS, true);
+        fight.playSound("leap");
+        fight.entity().setGravity(false);
+        leapReady = fight.ticks() + cd(20);
+    }
+
+    private void leap(int in) {
+        if (in <= LEAP_FOCUS) {
+            double f = in / (double) LEAP_FOCUS;
+            Location at = leapFrom.clone().add(leapTo.toVector().subtract(leapFrom.toVector()).multiply(f));
+            at.setY(leapFrom.getY() + (leapTo.getY() - leapFrom.getY()) * f + 14 * 4 * f * (1 - f));
+            at.setYaw(GravekeeperBrain.yaw(leapTo.toVector().subtract(leapFrom.toVector()).setY(0)));
+            fight.entity().teleport(at);
+            at.getWorld().spawnParticle(Particle.FLAME, at, 6, 0.6, 0.6, 0.6, 0.02);
+        }
+        if (in == LEAP_FOCUS) {
+            fight.entity().setGravity(true);
+            World world = leapTo.getWorld();
+            fight.playSound("land", leapTo, 1f);
+            world.spawnParticle(Particle.EXPLOSION_EMITTER, leapTo.clone().add(0, 0.5, 0), 1, 0, 0, 0, 0);
+            world.spawnParticle(Particle.FLAME, leapTo.clone().add(0, 0.3, 0), 120, 4, 0.3, 4, 0.08);
+            shake(1.1, 16);
+            for (Player p : fight.targets()) {
+                double d = BossFight.horizontal(p.getLocation(), leapTo);
+                if (Math.abs(p.getLocation().getY() - leapTo.getY()) > 5) {
+                    continue;
+                }
+                if (d <= 5) {
+                    fight.pierceHit(p, KILL);
+                } else if (d <= 10.4) {
+                    fight.pierceHit(p, 4);
+                    p.setVelocity(p.getVelocity().setY(1.1));
+                }
+            }
+        }
+        if (in >= LEAP_FOCUS + 16) {
+            done(true);
+        }
+    }
+
+    // ---- the weak point ----
 
     private void startCore() {
-        fight.entity().getPathfinder().stopPathfinding();
-        stopLoop();
-        fight.animate("core_fight", AnimationIterator.Type.PLAY_ONCE, 1f);
+        int hold = LONG_OPEN[phase - 1];
+        coreHold = hold;
+        begin(Skill.CORE, 0);
+        fight.animate("core_open", AnimationIterator.Type.PLAY_ONCE, 1f);
         fight.playSound("core_open");
-        closeVariant = 1 + ThreadLocalRandom.current().nextInt(4);
-        enter(State.CORE);
+        weakUntil = fight.ticks() + CORE_OPEN + hold + 8;
     }
 
-    private boolean coreOpen() {
-        if (state != State.CORE) {
-            return false;
+    private void core(int in) {
+        if (in == CORE_OPEN) {
+            fight.animate("core_hold", AnimationIterator.Type.LOOP, 1f);
         }
-        double s = (fight.ticks() - stateTick) / 20.0;
-        return s >= CORE_OPEN - 0.4 && s <= CORE_OPEN + CORE_HOLD + 0.4;
+        if (in == CORE_OPEN + coreHold) {
+            fight.stopAnimation("core_hold");
+            fight.animate("core_close", AnimationIterator.Type.PLAY_ONCE, 1f);
+            fight.playSound("core_close", coreSpot(), 1f);
+        }
+        if (in >= CORE_OPEN + coreHold + CORE_CLOSE) {
+            doing = Skill.NONE;
+            restUntil = fight.ticks() + REST;
+        }
+    }
+
+    private boolean weakOpen() {
+        if (doing == Skill.CORE) {
+            int in = fight.ticks() - startedAt;
+            return in >= CORE_OPEN - 8 && in <= CORE_OPEN + coreHold + 8;
+        }
+        return fight.ticks() < weakUntil;
+    }
+
+    private void tickWeak(int t) {
+        if (weakOpen() && t % 4 == 0) {
+            Location c = coreSpot();
+            c.getWorld().spawnParticle(Particle.FLAME, c, 4, 0.25, 0.2, 0.1, 0.01);
+            c.getWorld().spawnParticle(Particle.LAVA, c, 1, 0.2, 0.15, 0.1, 0);
+        }
     }
 
     private Location coreSpot() {
@@ -332,29 +969,11 @@ public final class EmberLordBrain extends SimpleBrain {
         return boss.clone().add(forward.normalize().multiply(1.0)).add(0, 2.9, 0);
     }
 
-    private void core(int in) {
-        double s = in / 20.0;
-        World world = fight.entity().getWorld();
-        if (coreOpen() && in % 4 == 0) {
-            Location c = coreSpot();
-            world.spawnParticle(Particle.FLAME, c, 4, 0.25, 0.2, 0.1, 0.01);
-            world.spawnParticle(Particle.LAVA, c, 1, 0.2, 0.15, 0.1, 0);
-        }
-        double closeStart = CORE_OPEN + CORE_HOLD;
-        double soundAt = closeStart + CORE_SHUT - CLOSE_BANG[closeVariant - 1];
-        if (Math.abs(s - soundAt) < 0.026) {
-            Location c = coreSpot();
-            world.playSound(c, "pyundlekit:boss.el_core_close." + closeVariant, SoundCategory.HOSTILE, 2.0f, 1.0f);
-        }
-        if (s >= closeStart + 1.2) {
-            toFree();
-        }
-    }
-
     @Override
     public double damageMultiplier(Player attacker, Location at, boolean ranged) {
-        if (!coreOpen()) {
-            return 1.0;
+        double cut = TAKEN[phase - 1];
+        if (!weakOpen()) {
+            return cut;
         }
         Location core = coreSpot();
         boolean onCore;
@@ -367,43 +986,177 @@ public final class EmberLordBrain extends SimpleBrain {
             double dist = toCore.length();
             onCore = dist < 40 && eye.getDirection().angle(toCore) < Math.atan2(1.0, dist);
         }
-        if (onCore) {
-            core.getWorld().spawnParticle(Particle.CRIT, core, 8, 0.2, 0.2, 0.2, 0.2);
-            core.getWorld().playSound(core, Sound.BLOCK_ANVIL_LAND, SoundCategory.HOSTILE, 0.6f, 1.8f);
-            return 3.0;
+        if (!onCore) {
+            return cut;
         }
-        return 1.0;
+        core.getWorld().spawnParticle(Particle.CRIT, core, 8, 0.2, 0.2, 0.2, 0.2);
+        if (fight.ticks() - lastWeakSound >= 4) {
+            lastWeakSound = fight.ticks();
+            fight.playSound("weak_hit", core, 0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f, 1.2f);
+        }
+        return WEAK;
     }
 
-    // ---- blazes ----
+    // ---- fire on the floor ----
 
-    private void spawnBlaze() {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        double angle = random.nextDouble(Math.PI * 2);
-        Location at = fight.entity().getLocation().add(Math.cos(angle) * 5, 2.5, Math.sin(angle) * 5);
-        Blaze blaze = at.getWorld().spawn(at, Blaze.class, b -> {
-            b.addScoreboardTag(MINION_TAG);
-            b.setPersistent(false);
-        });
-        at.getWorld().spawnParticle(Particle.FLAME, at, 30, 0.4, 0.6, 0.4, 0.05);
-        Player target = fight.nearestTarget();
-        if (target != null) {
-            blaze.setTarget(target);
+    private void setFire(Location at, int ticks) {
+        if (!inArena(at.getBlock())) {
+            return;
         }
-        blazes.add(blaze);
+        Block b = at.getWorld().getBlockAt(at.getBlockX(), (int) floorY(at), at.getBlockZ());
+        if (b.getType().isAir()) {
+            b.setBlockData(FIRE, false);
+            fires.put(b, fight.ticks() + ticks);
+        } else if (b.getType() == Material.FIRE) {
+            fires.put(b, Math.max(fires.getOrDefault(b, 0), fight.ticks() + ticks));
+        }
+    }
+
+    private void tickFires(int t) {
+        if (fires.isEmpty() || t % 5 != 0) {
+            return;
+        }
+        for (Iterator<Map.Entry<Block, Integer>> it = fires.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Block, Integer> e = it.next();
+            if (t >= e.getValue()) {
+                if (e.getKey().getType() == Material.FIRE) {
+                    e.getKey().setType(Material.AIR, false);
+                }
+                it.remove();
+            }
+        }
+    }
+
+    private boolean inArena(Block b) {
+        return ArenaWorld.is(b.getWorld())
+            && BossFight.horizontal(b.getLocation().add(0.5, 0, 0.5), fight.center) <= fight.arenaRadius() - 0.5;
+    }
+
+    // ---- client effects ----
+
+    private static int fxCounter = 1 << 20;
+
+    private void sector(Location c, float yaw, double half, double r0, double r1, int ticks, boolean kill) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "area");
+        m.addProperty("id", ++fxCounter);
+        m.addProperty("shape", "sector");
+        m.addProperty("x", c.getX());
+        m.addProperty("y", floorY(c));
+        m.addProperty("z", c.getZ());
+        m.addProperty("yaw", yaw);
+        m.addProperty("half", half);
+        m.addProperty("r0", r0);
+        m.addProperty("r1", Math.min(r1, fight.arenaRadius() * 2.2));
+        m.addProperty("clip", fight.arenaRadius());
+        m.addProperty("cx", fight.center.getX());
+        m.addProperty("cz", fight.center.getZ());
+        m.addProperty("ticks", ticks);
+        m.addProperty("kill", kill);
+        fight.fx(m);
+    }
+
+    private void circle(Location c, double r, int ticks, boolean kill) {
+        sector(c, 0, 180, 0, r, ticks, kill);
+    }
+
+    /** A straight strip from c along yaw, half its width each side, to the wall (the client cuts it there). */
+    private void line(Location c, float yaw, double half, double length, int ticks, boolean kill) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "area");
+        m.addProperty("id", ++fxCounter);
+        m.addProperty("shape", "line");
+        m.addProperty("x", c.getX());
+        m.addProperty("y", floorY(c));
+        m.addProperty("z", c.getZ());
+        m.addProperty("yaw", yaw);
+        m.addProperty("half", half);
+        m.addProperty("r0", 0);
+        m.addProperty("r1", length);
+        m.addProperty("clip", fight.arenaRadius());
+        m.addProperty("cx", fight.center.getX());
+        m.addProperty("cz", fight.center.getZ());
+        m.addProperty("ticks", ticks);
+        m.addProperty("kill", kill);
+        fight.fx(m);
+    }
+
+    private void shake(double power, int ticks) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "shake");
+        m.addProperty("power", power);
+        m.addProperty("ticks", ticks);
+        fight.fx(m);
     }
 
     // ---- helpers ----
 
-    private static Location ground(Location at) {
-        Location g = at.clone();
-        int y = at.getBlockY();
-        World w = at.getWorld();
-        for (int dy = 0; dy < 6 && !w.getBlockAt(at.getBlockX(), y - 1, at.getBlockZ()).getType().isSolid(); dy++) {
-            y--;
+    private double floorY(Location at) {
+        return ArenaWorld.is(at.getWorld()) ? ArenaWorld.FLOOR_Y : at.getY();
+    }
+
+    private void hit(Player p, double normal, double fixed) {
+        fight.meleeHit(p, normal);
+        if (fixed > 0 && !p.isDead()) {
+            fight.pierceHit(p, fixed);
         }
-        g.setY(y);
-        return g;
+    }
+
+    private double reach() {
+        return fight.arenaRadius() * 2.2;
+    }
+
+    /** From the boss along dir to the arena wall. */
+    private double reachToWall() {
+        Vector o = from.toVector().subtract(fight.center.toVector()).setY(0);
+        double b = o.dot(dir);
+        double c = o.lengthSquared() - fight.arenaRadius() * fight.arenaRadius();
+        double disc = b * b - c;
+        return disc < 0 ? 0 : Math.min(reach(), -b + Math.sqrt(disc));
+    }
+
+    private void aimAt(Location at) {
+        from = fight.entity().getLocation();
+        dir = at.toVector().subtract(from.toVector()).setY(0);
+        if (dir.lengthSquared() < 1e-6) {
+            dir = from.getDirection().setY(0);
+        }
+        if (dir.lengthSquared() < 1e-6) {
+            dir = new Vector(0, 0, 1);
+        }
+        dir.normalize();
+    }
+
+    private Location handSpot() {
+        Location boss = fight.entity().getLocation();
+        Vector forward = boss.getDirection().setY(0);
+        if (forward.lengthSquared() < 1e-6) {
+            forward = new Vector(0, 0, 1);
+        }
+        return boss.clone().add(forward.normalize().multiply(1.2)).add(0, 4.0, 0);
+    }
+
+    private Player aimedTarget() {
+        if (aimed == null) {
+            return null;
+        }
+        Player p = fight.entity().getServer().getPlayer(aimed);
+        return p != null && fight.targets().contains(p) ? p : null;
+    }
+
+    private Player target() {
+        return fight.nearestTarget();
+    }
+
+    private double horizontalTo(Player p) {
+        return BossFight.horizontal(p.getLocation(), fight.entity().getLocation());
+    }
+
+    private Location randomSpot(double maxRadius) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double a = random.nextDouble(Math.PI * 2);
+        double d = Math.sqrt(random.nextDouble()) * Math.max(1, maxRadius);
+        return fight.center.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d);
     }
 
     private static void ring(World world, Location center, double r, Particle particle, Object data, int points) {
@@ -420,17 +1173,59 @@ public final class EmberLordBrain extends SimpleBrain {
 
     @Override
     public void onEnd(BossFight.End end) {
-        for (BlockDisplay d : lumps) {
-            d.remove();
+        fight.entity().setGravity(true);
+        for (LargeFireball ball : fireballs) {
+            ball.remove();
+        }
+        fireballs.clear();
+        for (Lump l : lumps) {
+            l.display().remove();
         }
         lumps.clear();
-        pools.clear();
-        poolEnds.clear();
-        for (Blaze b : blazes) {
-            if (b.isValid()) {
-                b.remove();
+        for (Patch p : patches) {
+            p.display().remove();
+            restore(p.before());
+        }
+        patches.clear();
+        auras.clear();
+        for (Block b : fires.keySet()) {
+            if (b.getType() == Material.FIRE) {
+                b.setType(Material.AIR, false);
             }
         }
-        blazes.clear();
+        fires.clear();
+        walkFire = false;
+        HandlerList.unregisterAll(listener);
+    }
+
+    /** Skill names for /pyundle boss skill. */
+    static final List<String> SKILLS = List.of("slam", "fireball", "gaze", "throw", "pillar", "nova", "leap", "core");
+
+    @Override
+    public boolean force(String skill) {
+        int t = fight.ticks();
+        int later = t + 20 * 20;
+        if (!SKILLS.contains(skill)) {
+            return false;
+        }
+        slamReady = skill.equals("slam") ? t : later;
+        fireballReady = skill.equals("fireball") ? t : later;
+        gazeReady = skill.equals("gaze") ? t : later;
+        throwReady = skill.equals("throw") && phase == 1 ? t : phase == 1 ? later : Integer.MAX_VALUE;
+        pillarReady = skill.equals("pillar") ? t : phase >= 2 ? later : Integer.MAX_VALUE;
+        leapReady = skill.equals("leap") ? t : phase == 3 ? later : Integer.MAX_VALUE;
+        if (skill.equals("nova")) {
+            novaDue = true;
+        }
+        if (skill.equals("core") && doing == Skill.NONE) {
+            startCore();
+        }
+        restUntil = t;
+        return true;
+    }
+
+    /** Test hook: the phase now (1-3). */
+    int phaseNow() {
+        return phase;
     }
 }

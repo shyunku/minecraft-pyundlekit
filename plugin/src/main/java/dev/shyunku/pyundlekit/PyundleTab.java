@@ -13,7 +13,9 @@ import org.bukkit.entity.Player;
 /** Tab completion for /pyundle: sub-commands, ids, skill names, player names and number examples. */
 final class PyundleTab {
 
-    private static final List<String> GRAVEKEEPER_SKILLS = List.of("slam", "guard", "undead", "roar", "lantern", "touch");
+    /** Gravekeeper and Ember Lord skill names (the command picks the ones the boss in the fight knows). */
+    private static final List<String> SKILLS = List.of("slam", "guard", "undead", "roar", "lantern", "touch",
+        "fireball", "gaze", "throw", "pillar", "nova", "leap", "core");
 
     private final Supplier<Collection<String>> foods;
 
@@ -62,7 +64,7 @@ final class PyundleTab {
             case "summon" -> n == 3 ? kinds() : n == 4 ? List.of("1", "2", "4") : List.of();
             case "seal" -> n == 3 ? kinds() : n == 4 ? List.of("1", "4", "16") : n == 5 ? players() : List.of();
             case "health" -> n == 3 ? List.of("100", "70", "50", "25", "10", "1", "0") : List.of();
-            case "skill" -> n == 3 ? GRAVEKEEPER_SKILLS : List.of();
+            case "skill" -> n == 3 ? SKILLS : List.of();
             case "kit", "cooldown" -> n == 3 ? players() : List.of();
             default -> List.of();
         };

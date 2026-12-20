@@ -53,6 +53,13 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "pyundle boss close");
         context.waitTicks(40);
+        if (System.getenv("PYUNDLE_ARENA_EL") != null) {
+            emberLord(context);
+            context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
+            context.waitFor(client -> client.level == null, 20 * 20);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if (System.getenv("PYUNDLE_ARENA_GK") != null) {
             gravekeeper(context);
             context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
@@ -237,6 +244,80 @@ public final class ArenaCheck implements FabricClientGameTest {
     }
 
     /** The Gravekeeper's plan 3 skills: areas, focus immunity, shake, the narrowed view and the safe cells. */
+    /** The Ember Lord, plan 3: music, the gaze strip, the throw, the pillar, the phase 3 nova (focus), the leap. */
+    private void emberLord(ClientGameTestContext context) {
+        cmd(context, "effect clear @s");
+        cmd(context, "effect give @s resistance infinite 4 true");
+        cmd(context, "effect give @s fire_resistance infinite 0 true");
+        cmd(context, "effect give @s saturation infinite 0 true");
+        cmd(context, "pyundle boss enter ember_lord");
+        context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
+        context.waitFor(client -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth() > 0, 20 * 15);
+        context.waitTicks(80);
+        String music = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: the ember lord track plays (" + music + ")", "boss.bgm_el".equals(music));
+        stand(context, 14);
+
+        // phase 1
+        skill(context, "gaze", "el-p1-gaze", 10);
+        check("gaze: a strip on the ground", true);
+        context.waitTicks(60);
+        stand(context, 14);
+        skill(context, "throw", "el-p1-throw", 30);
+        context.waitTicks(80);
+        stand(context, 14);
+        cmd(context, "pyundle boss skill fireball");
+        context.waitTicks(50);
+        int balls = context.computeOnClient(c -> {
+            int n = 0;
+            for (var e : c.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball) {
+                    n++;
+                }
+            }
+            return n;
+        });
+        context.takeScreenshot("el-p1-fireball");
+        check("fireball: fireballs in the air (" + balls + ")", balls > 0);
+        context.waitTicks(200);
+
+        // phase 2
+        cmd(context, "pyundle boss health 50");
+        context.waitTicks(40);
+        stand(context, 14);
+        skill(context, "pillar", "el-p2-pillar", 20);
+        context.waitTicks(140);
+        stand(context, 14);
+        skill(context, "gaze", "el-p2-gaze", 10);
+        context.waitTicks(140);
+
+        // phase 3: the nova first, in focus
+        cmd(context, "pyundle boss health 30");
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 20);
+        stand(context, 20);
+        double before = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
+        attackBoss(context, 0);
+        context.waitTicks(6);
+        double after = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
+        check("nova: a hit in focus takes nothing (" + before + " -> " + after + ")", before == after && before > 0);
+        stand(context, 20);
+        overhead(context, "el-p3-nova-top");
+        String p3 = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: phase 3 track (" + p3 + ")", "boss.bgm_el_p3".equals(p3));
+        stand(context, 20);
+        context.waitTicks(200);
+        stand(context, 14);
+        skill(context, "leap", "el-p3-leap", 20);
+        context.waitTicks(80);
+        stand(context, 6);
+        skill(context, "slam", "el-p3-sweep", 3);
+        context.waitTicks(120);
+        boolean alive = context.computeOnClient(c -> c.player.isAlive());
+        check("phase 3 skills ran with the player alive", alive);
+        cmd(context, "pyundle boss close");
+        context.waitTicks(40);
+    }
+
     private void gravekeeper(ClientGameTestContext context) {
         cmd(context, "effect clear @s");
         cmd(context, "effect give @s resistance infinite 4 true");

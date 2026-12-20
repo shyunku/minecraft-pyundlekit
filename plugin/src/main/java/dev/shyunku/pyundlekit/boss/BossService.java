@@ -101,6 +101,11 @@ public final class BossService implements Listener {
         this.plugin = plugin;
         this.parties = parties;
         this.arenaWorld = new ArenaWorld(plugin);
+        // the Ember Lord's arena dries you out five times as fast
+        dev.shyunku.pyundlekit.thirst.ThirstService.extraMultiplier = p -> {
+            BossArena arena = arenaOf(p);
+            return arena != null && arena.kind == BossKind.EMBER_LORD && arena.fighting() ? 5.0 : 1.0;
+        };
         this.settings = BossSettings.load(plugin.getConfig());
         this.entry = new ArenaEntry(plugin, () -> settings, this::enter);
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
