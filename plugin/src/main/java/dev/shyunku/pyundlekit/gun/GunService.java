@@ -315,6 +315,7 @@ public final class GunService implements Listener {
     }
 
     private void finishReload(Player player, State st) {
+        stopReloadSound(player);
         int slot = st.reloadSlot;
         st.reloadUntil = -1;
         st.reloadSlot = -1;
@@ -346,6 +347,15 @@ public final class GunService implements Listener {
         inv.setItem(slot, gun);
     }
 
+    /** Cuts the reload sound short (Quick Charge, a cancelled reload) for everyone who can hear it. */
+    private static void stopReloadSound(Player player) {
+        for (Player near : player.getWorld().getPlayers()) {
+            if (near.getLocation().distanceSquared(player.getLocation()) <= 24 * 24) {
+                near.stopSound("pyundlekit:gun.reload", SoundCategory.PLAYERS);
+            }
+        }
+    }
+
     private static float pitch() {
         return 0.95f + java.util.concurrent.ThreadLocalRandom.current().nextFloat() * 0.1f;
     }
@@ -353,6 +363,7 @@ public final class GunService implements Listener {
     private void cancelReload(Player player) {
         State st = states.get(player.getUniqueId());
         if (st != null && st.reloadUntil >= 0) {
+            stopReloadSound(player);
             sendReload(player, 0);
             st.reloadUntil = -1;
             st.reloadSlot = -1;
