@@ -295,9 +295,7 @@ public final class BossFight {
             return;
         }
         ticks++;
-        if (entity.getFireTicks() > 0) {
-            entity.setFireTicks(0); // fire set directly (not through a combust event) would show on the model
-        }
+        BossHitBoxes.douse(entity); // fire can reach the body through the model hit box, past the combust cancel
         brain.tick();
         if (ended) {
             return;

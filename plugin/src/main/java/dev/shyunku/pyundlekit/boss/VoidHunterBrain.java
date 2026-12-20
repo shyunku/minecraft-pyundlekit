@@ -95,6 +95,9 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     @Override
     public void tick() {
+        for (Husk c : clones) {
+            BossHitBoxes.douse(c);
+        }
         int t = fight.ticks();
         int in = t - stateTick;
         switch (state) {

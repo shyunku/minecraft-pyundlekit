@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.boss;
 
 import org.bukkit.World;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Husk;
 import org.bukkit.util.BoundingBox;
@@ -38,6 +39,39 @@ public final class BossHitBoxes {
             }
         }
         return null;
+    }
+
+    /**
+     * BetterModel's hit box is an invisible armor stand that hands fire to the body and shows the body's fire
+     * itself, past our combust cancel. Whether an entity is that armor stand for a boss body or a clone.
+     */
+    public static boolean isModelPart(Entity e) {
+        if (!(e instanceof ArmorStand stand) || !stand.isInvisible()) {
+            return false;
+        }
+        for (Entity n : e.getNearbyEntities(1.5, 4, 1.5)) {
+            if (n.getScoreboardTags().contains(BossFight.TAG) || n.getScoreboardTags().contains(VoidHunterBrain.CLONE_TAG)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Puts out a boss body or clone and its model hit box, and keeps the hit box from showing fire. */
+    public static void douse(Entity body) {
+        if (body.getFireTicks() > 0) {
+            body.setFireTicks(0);
+        }
+        for (Entity n : body.getNearbyEntities(1.5, 4, 1.5)) {
+            if (n instanceof ArmorStand stand && stand.isInvisible()) {
+                if (stand.getVisualFire() != net.kyori.adventure.util.TriState.FALSE) {
+                    stand.setVisualFire(net.kyori.adventure.util.TriState.FALSE);
+                }
+                if (stand.getFireTicks() > 0) {
+                    stand.setFireTicks(0);
+                }
+            }
+        }
     }
 
     public static boolean isBody(Entity e) {
