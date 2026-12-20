@@ -843,7 +843,9 @@ public final class EmberLordBrain extends SimpleBrain {
         pillarReady = fight.ticks() + cd(phase == 2 ? 26 : 22);
     }
 
-    private void pillar(int in) {
+    private void pillar(int tick) {
+        // the first call is one tick after begin(): count from there, or the first column never sinks
+        int in = tick - 1;
         int every = phase == 2 ? 40 : 20;
         if (in < PILLAR_FOCUS && in % every == 0) {
             Location spot = pillarSpot();
