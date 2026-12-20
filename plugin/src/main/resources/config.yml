@@ -422,6 +422,7 @@ bosses:
   maxActiveFights: 1
   # The vanilla effect for patterns that darken the view: blindness or darkness.
   visionEffect: blindness
+  emberMagmaShare: 0.35      # Ember Lord arena floor: share of magma blocks, the rest netherrack (was 0.5)
   summon:
     ritualSeconds: 5
     minSpawnDistance: 200

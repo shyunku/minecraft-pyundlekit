@@ -31,6 +31,9 @@ import org.bukkit.scheduler.BukkitTask;
  * opens and cleared when it closes, a few thousand blocks per tick.
  */
 public final class ArenaWorld {
+
+    /** Share of magma in the Ember Lord floor, set from the settings before each build. */
+    double magmaShare = 0.35;
     public static final String NAME = "pyundle_boss";
     /** Slot centres are this far apart on the x axis. */
     private static final int SLOT_SPACING = 1024;
@@ -146,7 +149,7 @@ public final class ArenaWorld {
                 int x = cx + dx;
                 int z = cz + dz;
                 set(x, FLOOR_Y - 2, z, style.under);
-                Material top = style.floor(random);
+                Material top = style.floor(random, magmaShare);
                 for (int[] p : pools) {
                     if (Math.hypot(dx - p[0], dz - p[1]) <= p[2]) {
                         top = Material.LAVA;
@@ -267,7 +270,11 @@ public final class ArenaWorld {
             };
         }
 
-        Material floor(Random random) {
+        /** With two floor blocks the first one (magma) takes {@code firstShare} of the floor. */
+        Material floor(Random random, double firstShare) {
+            if (floor.length == 2) {
+                return random.nextDouble() < firstShare ? floor[0] : floor[1];
+            }
             return floor[random.nextInt(floor.length)];
         }
     }

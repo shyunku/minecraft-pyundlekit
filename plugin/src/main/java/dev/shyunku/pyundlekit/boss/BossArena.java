@@ -88,6 +88,7 @@ public final class BossArena {
 
     /** Builds the arena while the players count down, then moves them in. */
     void open() {
+        arenaWorld.magmaShare = settings.emberMagmaShare;
         tasks.add(arenaWorld.build(slot, kind, settings.arenaRadius(), settings.arenaHeight, () -> built = true));
         countdown = settings.arenaCountdownSeconds;
         for (Player p : online()) {
