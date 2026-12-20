@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>출혈 상태 이상 표시 시안</title>
+<style>
+  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; font-family: "Noto KR", "Malgun Gothic", sans-serif; color: #fff; }
+  .bg { position: absolute; inset: -12px; background: url("../../.local/party-mock/arena-void_hunter.png") center/cover no-repeat; }
+  .bg.dim { filter: brightness(.45); }
+  .lbl { position: absolute; right: 4px; bottom: 4px; z-index: 9; font: 12px "Malgun Gothic"; background: rgba(0,0,0,.6); padding: 2px 8px; pointer-events: none; }
+  .sh { text-shadow: 2px 2px 0 #3f3f3f; }
+  /* vanilla effect box, GUI 2: 24x24 -> 48x48 */
+  .fx { position: absolute; width: 48px; height: 48px; background: #c6c6c6; border: 2px solid #000; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555; display: flex; align-items: center; justify-content: center; }
+  .fx.bad { background: #c6c6c6; }
+  .fx canvas { width: 36px; height: 36px; image-rendering: pixelated; }
+  .fx .sec { position: absolute; right: -2px; bottom: -4px; font-size: 14px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+  /* inventory */
+  .inv { position: absolute; left: 464px; top: 194px; width: 352px; height: 332px; background: #c6c6c6; border: 2px solid #000; box-shadow: inset 4px 4px 0 #fff, inset -4px -4px 0 #555; }
+  .inv .grid { position: absolute; left: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(9, 36px); gap: 0; }
+  .inv .grid i { width: 36px; height: 36px; background: #8b8b8b; border: 2px solid; border-color: #373737 #fff #fff #373737; }
+  .inv .doll { position: absolute; left: 60px; top: 16px; width: 104px; height: 140px; background: #000; border: 2px solid; border-color: #373737 #fff #fff #373737; }
+  .inv .t { position: absolute; left: 194px; top: 14px; color: #404040; font-size: 16px; }
+  .eff { position: absolute; width: 240px; height: 64px; background: #c6c6c6; border: 2px solid #000; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555; }
+  .eff canvas { position: absolute; left: 12px; top: 14px; width: 36px; height: 36px; image-rendering: pixelated; }
+  .eff .n { position: absolute; left: 56px; top: 10px; font-size: 18px; }
+  .eff .d { position: absolute; left: 56px; top: 34px; font-size: 18px; color: #7f7f7f; }
+  .hearts { position: absolute; left: 364px; top: 616px; display: flex; gap: 0; }
+  .hearts i { width: 18px; height: 18px; background: #e0262b; margin-right: 0; border: 2px solid #000; }
+  .hotbar { position: absolute; left: 458px; top: 676px; width: 364px; height: 44px; background: rgba(0,0,0,.5); border: 2px solid #777; }
+  .side { position: absolute; display: flex; align-items: center; gap: 4px; font-size: 18px; }
+  .side canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+
+  .hit { position: absolute; z-index: 5; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: -2px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: -2px; cursor: help; }
+  .new { position: absolute; z-index: 6; pointer-events: none; display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 300px; max-width: 420px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; color: #e9ecef; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+  .note { flex: 1; min-width: 330px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <div id="scene"></div>
+  <div class="lbl" id="lbl"></div>
+  <div id="hits"></div>
+</div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다. Shift+파란 점선 클릭: 전투 화면 ↔ 인벤토리.</p>
+    <p>바닐라 효과 칸(신속·독)은 비교용으로 같이 그렸습니다. 아이콘은 16×16 픽셀 그림이라 나중에 그림 파일로 바꿀 수 있습니다.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+<script>
+const OPTS = {
+  where: { title: "전투 화면 표시 자리", list: [
+    { id: "vanilla", name: "오른쪽 위 바닐라 효과 칸에 같이", rec: true, desc: "독·구속 같은 해로운 효과 줄에 같은 칸으로 들어감. 끝나기 10초 전부터 깜빡임" },
+    { id: "hearts", name: "체력 하트 바로 위 작은 아이콘 + 초", desc: "피 닳는 게 하트 옆이라 눈에 잘 띔. 바닐라 효과 줄과는 따로" },
+    { id: "none", name: "기능 없음", old: true, desc: "지금 모습: 출혈은 어디에도 안 보이고 피만 닳음" },
+  ]},
+  icon: { title: "출혈 아이콘", list: [
+    { id: "drop", name: "핏방울", rec: true, desc: "빨간 물방울 하나. 독(초록 방울)과 모양이 비슷해 '도트 피해'로 바로 읽힘" },
+    { id: "heart", name: "찢긴 하트", desc: "가운데가 갈라진 하트에서 피가 떨어짐" },
+    { id: "slash", name: "붉은 베인 자국", desc: "세 줄 베인 자국. 낫에 베였다는 느낌" },
+  ]},
+  secs: { title: "전투 화면 남은 시간", list: [
+    { id: "blink", name: "바닐라처럼 숫자 없음, 끝날 때 깜빡", rec: true, desc: "다른 효과와 똑같이 보임" },
+    { id: "num", name: "칸 오른쪽 아래에 남은 초", desc: "5, 4, 3… 숫자가 붙음. 출혈만 다르게 보임" },
+  ]},
+  name: { title: "인벤토리 효과 목록 이름 색", list: [
+    { id: "white", name: "흰색 '출혈'", rec: true, old: false, desc: "바닐라 효과 이름과 같은 색" },
+    { id: "red", name: "빨간 '출혈'", desc: "해로운 효과라는 게 바로 보임" },
+  ]},
+};
+const pick = { where: "vanilla", icon: "drop", secs: "blink", name: "white" };
+const notes = {};
+let scene = "hud";
+const el = id => document.getElementById(id);
+
+// 16x16 pixel icons
+const ICONS = {
+  drop: ["0000000110000000","0000001221000000","0000001221000000","0000012222100000","0000012222100000","0000122222210000","0001222232221000","0001222332221000","0012222332222100","0012222222222100","0012222222222100","0001222222221000","0001222222221000","0000112222110000","0000001111000000","0000000000000000"],
+  heart: ["0000000000000000","0011100000111000","0122210001222100","1222221012222210","1222221012222210","1222222102222210","1222221012222210","0122221012222100","0012222102221000","0001222012210000","0000122102100000","0000012010000000","0000002000000000","0000002000000000","0000000000000000","0000002000000000"],
+  slash: ["0000000000000000","0000000000001100","0000000001101210","0000000012112210","0000000122121100","0000001221211000","0000012212110000","0000122121100000","0001221211000000","0012212110000000","0122121100000000","0121211000000000","0011110000000000","0000000000000000","0000000000000000","0000000000000000"],
+  speed: ["0000000000000000","0000000000000000","0000333333300000","0003444444430000","0000333333334300","0000000000003430","0033333333334430","0344444444444430","0033333333334430","0000000000003430","0000333333334300","0003444444430000","0000333333300000","0000000000000000","0000000000000000","0000000000000000"],
+  poison: ["0000000000000000","0000000550000000","0000005665000000","0000005665000000","0000056666500000","0000056666500000","0000566666650000","0005666676665000","0005666776665000","0056666776666500","0056666666666500","0005666666665000","0000556666550000","0000005555000000","0000000000000000","0000000000000000"],
+};
+const PAL = { 1: "#3a0006", 2: "#c3121f", 3: "#ff8a8a", 4: "#7cafc6", 5: "#1f3d14", 6: "#4e9331", 7: "#a9e28c" };
+PAL.speed = { 3: "#2f5d73", 4: "#7cafc6" };
+function iconCanvas(name) {
+  const c = document.createElement("canvas"); c.width = 16; c.height = 16; const g = c.getContext("2d");
+  ICONS[name].forEach((row, y) => [...row].forEach((v, x) => { if (v !== "0") { g.fillStyle = (name === "speed" && PAL.speed[v]) || PAL[v]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+}
+function put(sel, name) { document.querySelectorAll(sel).forEach(n => { const c = iconCanvas(name); n.replaceWith(c); }); }
+
+function hudHtml() {
+  let h = `<div class="bg"></div>`;
+  // vanilla rows: beneficial on top, harmful below, from the right
+  h += `<div class="fx" style="left:1226px;top:2px"><canvas data-i="speed"></canvas></div>`;
+  if (pick.where === "vanilla") {
+    h += `<div class="fx bad" id="bleed" style="left:1226px;top:56px"><canvas data-i="${pick.icon}"></canvas>${pick.secs === "num" ? '<span class="sec">5</span>' : ""}</div>`;
+    h += `<div class="fx bad" style="left:1174px;top:56px"><canvas data-i="poison"></canvas></div>`;
+  } else {
+    h += `<div class="fx bad" style="left:1226px;top:56px"><canvas data-i="poison"></canvas></div>`;
+    if (pick.where === "hearts") h += `<div class="side sh" id="bleed" style="left:462px;top:604px"><canvas data-i="${pick.icon}"></canvas><span style="color:#ff6b6b">5초</span></div>`;
+  }
+  return h;
+}
+function invHtml() {
+  let h = `<div class="bg dim"></div><div class="inv"><div class="doll"></div><div class="t">제작</div><div class="grid">${"<i></i>".repeat(36)}</div></div>`;
+  const rows = [["speed", "신속 II", "2:41", "#fff"], ["poison", "독", "0:12", "#fff"]];
+  if (pick.where !== "none") rows.splice(1, 0, [pick.icon, "출혈", "0:05", pick.name === "red" ? "#ff5555" : "#fff", true]);
+  rows.forEach((r, i) => { h += `<div class="eff"${r[4] ? ' id="bleedrow"' : ""} style="left:220px;top:${194 + i * 66}px"><canvas data-i="${r[0]}"></canvas><span class="n sh" style="color:${r[3]}">${r[1]}</span><span class="d">${r[2]}</span></div>`; });
+  return h;
+}
+function rectOf(e) { const g = el("game").getBoundingClientRect(), r = e.getBoundingClientRect(); return { x: r.left - g.left, y: r.top - g.top, w: r.width, h: r.height }; }
+function hit(r, cls, data) { const d = document.createElement("div"); d.className = "hit " + cls; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); for (const k in data) d.dataset[k] = data[k]; el("hits").appendChild(d); }
+function newBox(r) { const d = document.createElement("div"); d.className = "new"; Object.assign(d.style, { left: r.x - 3 + "px", top: r.y - 3 + "px", width: r.w + 6 + "px", height: r.h + 6 + "px" }); el("hits").appendChild(d); }
+function render() {
+  el("scene").innerHTML = scene === "hud" ? hudHtml() : invHtml();
+  document.querySelectorAll("#scene canvas[data-i]").forEach(n => { const c = iconCanvas(n.dataset.i); c.className = n.className; n.replaceWith(c); });
+  el("lbl").textContent = scene === "hud" ? "전투 중 · 공허 낫 2페이즈에 맞아 출혈 5초" : "인벤토리 (E) · 왼쪽 효과 목록";
+  el("hits").innerHTML = "";
+  hit({ x: 0, y: 0, w: 1280, h: 720 }, "clk", {});
+  if (scene === "hud") {
+    const b = el("bleed");
+    if (b) { const r = rectOf(b); hit({ x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }, "cand", { k: "where,icon,secs" }); newBox(r); }
+    else hit({ x: 1160, y: 50, w: 120, h: 60 }, "cand", { k: "where,icon" });
+  } else {
+    const b = el("bleedrow");
+    if (b) { const r = rectOf(b); hit(r, "cand", { k: "name,icon" }); newBox(r); }
+  }
+  renderNotes();
+}
+let shift = false, tipOpen = false; const ctip = el("ctip");
+addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+addEventListener("blur", () => { shift = false; document.body.classList.remove("shift"); });
+el("hits").addEventListener("mousemove", e => { if (!shift) return; const t = e.target.closest(".cand"); if (!t || (tipOpen && ctip.dataset.k === t.dataset.k)) return; showTip(t.dataset.k, e.clientX, e.clientY); });
+el("hits").addEventListener("click", e => { if (!shift || e.target.closest(".cand")) return; scene = scene === "hud" ? "inv" : "hud"; hideTip(); render(); });
+document.addEventListener("mousedown", e => { if (tipOpen && !ctip.contains(e.target) && !e.target.closest(".cand")) hideTip(); });
+function badges(o) { return (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : ""); }
+function showTip(keys, x, y) {
+  ctip.dataset.k = keys;
+  ctip.innerHTML = keys.split(",").map(k => `<h4>${OPTS[k].title}</h4>` + OPTS[k].list.map(o => `<div class="o${pick[k] === o.id ? " cur" : ""}" data-k="${k}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("")).join("");
+  ctip.style.display = "block";
+  const w = ctip.offsetWidth, h = ctip.offsetHeight;
+  ctip.style.left = Math.max(4, Math.min(x + 4, innerWidth - w - 8)) + "px";
+  ctip.style.top = Math.max(4, Math.min(y + 4, innerHeight - h - 8)) + "px";
+  tipOpen = true;
+}
+function hideTip() { ctip.style.display = "none"; tipOpen = false; ctip.dataset.k = ""; }
+ctip.addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; pick[o.dataset.k] = o.dataset.id; const k = ctip.dataset.k; const r = ctip.getBoundingClientRect(); render(); showTip(k, r.left - 4, r.top - 4); });
+function renderNotes() {
+  const list = el("noteList"); const scroll = list.scrollTop;
+  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o =>
+    `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" data-key="${k}:${o.id}" placeholder="의견 (선택)">${notes[k + ":" + o.id] || ""}</textarea></div>`).join("")}</div>`).join("");
+  list.querySelectorAll("textarea").forEach(grow); list.scrollTop = scroll;
+}
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+el("noteList").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const r = e.target.closest(".orow"); if (!r) return;
+  pick[r.dataset.k] = r.dataset.id;
+  if (r.dataset.k === "name") scene = "inv"; else if (r.dataset.k !== "icon") scene = "hud";
+  render();
+  const t = document.querySelector(`textarea[data-key="${r.dataset.k}:${r.dataset.id}"]`); if (t) t.focus();
+});
+el("noteList").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") { notes[e.target.dataset.key] = e.target.value; grow(e.target); } });
+el("copy").addEventListener("click", () => {
+  const out = ["[출혈 상태 이상 시안]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]); const n = notes[k + ":" + o.id]; return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  navigator.clipboard.writeText(out).then(() => { const t = el("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+document.fonts.load('20px "Noto KR"').finally(render);
+</script>
+</body>
+</html>
