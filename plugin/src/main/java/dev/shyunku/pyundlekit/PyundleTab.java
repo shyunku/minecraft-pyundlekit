@@ -15,7 +15,7 @@ final class PyundleTab {
 
     /** Gravekeeper and Ember Lord skill names (the command picks the ones the boss in the fight knows). */
     private static final List<String> SKILLS = List.of("slam", "guard", "undead", "roar", "lantern", "touch",
-        "fireball", "gaze", "throw", "pillar", "nova", "leap", "core");
+        "fireball", "gaze", "throw", "pillar", "nova", "leap", "core", "scythe", "clones", "dash", "grid", "harvest");
 
     private final Supplier<Collection<String>> foods;
 

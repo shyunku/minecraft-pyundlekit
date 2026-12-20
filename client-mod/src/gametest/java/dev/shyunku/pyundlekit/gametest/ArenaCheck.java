@@ -53,6 +53,13 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "pyundle boss close");
         context.waitTicks(40);
+        if (System.getenv("PYUNDLE_ARENA_VH") != null) {
+            voidHunter(context);
+            context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
+            context.waitFor(client -> client.level == null, 20 * 20);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if (System.getenv("PYUNDLE_ARENA_EL") != null) {
             emberLord(context);
             context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
@@ -244,6 +251,81 @@ public final class ArenaCheck implements FabricClientGameTest {
     }
 
     /** The Gravekeeper's plan 3 skills: areas, focus immunity, shake, the narrowed view and the safe cells. */
+    /** The Void Hunter, plan 3: music, shots dodge, scythe, dash, clones, harvest, phase 3 grid and cells. */
+    private void voidHunter(ClientGameTestContext context) {
+        cmd(context, "effect clear @s");
+        cmd(context, "effect give @s resistance infinite 4 true");
+        cmd(context, "effect give @s saturation infinite 0 true");
+        cmd(context, "pyundle boss enter void_hunter");
+        context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
+        context.waitFor(client -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth() > 0, 20 * 15);
+        context.waitTicks(80);
+        String music = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: the void hunter track plays (" + music + ")", "boss.bgm_vh".equals(music));
+        stand(context, 14);
+
+        // phase 1
+        skill(context, "dash", "vh-p1-dash", 8);
+        context.waitTicks(60);
+        stand(context, 4);
+        skill(context, "scythe", "vh-p1-scythe", 5);
+        context.waitTicks(40);
+        stand(context, 14);
+        cmd(context, "pyundle boss skill clones");
+        context.waitTicks(60);
+        int clones = context.computeOnClient(c -> {
+            int n = 0;
+            for (var e : c.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Husk) {
+                    n++;
+                }
+            }
+            return n;
+        });
+        context.takeScreenshot("vh-p1-clones");
+        check("clones: the boss and its copies (" + clones + " bodies)", clones >= 4);
+        context.waitTicks(200);
+        stand(context, 14);
+        skill(context, "harvest", "vh-p1-harvest", 20);
+        context.waitTicks(60);
+
+        // phase 2
+        cmd(context, "pyundle boss health 50");
+        context.waitTicks(20);
+        stand(context, 14);
+        skill(context, "dash", "vh-p2-dash", 8);
+        context.waitTicks(160);
+        stand(context, 14);
+        skill(context, "harvest", "vh-p2-harvest", 20);
+        context.waitTicks(80);
+
+        // phase 3
+        cmd(context, "pyundle boss health 30");
+        context.waitTicks(40);
+        String p3 = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: phase 3 track (" + p3 + ")", "boss.bgm_vh_p3".equals(p3));
+        stand(context, 14);
+        skill(context, "grid", "vh-p3-grid", 20);
+        context.waitTicks(60);
+        stand(context, 14);
+        skill(context, "harvest", "vh-p3-harvest", 20);
+        int cells = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.safeCells().size());
+        check("harvest: ten safe cells (" + cells + ")", cells == 10);
+        context.waitTicks(200);
+        int vex = context.computeOnClient(c -> {
+            int n = 0;
+            for (var e : c.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Vex) {
+                    n++;
+                }
+            }
+            return n;
+        });
+        check("phase 3: vexes come (" + vex + ")", vex > 0);
+        cmd(context, "pyundle boss close");
+        context.waitTicks(40);
+    }
+
     /** The Ember Lord, plan 3: music, the gaze strip, the throw, the pillar, the phase 3 nova (focus), the leap. */
     private void emberLord(ClientGameTestContext context) {
         cmd(context, "effect clear @s");
@@ -267,7 +349,14 @@ public final class ArenaCheck implements FabricClientGameTest {
         context.waitTicks(80);
         stand(context, 14);
         cmd(context, "pyundle boss skill fireball");
-        context.waitTicks(50);
+        context.waitFor(c -> {
+            for (var e : c.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball) {
+                    return true;
+                }
+            }
+            return false;
+        }, 20 * 20);
         int balls = context.computeOnClient(c -> {
             int n = 0;
             for (var e : c.level.entitiesForRendering()) {

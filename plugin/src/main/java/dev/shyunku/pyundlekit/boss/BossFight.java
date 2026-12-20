@@ -617,6 +617,11 @@ public final class BossFight {
         if (attacker != null) {
             Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;
             amount *= brain.damageMultiplier(attacker, at, ranged);
+            if (amount <= 0) {
+                // the brain takes nothing from this hit (the Void Hunter dodges shots)
+                event.setCancelled(true);
+                return;
+            }
         }
         if (arena == null && attacker != null && unreachable(attacker)) {
             amount *= settings.unreachableMultiplier;
