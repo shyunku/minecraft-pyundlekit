@@ -38,6 +38,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ThirstHud.register();
         ArmorOverHud.register();
         ArenaHud.register();
+        BossFx.register();
         ThirstRelief.register();
         SocialHud.register();
         Pings.register();
@@ -247,6 +248,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("arenaAsk".equals(message.get("t").getAsString())) {
             ArenaScreens.handleAsk(message);
+            return;
+        }
+
+        if ("bossFx".equals(message.get("t").getAsString())) {
+            BossFx.handle(message);
             return;
         }
 

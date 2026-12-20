@@ -269,6 +269,37 @@ public final class BossFight {
         return kind.mood();
     }
 
+    private long lastBlocked;
+
+    /** A hit during focus: nothing gets through; a clang and a few sparks say so. */
+    private void blocked(Location at, Player hitter) {
+        Location spot = at != null ? at : entity.getLocation().add(0, kind.hitHeight() * 0.6, 0)
+            .add(hitter.getLocation().toVector().subtract(entity.getLocation().toVector()).setY(0).normalize().multiply(0.8));
+        spot.getWorld().spawnParticle(org.bukkit.Particle.CRIT, spot, 8, 0.2, 0.2, 0.2, 0.15);
+        long now = System.currentTimeMillis();
+        if (now - lastBlocked >= 150) {
+            lastBlocked = now;
+            spot.getWorld().playSound(spot, org.bukkit.Sound.ITEM_SHIELD_BLOCK, SoundCategory.HOSTILE, 1.2f, 0.7f);
+            spot.getWorld().playSound(spot, org.bukkit.Sound.BLOCK_ANVIL_LAND, SoundCategory.HOSTILE, 0.35f, 1.8f);
+        }
+    }
+
+    /**
+     * Client mod effects for everyone in the arena (#36 plan 3): attack areas on the ground, screen shake and the
+     * narrowed view. See the client's BossFx for the message.
+     */
+    public void fx(com.google.gson.JsonObject message) {
+        if (entity == null || !(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        message.addProperty("t", "bossFx");
+        for (Player p : center.getWorld().getPlayers()) {
+            if (horizontal(p.getLocation(), center) <= arenaRadius() + 40) {
+                kit.getMenuChannel().sendRaw(p, message);
+            }
+        }
+    }
+
     /** Players with the client mod draw rays out of the body (smaller than the dragon's). */
     private void sendRays(int ticks) {
         if (entity == null || !(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
@@ -495,7 +526,23 @@ public final class BossFight {
             event.setCancelled(true);
             return;
         }
-        if (BossService.IMMUNE.contains(event.getCause()) || brain.invulnerable()) {
+        if (BossService.IMMUNE.contains(event.getCause())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event instanceof EntityDamageByEntityEvent first) {
+            Entity damager = first.getDamager();
+            Player hitter = damager instanceof Player p ? p
+                : damager instanceof Projectile pr && !BossService.isHarmlessProjectile(pr) && pr.getShooter() instanceof Player s ? s : null;
+            if (hitter != null) {
+                boolean shot = damager instanceof Projectile || event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE;
+                brain.onAnyHit(hitter, damager instanceof Projectile pr ? pr.getLocation() : null, shot);
+                if (brain.focusing()) {
+                    blocked(damager instanceof Projectile pr ? pr.getLocation() : null, hitter);
+                }
+            }
+        }
+        if (brain.invulnerable()) {
             event.setCancelled(true);
             return;
         }
@@ -602,6 +649,10 @@ public final class BossFight {
     }
 
     // ---- what the brain uses ----
+
+    public BossBrain brain() {
+        return brain;
+    }
 
     public Husk entity() {
         return entity;

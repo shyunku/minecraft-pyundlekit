@@ -46,6 +46,11 @@ public final class ArenaHud {
     private ArenaHud() {
     }
 
+    /** Tests: the boss health the HUD shows (-1 before the boss). */
+    public static double bossHealth() {
+        return hp;
+    }
+
     public static void register() {
         HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, ID, ArenaHud::extract);
     }

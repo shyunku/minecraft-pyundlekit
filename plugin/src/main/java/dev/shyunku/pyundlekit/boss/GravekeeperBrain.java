@@ -1,6 +1,9 @@
 package dev.shyunku.pyundlekit.boss;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,8 +11,6 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import kr.toxicity.model.api.animation.AnimationIterator;
 import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -21,125 +22,172 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 /**
- * The Gravekeeper's patterns (docs/tasks/0036.md 3.3, design draft 2026-12-20):
+ * The Gravekeeper, plan 3 (docs/tasks/0036.md "기획 3차", numbers in docs/tasks/0036-numbers.md, confirmed
+ * 2026-12-20 23:52). Phases at 70% and 35% health, never back. Ranged damage taken -10/25/40%.
  * <ul>
- * <li>shovel slam: cracks along the ground for 1 s, then a 4-block line in front (18 + 5 piercing, pushed back);</li>
- * <li>binding hands: the ground heaves under three spots for 1 s, then hands hold anyone there for 3 s (4 piercing);</li>
- * <li>lantern: at 66% and 33% health it raises the lantern for 5 s. A ranged hit on the lantern breaks it and stuns
- * the boss for 2 s; otherwise darkness for 6 s and berserk zombies;</li>
- * <li>dive (below 50%): sinks into the ground and comes up behind the farthest player (0.8 s warning, 8 piercing).</li>
+ * <li>shovel slam (basic): a narrow cone to the arena's edge toward the target (10, then 30 degrees); in phase 3 nine
+ * 30 degree sweeps clockwise over 270 degrees with a push;</li>
+ * <li>grave guard: a circle around it (radius 6, then 9 and slowness), in phase 3 the whole arena: dead within 4,
+ * less the farther, rooted 3 s past 30;</li>
+ * <li>king of the undead: zombies around every player (3 grown, then 4 babies whose hits starve), in phase 3 a
+ * passive zombie every second anywhere (+50% damage, 25 at most);</li>
+ * <li>roar of the earth: a 180 degree half circle (nausea), then 270 degrees that kill, then everything but three
+ * 3x3 safe cells kills;</li>
+ * <li>lantern (phase 3, on entry and every 40 s): everyone's view narrows; a hit on the lantern within 3 s clears it
+ * at once, otherwise it stays 12 s;</li>
+ * <li>death's touch (phase 3): the lantern goes out, everyone's view narrows for 5 s, it sinks and comes up under the
+ * farthest player.</li>
  * </ul>
- * Below 25% every cooldown is 25% shorter. Pauses of 1.5 s between patterns are the openings.
+ * Focus (the attack area shown, the boss standing still) makes it immune. Its zombies die with it and when the phase
+ * changes. Rests of 1.2 s between skills are the openings.
  */
 public final class GravekeeperBrain extends SimpleBrain {
     private static final BlockData DIRT = Material.ROOTED_DIRT.createBlockData();
     private static final BlockData CRACK = Material.COARSE_DIRT.createBlockData();
     private static final String MINION_TAG = "pyundle_minion";
+    private static final String HUNGRY_TAG = "pyundle_minion_hunger";
+    private static final double[] RANGED_TAKEN = {0.90, 0.75, 0.60};
+    private static final int REST = 24;
+    private static final double KILL = 1000;
 
-    private enum State { FREE, SLAM, HANDS, LANTERN, DIVE, STUN }
+    private enum Skill { NONE, SLAM, SWEEP, GUARD, UNDEAD, ROAR, LANTERN, TOUCH }
 
-    private State state = State.FREE;
-    private int stateTick;
+    private int phase = 1;
+    private Skill doing = Skill.NONE;
+    private int startedAt;
     private int restUntil;
-    private int slamReady;
-    private int handsReady = 100;
-    private int diveReady;
-    private boolean lantern66;
-    private boolean lantern33;
+    private int focusUntil = -1;
+    private boolean hidden;
 
-    // slam
-    private Vector slamDir;
-    private Location slamFrom;
-    // hands
-    private final List<Location> handSpots = new ArrayList<>();
+    private int slamReady;
+    private int guardReady;
+    private int undeadReady;
+    private int roarReady;
+    private int lanternReady = Integer.MAX_VALUE;
+    private int touchReady = Integer.MAX_VALUE;
+    private int nextPassive;
+
+    // the skill now
+    private Location from;
+    private Vector dir;
+    private float yaw0;
+    private double radius;
+    private final List<int[]> safeCells = new ArrayList<>();
+    private boolean lanternHit;
+    private UUID touchTarget;
+    private Location touchAt;
+
+    // who hit it last (it goes for the nearest, or the one that just hit it)
+    private UUID lastHitter;
+    private int lastHitAt = -1000;
+
+    private final List<Zombie> minions = new ArrayList<>();
     private final Map<UUID, Location> rooted = new HashMap<>();
     private final Map<UUID, Integer> rootedUntil = new HashMap<>();
-    // dive
-    private Location diveTo;
-    private boolean hidden;
-    // lantern
-    private final List<Zombie> minions = new ArrayList<>();
+    private final Listener listener;
 
     public GravekeeperBrain(BossFight fight) {
-        super(fight, "shovel_slam", 1.1, 4.0, 18, 6);
+        super(fight, "shovel_slam", 1.1, 4.0, 20, 4);
+        guardReady = 8 * 20;
+        undeadReady = 12 * 20;
+        roarReady = 16 * 20;
+        listener = new Listener() {
+            @EventHandler(ignoreCancelled = true)
+            public void onMinionHit(EntityDamageByEntityEvent event) {
+                if (event.getDamager().getScoreboardTags().contains(HUNGRY_TAG) && event.getEntity() instanceof Player p) {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 200, 2, false, true, true));
+                }
+            }
+        };
+        fight.plugin().getServer().getPluginManager().registerEvents(listener, fight.plugin());
     }
 
     @Override
     public String phase() {
-        double hp = fight.healthShare();
-        return hp > 0.5 ? "1단계" : hp > 0.25 ? "2단계" : "3단계";
+        return null;
     }
 
     @Override
     public boolean busy() {
-        return state != State.FREE;
+        return doing != Skill.NONE;
+    }
+
+    @Override
+    public boolean focusing() {
+        return fight.ticks() < focusUntil;
     }
 
     @Override
     public boolean invulnerable() {
-        return hidden;
+        return hidden || focusing();
+    }
+
+    @Override
+    public double damageMultiplier(Player attacker, Location at, boolean ranged) {
+        return ranged ? RANGED_TAKEN[phase - 1] : 1.0;
     }
 
     private int cd(double seconds) {
-        double pace = fight.healthShare() <= 0.25 ? 0.75 : 1.0;
-        return (int) Math.round(seconds * 20 * pace * fight.paceScale());
+        return (int) Math.round(seconds * 20 * fight.paceScale());
     }
+
+    // ---- the loop ----
 
     @Override
     public void tick() {
         int t = fight.ticks();
         holdRooted(t);
         minions.removeIf(z -> !z.isValid());
-        int in = t - stateTick;
-        switch (state) {
-            case SLAM -> slam(in);
-            case HANDS -> hands(in);
-            case LANTERN -> lantern(in);
-            case DIVE -> dive(in);
-            case STUN -> {
-                if (in % 10 == 0) {
-                    fight.entity().getWorld().spawnParticle(Particle.SOUL, fight.entity().getLocation().add(0, 3.6, 0), 6, 0.4, 0.1, 0.4, 0.01);
-                }
-                if (in >= 40) {
-                    fight.stopAnimation("stun");
-                    toFree();
-                }
+        checkPhase(t);
+        if (phase == 3 && t >= nextPassive) {
+            nextPassive = t + 20;
+            if (minions.size() < 25) {
+                spawnMinion(randomSpot(fight.arenaRadius() - 4), ThreadLocalRandom.current().nextBoolean(), 1.5, false);
             }
-            case FREE -> free(t);
+        }
+        int in = t - startedAt;
+        switch (doing) {
+            case SLAM -> slam(in);
+            case SWEEP -> sweep(in);
+            case GUARD -> guard(in);
+            case UNDEAD -> undead(in);
+            case ROAR -> roar(in);
+            case LANTERN -> lantern(in);
+            case TOUCH -> touch(in);
+            case NONE -> choose(t);
         }
     }
 
-    private void enter(State next) {
-        state = next;
-        stateTick = fight.ticks();
-    }
-
-    private void toFree() {
-        state = State.FREE;
-        restUntil = fight.ticks() + 30;
-    }
-
-    private void free(int t) {
+    private void checkPhase(int t) {
         double hp = fight.healthShare();
-        Player target = fight.nearestTarget();
-        if (target == null) {
-            stand();
+        int now = hp > 0.70 ? 1 : hp > 0.35 ? 2 : 3;
+        if (now <= phase) {
             return;
         }
-        // the lantern comes first when its health mark is passed
-        if ((!lantern66 && hp <= 0.66) || (!lantern33 && hp <= 0.33)) {
-            if (hp <= 0.33) {
-                lantern33 = true;
-                lantern66 = true;
-            } else {
-                lantern66 = true;
-            }
-            startLantern();
+        phase = now;
+        fight.log("phase %d", phase);
+        killMinions();
+        if (phase == 3) {
+            // the lantern comes first, right after what it is doing now
+            lanternReady = t;
+            touchReady = t + cd(15);
+            nextPassive = t + 60;
+        }
+    }
+
+    private void choose(int t) {
+        Player target = target();
+        if (target == null) {
+            stand();
             return;
         }
         if (t < restUntil) {
@@ -147,23 +195,24 @@ public final class GravekeeperBrain extends SimpleBrain {
             stand();
             return;
         }
-        double d = horizontalTo(target);
-        if (hp < 0.5 && t >= diveReady) {
-            Player far = farthest();
-            if (far != null && horizontalTo(far) > 6) {
-                startDive(far);
-                return;
+        double near = horizontalTo(target);
+        if (phase == 3 && t >= lanternReady) {
+            startLantern();
+        } else if (phase == 3 && t >= touchReady) {
+            startTouch();
+        } else if (t >= roarReady) {
+            startRoar(target);
+        } else if (t >= guardReady && (phase == 3 || near <= guardRadius() + 2)) {
+            startGuard();
+        } else if (phase < 3 && t >= undeadReady) {
+            startUndead();
+        } else if (t >= slamReady) {
+            if (phase == 3) {
+                startSweep(target);
+            } else {
+                startSlam(target);
             }
-        }
-        if (t >= handsReady && (d > 4 || fight.targets().size() >= 3)) {
-            startHands(target);
-            return;
-        }
-        if (d <= 3.8 && t >= slamReady) {
-            startSlam(target);
-            return;
-        }
-        if (d > 3.0) {
+        } else if (near > 6) {
             walkTo(target.getLocation());
         } else {
             face(target.getLocation());
@@ -171,104 +220,501 @@ public final class GravekeeperBrain extends SimpleBrain {
         }
     }
 
+    private void begin(Skill skill, int focusTicks) {
+        doing = skill;
+        startedAt = fight.ticks();
+        focusUntil = focusTicks > 0 ? startedAt + focusTicks : -1;
+        fight.entity().getPathfinder().stopPathfinding();
+        fight.entity().setVelocity(new Vector(0, fight.entity().getVelocity().getY(), 0));
+        stopLoop();
+    }
+
+    private void done() {
+        doing = Skill.NONE;
+        focusUntil = -1;
+        restUntil = fight.ticks() + REST;
+    }
+
     // ---- shovel slam ----
 
     private void startSlam(Player target) {
         face(target.getLocation());
-        fight.entity().getPathfinder().stopPathfinding();
-        stopLoop();
-        slamFrom = fight.entity().getLocation();
-        slamDir = target.getLocation().toVector().subtract(slamFrom.toVector()).setY(0);
-        if (slamDir.lengthSquared() < 1e-6) {
-            slamDir = slamFrom.getDirection().setY(0);
-        }
-        slamDir.normalize();
-        fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 1f);
-        slamReady = fight.ticks() + cd(6);
-        enter(State.SLAM);
+        aimAt(target.getLocation());
+        int focus = 12;
+        begin(Skill.SLAM, focus);
+        double half = phase == 1 ? 5 : 15;
+        sector(from, yaw(dir), half, 0, reach(), focus, false);
+        fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / focus);
+        slamReady = fight.ticks() + cd(phase == 1 ? 4 : 3.4);
     }
 
     private void slam(int in) {
-        World world = fight.entity().getWorld();
-        if (in < 22 && in % 3 == 0) {
-            // the crack along the ground: where the hit will land
-            for (double s = 1; s <= 4; s += 0.5) {
-                Location at = slamFrom.clone().add(slamDir.clone().multiply(s)).add(0, 0.1, 0);
-                world.spawnParticle(Particle.BLOCK, at, 2, 0.25, 0.02, 0.25, 0, CRACK);
-            }
-        }
-        if (in == 22) {
+        if (in == 12) {
+            double half = phase == 1 ? 5 : 15;
+            double normal = phase == 1 ? 20 : 24;
+            double fixed = phase == 1 ? 2 : 2.4;
             fight.playSound("shovel_slam");
-            for (double s = 1; s <= 4; s += 0.5) {
-                Location at = slamFrom.clone().add(slamDir.clone().multiply(s)).add(0, 0.2, 0);
-                world.spawnParticle(Particle.BLOCK, at, 12, 0.4, 0.2, 0.4, 0, CRACK);
-            }
+            crackLine(from, dir, 18);
+            shake(0.35, 6);
             for (Player p : fight.targets()) {
-                if (inLine(p.getLocation(), slamFrom, slamDir, 4.3, 0.75)) {
-                    fight.meleeHit(p, 18);
-                    fight.pierceHit(p, 5);
-                    p.setVelocity(slamDir.clone().multiply(0.9).setY(0.35));
+                if (inSector(p.getLocation(), from, dir, half, 0, reach())) {
+                    hit(p, normal, fixed);
                 }
             }
         }
-        if (in >= 40) {
-            toFree();
+        if (in >= 22) {
+            done();
         }
     }
 
-    // ---- binding hands ----
+    // ---- phase 3: nine sweeps ----
 
-    private void startHands(Player target) {
-        fight.entity().getPathfinder().stopPathfinding();
-        face(target.getLocation());
-        stand();
-        handSpots.clear();
-        handSpots.add(target.getLocation().clone());
-        List<Player> others = new ArrayList<>(fight.targets());
-        others.remove(target);
-        java.util.Collections.shuffle(others);
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        while (handSpots.size() < 3) {
-            if (!others.isEmpty()) {
-                handSpots.add(others.remove(0).getLocation().clone());
-            } else {
-                handSpots.add(target.getLocation().clone().add(random.nextDouble(-3, 3), 0, random.nextDouble(-3, 3)));
+    private void startSweep(Player target) {
+        aimAt(target.getLocation());
+        yaw0 = yaw(dir) - 135f;
+        begin(Skill.SWEEP, 9 * 8);
+        slamReady = fight.ticks() + cd(6);
+    }
+
+    private void sweep(int in) {
+        int i = in / 8;
+        int step = in % 8;
+        if (i >= 9) {
+            if (in >= 9 * 8 + 10) {
+                done();
+            }
+            return;
+        }
+        float center = yaw0 + 30f * i + 15f;
+        Vector d = dirOf(center);
+        if (step == 0) {
+            face(from.clone().add(d));
+            sector(from, center, 15, 0, reach(), 8, false);
+            fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / 8);
+        }
+        if (step == 7) {
+            fight.playSound("shovel_slam", from, 0.9f + i * 0.03f);
+            crackLine(from, d, 14);
+            shake(0.3, 4);
+            for (Player p : fight.targets()) {
+                if (inSector(p.getLocation(), from, d, 15, 0, reach())) {
+                    hit(p, 24, 2.4);
+                    p.setVelocity(d.clone().multiply(1.1).setY(0.45));
+                }
             }
         }
-        handsReady = fight.ticks() + cd(12);
-        stopLoop();
-        fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 1f);
-        enter(State.HANDS);
     }
 
-    private void hands(int in) {
+    // ---- grave guard ----
+
+    private double guardRadius() {
+        return phase == 1 ? 6 : 9;
+    }
+
+    private void startGuard() {
+        from = fight.entity().getLocation();
+        int focus = phase == 3 ? 50 : 30;
+        begin(Skill.GUARD, focus);
+        if (phase == 3) {
+            sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
+            sector(from, 0, 180, 0, 4, focus, true);
+        } else {
+            sector(from, 0, 180, 0, guardRadius(), focus, false);
+        }
+        fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 30f / focus);
+        guardReady = fight.ticks() + cd(phase == 1 ? 14 : phase == 2 ? 12 : 16);
+    }
+
+    private void guard(int in) {
+        int focus = phase == 3 ? 50 : 30;
         World world = fight.entity().getWorld();
-        if (in < 20 && in % 4 == 0) {
-            for (Location at : handSpots) {
-                world.spawnParticle(Particle.BLOCK, at.clone().add(0, 0.1, 0), 10, 0.5, 0.05, 0.5, 0, DIRT);
-                if (in % 8 == 0) {
-                    world.playSound(at, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1f, 0.6f);
+        if (in < focus && in % 5 == 0) {
+            world.spawnParticle(Particle.SOUL, from.clone().add(0, 0.3, 0), 6, 1.5, 0.1, 1.5, 0.01);
+        }
+        if (in == focus) {
+            world.spawnParticle(Particle.BLOCK, from.clone().add(0, 0.3, 0), 80, guardRadius() / 2, 0.3, guardRadius() / 2, 0, DIRT);
+            world.playSound(from, Sound.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.HOSTILE, 1.6f, 0.6f);
+            fight.playSound("chain", from, 0.7f);
+            shake(phase == 3 ? 1.2 : 0.6, phase == 3 ? 16 : 10);
+            for (Player p : fight.targets()) {
+                double d = BossFight.horizontal(p.getLocation(), from);
+                Vector out = p.getLocation().toVector().subtract(from.toVector()).setY(0);
+                out = out.lengthSquared() < 1e-6 ? new Vector(0, 0, 1) : out.normalize();
+                if (phase < 3) {
+                    if (d > guardRadius() + 0.5 || Math.abs(p.getLocation().getY() - from.getY()) > 3) {
+                        continue;
+                    }
+                    hit(p, phase == 1 ? 22 : 26, phase == 1 ? 3 : 3.6);
+                    p.setVelocity(out.multiply(1.3).setY(0.5));
+                    if (phase == 2) {
+                        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
+                    }
+                } else {
+                    if (d <= 4) {
+                        fight.pierceHit(p, KILL);
+                        continue;
+                    }
+                    if (d <= 30) {
+                        double k = (d - 4) / 26.0;
+                        hit(p, 34 - 26 * k, 4 - 2 * k);
+                    } else {
+                        fight.pierceHit(p, 2);
+                        root(p, 60);
+                    }
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
                 }
+            }
+        }
+        if (in >= focus + 12) {
+            done();
+        }
+    }
+
+    // ---- king of the undead ----
+
+    private void startUndead() {
+        begin(Skill.UNDEAD, 20);
+        fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 1.5f);
+        undeadReady = fight.ticks() + cd(phase == 1 ? 25 : 22);
+    }
+
+    private void undead(int in) {
+        if (in < 20 && in % 4 == 0) {
+            for (Player p : fight.targets()) {
+                p.getWorld().spawnParticle(Particle.BLOCK, p.getLocation().add(0, 0.1, 0), 10, 2.5, 0.05, 2.5, 0, DIRT);
             }
         }
         if (in == 20) {
-            for (Location at : handSpots) {
-                world.spawnParticle(Particle.BLOCK, at.clone().add(0, 0.4, 0), 30, 0.4, 0.4, 0.4, 0, DIRT);
-                world.spawnParticle(Particle.SOUL, at.clone().add(0, 0.6, 0), 8, 0.3, 0.4, 0.3, 0.02);
-                world.playSound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.HOSTILE, 0.7f, 0.6f);
-                for (Player p : fight.targets()) {
-                    if (BossFight.horizontal(p.getLocation(), at) <= 1.3 && Math.abs(p.getLocation().getY() - at.getY()) < 2) {
-                        fight.pierceHit(p, 4);
-                        root(p, 60);
+            fight.playSound("chain", fight.entity().getLocation(), 0.6f);
+            for (Player p : fight.targets()) {
+                int n = phase == 1 ? 3 : 4;
+                for (int i = 0; i < n; i++) {
+                    double a = Math.PI * 2 * i / n + ThreadLocalRandom.current().nextDouble(0.5);
+                    Location at = p.getLocation().add(Math.cos(a) * 3.5, 0, Math.sin(a) * 3.5);
+                    spawnMinion(at, phase == 2, 1.0, phase == 2);
+                }
+            }
+        }
+        if (in >= 30) {
+            done();
+        }
+    }
+
+    private void spawnMinion(Location at, boolean baby, double damage, boolean hungry) {
+        if (at == null) {
+            return;
+        }
+        at.setY(at.getWorld().getHighestBlockYAt(at, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1);
+        if (at.getY() > ArenaWorld.FLOOR_Y + 3 && ArenaWorld.is(at.getWorld())) {
+            at.setY(ArenaWorld.FLOOR_Y + 1);
+        }
+        Zombie z = at.getWorld().spawn(at, Zombie.class, zombie -> {
+            zombie.addScoreboardTag(MINION_TAG);
+            if (hungry) {
+                zombie.addScoreboardTag(HUNGRY_TAG);
+            }
+            zombie.setPersistent(false);
+            if (baby) {
+                zombie.setBaby();
+            } else {
+                zombie.setAdult();
+            }
+            zombie.setShouldBurnInDay(false);
+            zombie.setCanPickupItems(false);
+            zombie.getEquipment().clear();
+            scale(zombie, Attribute.ATTACK_DAMAGE, damage);
+            scale(zombie, Attribute.FOLLOW_RANGE, 3);
+        });
+        at.getWorld().spawnParticle(Particle.BLOCK, at, 25, 0.4, 0.3, 0.4, 0, DIRT);
+        Player target = nearestTo(at);
+        if (target != null) {
+            z.setTarget(target);
+        }
+        minions.add(z);
+    }
+
+    private void killMinions() {
+        for (Zombie z : minions) {
+            if (z.isValid()) {
+                z.getWorld().spawnParticle(Particle.SOUL, z.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3, 0.02);
+                z.remove();
+            }
+        }
+        minions.clear();
+    }
+
+    // ---- roar of the earth ----
+
+    private int roarFocus() {
+        return phase == 1 ? 40 : phase == 2 ? 50 : 60;
+    }
+
+    private void startRoar(Player target) {
+        aimAt(target.getLocation());
+        face(target.getLocation());
+        int focus = roarFocus();
+        begin(Skill.ROAR, focus);
+        if (phase == 3) {
+            pickSafeCells();
+            cells(focus);
+        } else {
+            sector(from, yaw(dir), phase == 1 ? 90 : 135, 0, reach(), focus, phase == 2);
+        }
+        fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / focus);
+        roarReady = fight.ticks() + cd(phase == 1 ? 20 : phase == 2 ? 24 : 28);
+    }
+
+    private void roar(int in) {
+        int focus = roarFocus();
+        World world = fight.entity().getWorld();
+        if (in < focus && in % 10 == 0) {
+            world.playSound(from, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.6f, 0.5f);
+            shake(0.12, 10);
+        }
+        if (in == focus) {
+            world.playSound(from, Sound.ENTITY_RAVAGER_ROAR, SoundCategory.HOSTILE, 2f, 0.5f);
+            world.playSound(from, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 1.5f, 0.6f);
+            shake(phase == 1 ? 0.9 : 1.5, 20);
+            for (Player p : fight.targets()) {
+                if (phase == 3) {
+                    if (!inSafeCell(p.getLocation())) {
+                        fight.log("roar: %s outside the safe cells at %.1f %.1f", p.getName(), p.getLocation().getX(), p.getLocation().getZ());
+                        fight.pierceHit(p, KILL);
+                    }
+                } else if (inSector(p.getLocation(), from, dir, phase == 1 ? 90 : 135, 0, reach())) {
+                    if (phase == 1) {
+                        hit(p, 18, 4);
+                        p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 200, 0, false, true, true));
+                    } else {
+                        fight.pierceHit(p, KILL);
                     }
                 }
             }
-            fight.playSound("chain", fight.entity().getLocation(), 0.8f);
+            for (int i = 0; i < 24; i++) {
+                Location at = randomSpot(fight.arenaRadius() - 2);
+                if (at != null) {
+                    world.spawnParticle(Particle.BLOCK, at.add(0, 0.3, 0), 20, 1.2, 0.3, 1.2, 0, CRACK);
+                }
+            }
         }
-        if (in >= 30) {
-            toFree();
+        if (in >= focus + 14) {
+            done();
         }
     }
+
+    /** Three 3x3 cells; one a short run from each of up to three players, the rest anywhere. */
+    private void pickSafeCells() {
+        safeCells.clear();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<Player> players = new ArrayList<>(fight.targets());
+        Collections.shuffle(players);
+        Location c = fight.center;
+        double limit = fight.arenaRadius() - 6;
+        int tries = 0;
+        while (safeCells.size() < 3 && tries++ < 200) {
+            Location base;
+            if (safeCells.size() < players.size()) {
+                double a = random.nextDouble(Math.PI * 2);
+                double d = random.nextDouble(5, 9);
+                base = players.get(safeCells.size()).getLocation().add(Math.cos(a) * d, 0, Math.sin(a) * d);
+            } else {
+                base = randomSpot(limit - 5);
+            }
+            if (base == null || BossFight.horizontal(base, c) > limit) {
+                continue;
+            }
+            int x = base.getBlockX() - 1;
+            int z = base.getBlockZ() - 1;
+            boolean apart = true;
+            for (int[] cell : safeCells) {
+                if (Math.abs(cell[0] - x) < 6 && Math.abs(cell[1] - z) < 6) {
+                    apart = false;
+                }
+            }
+            if (apart) {
+                safeCells.add(new int[] {x, z});
+            }
+        }
+    }
+
+    private boolean inSafeCell(Location at) {
+        for (int[] cell : safeCells) {
+            if (at.getX() >= cell[0] && at.getX() < cell[0] + 3 && at.getZ() >= cell[1] && at.getZ() < cell[1] + 3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---- lantern (phase 3) ----
+
+    private void startLantern() {
+        begin(Skill.LANTERN, 0);
+        lanternHit = false;
+        fight.animate("lantern_raise", AnimationIterator.Type.HOLD_ON_LAST, 1f);
+        lanternReady = fight.ticks() + cd(40);
+    }
+
+    private void lantern(int in) {
+        World world = fight.entity().getWorld();
+        Location lamp = lanternSpot();
+        if (in == 8) {
+            fight.playSound("lantern");
+            vignette(60 + 20);
+        }
+        if (in % 4 == 0 && !lanternHit) {
+            world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 5, 0.15, 0.15, 0.15, 0.01);
+        }
+        if (in == 8 + 60 && !lanternHit) {
+            // nobody hit it in time: the view stays narrow
+            vignette(12 * 20);
+            fight.log("lantern not hit: view narrowed 12 s");
+        }
+        if (in >= 8 + 60 || (lanternHit && in >= 8)) {
+            fight.stopAnimation("lantern_raise");
+            done();
+        }
+    }
+
+    @Override
+    public void onAnyHit(Player attacker, Location at, boolean ranged) {
+        int t = fight.ticks();
+        if (!fight.targets().contains(attacker)) {
+            return;
+        }
+        lastHitter = attacker.getUniqueId();
+        lastHitAt = t;
+        if (doing != Skill.LANTERN || lanternHit || t - startedAt < 8) {
+            return;
+        }
+        // a projectile up at the lantern, or a swing or a pistol shot aimed above the shoulders
+        boolean high;
+        if (at != null) {
+            high = at.getY() - fight.entity().getLocation().getY() >= 2.2;
+        } else {
+            Location eye = attacker.getEyeLocation();
+            Vector look = eye.getDirection();
+            double dist = BossFight.horizontal(eye, fight.entity().getLocation());
+            double flat = Math.sqrt(look.getX() * look.getX() + look.getZ() * look.getZ());
+            double yAt = eye.getY() + (flat < 1e-6 ? 0 : look.getY() / flat * dist);
+            high = yAt - fight.entity().getLocation().getY() >= 2.2;
+        }
+        if (!high) {
+            return;
+        }
+        lanternHit = true;
+        World world = fight.entity().getWorld();
+        Location lamp = lanternSpot();
+        world.playSound(lamp, Sound.BLOCK_GLASS_BREAK, SoundCategory.HOSTILE, 1.5f, 0.7f);
+        world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 30, 0.3, 0.3, 0.3, 0.08);
+        vignette(0);
+        fight.log("lantern hit by %s: view back", attacker.getName());
+    }
+
+    /** Where the raised lantern hangs: up and to the boss's left. */
+    private Location lanternSpot() {
+        Location boss = fight.entity().getLocation();
+        Vector forward = boss.getDirection().setY(0);
+        if (forward.lengthSquared() < 1e-6) {
+            forward = new Vector(0, 0, 1);
+        }
+        forward.normalize();
+        Vector left = new Vector(forward.getZ(), 0, -forward.getX());
+        return boss.clone().add(left.multiply(0.8)).add(forward.multiply(0.4)).add(0, 2.9, 0);
+    }
+
+    // ---- death's touch (phase 3) ----
+
+    private void startTouch() {
+        begin(Skill.TOUCH, 30);
+        touchTarget = null;
+        touchAt = null;
+        touchReady = fight.ticks() + cd(30);
+    }
+
+    private void touch(int in) {
+        World world = fight.entity().getWorld();
+        Location boss = fight.entity().getLocation();
+        if (in < 30 && in % 3 == 0) {
+            // the lantern goes out: the warning that it is about to sink
+            Location lamp = boss.clone().add(0, 1.6, 0);
+            world.spawnParticle(Particle.LARGE_SMOKE, lamp, 3, 0.2, 0.2, 0.2, 0.01);
+            if (in == 0) {
+                world.playSound(lamp, Sound.BLOCK_FIRE_EXTINGUISH, SoundCategory.HOSTILE, 1.5f, 0.6f);
+            }
+        }
+        if (in == 30) {
+            vignette(100);
+            fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
+            world.playSound(boss, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 2f, 0.5f);
+            world.spawnParticle(Particle.BLOCK, boss.clone().add(0, 0.2, 0), 30, 0.8, 0.2, 0.8, 0, DIRT);
+            Player far = farthest();
+            touchTarget = far == null ? null : far.getUniqueId();
+        }
+        if (in == 40) {
+            setHidden(true);
+        }
+        if (in >= 60 && in < 64) {
+            Player far = touchTarget == null ? null : fight.entity().getServer().getPlayer(touchTarget);
+            if (far != null && BossFight.fighting(far)) {
+                touchAt = far.getLocation().clone();
+            } else if (touchAt == null) {
+                touchAt = fight.center.clone();
+            }
+        }
+        if (in >= 60 && in < 76 && touchAt != null) {
+            if (in % 2 == 0) {
+                world.spawnParticle(Particle.BLOCK, touchAt.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
+            }
+            if (in == 60) {
+                world.playSound(touchAt, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.4f, 0.7f);
+            }
+            if (in == 64) {
+                // where it comes up: fixed from here on, so the target can still step out
+                sector(touchAt, 0, 180, 0, 2.8, 12, false);
+            }
+        }
+        if (in == 76 && touchAt != null) {
+            Location up = touchAt.clone();
+            up.setY(ArenaWorld.is(up.getWorld()) ? ArenaWorld.FLOOR_Y + 1 : up.getY());
+            Player near = nearestTo(up);
+            if (near != null) {
+                up.setDirection(near.getLocation().toVector().subtract(up.toVector()).setY(0));
+            }
+            fight.entity().teleport(up);
+            fight.stopAnimation("dive");
+            fight.animate("emerge", AnimationIterator.Type.PLAY_ONCE, 1f);
+            setHidden(false);
+            world.spawnParticle(Particle.BLOCK, up.clone().add(0, 0.5, 0), 60, 1.2, 0.6, 1.2, 0, DIRT);
+            world.playSound(up, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.HOSTILE, 1.5f, 0.5f);
+            fight.playSound("shovel_slam", up, 0.8f);
+            shake(0.8, 12);
+            for (Player p : fight.targets()) {
+                if (p.getLocation().distance(up) <= 2.8) {
+                    hit(p, 26, 4);
+                    Vector out = p.getLocation().toVector().subtract(up.toVector()).setY(0);
+                    out = out.lengthSquared() < 1e-6 ? new Vector(0, 0, 1) : out.normalize();
+                    p.setVelocity(out.multiply(1.0).setY(0.9));
+                }
+            }
+        }
+        if (in >= 90) {
+            done();
+        }
+    }
+
+    private void setHidden(boolean hide) {
+        hidden = hide;
+        for (Player p : fight.entity().getWorld().getPlayers()) {
+            if (hide) {
+                fight.tracker().hide(BukkitAdapter.adapt(p));
+            } else {
+                fight.tracker().show(BukkitAdapter.adapt(p));
+            }
+        }
+    }
+
+    // ---- roots ----
 
     private void root(Player p, int ticks) {
         rooted.put(p.getUniqueId(), p.getLocation().clone());
@@ -302,201 +748,151 @@ public final class GravekeeperBrain extends SimpleBrain {
         }
     }
 
-    // ---- lantern ----
+    // ---- client effects ----
 
-    private void startLantern() {
-        fight.entity().getPathfinder().stopPathfinding();
-        stopLoop();
-        fight.animate("lantern_raise", AnimationIterator.Type.HOLD_ON_LAST, 1f);
-        enter(State.LANTERN);
+    private int sector(Location c, float yaw, double half, double r0, double r1, int ticks, boolean kill) {
+        JsonObject m = new JsonObject();
+        int id = ++fxCounter;
+        m.addProperty("a", "area");
+        m.addProperty("id", id);
+        m.addProperty("shape", "sector");
+        m.addProperty("x", c.getX());
+        m.addProperty("y", floorY(c));
+        m.addProperty("z", c.getZ());
+        m.addProperty("yaw", yaw);
+        m.addProperty("half", half);
+        m.addProperty("r0", r0);
+        m.addProperty("r1", Math.min(r1, fight.arenaRadius() * 2.2));
+        m.addProperty("clip", fight.arenaRadius());
+        m.addProperty("cx", fight.center.getX());
+        m.addProperty("cz", fight.center.getZ());
+        m.addProperty("ticks", ticks);
+        m.addProperty("kill", kill);
+        fight.fx(m);
+        return id;
     }
 
-    private void lantern(int in) {
-        World world = fight.entity().getWorld();
-        Location lamp = lanternSpot();
-        if (in == 12) {
-            fight.playSound("lantern");
+    private void cells(int ticks) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "area");
+        m.addProperty("id", ++fxCounter);
+        m.addProperty("shape", "cells");
+        m.addProperty("x", fight.center.getX());
+        m.addProperty("y", floorY(fight.center));
+        m.addProperty("z", fight.center.getZ());
+        m.addProperty("r", fight.arenaRadius());
+        JsonArray list = new JsonArray();
+        for (int[] cell : safeCells) {
+            JsonArray a = new JsonArray();
+            a.add(cell[0]);
+            a.add(cell[1]);
+            a.add(3);
+            list.add(a);
         }
-        if (in % 5 == 0) {
-            world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 5, 0.15, 0.15, 0.15, 0.01);
-        }
-        if (in % 30 == 15) {
-            fight.playSound("chain", lamp, 1.0f);
-        }
-        if (in >= 100) {
-            // nobody broke it: darkness and berserk zombies
-            fight.stopAnimation("lantern_raise");
-            for (Player p : fight.targets()) {
-                p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0, false, false, true));
-            }
-            int count = Math.min(5, 2 + fight.targets().size() / 2);
-            for (int i = 0; i < count; i++) {
-                spawnMinion();
-            }
-            world.playSound(fight.entity().getLocation(), Sound.ENTITY_WARDEN_SONIC_CHARGE, SoundCategory.HOSTILE, 1.5f, 0.6f);
-            toFree();
-        }
+        m.add("cells", list);
+        m.addProperty("ticks", ticks);
+        m.addProperty("kill", true);
+        fight.fx(m);
     }
 
-    /** Where the raised lantern hangs: up and to the boss's left. */
-    private Location lanternSpot() {
-        Location boss = fight.entity().getLocation();
-        Vector forward = boss.getDirection().setY(0);
-        if (forward.lengthSquared() < 1e-6) {
-            forward = new Vector(0, 0, 1);
-        }
-        forward.normalize();
-        Vector left = new Vector(forward.getZ(), 0, -forward.getX());
-        return boss.clone().add(left.multiply(0.8)).add(forward.multiply(0.4)).add(0, 2.9, 0);
+    private static int fxCounter;
+
+    private void shake(double power, int ticks) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "shake");
+        m.addProperty("power", power);
+        m.addProperty("ticks", ticks);
+        fight.fx(m);
     }
 
-    @Override
-    public void onRangedHit(Player attacker, Location at) {
-        if (state != State.LANTERN || fight.ticks() - stateTick < 10) {
-            return;
-        }
-        // a projectile up at the lantern, or a pistol shot aimed above the shoulders
-        boolean high;
-        if (at != null) {
-            high = at.getY() - fight.entity().getLocation().getY() >= 2.2;
-        } else {
-            Location eye = attacker.getEyeLocation();
-            Vector look = eye.getDirection();
-            double dist = BossFight.horizontal(eye, fight.entity().getLocation());
-            double flat = Math.sqrt(look.getX() * look.getX() + look.getZ() * look.getZ());
-            double yAt = eye.getY() + (flat < 1e-6 ? 0 : look.getY() / flat * dist);
-            high = yAt - fight.entity().getLocation().getY() >= 2.2;
-        }
-        if (!high) {
-            return;
-        }
-        World world = fight.entity().getWorld();
-        Location lamp = lanternSpot();
-        world.playSound(lamp, Sound.BLOCK_GLASS_BREAK, SoundCategory.HOSTILE, 1.5f, 0.7f);
-        world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 30, 0.3, 0.3, 0.3, 0.08);
-        fight.stopAnimation("lantern_raise");
-        fight.log("lantern broken by %s", attacker.getName());
-        stopLoop();
-        fight.animate("stun", AnimationIterator.Type.LOOP, 1f);
-        enter(State.STUN);
+    /** Everyone's view narrows for this long (0 = back to normal now). */
+    private void vignette(int ticks) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "vignette");
+        m.addProperty("ticks", ticks);
+        fight.fx(m);
     }
 
-    private void spawnMinion() {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        double angle = random.nextDouble(Math.PI * 2);
-        Location at = fight.entity().getLocation().add(Math.cos(angle) * 4, 0, Math.sin(angle) * 4);
-        at.setY(at.getWorld().getHighestBlockYAt(at) + 1);
-        Zombie z = at.getWorld().spawn(at, Zombie.class, zombie -> {
-            zombie.addScoreboardTag(MINION_TAG);
-            zombie.setPersistent(false);
-            zombie.setAdult();
-            zombie.setShouldBurnInDay(false);
-            zombie.setCanPickupItems(false);
-            zombie.getEquipment().clear();
-            zombie.getEquipment().setHelmetDropChance(0);
-            scale(zombie, Attribute.SCALE, 1.1);
-            scale(zombie, Attribute.MOVEMENT_SPEED, 1.35);
-            scale(zombie, Attribute.ATTACK_DAMAGE, 1.5);
-        });
-        at.getWorld().spawnParticle(Particle.BLOCK, at, 25, 0.4, 0.3, 0.4, 0, DIRT);
-        Player target = fight.nearestTarget();
-        if (target != null) {
-            z.setTarget(target);
-        }
-        minions.add(z);
-    }
-
-    private static void scale(Zombie z, Attribute attribute, double factor) {
-        AttributeInstance a = z.getAttribute(attribute);
-        if (a != null) {
-            a.setBaseValue(a.getBaseValue() * factor);
-        }
-    }
-
-    // ---- dive ----
-
-    private void startDive(Player far) {
-        fight.entity().getPathfinder().stopPathfinding();
-        stopLoop();
-        diveTo = null;
-        fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
-        enter(State.DIVE);
-        fight.log("dive toward %s", far.getName());
-        diveTarget = far.getUniqueId();
-        diveReady = fight.ticks() + cd(15);
-    }
-
-    private UUID diveTarget;
-
-    private void dive(int in) {
-        World world = fight.entity().getWorld();
-        Location boss = fight.entity().getLocation();
-        if (in < 10 && in % 2 == 0) {
-            world.spawnParticle(Particle.BLOCK, boss.clone().add(0, 0.2, 0), 20, 0.8, 0.2, 0.8, 0, DIRT);
-        }
-        if (in == 10) {
-            world.playSound(boss, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 2f, 0.5f);
-            setHidden(true);
-        }
-        if (in == 22) {
-            Player far = diveTarget == null ? null : fight.entity().getServer().getPlayer(diveTarget);
-            if (far == null || !BossFight.fighting(far)) {
-                far = farthest();
-            }
-            Location base = far != null ? far.getLocation() : fight.center;
-            Vector back = base.getDirection().setY(0);
-            if (back.lengthSquared() < 1e-6) {
-                back = new Vector(0, 0, 1);
-            }
-            diveTo = base.clone().subtract(back.normalize().multiply(1.8));
-            diveTo.setY(world.getHighestBlockYAt(diveTo) + 1);
-            if (Math.abs(diveTo.getY() - base.getY()) > 3) {
-                diveTo = base.clone();
-            }
-        }
-        if (in > 22 && in < 38 && diveTo != null && in % 2 == 0) {
-            world.spawnParticle(Particle.BLOCK, diveTo.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
-            if (in % 6 == 0) {
-                world.playSound(diveTo, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.2f, 0.7f);
-            }
-        }
-        if (in == 38 && diveTo != null) {
-            Location up = diveTo.clone();
-            Player near = fight.nearestTarget();
-            if (near != null) {
-                up.setDirection(near.getLocation().toVector().subtract(up.toVector()).setY(0));
-            }
-            fight.entity().teleport(up);
-            fight.stopAnimation("dive");
-            fight.animate("emerge", AnimationIterator.Type.PLAY_ONCE, 1f);
-            setHidden(false);
-            world.spawnParticle(Particle.BLOCK, up.clone().add(0, 0.5, 0), 60, 1.2, 0.6, 1.2, 0, DIRT);
-            world.playSound(up, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.HOSTILE, 1.5f, 0.5f);
-            fight.playSound("shovel_slam", up, 0.8f);
-            for (Player p : fight.targets()) {
-                if (p.getLocation().distance(up) <= 2.5) {
-                    fight.pierceHit(p, 8);
-                    p.setVelocity(p.getVelocity().setY(0.9));
-                }
-            }
-        }
-        if (in >= 50) {
-            toFree();
-        }
-    }
-
-    private void setHidden(boolean hide) {
-        hidden = hide;
-        for (Player p : fight.entity().getWorld().getPlayers()) {
-            if (hide) {
-                fight.tracker().hide(BukkitAdapter.adapt(p));
-            } else {
-                fight.tracker().show(BukkitAdapter.adapt(p));
-            }
-        }
+    private double floorY(Location at) {
+        return ArenaWorld.is(at.getWorld()) ? ArenaWorld.FLOOR_Y + 1 : at.getY();
     }
 
     // ---- helpers ----
+
+    private void hit(Player p, double normal, double fixed) {
+        fight.meleeHit(p, normal);
+        if (fixed > 0 && !p.isDead()) {
+            fight.pierceHit(p, fixed);
+        }
+    }
+
+    /** Far enough to reach the arena's edge from anywhere inside it. */
+    private double reach() {
+        return fight.arenaRadius() * 2.2;
+    }
+
+    private void aimAt(Location at) {
+        from = fight.entity().getLocation();
+        dir = at.toVector().subtract(from.toVector()).setY(0);
+        if (dir.lengthSquared() < 1e-6) {
+            dir = from.getDirection().setY(0);
+        }
+        if (dir.lengthSquared() < 1e-6) {
+            dir = new Vector(0, 0, 1);
+        }
+        dir.normalize();
+    }
+
+    private void crackLine(Location start, Vector d, double length) {
+        World world = start.getWorld();
+        for (double s = 1; s <= length; s += 1.0) {
+            world.spawnParticle(Particle.BLOCK, start.clone().add(d.clone().multiply(s)).add(0, 0.2, 0), 6, 0.3, 0.15, 0.3, 0, CRACK);
+        }
+    }
+
+    /** Minecraft yaw of a flat direction (0 = +z, 90 = -x). */
+    static float yaw(Vector d) {
+        return (float) Math.toDegrees(Math.atan2(-d.getX(), d.getZ()));
+    }
+
+    static Vector dirOf(float yaw) {
+        double r = Math.toRadians(yaw);
+        return new Vector(-Math.sin(r), 0, Math.cos(r));
+    }
+
+    /** Inside a ring sector around c: half angle (degrees, 180 = the whole ring) about d, radius r0 to r1. */
+    static boolean inSector(Location at, Location c, Vector d, double half, double r0, double r1) {
+        Vector to = at.toVector().subtract(c.toVector());
+        if (Math.abs(to.getY()) > 3) {
+            return false;
+        }
+        to.setY(0);
+        double dist = to.length();
+        if (dist < r0 || dist > r1 + 0.4) {
+            return false;
+        }
+        if (half >= 180 || dist < 0.8) {
+            return true;
+        }
+        double along = to.dot(d);
+        if (along / dist >= Math.cos(Math.toRadians(half)) - 1e-9) {
+            return true;
+        }
+        // a player's half width counts at the edge of a narrow cone
+        double side = to.clone().subtract(d.clone().multiply(along)).length();
+        double edge = along * Math.tan(Math.toRadians(half));
+        return along > 0 && side <= edge + 0.4;
+    }
+
+    private Player target() {
+        if (lastHitter != null && fight.ticks() - lastHitAt <= 60) {
+            Player p = fight.entity().getServer().getPlayer(lastHitter);
+            if (p != null && fight.targets().contains(p)) {
+                return p;
+            }
+        }
+        return fight.nearestTarget();
+    }
 
     private double horizontalTo(Player p) {
         return BossFight.horizontal(p.getLocation(), fight.entity().getLocation());
@@ -515,34 +911,85 @@ public final class GravekeeperBrain extends SimpleBrain {
         return best;
     }
 
-    /** Inside a strip of the given length and half width starting at {@code from} along {@code dir}. */
-    private static boolean inLine(Location at, Location from, Vector dir, double length, double halfWidth) {
-        Vector to = at.toVector().subtract(from.toVector());
-        if (Math.abs(to.getY()) > 2.5) {
-            return false;
+    private Player nearestTo(Location at) {
+        Player best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Player p : fight.targets()) {
+            if (p.getWorld() != at.getWorld()) {
+                continue;
+            }
+            double d = p.getLocation().distanceSquared(at);
+            if (d < bestD) {
+                bestD = d;
+                best = p;
+            }
         }
-        to.setY(0);
-        double along = to.dot(dir);
-        if (along < -0.5 || along > length) {
-            return false;
+        return best;
+    }
+
+    private Location randomSpot(double maxRadius) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double a = random.nextDouble(Math.PI * 2);
+        double d = Math.sqrt(random.nextDouble()) * Math.max(1, maxRadius);
+        return fight.center.clone().add(Math.cos(a) * d, 0, Math.sin(a) * d);
+    }
+
+    private static void scale(Zombie z, Attribute attribute, double factor) {
+        AttributeInstance a = z.getAttribute(attribute);
+        if (a != null) {
+            a.setBaseValue(a.getBaseValue() * factor);
         }
-        double side = to.subtract(dir.clone().multiply(along)).length();
-        return side <= halfWidth;
     }
 
     @Override
     public void onEnd(BossFight.End end) {
-        if (hidden && end != BossFight.End.KILLED) {
-            hidden = false;
+        if (hidden) {
+            setHidden(false);
         }
-        for (Zombie z : minions) {
-            if (z.isValid()) {
-                z.getWorld().spawnParticle(Particle.SOUL, z.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3, 0.02);
-                z.remove();
-            }
-        }
-        minions.clear();
+        killMinions();
         rooted.clear();
         rootedUntil.clear();
+        vignette(0);
+        HandlerList.unregisterAll(listener);
+    }
+
+    @Override
+    public boolean force(String skill) {
+        int t = fight.ticks();
+        int later = t + 20 * 20;
+        int[] all = {later, later, later, later, later, later};
+        int k = switch (skill) {
+            case "slam" -> 0;
+            case "guard" -> 1;
+            case "undead" -> 2;
+            case "roar" -> 3;
+            case "lantern" -> 4;
+            case "touch" -> 5;
+            default -> -1;
+        };
+        if (k < 0) {
+            return false;
+        }
+        all[k] = t;
+        slamReady = all[0];
+        guardReady = all[1];
+        undeadReady = all[2];
+        roarReady = all[3];
+        lanternReady = phase == 3 ? all[4] : Integer.MAX_VALUE;
+        touchReady = phase == 3 ? all[5] : Integer.MAX_VALUE;
+        restUntil = t;
+        if (skill.equals("guard")) {
+            // in reach whatever the distance
+            Player target = target();
+            if (target != null && phase < 3 && horizontalTo(target) > guardRadius() + 2) {
+                fight.entity().teleport(target.getLocation().add(target.getLocation().getDirection().setY(0).normalize().multiply(3)));
+            }
+        }
+        return true;
+    }
+
+    /** Test hook: the phase now (1-3). */
+    int phaseNow() {
+        return phase;
     }
 }

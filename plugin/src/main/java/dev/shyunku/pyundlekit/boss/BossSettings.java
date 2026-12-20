@@ -24,7 +24,7 @@ public final class BossSettings {
     public double clearShare = 0.90;
 
     // health: base x (1 + perPlayer x (players - 1))
-    public double perPlayer = 0.5;
+    public double perPlayer = 0.6;
     public int countAfterTicks = 400;
     public double countRadius = 48;
 
@@ -78,7 +78,7 @@ public final class BossSettings {
 
     /** Per boss: base health (1 player). */
     public final Map<String, Double> health = new HashMap<>(Map.of(
-        "gravekeeper", 2500.0, "ember_lord", 4000.0, "void_hunter", 7000.0));
+        "gravekeeper", 6000.0, "ember_lord", 9000.0, "void_hunter", 10000.0));
 
     public static BossSettings load(FileConfiguration config) {
         BossSettings s = new BossSettings();

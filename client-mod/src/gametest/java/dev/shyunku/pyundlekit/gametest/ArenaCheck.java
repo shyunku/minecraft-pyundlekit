@@ -53,6 +53,13 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "pyundle boss close");
         context.waitTicks(40);
+        if (System.getenv("PYUNDLE_ARENA_GK") != null) {
+            gravekeeper(context);
+            context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
+            context.waitFor(client -> client.level == null, 20 * 20);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if (System.getenv("PYUNDLE_ARENA_SCREENS") != null) {
             screens(context);
             context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
@@ -227,6 +234,169 @@ public final class ArenaCheck implements FabricClientGameTest {
             fails++;
         }
         System.out.println("[ArenaCheck] " + (ok ? "PASS " : "FAIL ") + what);
+    }
+
+    /** The Gravekeeper's plan 3 skills: areas, focus immunity, shake, the narrowed view and the safe cells. */
+    private void gravekeeper(ClientGameTestContext context) {
+        cmd(context, "effect clear @s");
+        cmd(context, "effect give @s resistance infinite 4 true");
+        cmd(context, "effect give @s saturation infinite 0 true");
+        cmd(context, "pyundle boss enter gravekeeper");
+        context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
+        context.waitFor(client -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth() > 0, 20 * 15);
+        context.waitTicks(20);
+        stand(context, 14);
+
+        // phase 1
+        skill(context, "slam", "gk-p1-slam", 6);
+        check("slam: an area on the ground", true);
+        context.waitTicks(40);
+        cmd(context, "pyundle boss skill guard");
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 15);
+        double before = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
+        attackBoss(context, 0);
+        context.waitTicks(6);
+        double after = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
+        check("focus: a hit takes nothing (" + before + " -> " + after + ")", before == after && before > 0);
+        stand(context, 14);
+        context.takeScreenshot("gk-p1-guard");
+        boolean shook = waitShake(context);
+        check("guard lands with a shake", shook);
+        context.waitTicks(40);
+        stand(context, 14);
+        skill(context, "roar", "gk-p1-roar", 30);
+        context.waitTicks(60);
+
+        // phase 2
+        cmd(context, "pyundle boss health 50");
+        context.waitTicks(10);
+        stand(context, 14);
+        skill(context, "slam", "gk-p2-slam", 6);
+        context.waitTicks(40);
+        skill(context, "roar", "gk-p2-roar", 30);
+        context.waitTicks(60);
+
+        // phase 3: the lantern comes first
+        cmd(context, "pyundle boss health 30");
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn(), 20 * 15);
+        context.waitTicks(10);
+        context.takeScreenshot("gk-p3-lantern");
+        check("lantern: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        attackBoss(context, -40);
+        context.waitTicks(6);
+        check("lantern hit: the view comes back", context.computeOnClient(c -> !dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        context.waitTicks(40);
+        stand(context, 14);
+        skill(context, "guard", "gk-p3-guard", 25);
+        context.waitTicks(50);
+        stand(context, 14);
+        skill(context, "slam", "gk-p3-sweep", 30);
+        context.waitTicks(60);
+
+        // roar 3: everything but three cells kills; stand in one without resistance
+        stand(context, 14);
+        cmd(context, "pyundle boss skill roar");
+        context.waitFor(c -> !dev.shyunku.pyundlekit.client.BossFx.safeCells().isEmpty(), 20 * 10);
+        int[] cell = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.safeCells().get(0));
+        overhead(context, "gk-p3-roar-top");
+        cmd(context, "kill @e[type=zombie]");
+        cmd(context, "effect clear @s resistance");
+        cmd(context, "tp @s " + (cell[0] + 1.5) + " 65 " + (cell[1] + 1.5) + " 0 60");
+        context.waitTicks(10);
+        context.takeScreenshot("gk-p3-roar-cell");
+        cmd(context, "tp @s " + (cell[0] + 1.5) + " 65 " + (cell[1] + 1.5) + " 180 35");
+        context.waitTicks(5);
+        context.takeScreenshot("gk-p3-roar");
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() == 0, 20 * 10);
+        context.waitTicks(10);
+        boolean alive = context.computeOnClient(c -> c.player.isAlive()) && mode(context) == GameType.SURVIVAL;
+        check("roar 3: alive in a safe cell", alive);
+        cmd(context, "effect give @s resistance infinite 4 true");
+        context.waitTicks(40);
+        stand(context, 20);
+        cmd(context, "pyundle boss skill touch");
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn(), 20 * 10);
+        context.waitTicks(20);
+        context.takeScreenshot("gk-p3-touch");
+        check("death's touch: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        context.waitTicks(80);
+        context.takeScreenshot("gk-p3-touch-up");
+        cmd(context, "effect clear @s");
+        cmd(context, "pyundle boss close");
+        context.waitTicks(60);
+    }
+
+    /** South of the boss, this far, looking at it and a little down. */
+    private static void stand(ClientGameTestContext context, int distance) {
+        double[] boss = context.computeOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Husk) {
+                    return new double[] {e.getX(), e.getZ()};
+                }
+            }
+            return new double[] {0.5, 0.5};
+        });
+        cmd(context, String.format(java.util.Locale.ROOT, "tp @s %.2f 65 %.2f 180 28", boss[0], boss[1] + distance));
+        context.waitTicks(5);
+    }
+
+    private static void skill(ClientGameTestContext context, String name, String shot, int afterArea) {
+        cmd(context, "pyundle boss skill " + name);
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 15);
+        context.waitTicks(afterArea);
+        context.takeScreenshot(shot);
+        overhead(context, shot + "-top");
+    }
+
+    /** From above and behind the player's side of the boss, looking down, to see the whole area. */
+    private static void overhead(ClientGameTestContext context, String shot) {
+        double[] boss = context.computeOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Husk) {
+                    return new double[] {e.getX(), e.getZ()};
+                }
+            }
+            return new double[] {0.5, 0.5};
+        });
+        cmd(context, "effect give @s slow_falling 3 0 true");
+        cmd(context, String.format(java.util.Locale.ROOT, "tp @s %.2f 85 %.2f 180 62", boss[0], boss[1] + 14));
+        context.waitTicks(3);
+        context.takeScreenshot(shot);
+    }
+
+    /** Next to the boss, a melee hit (pitch: up is negative, -40 aims at the raised lantern). */
+    private static void attackBoss(ClientGameTestContext context, float pitch) {
+        double[] boss = context.computeOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Husk) {
+                    return new double[] {e.getX(), e.getY(), e.getZ()};
+                }
+            }
+            return null;
+        });
+        if (boss == null) {
+            return;
+        }
+        cmd(context, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f 180 %.1f", boss[0], boss[1], boss[2] + 2.2, pitch));
+        context.waitTicks(4);
+        context.runOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.zombie.Husk) {
+                    client.gameMode.attack(client.player, e);
+                    return;
+                }
+            }
+        });
+    }
+
+    private static boolean waitShake(ClientGameTestContext context) {
+        for (int i = 0; i < 80; i++) {
+            if (context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.shaking())) {
+                return true;
+            }
+            context.waitTicks(1);
+        }
+        return false;
     }
 
     /** Arena mock round 2 screens: the party tab, the entry window, the loading screen, then the arena. */

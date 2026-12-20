@@ -429,13 +429,13 @@ bosses:
     clearHeight: 6
     clearShare: 0.90
   health:
-    perPlayer: 0.5
+    perPlayer: 0.6
     countAfterSeconds: 20
     countRadius: 48
     base:
-      gravekeeper: 2500
-      ember_lord: 4000
-      void_hunter: 7000
+      gravekeeper: 6000
+      ember_lord: 9000
+      void_hunter: 10000
   arena:
     radius: 30
     returnHealShare: 0.03

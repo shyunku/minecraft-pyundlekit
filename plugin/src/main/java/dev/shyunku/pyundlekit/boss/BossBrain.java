@@ -36,6 +36,26 @@ public interface BossBrain {
         return false;
     }
 
+    /**
+     * True while the boss focuses (shows an attack area and stands still, #36 plan 3, owner 2026-12-20 23:27): no
+     * damage, and a hit shows that it was blocked. Brains also return true from {@link #invulnerable()} then.
+     */
+    default boolean focusing() {
+        return false;
+    }
+
+    /**
+     * A player's hit reached the boss, before any immunity (so a part like the Gravekeeper's lantern can be hit
+     * while the boss itself takes nothing). {@code at} is the projectile's position, null for melee and pistol shots.
+     */
+    default void onAnyHit(org.bukkit.entity.Player attacker, org.bukkit.Location at, boolean ranged) {
+    }
+
+    /** Admin and tests: use this skill next (its name in the brain). False when there is no such skill. */
+    default boolean force(String skill) {
+        return false;
+    }
+
     /** The fight is over (killed, reset or left). */
     default void onEnd(BossFight.End end) {
     }

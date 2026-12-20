@@ -1075,6 +1075,13 @@ public final class BossService implements Listener {
                     sender.sendMessage(Component.text(fight.info(), NamedTextColor.YELLOW));
                 }
             }
+            case "skill" -> {
+                String name = args.length >= 3 ? args[2] : "";
+                for (BossFight fight : fights.values()) {
+                    sender.sendMessage(Component.text(fight.kind.label() + ": " + (fight.brain().force(name) ? name + " 다음에 씀" : "없는 스킬: " + name),
+                        NamedTextColor.YELLOW));
+                }
+            }
             case "reset" -> {
                 int n = fights.size();
                 for (BossFight fight : new ArrayList<>(fights.values())) {
