@@ -921,14 +921,6 @@
       {
         "name": "pyundlekit:boss/vh_dash_2",
         "attenuation_distance": 32
-      },
-      {
-        "name": "pyundlekit:boss/vh_dash_3",
-        "attenuation_distance": 32
-      },
-      {
-        "name": "pyundlekit:boss/vh_dash_4",
-        "attenuation_distance": 32
       }
     ]
   },
@@ -954,7 +946,7 @@
     "subtitle": "subtitles.pyundlekit.boss.vh_dash",
     "sounds": [
       {
-        "name": "pyundlekit:boss/vh_dash_3",
+        "name": "pyundlekit:boss/vh_dash_1",
         "attenuation_distance": 32
       }
     ]
@@ -963,7 +955,7 @@
     "subtitle": "subtitles.pyundlekit.boss.vh_dash",
     "sounds": [
       {
-        "name": "pyundlekit:boss/vh_dash_4",
+        "name": "pyundlekit:boss/vh_dash_2",
         "attenuation_distance": 32
       }
     ]
@@ -1192,6 +1184,55 @@
     "sounds": [
       {
         "name": "pyundlekit:boss/vh_scythe_4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_harvest": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_harvest",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_harvest_1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "pyundlekit:boss/vh_harvest_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_harvest.1": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_harvest",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_harvest_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_harvest.2": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_harvest",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_harvest_2",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_harvest.3": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_harvest",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_harvest_1",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "boss.vh_harvest.4": {
+    "subtitle": "subtitles.pyundlekit.boss.vh_harvest",
+    "sounds": [
+      {
+        "name": "pyundlekit:boss/vh_harvest_2",
         "attenuation_distance": 32
       }
     ]
