@@ -46,6 +46,6 @@
 
 ## <Mc i="nether_star" />접속한 뒤
 
-- <kbd>Tab</kbd> 키로 [편들 메뉴](/social/menu)를 엽니다. 9번 칸의 <Mc i="nether_star" />네더의 별을 우클릭해도 열립니다.
+- <kbd>Tab</kbd> 키로 [편들 메뉴](/social/menu)를 엽니다. 접속할 때마다 채팅에 여는 키가 안내됩니다.
 - 처음 들어오면 사람마다 정해지는 [개인 시작 위치](/play/survival#개인-랜덤-스폰)로 옮겨지고, <Mc i="boiled_water" />끓인 물 3개를 받습니다.
 - 음성 채팅은 메뉴의 설정 > 음성에서 처음 한 번 마이크·스피커를 설정합니다. 자세한 건 [음성 채팅](/social/voice)을 보세요.

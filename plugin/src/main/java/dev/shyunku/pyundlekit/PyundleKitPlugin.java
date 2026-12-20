@@ -70,7 +70,6 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class PyundleKitPlugin extends JavaPlugin implements Listener {
-    private static final int MENU_SLOT = 8;
     private static final String ADMIN_PERMISSION = "pyundlekit.admin";
     private final Set<UUID> adminPlayers = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> registeredNames = new ConcurrentHashMap<>();
@@ -369,12 +368,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            event.setCancelled(true);
-            if (wantsAlert(player, "netherStar")) {
-                openMenu(player);
-            }
-        }
+        // the old hotbar menu star is gone (2026-12-21): take any left over away
+        event.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> ensureMenuItem(player));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -388,17 +384,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        if (event.getClickedInventory() instanceof PlayerInventory && event.getSlot() == MENU_SLOT) {
-            event.setCancelled(true);
-            return;
-        }
-
         if (isMenuItem(event.getCurrentItem()) || isMenuItem(event.getCursor())) {
-            event.setCancelled(true);
-            return;
-        }
-
-        if (event.getHotbarButton() == MENU_SLOT) {
             event.setCancelled(true);
             return;
         }
@@ -443,14 +429,6 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (isMenuItem(event.getOldCursor())) {
             event.setCancelled(true);
             return;
-        }
-
-        for (int rawSlot : event.getRawSlots()) {
-            if (rawSlot >= event.getView().getTopInventory().getSize()
-                && event.getView().convertSlot(rawSlot) == MENU_SLOT) {
-                event.setCancelled(true);
-                return;
-            }
         }
     }
 
@@ -641,12 +619,6 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         scheduleOnlinePlayerSnapshotSync(2L);
     }
 
-    private void openMenu(Player player) {
-        if (menuChannel != null) {
-            menuChannel.sendMenu(player, "home");
-        }
-    }
-
     /** Client setting check from the menu's settings tab; true when unknown. */
     public boolean wantsAlert(Player player, String key) {
         return menuChannel == null || menuChannel.wants(player, key);
@@ -673,10 +645,16 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
 
         player.sendMessage(selfMessage);
+        // every join: how to open the menu (the key the player bound, Tab by default)
+        player.sendMessage(Component.empty()
+            .append(Component.text("[시스템]", NamedTextColor.RED, TextDecoration.BOLD))
+            .append(Component.text(" ", NamedTextColor.WHITE))
+            .append(Component.keybind("key.pyundlekit.open_menu", NamedTextColor.GOLD, TextDecoration.BOLD))
+            .append(Component.text(" 키로 편들 메뉴를 열 수 있습니다.", NamedTextColor.WHITE)));
         if (firstJoin) {
             player.sendMessage(Component.empty()
                 .append(Component.text("[시스템]", NamedTextColor.RED, TextDecoration.BOLD))
-                .append(Component.text(" 9번 슬롯의 네더스타(편들 메뉴)에서 ", NamedTextColor.WHITE))
+                .append(Component.text(" 편들 메뉴의 ", NamedTextColor.WHITE))
                 .append(Component.text("서버 소개", NamedTextColor.GOLD, TextDecoration.BOLD))
                 .append(Component.text(" / ", NamedTextColor.WHITE))
                 .append(Component.text("이용 수칙", NamedTextColor.RED, TextDecoration.BOLD))
@@ -1147,54 +1125,20 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * The hotbar menu star (slot 9) was removed on 2026-12-21: the menu opens with its key (Tab by default), told on
+     * every join. This takes away any star a player still carries.
+     */
     private void ensureMenuItem(Player player) {
-        if (!isRegisteredPlayer(player)) {
-            return;
-        }
-
         PlayerInventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getSize(); slot++) {
-            if (slot == MENU_SLOT) {
-                continue;
-            }
-
             if (isMenuItem(inventory.getItem(slot))) {
                 inventory.clear(slot);
             }
         }
-
-        if (isMenuItem(inventory.getItem(MENU_SLOT))) {
-            // refresh items handed out before the name changed
-            ItemStack fresh = createMenuItem();
-            if (!fresh.isSimilar(inventory.getItem(MENU_SLOT))) {
-                inventory.setItem(MENU_SLOT, fresh);
-            }
-        } else {
-            ItemStack displaced = inventory.getItem(MENU_SLOT);
-            inventory.setItem(MENU_SLOT, createMenuItem());
-            if (displaced != null && !displaced.getType().isAir()) {
-                // Keep whatever occupied the menu slot instead of deleting it.
-                inventory.addItem(displaced).values()
-                    .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
-            }
+        if (isMenuItem(player.getItemOnCursor())) {
+            player.setItemOnCursor(null);
         }
-    }
-
-    private ItemStack createMenuItem() {
-        ItemStack itemStack = new ItemStack(Material.NETHER_STAR);
-        ItemMeta itemMeta = itemStack.getItemMeta();
-        if (itemMeta == null) {
-            return itemStack;
-        }
-
-        // the shortcut is a keybind component, so it shows whatever key the player bound (M by default)
-        itemMeta.displayName(Component.text("편들 메뉴 ", NamedTextColor.AQUA)
-            .append(Component.text("(", NamedTextColor.GRAY))
-            .append(Component.keybind("key.pyundlekit.open_menu", NamedTextColor.GRAY))
-            .append(Component.text(")", NamedTextColor.GRAY)));
-        itemMeta.getPersistentDataContainer().set(menuItemKey, PersistentDataType.BYTE, (byte) 1);
-        itemStack.setItemMeta(itemMeta);
-        return itemStack;
     }
 
     private boolean isMenuItem(ItemStack itemStack) {

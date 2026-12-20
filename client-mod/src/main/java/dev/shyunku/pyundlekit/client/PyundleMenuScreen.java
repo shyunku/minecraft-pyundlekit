@@ -429,8 +429,6 @@ public final class PyundleMenuScreen extends Screen {
         }
         settingRow(cx, y, cw, narrow, "핑 찍는 키", pingKeys);
         y += rowH;
-        settingRow(cx, y, cw, narrow, "네더의 별 우클릭으로 메뉴 열기", List.of(toggle(settings.netherStar, value -> settings.netherStar = value, true)));
-        y += rowH;
         settingRow(cx, y, cw, narrow, "게임 켜면 바로 서버 접속", List.of(toggle(settings.autoConnect, value -> settings.autoConnect = value, false)));
         y += rowH;
 
