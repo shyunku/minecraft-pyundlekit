@@ -1020,7 +1020,7 @@ public final class EmberLordBrain extends SimpleBrain {
     // ---- flame leap (phase 3) ----
 
     /** 3.5 s to walk out of the 10-block ring (#36 dodge time); untouchable only for the first 2 s. */
-    private static final int LEAP_FOCUS = 70;
+    private static final int LEAP_FOCUS = 60;
 
     private void startLeap(Player target) {
         leapFrom = fight.entity().getLocation();
