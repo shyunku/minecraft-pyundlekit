@@ -869,17 +869,19 @@ public final class VoidHunterBrain extends SimpleBrain {
         }
     }
 
-    /** 10 cells and one more for each player in the fight (owner 2026-12-21). */
+    /** 5 cells and one more for each player in the fight, each 2x2 (owner 2026-12-21). */
     private int cellCount() {
-        return 10 + fight.targets().size();
+        return 5 + fight.targets().size();
     }
 
+    private static final int CELL = 2;
+
     private boolean cellFits(int x, int z) {
-        if (Math.hypot(x + 0.5 - fight.center.getX(), z + 0.5 - fight.center.getZ()) > fight.arenaRadius() - 2) {
+        if (Math.hypot(x + CELL / 2.0 - fight.center.getX(), z + CELL / 2.0 - fight.center.getZ()) > fight.arenaRadius() - 3) {
             return false;
         }
         for (int[] c : safeCells) {
-            if (Math.abs(c[0] - x) < 3 && Math.abs(c[1] - z) < 3) {
+            if (Math.abs(c[0] - x) < CELL + 2 && Math.abs(c[1] - z) < CELL + 2) {
                 return false;
             }
         }
@@ -890,7 +892,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         int x = at.getBlockX();
         int z = at.getBlockZ();
         for (int[] c : safeCells) {
-            if (c[0] == x && c[1] == z) {
+            if (x >= c[0] && x < c[0] + CELL && z >= c[1] && z < c[1] + CELL) {
                 return true;
             }
         }
@@ -1152,7 +1154,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             JsonArray a = new JsonArray();
             a.add(cell[0]);
             a.add(cell[1]);
-            a.add(1);
+            a.add(CELL);
             list.add(a);
         }
         m.add("cells", list);
