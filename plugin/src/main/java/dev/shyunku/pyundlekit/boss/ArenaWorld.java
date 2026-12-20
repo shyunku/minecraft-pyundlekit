@@ -17,6 +17,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
+import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -105,6 +106,7 @@ public final class ArenaWorld {
         int cz = c.getBlockZ();
         holdChunks(cx, cz, radius + 2, true);
         Style style = Style.of(kind);
+        paintBiome(cx, cz, radius + 8, height, style.biome);
         Random random = new Random(slot * 31L + kind.id().hashCode());
         List<int[]> pools = new ArrayList<>();
         if (style.lavaPools > 0) {
@@ -203,6 +205,21 @@ public final class ArenaWorld {
         }, 1L, 1L);
     }
 
+    /**
+     * Gives the whole arena one biome. The empty nether generator still picks vanilla nether biomes by position, so a
+     * slot could mix nether wastes (red fog) with basalt deltas (grey fog, ash) and the sky changed colour as players
+     * moved. Biomes are stored per 4x4x4 cell, so one call per cell is enough.
+     */
+    private void paintBiome(int cx, int cz, int r, int height, Biome biome) {
+        for (int x = cx - r; x <= cx + r; x += 4) {
+            for (int z = cz - r; z <= cz + r; z += 4) {
+                for (int y = FLOOR_Y - 8; y <= FLOOR_Y + height + 8; y += 4) {
+                    world.setBiome(x, y, z, biome);
+                }
+            }
+        }
+    }
+
     private void set(int x, int y, int z, Material type) {
         Block b = world.getBlockAt(x, y, z);
         if (b.getType() != type) {
@@ -236,14 +253,17 @@ public final class ArenaWorld {
         }
     }
 
-    /** Blocks of each boss's arena (plan 3: dirt; magma and netherrack with lava pools; end stone). */
-    private record Style(Material[] floor, Material under, Material wall, int lavaPools) {
+    /**
+     * Blocks and biome of each boss's arena (plan 3: dirt; magma and netherrack with lava pools; end stone). The biome
+     * sets the fog and sky colour: soul sand valley (teal), nether wastes (red), the end (dim purple).
+     */
+    private record Style(Material[] floor, Material under, Material wall, int lavaPools, Biome biome) {
         static Style of(BossKind kind) {
             return switch (kind.id()) {
                 case "ember_lord" -> new Style(new Material[] {Material.MAGMA_BLOCK, Material.NETHERRACK}, Material.NETHERRACK,
-                    Material.BLACKSTONE, 6);
-                case "void_hunter" -> new Style(new Material[] {Material.END_STONE}, Material.END_STONE, Material.OBSIDIAN, 0);
-                default -> new Style(new Material[] {Material.DIRT}, Material.DIRT, Material.DEEPSLATE, 0);
+                    Material.BLACKSTONE, 6, Biome.NETHER_WASTES);
+                case "void_hunter" -> new Style(new Material[] {Material.END_STONE}, Material.END_STONE, Material.OBSIDIAN, 0, Biome.THE_END);
+                default -> new Style(new Material[] {Material.DIRT}, Material.DIRT, Material.DEEPSLATE, 0, Biome.SOUL_SAND_VALLEY);
             };
         }
 
