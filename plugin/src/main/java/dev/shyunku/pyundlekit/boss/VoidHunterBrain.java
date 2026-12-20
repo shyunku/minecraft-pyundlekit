@@ -367,12 +367,12 @@ public final class VoidHunterBrain extends SimpleBrain {
     // ---- scythe (basic) ----
 
     private double scytheReach() {
-        return phase == 3 ? 15 : 5;
+        return phase == 1 ? 5 : phase == 2 ? 10 : 15;
     }
 
-    /** 0.5 s; 1.1 s in phase 3, where it reaches 15 blocks (#36 dodge time). */
+    /** 1 s, 1.25 s, 1.5 s (owner 2026-12-21). */
     private int scytheFocus() {
-        return phase == 3 ? 30 : 10;
+        return phase == 1 ? 20 : phase == 2 ? 25 : 30;
     }
 
     private void startScythe(Player target) {
