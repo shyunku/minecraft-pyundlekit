@@ -46,6 +46,7 @@ const COPY = {
   melon_slice: 'item/melon_slice.png',
   milk_bucket: 'item/milk_bucket.png',
   mushroom_stew: 'item/mushroom_stew.png',
+  name_tag: 'item/name_tag.png',
   nether_star: 'item/nether_star.png',
   note_block: 'block/note_block.png',
   oak_door: 'item/oak_door.png',

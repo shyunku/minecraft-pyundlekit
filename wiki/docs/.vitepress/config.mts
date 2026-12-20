@@ -73,6 +73,7 @@ export default defineConfig({
           { text: mc('writable_book', '이용 수칙'), link: '/info/rules' },
           { text: mc('clock', '업데이트 내역'), link: '/info/changelog' },
           { text: mc('map', '향후 계획'), link: '/info/roadmap' },
+          { text: mc('name_tag', '출처·크레딧'), link: '/info/credits' },
         ],
       },
     ],
