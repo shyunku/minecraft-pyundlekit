@@ -244,7 +244,7 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "pyundle boss enter gravekeeper");
         context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
         context.waitFor(client -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth() > 0, 20 * 15);
-        context.waitTicks(20);
+        context.waitTicks(60);
         stand(context, 14);
 
         // phase 1
@@ -319,8 +319,12 @@ public final class ArenaCheck implements FabricClientGameTest {
         context.waitTicks(20);
         context.takeScreenshot("gk-p3-touch");
         check("death's touch: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
-        context.waitTicks(80);
+        // the spot it comes up at is marked 0.6 s before: step back from it and watch
+        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 10);
+        cmd(context, "tp @s ~ ~ ~6 180 25");
+        context.waitTicks(16);
         context.takeScreenshot("gk-p3-touch-up");
+        context.waitTicks(30);
         cmd(context, "effect clear @s");
         cmd(context, "pyundle boss close");
         context.waitTicks(60);
@@ -343,9 +347,16 @@ public final class ArenaCheck implements FabricClientGameTest {
     private static void skill(ClientGameTestContext context, String name, String shot, int afterArea) {
         cmd(context, "pyundle boss skill " + name);
         context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 15);
-        context.waitTicks(afterArea);
+        if (afterArea >= 20) {
+            // from above first, while the area is up; then back on the ground
+            context.waitTicks(4);
+            overhead(context, shot + "-top");
+            stand(context, 14);
+            context.waitTicks(2);
+        } else {
+            context.waitTicks(afterArea);
+        }
         context.takeScreenshot(shot);
-        overhead(context, shot + "-top");
     }
 
     /** From above and behind the player's side of the boss, looking down, to see the whole area. */
@@ -359,7 +370,7 @@ public final class ArenaCheck implements FabricClientGameTest {
             return new double[] {0.5, 0.5};
         });
         cmd(context, "effect give @s slow_falling 3 0 true");
-        cmd(context, String.format(java.util.Locale.ROOT, "tp @s %.2f 85 %.2f 180 62", boss[0], boss[1] + 14));
+        cmd(context, String.format(java.util.Locale.ROOT, "tp @s %.2f 80 %.2f 180 60", boss[0], boss[1] + 12));
         context.waitTicks(3);
         context.takeScreenshot(shot);
     }
