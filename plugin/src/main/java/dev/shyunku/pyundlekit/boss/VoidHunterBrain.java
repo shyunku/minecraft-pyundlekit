@@ -658,20 +658,19 @@ public final class VoidHunterBrain extends SimpleBrain {
     // ---- phase 3: odd or even rows ----
 
     private static final int GRID_FOCUS = 40;
-    private static final double STRIPE = 3;
-
     private void startGrid() {
         begin(Skill.GRID, GRID_FOCUS);
         fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GRID_FOCUS);
         rows = ThreadLocalRandom.current().nextBoolean();
         parity = ThreadLocalRandom.current().nextInt(2);
         double r = fight.arenaRadius();
-        int n = (int) Math.ceil(r / STRIPE);
-        for (int i = -n; i < n; i++) {
+        double c = rows ? fight.center.getZ() : fight.center.getX();
+        // every other 1-block row (or column) of the arena, by block coordinate
+        for (int i = (int) Math.floor(c - r); i <= (int) Math.ceil(c + r); i++) {
             if (Math.floorMod(i, 2) != parity) {
                 continue;
             }
-            double off = (i + 0.5) * STRIPE;
+            double off = i + 0.5 - c;
             if (Math.abs(off) >= r) {
                 continue;
             }
@@ -685,14 +684,13 @@ public final class VoidHunterBrain extends SimpleBrain {
                 start.add(off, 0, -half);
                 yaw = 0; // toward +z
             }
-            line(start, yaw, STRIPE / 2, half * 2, GRID_FOCUS, false);
+            line(start, yaw, 0.5, half * 2, GRID_FOCUS, false);
         }
         dashReady = fight.ticks() + cd(20);
     }
 
     private boolean inStripe(Location at) {
-        double off = rows ? at.getZ() - fight.center.getZ() : at.getX() - fight.center.getX();
-        int i = (int) Math.floor(off / STRIPE);
+        int i = rows ? at.getBlockZ() : at.getBlockX();
         return Math.floorMod(i, 2) == parity;
     }
 
