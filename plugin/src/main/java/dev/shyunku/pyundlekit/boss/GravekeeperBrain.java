@@ -360,7 +360,7 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     /** 2.5 s, 3 s, 5 s (phase 3 reaches the whole arena); untouchable only for the first 2 s. */
     private int guardFocus() {
-        return phase == 1 ? 50 : phase == 2 ? 60 : 100;
+        return phase == 1 ? 36 : phase == 2 ? 60 : 100;
     }
 
     /** The donut guard (phase 2 on, half the time): safe within 4 blocks of the boss, hit out to donutOuter(). */
