@@ -292,6 +292,12 @@ public final class VoidHunterBrain extends SimpleBrain {
         }
         double near = horizontalTo(target);
         boolean clonesOut = clonesUp();
+        if (clonesOut) {
+            // owner 2026-12-21: while the copies are out, everyone stands still and nobody attacks
+            face(target.getLocation());
+            stand();
+            return;
+        }
         boolean bigOk = !afterBig;
         if (!clonesOut && t >= harvestReady && (phase == 1 || bigOk)) {
             startHarvest(target);
@@ -416,6 +422,8 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     private static final int CLONE_FOCUS = 20;
     private static final int CLONE_TIME = 200;
+    /** The copies only stand and look (owner 2026-12-21); false brings back walking and swinging. */
+    private static final boolean STILL_CLONES = true;
 
     private boolean clonesUp() {
         return !clones.isEmpty() && fight.ticks() < clonesUntil;
@@ -434,10 +442,13 @@ public final class VoidHunterBrain extends SimpleBrain {
             World world = here.getWorld();
             world.spawnParticle(Particle.PORTAL, here.clone().add(0, 1.5, 0), 80, 0.6, 1.2, 0.6, 1.0);
             int n = phase == 1 ? 3 : 4;
+            // owner 2026-12-21: they scatter to the arena's edge, one each way (4 bodies: N/E/S/W; 5: every 72 degrees)
             List<Location> spots = new ArrayList<>();
+            double edge = fight.arenaRadius() - 4;
+            double turn = n + 1 == 4 ? 0 : ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             for (int i = 0; i <= n; i++) {
-                double a = Math.PI * 2 * i / (n + 1) + ThreadLocalRandom.current().nextDouble(0.4);
-                Location at = here.clone().add(Math.cos(a) * 5, 0, Math.sin(a) * 5);
+                double a = turn + Math.PI * 2 * i / (n + 1);
+                Location at = fight.center.clone().add(Math.cos(a) * edge, 0, Math.sin(a) * edge);
                 at.setY(phase == 3 ? floorY(at) + HOVER : floorY(at));
                 spots.add(at);
             }
@@ -478,7 +489,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             h.remove();
             return;
         }
-        tr.animate("walk", AnimationModifier.builder().type(AnimationIterator.Type.LOOP).speed(1.5f).start(2).end(2).build());
+        tr.animate(STILL_CLONES ? "idle" : "walk", AnimationModifier.builder().type(AnimationIterator.Type.LOOP).speed(STILL_CLONES ? 1f : 1.5f).start(2).end(2).build());
         Clone c = new Clone(h, tr);
         c.readyAt = fight.ticks() + 20 + ThreadLocalRandom.current().nextInt(20);
         clones.add(c);
@@ -517,6 +528,15 @@ public final class VoidHunterBrain extends SimpleBrain {
             }
             BossHitBoxes.douse(c.body);
             Location at = c.body.getLocation();
+            Player near = nearestTo(at);
+            if (near != null && t % 5 == 0) {
+                Location look = at.clone();
+                look.setDirection(near.getLocation().toVector().subtract(at.toVector()).setY(0));
+                c.body.setRotation(look.getYaw(), 0);
+            }
+            if (STILL_CLONES) {
+                continue;
+            }
             if (c.swingAt >= 0) {
                 if (t - c.swingAt == scytheFocus()) {
                     at.getWorld().playSound(at, "pyundlekit:boss.vh_scythe", SoundCategory.HOSTILE, 1.2f, 1.05f);
@@ -617,7 +637,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             aimAt(fight.entity().getLocation().add(fight.entity().getLocation().getDirection()));
         }
         from = floor(fight.entity().getLocation());
-        length = phase == 1 ? 10 : Math.max(4, reachToWall() - 2);
+        length = phase == 1 ? Math.min(20, Math.max(4, reachToWall() - 2)) : Math.max(4, reachToWall() - 2);
         yaw0 = GravekeeperBrain.yaw(dir);
         line(from, yaw0, 1.2, length, warn, false);
         struck.clear();
