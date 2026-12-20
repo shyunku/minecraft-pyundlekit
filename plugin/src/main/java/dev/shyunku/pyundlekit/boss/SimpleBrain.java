@@ -82,6 +82,46 @@ public class SimpleBrain implements BossBrain {
         return fight.ticks() < attackUntil;
     }
 
+    // ---- the opening after a lethal or arena-wide attack (#36, owner 2026-12-21) ----
+
+    /** How long the boss stands stunned after a lethal or arena-wide attack, and the damage it takes then. */
+    protected static final int GROGGY = 50;
+    protected static final double GROGGY_TAKEN = 1.3;
+    protected int groggyUntil = -1;
+    /** After a lethal or arena-wide attack only a small one comes next. */
+    protected boolean afterBig;
+
+    /** Called when a lethal or arena-wide attack ends. */
+    protected void groggy() {
+        groggyUntil = fight.ticks() + GROGGY;
+        afterBig = true;
+        stand();
+        fight.log("groggy %d ticks", GROGGY);
+    }
+
+    protected boolean stunned() {
+        return fight.ticks() < groggyUntil;
+    }
+
+    protected double groggyTaken() {
+        return stunned() ? GROGGY_TAKEN : 1.0;
+    }
+
+    /** Stars over its head while stunned. */
+    protected void groggyFx() {
+        int t = fight.ticks();
+        if (!stunned() || t % 3 != 0) {
+            return;
+        }
+        org.bukkit.Location head = fight.entity().getLocation().add(0, fight.kind.hitHeight() + 0.3, 0);
+        double a = t * 0.35;
+        for (int i = 0; i < 3; i++) {
+            double b = a + i * Math.PI * 2 / 3;
+            head.getWorld().spawnParticle(org.bukkit.Particle.WAX_OFF,
+                head.clone().add(Math.cos(b) * 0.7, 0, Math.sin(b) * 0.7), 1, 0, 0, 0, 0);
+        }
+    }
+
     // ---- movement and helpers for brains ----
 
     /**

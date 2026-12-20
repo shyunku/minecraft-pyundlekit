@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  * <li>area: an attack area on the ground for its focus time. A ring sector (cones, circles, half circles) or the whole
  * arena but some safe cells. A faint fill shows the area; a brighter fill grows from the inside out until it lands,
- * then flashes. Areas that kill are darker red; safe cells are green.</li>
+ * then flashes. Areas that kill are purple; safe cells are green.</li>
  * <li>shake: the camera shakes (big attacks, landings).</li>
  * <li>vignette: everyone's view narrows to a small circle (the Gravekeeper's lantern), ticks 0 ends it.</li>
  * </ul>
@@ -177,7 +177,8 @@ public final class BossFx {
     }
 
     private static int dangerRgb(Area a) {
-        return a.kill() ? 0xC0102A : 0xFF4020;
+        // red hurts, purple kills, green is safe (#36, owner 2026-12-21)
+        return a.kill() ? 0xA020F0 : 0xFF4020;
     }
 
     private static void sector(PoseStack.Pose at, VertexConsumer vc, Area a, float p, boolean flash) {

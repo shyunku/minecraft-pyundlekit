@@ -279,11 +279,12 @@ public final class BossFight {
         spot.getWorld().spawnParticle(org.bukkit.Particle.CRIT, spot, 8, 0.2, 0.2, 0.2, 0.15);
         long now = System.currentTimeMillis();
         if (settings.debug) {
-            log("focus blocked a hit by %s", hitter.getName());
+            log("focus cut a hit by %s", hitter.getName());
         }
         if (now - lastBlocked >= 150) {
             lastBlocked = now;
-            spot.getWorld().playSound(spot, "pyundlekit:boss.cm_focus_block", SoundCategory.HOSTILE, 1.2f,
+            // softer now: focus cuts the damage (60%) instead of stopping it
+            spot.getWorld().playSound(spot, "pyundlekit:boss.cm_focus_block", SoundCategory.HOSTILE, 0.45f,
                 0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f);
         }
     }
@@ -613,6 +614,9 @@ public final class BossFight {
                 Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;
                 brain.onRangedHit(attacker, at);
             }
+        }
+        if (brain.focusing()) {
+            amount *= settings.focusTaken;
         }
         if (attacker != null) {
             Location at = event instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Projectile pr ? pr.getLocation() : null;

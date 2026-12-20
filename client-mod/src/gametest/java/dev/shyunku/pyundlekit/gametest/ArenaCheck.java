@@ -388,7 +388,7 @@ public final class ArenaCheck implements FabricClientGameTest {
         attackBoss(context, 0);
         context.waitTicks(6);
         double after = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
-        check("nova: a hit in focus takes nothing (" + before + " -> " + after + ")", before == after && before > 0);
+        check("nova: a hit in focus still lands, cut (" + before + " -> " + after + ")", after < before && before > 0);
         stand(context, 20);
         overhead(context, "el-p3-nova-top");
         String p3 = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
@@ -441,7 +441,7 @@ public final class ArenaCheck implements FabricClientGameTest {
         attackBoss(context, 0);
         context.waitTicks(6);
         double after = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth());
-        check("focus: a hit takes nothing (" + before + " -> " + after + ")", before == after && before > 0);
+        check("focus: a hit still lands, cut (" + before + " -> " + after + ")", after < before && before > 0);
         stand(context, 14);
         context.takeScreenshot("gk-p1-guard");
         boolean shook = waitShake(context);

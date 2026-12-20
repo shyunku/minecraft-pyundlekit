@@ -56,7 +56,7 @@ import org.bukkit.util.Vector;
  * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 5 s (16 a
  * player at most).</li>
  * </ul>
- * Focus (the attack area shown, the boss standing still) makes it immune. Its vexes and clones die with it.
+ * Focus (the attack area shown, the boss standing still) cuts the damage it takes. Its vexes and clones die with it.
  */
 public final class VoidHunterBrain extends SimpleBrain {
     static final String CLONE_TAG = "pyundle_boss_clone";
@@ -170,10 +170,6 @@ public final class VoidHunterBrain extends SimpleBrain {
         return fight.ticks() < focusUntil;
     }
 
-    @Override
-    public boolean invulnerable() {
-        return focusing();
-    }
 
     private int cd(double seconds) {
         return (int) Math.round(seconds * 20 * fight.paceScale());
@@ -187,7 +183,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             return 0;
         }
         var hand = attacker.getInventory().getItemInMainHand();
-        return hand.containsEnchantment(Enchantment.FIRE_ASPECT) ? 1.15 : 1.0;
+        return (hand.containsEnchantment(Enchantment.FIRE_ASPECT) ? 1.15 : 1.0) * groggyTaken();
     }
 
     @Override
@@ -202,7 +198,7 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     @Override
     public void onAnyHit(Player attacker, Location at, boolean ranged) {
-        if (ranged || focusing() || doing != Skill.NONE || clonesUp()) {
+        if (ranged || focusing() || stunned() || doing != Skill.NONE || clonesUp()) {
             return;
         }
         if (++meleeHits >= 3) {
@@ -243,6 +239,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         if (phase == 3) {
             fight.entity().setGravity(false);
         }
+        groggyFx();
         int in = t - startedAt;
         switch (doing) {
             case SCYTHE -> scythe(in);
@@ -285,11 +282,12 @@ public final class VoidHunterBrain extends SimpleBrain {
         }
         double near = horizontalTo(target);
         boolean clonesOut = clonesUp();
-        if (!clonesOut && t >= harvestReady) {
+        boolean bigOk = !afterBig;
+        if (!clonesOut && t >= harvestReady && (phase == 1 || bigOk)) {
             startHarvest(target);
         } else if (!clonesOut && t >= cloneReady) {
             startClones();
-        } else if (!clonesOut && t >= dashReady) {
+        } else if (!clonesOut && t >= dashReady && (phase < 3 || bigOk)) {
             if (phase == 3) {
                 startGrid();
             } else {
@@ -326,6 +324,7 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     private void begin(Skill skill, int focusTicks) {
         doing = skill;
+        afterBig = false;
         startedAt = fight.ticks();
         focusUntil = focusTicks > 0 ? startedAt + focusTicks : -1;
         fight.entity().getPathfinder().stopPathfinding();
@@ -333,10 +332,18 @@ public final class VoidHunterBrain extends SimpleBrain {
         stopLoop();
     }
 
+    /** The skill now is lethal or arena-wide: the boss is stunned when it ends. */
+    private boolean bigNow;
+
     private void done() {
         doing = Skill.NONE;
         focusUntil = -1;
         restUntil = fight.ticks() + REST;
+        if (bigNow) {
+            bigNow = false;
+            groggy();
+            restUntil = Math.max(restUntil, groggyUntil);
+        }
     }
 
     // ---- scythe (basic) ----
@@ -667,6 +674,7 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     private void startGrid() {
         begin(Skill.GRID, GRID_FIRST + (GRID_CUTS - 1) * GRID_AGAIN);
+        bigNow = true;
         fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GRID_FIRST);
         rows = ThreadLocalRandom.current().nextBoolean();
         showGrid(GRID_FIRST);
@@ -742,8 +750,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         count = 0;
         int focus = harvestFocus();
         begin(Skill.HARVEST, phase == 3 ? focus * 3 : focus);
-        // untouchable only for the first 2 s of a long warning
-        focusUntil = Math.min(focusUntil, startedAt + 40);
+        bigNow = phase >= 2;
         harvestArea(focus);
         harvestReady = fight.ticks() + cd(phase == 1 ? 24 : phase == 2 ? 26 : 30);
     }

@@ -133,12 +133,12 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     @Override
     public boolean invulnerable() {
-        return hidden || focusing();
+        return hidden;
     }
 
     @Override
     public double damageMultiplier(Player attacker, Location at, boolean ranged) {
-        return ranged ? RANGED_TAKEN[phase - 1] : 1.0;
+        return (ranged ? RANGED_TAKEN[phase - 1] : 1.0) * groggyTaken();
     }
 
     private int cd(double seconds) {
@@ -159,6 +159,7 @@ public final class GravekeeperBrain extends SimpleBrain {
                 spawnMinion(randomSpot(fight.arenaRadius() - 4), ThreadLocalRandom.current().nextBoolean(), 1.5, false);
             }
         }
+        groggyFx();
         int in = t - startedAt;
         switch (doing) {
             case SLAM -> slam(in);
@@ -202,13 +203,15 @@ public final class GravekeeperBrain extends SimpleBrain {
             return;
         }
         double near = horizontalTo(target);
+        // after a lethal or arena-wide attack only a small one comes next
+        boolean bigOk = !afterBig;
         if (phase == 3 && t >= lanternReady) {
             startLantern();
         } else if (phase == 3 && t >= touchReady) {
             startTouch();
-        } else if (t >= roarReady) {
+        } else if (t >= roarReady && (phase == 1 || bigOk)) {
             startRoar(target);
-        } else if (t >= guardReady && (phase == 3 || near <= guardRadius() + 2)) {
+        } else if (t >= guardReady && (phase < 3 || bigOk) && (phase == 3 || near <= guardRadius() + 2)) {
             startGuard();
         } else if (phase < 3 && t >= undeadReady) {
             startUndead();
@@ -228,6 +231,7 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     private void begin(Skill skill, int focusTicks) {
         doing = skill;
+        afterBig = false;
         startedAt = fight.ticks();
         focusUntil = focusTicks > 0 ? startedAt + focusTicks : -1;
         fight.entity().getPathfinder().stopPathfinding();
@@ -235,15 +239,18 @@ public final class GravekeeperBrain extends SimpleBrain {
         stopLoop();
     }
 
-    /** Long warnings keep the boss untouchable only for their first 2 s (#36), so it can still be hit. */
-    private void capFocus() {
-        focusUntil = Math.min(focusUntil, startedAt + 40);
-    }
+    /** The skill now is lethal or arena-wide: the boss is stunned when it ends. */
+    private boolean bigNow;
 
     private void done() {
         doing = Skill.NONE;
         focusUntil = -1;
         restUntil = fight.ticks() + REST;
+        if (bigNow) {
+            bigNow = false;
+            groggy();
+            restUntil = Math.max(restUntil, groggyUntil);
+        }
     }
 
     // ---- shovel slam: the pizza ----
@@ -360,7 +367,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         from = fight.entity().getLocation();
         int focus = guardFocus();
         begin(Skill.GUARD, focus);
-        capFocus();
+        bigNow = phase == 3;
         fight.playSound("guard_charge");
         if (phase == 3) {
             sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
@@ -509,9 +516,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         face(target.getLocation());
         int focus = roarFocus();
         begin(Skill.ROAR, focus);
-        if (phase < 3) {
-            capFocus();
-        }
+        bigNow = phase >= 2;
         fight.playSound("roar_charge");
         if (phase == 3) {
             pickSafeCells();

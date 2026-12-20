@@ -424,6 +424,7 @@ bosses:
   visionEffect: blindness
   emberMagmaShare: 0.35      # Ember Lord arena floor: share of magma blocks, the rest netherrack (was 0.5)
   minionsPerPlayer: 16       # mobs a boss may have out at once (zombies, vexes; not clones), per counted player
+  focusTaken: 0.4            # damage the boss takes while it focuses (shows an attack area); 0.4 = 60% less
   summon:
     ritualSeconds: 5
     minSpawnDistance: 200

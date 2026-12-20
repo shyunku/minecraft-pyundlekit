@@ -42,8 +42,8 @@ public interface BossBrain {
     }
 
     /**
-     * True while the boss focuses (shows an attack area and stands still, #36 plan 3, owner 2026-12-20 23:27): no
-     * damage, and a hit shows that it was blocked. Brains also return true from {@link #invulnerable()} then.
+     * True while the boss focuses (shows an attack area and stands still, #36 plan 3): it takes 60% less damage
+     * (owner 2026-12-21, was no damage), and a hit shows that it was cut.
      */
     default boolean focusing() {
         return false;

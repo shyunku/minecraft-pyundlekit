@@ -169,10 +169,6 @@ public final class EmberLordBrain extends SimpleBrain {
         return fight.ticks() < focusUntil;
     }
 
-    @Override
-    public boolean invulnerable() {
-        return focusing();
-    }
 
     private int cd(double seconds) {
         return (int) Math.round(seconds * 20 * fight.paceScale());
@@ -193,6 +189,7 @@ public final class EmberLordBrain extends SimpleBrain {
         if (walkFire && t % 4 == 0) {
             trailFire();
         }
+        groggyFx();
         int in = t - startedAt;
         switch (doing) {
             case SLAM -> slam(in);
@@ -241,7 +238,7 @@ public final class EmberLordBrain extends SimpleBrain {
         double near = horizontalTo(target);
         if (novaDue) {
             startNova();
-        } else if (phase == 3 && t >= leapReady) {
+        } else if (phase == 3 && t >= leapReady && !afterBig) {
             startLeap(target);
         } else if (phase >= 2 && t >= pillarReady && !lavaFull()) {
             startPillar();
@@ -265,8 +262,12 @@ public final class EmberLordBrain extends SimpleBrain {
         }
     }
 
+    /** The skill now is lethal or arena-wide: the boss is stunned when it ends. */
+    private boolean bigNow;
+
     private void begin(Skill skill, int focusTicks) {
         doing = skill;
+        afterBig = false;
         startedAt = fight.ticks();
         focusUntil = focusTicks > 0 ? startedAt + focusTicks : -1;
         fight.entity().getPathfinder().stopPathfinding();
@@ -283,6 +284,11 @@ public final class EmberLordBrain extends SimpleBrain {
         doing = Skill.NONE;
         focusUntil = -1;
         restUntil = fight.ticks() + REST;
+        if (bigNow) {
+            bigNow = false;
+            groggy();
+            restUntil = Math.max(restUntil, groggyUntil);
+        }
         if (!counts) {
             return;
         }
@@ -828,6 +834,7 @@ public final class EmberLordBrain extends SimpleBrain {
         novaDue = false;
         from = fight.entity().getLocation();
         begin(Skill.NOVA, NOVA_FOCUS);
+        bigNow = true;
         fight.playSound("nova_charge");
         circle(from, NOVA_RADIUS, NOVA_FOCUS, true);
         fight.animate("core_open", AnimationIterator.Type.PLAY_ONCE, 2.6f * 20 / NOVA_FOCUS);
@@ -889,7 +896,7 @@ public final class EmberLordBrain extends SimpleBrain {
         }
         face(leapTo);
         begin(Skill.LEAP, LEAP_FOCUS);
-        focusUntil = Math.min(focusUntil, startedAt + 40);
+        bigNow = true;
         circle(leapTo, 10, LEAP_FOCUS, false);
         circle(leapTo, 5, LEAP_FOCUS, true);
         fight.playSound("leap");
@@ -984,6 +991,10 @@ public final class EmberLordBrain extends SimpleBrain {
 
     @Override
     public double damageMultiplier(Player attacker, Location at, boolean ranged) {
+        return taken(attacker, at) * groggyTaken();
+    }
+
+    private double taken(Player attacker, Location at) {
         double cut = TAKEN[phase - 1];
         if (!weakOpen()) {
             return cut;
