@@ -190,6 +190,9 @@ public final class BossArena {
         }
         // entries that never came in drop out
         entries.values().removeIf(e -> in.stream().noneMatch(p -> p.getUniqueId().equals(e.id)));
+        for (Player p : in) {
+            p.playSound(p.getLocation(), "pyundlekit:boss.cm_arena_enter", SoundCategory.HOSTILE, 1f, 1f);
+        }
         tasks.add(Bukkit.getScheduler().runTaskLater(plugin, this::spawnBoss, settings.arenaBossDelayTicks));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::hud, 1L, 5L));
     }
@@ -208,6 +211,9 @@ public final class BossArena {
         if (fight != null && !fight.ended()) {
             m.addProperty("hp", Math.max(0, Math.ceil(fight.health())));
             m.addProperty("max", Math.ceil(fight.maxHealth()));
+            // the fight music: the client loops boss.bgm_<boss>[_p3] while this is here
+            m.addProperty("bgm", kind.sound());
+            m.addProperty("p3", fight.brain() != null && fight.brain().stage() >= 3);
         }
         m.addProperty("limit", settings.arenaTimeLimitSeconds);
         m.addProperty("left", Math.max(0, settings.arenaTimeLimitSeconds - fightSeconds));
@@ -403,6 +409,8 @@ public final class BossArena {
         state = State.DONE;
         for (Player p : online()) {
             p.showTitle(Title.title(Component.text("실패", NamedTextColor.RED), Component.text(why, NamedTextColor.GRAY)));
+            // the defeat sting (#36, not decided yet: remove this line to drop it)
+            p.playSound(p.getLocation(), "pyundlekit:boss.cm_defeat", SoundCategory.HOSTILE, 1f, 1f);
         }
         if (fight != null) {
             fight.end(BossFight.End.LEFT);

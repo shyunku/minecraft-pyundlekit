@@ -87,7 +87,6 @@ public final class BossFight {
     /** Players the health is scaled for. */
     private final Set<UUID> counted = new HashSet<>();
     private final Map<UUID, Integer> pullReady = new HashMap<>();
-    private final Map<String, Integer> lastVariant = new HashMap<>();
     private final List<long[]> chunkTickets = new ArrayList<>();
     private BukkitTask task;
 
@@ -201,6 +200,8 @@ public final class BossFight {
                 tracker.stopAnimation(name);
             }
             tracker.animate("death", AnimationModifier.builder().type(AnimationIterator.Type.HOLD_ON_LAST).start(2).end(0).build());
+            // the ender dragon's death roar while the body breaks up (#36)
+            entity.getWorld().playSound(entity.getLocation(), org.bukkit.Sound.ENTITY_ENDER_DRAGON_DEATH, SoundCategory.HOSTILE, 2.0f, 1.0f);
             long length = Math.round(deathSeconds() * 20);
             int rayStart = (int) Math.max(1, length + 4 - RAY_TICKS);
             deathFinish = () -> {
@@ -279,8 +280,8 @@ public final class BossFight {
         long now = System.currentTimeMillis();
         if (now - lastBlocked >= 150) {
             lastBlocked = now;
-            spot.getWorld().playSound(spot, org.bukkit.Sound.ITEM_SHIELD_BLOCK, SoundCategory.HOSTILE, 1.2f, 0.7f);
-            spot.getWorld().playSound(spot, org.bukkit.Sound.BLOCK_ANVIL_LAND, SoundCategory.HOSTILE, 0.35f, 1.8f);
+            spot.getWorld().playSound(spot, "pyundlekit:boss.cm_focus_block", SoundCategory.HOSTILE, 1.2f,
+                0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f);
         }
     }
 
@@ -293,9 +294,40 @@ public final class BossFight {
             return;
         }
         message.addProperty("t", "bossFx");
+        fxCue(message);
         for (Player p : center.getWorld().getPlayers()) {
             if (horizontal(p.getLocation(), center) <= arenaRadius() + 40) {
                 kit.getMenuChannel().sendRaw(p, message);
+            }
+        }
+    }
+
+    private int lastTelegraph = -100;
+
+    /** The shared sounds that go with an effect: an attack area, a big shake, the view narrowing. */
+    private void fxCue(com.google.gson.JsonObject m) {
+        String a = m.has("a") ? m.get("a").getAsString() : "";
+        switch (a) {
+            case "area" -> {
+                if (m.has("kill") && m.get("kill").getAsBoolean()) {
+                    cue("instakill_warn");
+                } else if (ticks - lastTelegraph >= 10) {
+                    // nine sweeps in a row get one warning, not nine
+                    cue("telegraph");
+                }
+                lastTelegraph = ticks;
+            }
+            case "shake" -> {
+                if (m.has("power") && m.get("power").getAsDouble() >= 0.6) {
+                    cue("quake");
+                }
+            }
+            case "vignette" -> {
+                if (m.has("ticks") && m.get("ticks").getAsInt() > 0) {
+                    cue("vision_close");
+                }
+            }
+            default -> {
             }
         }
     }
@@ -755,20 +787,26 @@ public final class BossFight {
         tracker.stopAnimation(name);
     }
 
-    /** boss.&lt;prefix&gt;_&lt;name&gt;.&lt;1-4&gt;: never the same variant twice in a row, pitch 0.9-1.1. */
+    /** boss.&lt;prefix&gt;_&lt;name&gt;: the client picks one of its variants (1-4 files), pitch 0.9-1.1. */
     public void playSound(String name) {
         playSound(name, entity.getLocation(), 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f);
     }
 
     public void playSound(String name, Location at, float pitch) {
-        String key = kind.sound() + "_" + name;
-        int previous = lastVariant.getOrDefault(key, 0);
-        int n;
-        do {
-            n = 1 + ThreadLocalRandom.current().nextInt(4);
-        } while (n == previous);
-        lastVariant.put(key, n);
-        at.getWorld().playSound(at, "pyundlekit:boss." + key + "." + n, SoundCategory.HOSTILE, 2.0f, pitch);
+        playSound(name, at, pitch, 2.0f);
+    }
+
+    public void playSound(String name, Location at, float pitch, float volume) {
+        at.getWorld().playSound(at, "pyundlekit:boss." + kind.sound() + "_" + name, SoundCategory.HOSTILE, volume, pitch);
+    }
+
+    /** A shared cue (boss.cm_&lt;name&gt;) for everyone in the arena, played where each of them stands. */
+    public void cue(String name) {
+        for (Player p : center.getWorld().getPlayers()) {
+            if (horizontal(p.getLocation(), center) <= arenaRadius() + 40) {
+                p.playSound(p.getLocation(), "pyundlekit:boss.cm_" + name, SoundCategory.HOSTILE, 1.0f, 1.0f);
+            }
+        }
     }
 
     private long lastHurtSound;

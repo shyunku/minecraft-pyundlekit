@@ -10,6 +10,11 @@ public interface BossBrain {
         return null;
     }
 
+    /** The phase number (1-3) for the fight music: phase 3 plays the harder track. */
+    default int stage() {
+        return 1;
+    }
+
     /** The boss took this much virtual damage (after all the shared rules). */
     default void onHurt(double amount) {
     }

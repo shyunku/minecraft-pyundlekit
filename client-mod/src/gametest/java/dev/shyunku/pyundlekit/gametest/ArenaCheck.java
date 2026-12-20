@@ -245,6 +245,20 @@ public final class ArenaCheck implements FabricClientGameTest {
         context.waitFor(client -> dim(client).equals("pyundle_boss"), 20 * 20);
         context.waitFor(client -> dev.shyunku.pyundlekit.client.ArenaHud.bossHealth() > 0, 20 * 15);
         context.waitTicks(60);
+        String music = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: the gravekeeper track plays (" + music + ")", "boss.bgm_gk".equals(music));
+        int missing = context.computeOnClient(c -> {
+            int n = 0;
+            for (String name : new String[] {"bgm_gk", "bgm_gk_p3", "gk_guard_burst", "gk_summon", "gk_roar_quake",
+                "gk_emerge", "cm_telegraph", "cm_instakill_warn", "cm_focus_block", "cm_defeat", "vh_dash", "el_beam"}) {
+                if (c.getSoundManager().getSoundEvent(net.minecraft.resources.Identifier.fromNamespaceAndPath("pyundlekit", "boss." + name)) == null) {
+                    System.out.println("[ArenaCheck] missing sound boss." + name);
+                    n++;
+                }
+            }
+            return n;
+        });
+        check("sounds: the new boss sounds are loaded (" + missing + " missing)", missing == 0);
         stand(context, 14);
 
         // phase 1
@@ -279,6 +293,8 @@ public final class ArenaCheck implements FabricClientGameTest {
         // phase 3: the lantern comes first
         cmd(context, "pyundle boss health 30");
         context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn(), 20 * 15);
+        String p3 = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
+        check("music: phase 3 crossfades to the harder track (" + p3 + ")", "boss.bgm_gk_p3".equals(p3));
         context.waitTicks(10);
         context.takeScreenshot("gk-p3-lantern");
         check("lantern: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
@@ -328,6 +344,8 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "effect clear @s");
         cmd(context, "pyundle boss close");
         context.waitTicks(60);
+        context.waitFor(c -> !dev.shyunku.pyundlekit.client.BossMusic.playing(), 20 * 5);
+        check("music: fades out after the fight", context.computeOnClient(c -> !dev.shyunku.pyundlekit.client.BossMusic.playing()));
     }
 
     /** South of the boss, this far, looking at it and a little down. */

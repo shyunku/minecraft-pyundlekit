@@ -74,6 +74,12 @@ public final class VoidHunterBrain extends SimpleBrain {
     }
 
     @Override
+    public int stage() {
+        double hp = fight.healthShare();
+        return hp > 0.5 ? 1 : hp > 0.25 ? 2 : 3;
+    }
+
+    @Override
     public boolean busy() {
         return state != State.FREE;
     }

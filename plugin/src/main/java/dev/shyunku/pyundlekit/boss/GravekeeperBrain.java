@@ -117,6 +117,11 @@ public final class GravekeeperBrain extends SimpleBrain {
     }
 
     @Override
+    public int stage() {
+        return phase;
+    }
+
+    @Override
     public boolean busy() {
         return doing != Skill.NONE;
     }
@@ -175,6 +180,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         }
         phase = now;
         fight.log("phase %d", phase);
+        fight.playSound("phase");
         killMinions();
         if (phase == 3) {
             // the lantern comes first, right after what it is doing now
@@ -315,6 +321,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         from = fight.entity().getLocation();
         int focus = phase == 3 ? 50 : 30;
         begin(Skill.GUARD, focus);
+        fight.playSound("guard_charge");
         if (phase == 3) {
             sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
             sector(from, 0, 180, 0, 4, focus, true);
@@ -333,8 +340,8 @@ public final class GravekeeperBrain extends SimpleBrain {
         }
         if (in == focus) {
             world.spawnParticle(Particle.BLOCK, from.clone().add(0, 0.3, 0), 80, guardRadius() / 2, 0.3, guardRadius() / 2, 0, DIRT);
-            world.playSound(from, Sound.ENTITY_WARDEN_SONIC_BOOM, SoundCategory.HOSTILE, 1.6f, 0.6f);
-            fight.playSound("chain", from, 0.7f);
+            fight.playSound("guard_burst", from, 1f);
+            fight.playSound("chain", from, 0.7f, 1f);
             shake(phase == 3 ? 1.2 : 0.6, phase == 3 ? 16 : 10);
             for (Player p : fight.targets()) {
                 double d = BossFight.horizontal(p.getLocation(), from);
@@ -374,6 +381,7 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     private void startUndead() {
         begin(Skill.UNDEAD, 20);
+        fight.playSound("summon");
         fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 1.5f);
         undeadReady = fight.ticks() + cd(phase == 1 ? 25 : 22);
     }
@@ -426,12 +434,18 @@ public final class GravekeeperBrain extends SimpleBrain {
             scale(zombie, Attribute.FOLLOW_RANGE, 3);
         });
         at.getWorld().spawnParticle(Particle.BLOCK, at, 25, 0.4, 0.3, 0.4, 0, DIRT);
+        if (fight.ticks() - lastRise >= 8) {
+            lastRise = fight.ticks();
+            fight.playSound("zombie_rise", at, 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f, 1.2f);
+        }
         Player target = nearestTo(at);
         if (target != null) {
             z.setTarget(target);
         }
         minions.add(z);
     }
+
+    private int lastRise = -100;
 
     private void killMinions() {
         for (Zombie z : minions) {
@@ -454,6 +468,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         face(target.getLocation());
         int focus = roarFocus();
         begin(Skill.ROAR, focus);
+        fight.playSound("roar_charge");
         if (phase == 3) {
             pickSafeCells();
             cells(focus);
@@ -472,8 +487,7 @@ public final class GravekeeperBrain extends SimpleBrain {
             shake(0.12, 10);
         }
         if (in == focus) {
-            world.playSound(from, Sound.ENTITY_RAVAGER_ROAR, SoundCategory.HOSTILE, 2f, 0.5f);
-            world.playSound(from, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 1.5f, 0.6f);
+            fight.playSound("roar_quake", from, 1f);
             shake(phase == 1 ? 0.9 : 1.5, 20);
             for (Player p : fight.targets()) {
                 if (phase == 3) {
@@ -605,7 +619,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         lanternHit = true;
         World world = fight.entity().getWorld();
         Location lamp = lanternSpot();
-        world.playSound(lamp, Sound.BLOCK_GLASS_BREAK, SoundCategory.HOSTILE, 1.5f, 0.7f);
+        fight.playSound("lantern_hit", lamp, 1f);
         world.spawnParticle(Particle.SOUL_FIRE_FLAME, lamp, 30, 0.3, 0.3, 0.3, 0.08);
         vignette(0);
         fight.log("lantern hit by %s: view back", attacker.getName());
@@ -640,13 +654,13 @@ public final class GravekeeperBrain extends SimpleBrain {
             Location lamp = boss.clone().add(0, 1.6, 0);
             world.spawnParticle(Particle.LARGE_SMOKE, lamp, 3, 0.2, 0.2, 0.2, 0.01);
             if (in == 0) {
-                world.playSound(lamp, Sound.BLOCK_FIRE_EXTINGUISH, SoundCategory.HOSTILE, 1.5f, 0.6f);
+                fight.playSound("lantern_out", lamp, 1f);
             }
         }
         if (in == 30) {
             vignette(100);
             fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
-            world.playSound(boss, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 2f, 0.5f);
+            fight.playSound("burrow", boss, 1f);
             world.spawnParticle(Particle.BLOCK, boss.clone().add(0, 0.2, 0), 30, 0.8, 0.2, 0.8, 0, DIRT);
             Player far = farthest();
             touchTarget = far == null ? null : far.getUniqueId();
@@ -686,8 +700,7 @@ public final class GravekeeperBrain extends SimpleBrain {
             fight.animate("emerge", AnimationIterator.Type.PLAY_ONCE, 1f);
             setHidden(false);
             world.spawnParticle(Particle.BLOCK, up.clone().add(0, 0.5, 0), 60, 1.2, 0.6, 1.2, 0, DIRT);
-            world.playSound(up, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.HOSTILE, 1.5f, 0.5f);
-            fight.playSound("shovel_slam", up, 0.8f);
+            fight.playSound("emerge", up, 1f);
             shake(0.8, 12);
             for (Player p : fight.targets()) {
                 if (p.getLocation().distance(up) <= 2.8) {

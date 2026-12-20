@@ -75,6 +75,12 @@ public final class EmberLordBrain extends SimpleBrain {
     }
 
     @Override
+    public int stage() {
+        double hp = fight.healthShare();
+        return hp > 0.7 ? 1 : hp > 0.4 ? 2 : 3;
+    }
+
+    @Override
     public boolean busy() {
         return state != State.FREE;
     }
