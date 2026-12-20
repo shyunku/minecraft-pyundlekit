@@ -154,7 +154,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         minions.removeIf(z -> !z.isValid());
         checkPhase(t);
         if (phase == 3 && t >= nextPassive) {
-            nextPassive = t + 40;
+            nextPassive = t + 60;
             if (minions.size() < fight.minionCap()) {
                 spawnMinion(randomSpot(fight.arenaRadius() - 4), ThreadLocalRandom.current().nextBoolean(), 1.5, false);
             }
@@ -360,21 +360,21 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     /** 2.5 s, 3 s, 5 s (phase 3 reaches the whole arena); untouchable only for the first 2 s. */
     private int guardFocus() {
-        return phase == 1 ? 36 : phase == 2 ? 60 : 100;
+        return phase == 1 ? 36 : phase == 2 ? 60 : 70;
     }
 
     /** The donut guard (phase 2 on, half the time): safe within 4 blocks of the boss, hit out to donutOuter(). */
     private boolean donut;
     private static final double DONUT_INNER = 4;
 
-    /** Phase 2: 16 blocks; phase 3: the whole arena. */
+    /** Phase 2: 16 blocks; phase 3: 20. */
     private double donutOuter() {
-        return phase == 2 ? 16 : fight.arenaRadius() * 2.2;
+        return phase == 2 ? 16 : 20;
     }
 
-    /** Phase 3: full damage near the boss, falling off to the edge of this, past it fixed 2 and rooted. */
+    /** Phase 3: full damage near the boss, falling off to the edge of this (14, the donut 20); past it is safe. */
     private double falloffEdge() {
-        return fight.arenaRadius() * 0.6;
+        return donut ? 20 : 14;
     }
 
     private void startGuard() {
@@ -393,7 +393,7 @@ public final class GravekeeperBrain extends SimpleBrain {
             return;
         }
         if (phase == 3) {
-            sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
+            sector(from, 0, 180, 4, falloffEdge(), focus, false);
             sector(from, 0, 180, 0, 4, focus, true);
         } else {
             sector(from, 0, 180, 0, guardRadius(), focus, false);
@@ -429,12 +429,9 @@ public final class GravekeeperBrain extends SimpleBrain {
                 }
                 if (phase == 2) {
                     hit(p, 26, 3.6);
-                } else if (d <= falloffEdge()) {
-                    double k = (d - DONUT_INNER) / (falloffEdge() - DONUT_INNER);
-                    hit(p, 34 - 26 * k, 4 - 2 * k);
                 } else {
-                    fight.pierceHit(p, 2);
-                    root(p, 60);
+                    double k = Math.min(1, (d - DONUT_INNER) / (falloffEdge() - DONUT_INNER));
+                    hit(p, 34 - 26 * k, 4 - 2 * k);
                 }
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
             }
@@ -461,13 +458,11 @@ public final class GravekeeperBrain extends SimpleBrain {
                         fight.pierceHit(p, KILL);
                         continue;
                     }
-                    if (d <= falloffEdge()) {
-                        double k = (d - 4) / (falloffEdge() - 4);
-                        hit(p, 34 - 26 * k, 4 - 2 * k);
-                    } else {
-                        fight.pierceHit(p, 2);
-                        root(p, 60);
+                    if (d > falloffEdge() + 0.5 || Math.abs(p.getLocation().getY() - from.getY()) > 3) {
+                        continue; // past the edge is safe (owner 2026-12-21: not the whole arena)
                     }
+                    double k = Math.min(1, (d - 4) / (falloffEdge() - 4));
+                    hit(p, 34 - 26 * k, 4 - 2 * k);
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
                 }
             }
