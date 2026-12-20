@@ -794,55 +794,43 @@ public final class GravekeeperBrain extends SimpleBrain {
     // ---- death's touch (phase 3) ----
 
     private void startTouch() {
-        begin(Skill.TOUCH, 30);
+        begin(Skill.TOUCH, TOUCH_WARN);
         touchTarget = null;
         touchAt = null;
         touchReady = fight.ticks() + cd(30);
     }
 
+    /** 1.2 s from the cast to the hit (owner 2026-12-21): the lantern goes out and the spot shows at once. */
+    private static final int TOUCH_WARN = 24;
+
     private void touch(int in) {
         World world = fight.entity().getWorld();
         Location boss = fight.entity().getLocation();
-        if (in < 30 && in % 3 == 0) {
-            // the lantern goes out: the warning that it is about to sink
+        if (in == 0) {
             Location lamp = boss.clone().add(0, 1.6, 0);
-            world.spawnParticle(Particle.LARGE_SMOKE, lamp, 3, 0.2, 0.2, 0.2, 0.01);
-            if (in == 0) {
-                fight.playSound("lantern_out", lamp, 1f);
-            }
-        }
-        if (in == 30) {
+            fight.playSound("lantern_out", lamp, 1f);
             vignette(100);
             fight.animate("dive", AnimationIterator.Type.HOLD_ON_LAST, 1f);
             fight.playSound("burrow", boss, 1f);
             world.spawnParticle(Particle.BLOCK, boss.clone().add(0, 0.2, 0), 30, 0.8, 0.2, 0.8, 0, DIRT);
             Player far = farthest();
             touchTarget = far == null ? null : far.getUniqueId();
+            // where it comes up: fixed from here on, so the target can still step out
+            touchAt = far != null && BossFight.fighting(far) ? far.getLocation().clone() : fight.center.clone();
+            sector(touchAt, 0, 180, 0, 2.8, TOUCH_WARN, false);
+            world.playSound(touchAt, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.4f, 0.7f);
         }
-        if (in == 40) {
+        if (in < 10 && in % 3 == 0) {
+            // the lantern going out while it sinks
+            world.spawnParticle(Particle.LARGE_SMOKE, boss.clone().add(0, 1.6, 0), 3, 0.2, 0.2, 0.2, 0.01);
+        }
+        if (in == 10) {
             setHidden(true);
         }
-        if (in >= 44 && in < 52) {
-            Player far = touchTarget == null ? null : fight.entity().getServer().getPlayer(touchTarget);
-            if (far != null && BossFight.fighting(far)) {
-                touchAt = far.getLocation().clone();
-            } else if (touchAt == null) {
-                touchAt = fight.center.clone();
-            }
+        if (in < TOUCH_WARN && in % 2 == 0 && touchAt != null) {
+            world.spawnParticle(Particle.BLOCK, touchAt.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
         }
-        if (in >= 52 && in < 76 && touchAt != null) {
-            if (in % 2 == 0) {
-                world.spawnParticle(Particle.BLOCK, touchAt.clone().add(0, 0.1, 0), 14, 0.9, 0.05, 0.9, 0, DIRT);
-            }
-            if (in == 52) {
-                world.playSound(touchAt, Sound.BLOCK_ROOTED_DIRT_BREAK, SoundCategory.HOSTILE, 1.4f, 0.7f);
-            }
-            if (in == 52) {
-                // where it comes up: fixed from here on, so the target can still step out
-                sector(touchAt, 0, 180, 0, 2.8, 24, false);
-            }
-        }
-        if (in == 76 && touchAt != null) {
+        if (in == TOUCH_WARN && touchAt != null) {
             Location up = touchAt.clone();
             up.setY(ArenaWorld.is(up.getWorld()) ? ArenaWorld.FLOOR_Y : up.getY());
             Player near = nearestTo(up);
@@ -865,7 +853,7 @@ public final class GravekeeperBrain extends SimpleBrain {
                 }
             }
         }
-        if (in >= 90) {
+        if (in >= TOUCH_WARN + 14) {
             done();
         }
     }
