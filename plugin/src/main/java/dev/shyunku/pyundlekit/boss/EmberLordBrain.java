@@ -678,6 +678,8 @@ public final class EmberLordBrain extends SimpleBrain {
     private static final int THROW_FOCUS = 16;
     private static final int THROW_TIME = 200;
     private static final int THROW_FLIGHT = 20;
+    /** One pair of lumps a second (owner 2026-12-21: every 0.5 s was too much). */
+    private static final int THROW_EVERY = 20;
 
     private void startThrow(Player target) {
         face(target.getLocation());
@@ -688,10 +690,10 @@ public final class EmberLordBrain extends SimpleBrain {
     }
 
     private void magmaThrow(int in) {
-        if (in >= THROW_FOCUS && in < THROW_FOCUS + THROW_TIME && (in - THROW_FOCUS) % 10 == 0) {
+        if (in >= THROW_FOCUS && in < THROW_FOCUS + THROW_TIME && (in - THROW_FOCUS) % THROW_EVERY == 0) {
             List<Player> players = fight.targets();
             if (!players.isEmpty()) {
-                Player p = players.get(((in - THROW_FOCUS) / 10) % players.size());
+                Player p = players.get(((in - THROW_FOCUS) / THROW_EVERY) % players.size());
                 face(p.getLocation());
                 lob(p.getLocation());
             }
