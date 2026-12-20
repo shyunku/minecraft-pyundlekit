@@ -777,6 +777,10 @@ public final class BossFight {
     /** Piercing hit: goes through armor and Protection (the sonic boom damage type). Enrage adds 50%. */
     public void pierceHit(Player p, double amount) {
         double dealt = amount * (enraged ? settings.enrageDamage : 1);
+        if (p.getWorld().getDifficulty() == org.bukkit.Difficulty.HARD) {
+            // sonic boom damage scales with difficulty always: hard would add 50% to every fixed number
+            dealt /= 1.5;
+        }
         p.setNoDamageTicks(0);
         p.damage(dealt, DamageSource.builder(DamageType.SONIC_BOOM).withCausingEntity(entity).withDirectEntity(entity).build());
         log("hit %s pierce %.1f -> health %.1f", p.getName(), dealt, p.getHealth());

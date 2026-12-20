@@ -299,19 +299,21 @@ public final class EmberLordBrain extends SimpleBrain {
         return phase == 1 ? 4 : phase == 2 ? 6 : 8;
     }
 
-    /** The fist lands 1.32 s into fist_slam (tick 26). Phase 2 shows the circle for the last 0.4 s. */
+    /** The fist lands 1.32 s into fist_slam (tick 26). Phase 2 shows the circle from the start; focus is the last 0.4 s. */
     private void startSlam(Player target) {
         face(target.getLocation());
         from = fight.entity().getLocation();
         begin(Skill.SLAM, 0);
         fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 1f);
+        if (phase >= 2) {
+            circle(from, slamReach(), 26, false);
+        }
         slamReady = fight.ticks() + cd(phase == 1 ? 3.5 : 3);
     }
 
     private void slam(int in) {
         if (phase >= 2 && in == 18) {
             focusUntil = fight.ticks() + 8;
-            circle(from, slamReach(), 8, false);
         }
         if (in == 26) {
             from = fight.entity().getLocation();
@@ -336,17 +338,24 @@ public final class EmberLordBrain extends SimpleBrain {
     private static final int SWEEP_STEP = 6;
     private static final int SWEEP_TURNS = 18;
     private static final double SWEEP_HALF = 15;
+    /** The first slice shows 1 s before the sweep starts on the target (#36 dodge time). */
+    private static final int SWEEP_LEAD = 20;
 
     private void startSweep(Player target) {
         face(target.getLocation());
         aimAt(target.getLocation());
         yaw0 = GravekeeperBrain.yaw(dir);
-        begin(Skill.SWEEP, SWEEP_TURNS * SWEEP_STEP);
+        begin(Skill.SWEEP, SWEEP_LEAD + SWEEP_TURNS * SWEEP_STEP);
+        sector(from, yaw0, SWEEP_HALF, 0, slamReach(), SWEEP_LEAD + SWEEP_STEP, false);
         fight.playSound("slam_quick");
         slamReady = fight.ticks() + cd(5);
     }
 
-    private void sweep(int in) {
+    private void sweep(int at) {
+        if (at < SWEEP_LEAD) {
+            return;
+        }
+        int in = at - SWEEP_LEAD;
         int i = in / SWEEP_STEP;
         int step = in % SWEEP_STEP;
         if (i >= SWEEP_TURNS) {
@@ -357,7 +366,9 @@ public final class EmberLordBrain extends SimpleBrain {
         }
         float yaw = yaw0 + 20f * i;
         if (step == 0) {
-            sector(from, yaw, SWEEP_HALF, 0, slamReach(), SWEEP_STEP, false);
+            if (i > 0) {
+                sector(from, yaw, SWEEP_HALF, 0, slamReach(), SWEEP_STEP, false);
+            }
             if (i % 3 == 0) {
                 fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 26f / (SWEEP_STEP * 3));
             }
@@ -496,7 +507,7 @@ public final class EmberLordBrain extends SimpleBrain {
     // ---- death's gaze ----
 
     private static final int GAZE_FOCUS = 20;
-    private static final int GAZE_AGAIN = 12;
+    private static final int GAZE_AGAIN = 16;
     private static final int GAZE_SWEEP = 12;
 
     private int gazeTimes() {
@@ -865,7 +876,8 @@ public final class EmberLordBrain extends SimpleBrain {
 
     // ---- flame leap (phase 3) ----
 
-    private static final int LEAP_FOCUS = 30;
+    /** 2.9 s: time to walk out of the 10-block ring (#36 dodge time). */
+    private static final int LEAP_FOCUS = 58;
 
     private void startLeap(Player target) {
         leapFrom = fight.entity().getLocation();

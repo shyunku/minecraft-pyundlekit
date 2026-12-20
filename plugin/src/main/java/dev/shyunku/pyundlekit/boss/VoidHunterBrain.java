@@ -345,24 +345,27 @@ public final class VoidHunterBrain extends SimpleBrain {
         return phase == 3 ? 15 : 5;
     }
 
-    private static final int SCYTHE_FOCUS = 10;
+    /** 0.5 s; 1.1 s in phase 3, where it reaches 15 blocks (#36 dodge time). */
+    private int scytheFocus() {
+        return phase == 3 ? 22 : 10;
+    }
 
     private void startScythe(Player target) {
         face(target.getLocation());
         aimAt(target.getLocation());
         yaw0 = GravekeeperBrain.yaw(dir);
-        begin(Skill.SCYTHE, SCYTHE_FOCUS);
-        sector(from, yaw0, SCYTHE_HALF, 0, scytheReach(), SCYTHE_FOCUS, false);
-        fight.animate("scythe_dash", AnimationIterator.Type.PLAY_ONCE, 20f / SCYTHE_FOCUS);
+        begin(Skill.SCYTHE, scytheFocus());
+        sector(from, yaw0, SCYTHE_HALF, 0, scytheReach(), scytheFocus(), false);
+        fight.animate("scythe_dash", AnimationIterator.Type.PLAY_ONCE, 20f / scytheFocus());
         scytheReady = fight.ticks() + cd(phase == 1 ? 3 : 2.6);
     }
 
     private void scythe(int in) {
-        if (in == SCYTHE_FOCUS) {
+        if (in == scytheFocus()) {
             fight.playSound("scythe");
             swingHit(from, dir, scytheReach(), 22, 2, true);
         }
-        if (in >= SCYTHE_FOCUS + 10) {
+        if (in >= scytheFocus() + 10) {
             done();
         }
     }
@@ -496,11 +499,11 @@ public final class VoidHunterBrain extends SimpleBrain {
             BossHitBoxes.douse(c.body);
             Location at = c.body.getLocation();
             if (c.swingAt >= 0) {
-                if (t - c.swingAt == SCYTHE_FOCUS) {
+                if (t - c.swingAt == scytheFocus()) {
                     at.getWorld().playSound(at, "pyundlekit:boss.vh_scythe", SoundCategory.HOSTILE, 1.2f, 1.05f);
                     swingHit(c.swingFrom, c.swingDir, scytheReach(), phase == 3 ? 22 : 11, phase == 3 ? 2 : 1, false);
                 }
-                if (t - c.swingAt >= SCYTHE_FOCUS + 10) {
+                if (t - c.swingAt >= scytheFocus() + 10) {
                     c.swingAt = -1;
                     c.readyAt = t + cd(phase == 1 ? 3 : 2.6);
                 }
@@ -516,9 +519,9 @@ public final class VoidHunterBrain extends SimpleBrain {
                 c.swingAt = t;
                 c.swingFrom = at.clone();
                 c.swingDir = d.normalize();
-                sector(at, GravekeeperBrain.yaw(c.swingDir), SCYTHE_HALF, 0, scytheReach(), SCYTHE_FOCUS, false);
+                sector(at, GravekeeperBrain.yaw(c.swingDir), SCYTHE_HALF, 0, scytheReach(), scytheFocus(), false);
                 c.tracker.animate("scythe_dash", AnimationModifier.builder().type(AnimationIterator.Type.PLAY_ONCE)
-                    .speed(20f / SCYTHE_FOCUS).start(2).end(2).build());
+                    .speed(20f / scytheFocus()).start(2).end(2).build());
                 continue;
             }
             if (dist > 2.5) {
@@ -572,8 +575,8 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- void dash ----
 
-    private static final int DASH_FOCUS = 16;
-    private static final int DASH_AGAIN = 16;
+    private static final int DASH_FOCUS = 20;
+    private static final int DASH_AGAIN = 20;
     private static final int DASH_RUN = 6;
 
     private int dashTimes() {
@@ -647,7 +650,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             Vector to = p.getLocation().toVector().subtract(from.toVector()).setY(0);
             double along = to.dot(dir);
             double side = to.clone().subtract(dir.clone().multiply(along)).length();
-            if (along >= -0.5 && along <= length * f + 0.8 && side <= 1.6 && p.getLocation().getY() - floorY(p.getLocation()) < 3) {
+            if (along >= -0.5 && along <= length * f + 0.8 && side <= 1.5 && p.getLocation().getY() - floorY(p.getLocation()) < 3) {
                 struck.add(p.getUniqueId());
                 hit(p, 20, 2);
                 darkness(p, 100);
@@ -657,15 +660,24 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- phase 3: odd or even rows ----
 
-    private static final int GRID_FOCUS = 40;
+    /** The first cut shows for 2 s, the next two for 1.5 s each. */
+    private static final int GRID_FIRST = 40;
+    private static final int GRID_AGAIN = 30;
+    private static final int GRID_CUTS = 3;
+
     private void startGrid() {
-        begin(Skill.GRID, GRID_FOCUS);
-        fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GRID_FOCUS);
+        begin(Skill.GRID, GRID_FIRST + (GRID_CUTS - 1) * GRID_AGAIN);
+        fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GRID_FIRST);
         rows = ThreadLocalRandom.current().nextBoolean();
+        showGrid(GRID_FIRST);
+        dashReady = fight.ticks() + cd(20);
+    }
+
+    /** Every other 1-block row (or column) of the arena, by block coordinate; odd or even at random. */
+    private void showGrid(int warn) {
         parity = ThreadLocalRandom.current().nextInt(2);
         double r = fight.arenaRadius();
         double c = rows ? fight.center.getZ() : fight.center.getX();
-        // every other 1-block row (or column) of the arena, by block coordinate
         for (int i = (int) Math.floor(c - r); i <= (int) Math.ceil(c + r); i++) {
             if (Math.floorMod(i, 2) != parity) {
                 continue;
@@ -684,9 +696,8 @@ public final class VoidHunterBrain extends SimpleBrain {
                 start.add(off, 0, -half);
                 yaw = 0; // toward +z
             }
-            line(start, yaw, 0.5, half * 2, GRID_FOCUS, false);
+            line(start, yaw, 0.5, half * 2, warn, false);
         }
-        dashReady = fight.ticks() + cd(20);
     }
 
     private boolean inStripe(Location at) {
@@ -695,8 +706,10 @@ public final class VoidHunterBrain extends SimpleBrain {
     }
 
     private void grid(int in) {
-        if (in == GRID_FOCUS) {
+        int k = in < GRID_FIRST ? -1 : (in - GRID_FIRST) / GRID_AGAIN;
+        if (k >= 0 && k < GRID_CUTS && (in - GRID_FIRST) % GRID_AGAIN == 0) {
             fight.playSound("grid_slash", fight.entity().getLocation(), 1f);
+            fight.animate("scythe_dash", AnimationIterator.Type.PLAY_ONCE, 2f);
             shake(0.8, 14);
             for (Player p : fight.targets()) {
                 if (inStripe(p.getLocation())) {
@@ -704,8 +717,13 @@ public final class VoidHunterBrain extends SimpleBrain {
                     darkness(p, 60);
                 }
             }
+            if (k + 1 < GRID_CUTS) {
+                // the next cut turns: rows, then columns, then rows
+                rows = !rows;
+                showGrid(GRID_AGAIN);
+            }
         }
-        if (in >= GRID_FOCUS + 12) {
+        if (in >= GRID_FIRST + (GRID_CUTS - 1) * GRID_AGAIN + 12) {
             done();
         }
     }
@@ -713,7 +731,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     // ---- life harvest ----
 
     private int harvestFocus() {
-        return phase == 1 ? 40 : 60;
+        return 60;
     }
 
     private void startHarvest(Player target) {

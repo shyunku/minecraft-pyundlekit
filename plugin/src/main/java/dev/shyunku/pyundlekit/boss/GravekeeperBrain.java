@@ -346,9 +346,9 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 6 : 9;
     }
 
-    /** 2 s, 2.5 s, 2.5 s. */
+    /** 2 s, 2.6 s (time to walk out of 9 blocks), 2.5 s. */
     private int guardFocus() {
-        return phase == 1 ? 40 : 50;
+        return phase == 1 ? 40 : phase == 2 ? 52 : 50;
     }
 
     private void startGuard() {
