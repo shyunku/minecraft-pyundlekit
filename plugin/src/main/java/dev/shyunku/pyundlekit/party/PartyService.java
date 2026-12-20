@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -24,8 +27,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Parties for the boss arenas (#36 plan 3): invite, accept or decline, leave, kick, hand over the lead. Kept in memory
- * only (a restart breaks every party). The party leader enters an arena for the whole party.
- * Command: /파티 (/party).
+ * only (a restart breaks every party). The party leader enters an arena for the whole party. Only friends can be
+ * invited (arena mock round 1). Command: /파티 (/party); the menu's party tab sends the same actions.
  */
 public final class PartyService implements Listener {
     public static final int MAX_SIZE = 10;
@@ -66,6 +69,8 @@ public final class PartyService implements Listener {
     private final Map<UUID, Party> byId = new HashMap<>();
     private Runnable onChange = () -> {
     };
+    /** Whether two players are friends (the social service); everyone is until it is set. */
+    private BiPredicate<UUID, UUID> friends = (a, b) -> true;
 
     public PartyService(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -92,7 +97,10 @@ public final class PartyService implements Listener {
                 if (args.length == 2) {
                     List<String> names = new ArrayList<>();
                     for (Player p : Bukkit.getOnlinePlayers()) {
-                        names.add(p.getName());
+                        boolean invite = args[0].equals("초대") || args[0].equals("invite");
+                        if (!invite || (sender instanceof Player me && !p.equals(me) && friends.test(me.getUniqueId(), p.getUniqueId()))) {
+                            names.add(p.getName());
+                        }
                     }
                     return filter(names, args[1]);
                 }
@@ -109,6 +117,10 @@ public final class PartyService implements Listener {
     /** Called after any party change (the menu refreshes). */
     public void onChange(Runnable onChange) {
         this.onChange = onChange;
+    }
+
+    public void friendCheck(BiPredicate<UUID, UUID> friends) {
+        this.friends = friends;
     }
 
     public Party partyOf(UUID player) {
@@ -134,6 +146,10 @@ public final class PartyService implements Listener {
         Party party = byPlayer.get(from.getUniqueId());
         if (party != null && !party.leader.equals(from.getUniqueId())) {
             tell(from, "파티장만 초대할 수 있습니다.", NamedTextColor.RED);
+            return;
+        }
+        if (!friends.test(from.getUniqueId(), to.getUniqueId())) {
+            tell(from, "친구만 파티에 초대할 수 있습니다.", NamedTextColor.RED);
             return;
         }
         if (byPlayer.containsKey(to.getUniqueId())) {
@@ -251,6 +267,96 @@ public final class PartyService implements Listener {
         setLeader(party, target);
         tellParty(party, nameOf(target) + "님이 파티장이 되었습니다.", NamedTextColor.YELLOW);
         onChange.run();
+    }
+
+    // ---- menu ----
+
+    /** A party-tab button: a = invite, accept, decline, leave, kick, promote; target = the other player's UUID. */
+    public void handleMenu(Player player, JsonObject payload) {
+        String action = payload.has("a") ? payload.get("a").getAsString() : "";
+        UUID target = null;
+        try {
+            target = payload.has("target") ? UUID.fromString(payload.get("target").getAsString()) : null;
+        } catch (IllegalArgumentException ignored) {
+            // bad target: the actions below say so
+        }
+        String name = target == null ? "" : nameOf(target);
+        switch (action) {
+            case "invite" -> invite(player, target == null ? null : Bukkit.getPlayer(target));
+            case "accept" -> accept(player, target == null ? null : name);
+            case "decline" -> decline(player, target == null ? null : name);
+            case "leave" -> leave(player);
+            case "kick" -> kick(player, name);
+            case "promote" -> promote(player, name);
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * The party tab: my party (leader first), invites waiting for my answer, and my friends with what an invite to
+     * them would do. friendKeys are my friends' UUIDs.
+     */
+    public JsonObject buildSnapshot(Player player, Set<String> friendKeys) {
+        UUID me = player.getUniqueId();
+        Party party = byPlayer.get(me);
+        JsonObject out = new JsonObject();
+        out.addProperty("max", MAX_SIZE);
+        out.addProperty("role", party == null ? "none" : party.leader.equals(me) ? "leader" : "member");
+        JsonArray members = new JsonArray();
+        if (party != null) {
+            for (UUID id : party.members) {
+                JsonObject row = new JsonObject();
+                row.addProperty("u", id.toString());
+                row.addProperty("n", nameOf(id));
+                row.addProperty("online", Bukkit.getPlayer(id) != null);
+                row.addProperty("leader", id.equals(party.leader));
+                members.add(row);
+            }
+        }
+        out.add("members", members);
+        long now = System.currentTimeMillis();
+        JsonArray received = new JsonArray();
+        for (Invite invite : valid(me)) {
+            Party from = byId.get(invite.party);
+            JsonObject row = new JsonObject();
+            row.addProperty("u", invite.from.toString());
+            row.addProperty("n", nameOf(invite.from));
+            row.addProperty("size", from == null ? 1 : from.members.size());
+            row.addProperty("left", Math.max(1, (invite.until - now + 999) / 1000));
+            received.add(row);
+        }
+        out.add("invites", received);
+        UUID partyId = party == null ? null : idOf(party);
+        JsonArray friendRows = new JsonArray();
+        for (String key : friendKeys) {
+            UUID id;
+            try {
+                id = UUID.fromString(key);
+            } catch (IllegalArgumentException exception) {
+                continue;
+            }
+            if (party != null && party.members.contains(id)) {
+                continue;
+            }
+            JsonObject row = new JsonObject();
+            row.addProperty("u", key);
+            row.addProperty("n", nameOf(id));
+            row.addProperty("online", Bukkit.getPlayer(id) != null);
+            if (byPlayer.containsKey(id)) {
+                row.addProperty("busy", true);
+            }
+            if (partyId != null) {
+                for (Invite invite : valid(id)) {
+                    if (invite.party.equals(partyId)) {
+                        row.addProperty("invited", Math.max(1, (invite.until - now + 999) / 1000));
+                    }
+                }
+            }
+            friendRows.add(row);
+        }
+        out.add("friends", friendRows);
+        return out;
     }
 
     // ---- command ----

@@ -53,6 +53,20 @@ public final class ArenaCheck implements FabricClientGameTest {
         cmd(context, "gamemode survival");
         cmd(context, "pyundle boss close");
         context.waitTicks(40);
+        if (System.getenv("PYUNDLE_ARENA_MENU_ONLY") != null) {
+            // the menu snapshot now carries the party tab; it must still build and open
+            context.runOnClient(client -> dev.shyunku.pyundlekit.client.PyundleKitClient.requestMenu("friends"));
+            context.waitFor(client -> client.gui.screen() instanceof dev.shyunku.pyundlekit.client.PyundleMenuScreen, 20 * 10);
+            context.waitTicks(10);
+            context.takeScreenshot("party-menu-friends");
+            context.setScreen(() -> null);
+            context.runOnClient(client -> client.player.connection.sendCommand("파티 초대 Player0"));
+            context.waitTicks(20);
+            context.runOnClient(net.minecraft.client.Minecraft::disconnectWithProgressScreen);
+            context.waitFor(client -> client.level == null, 20 * 20);
+            context.setScreen(TitleScreen::new);
+            return;
+        }
         if (System.getenv("PYUNDLE_ARENA_RAYS_ONLY") != null) {
             String only = System.getenv("PYUNDLE_ARENA_RAYS_ONLY");
             for (String boss : new String[] {"gravekeeper", "ember_lord", "void_hunter"}) {

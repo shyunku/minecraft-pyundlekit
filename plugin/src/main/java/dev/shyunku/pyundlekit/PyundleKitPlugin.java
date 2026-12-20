@@ -198,6 +198,22 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
         partyService = new dev.shyunku.pyundlekit.party.PartyService(this);
         partyService.enable();
+        partyService.friendCheck((a, b) -> {
+            if (socialService == null) {
+                return true;
+            }
+            try {
+                return socialService.repository().areFriends(a.toString(), b.toString());
+            } catch (java.sql.SQLException exception) {
+                getLogger().warning("Friend check failed: " + exception.getMessage());
+                return false;
+            }
+        });
+        partyService.onChange(() -> {
+            if (menuChannel != null) {
+                menuChannel.menuChangedForAll();
+            }
+        });
         bossService = new dev.shyunku.pyundlekit.boss.BossService(this, partyService);
         bossService.enable();
     }

@@ -280,6 +280,14 @@ public final class MenuChannel implements PluginMessageListener {
             case "admin" -> handleAdmin(player, payload);
             case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
             case "prefs" -> handlePrefs(player, payload);
+            case "party" -> {
+                if (plugin.getPartyService() != null && plugin.isRegisteredPlayer(player)) {
+                    plugin.getPartyService().handleMenu(player, payload);
+                    menuChangedForAll();
+                    sendMenu(player, "party", true);
+                    menuDirty.remove(player.getUniqueId());
+                }
+            }
             case "ping" -> {
                 // no menu refresh: pings are frequent and change nothing in the menu
                 if (plugin.getSocialService() != null && plugin.isRegisteredPlayer(player)) {
@@ -427,6 +435,10 @@ public final class MenuChannel implements PluginMessageListener {
         if (plugin.getSocialService() != null) {
             root.add("social", plugin.getSocialService().buildSnapshot(player));
             root.add("market", plugin.getMarketService().buildSnapshot(player));
+            if (plugin.getPartyService() != null) {
+                root.add("party", plugin.getPartyService().buildSnapshot(player,
+                    plugin.getSocialService().repository().friends(player.getUniqueId().toString())));
+            }
         }
         root.add("updates", buildUpdates());
         root.add("rules", stringArray(plugin.getConfig().getStringList("menu.rules")));
