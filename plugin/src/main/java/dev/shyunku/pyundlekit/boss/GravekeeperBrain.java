@@ -811,7 +811,7 @@ public final class GravekeeperBrain extends SimpleBrain {
             // the lantern goes out: the warning that it is about to sink
             Location lamp = boss.clone().add(0, 1.6, 0);
             world.spawnParticle(Particle.LARGE_SMOKE, lamp, 3, 0.2, 0.2, 0.2, 0.01);
-            if (in == 0) {
+            if (in == 3) {
                 fight.playSound("lantern_out", lamp, 1f);
             }
         }
