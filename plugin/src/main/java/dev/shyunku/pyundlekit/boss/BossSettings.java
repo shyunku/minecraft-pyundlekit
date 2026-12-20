@@ -13,6 +13,8 @@ public final class BossSettings {
     /** Logs every hit the boss takes and every pattern it starts (local tests). */
     public boolean debug;
     public int maxActiveFights = 1;
+    /** The vanilla effect for "the view goes dark" patterns (#36 test feedback): blindness or darkness. */
+    public String visionEffect = "blindness";
 
     // summoning
     public int ritualTicks = 100;
@@ -89,6 +91,7 @@ public final class BossSettings {
         s.enabled = b.getBoolean("enabled", s.enabled);
         s.debug = b.getBoolean("debug", false);
         s.maxActiveFights = Math.max(1, b.getInt("maxActiveFights", s.maxActiveFights));
+        s.visionEffect = b.getString("visionEffect", s.visionEffect);
         s.ritualTicks = (int) Math.round(b.getDouble("summon.ritualSeconds", s.ritualTicks / 20.0) * 20);
         s.minSpawnDistance = b.getDouble("summon.minSpawnDistance", s.minSpawnDistance);
         s.floorRadius = Math.max(1, b.getInt("summon.floorRadius", s.floorRadius));

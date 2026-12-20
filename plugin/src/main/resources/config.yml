@@ -420,6 +420,8 @@ bosses:
   enabled: true
   debug: false
   maxActiveFights: 1
+  # The vanilla effect for patterns that darken the view: blindness or darkness.
+  visionEffect: blindness
   summon:
     ritualSeconds: 5
     minSpawnDistance: 200

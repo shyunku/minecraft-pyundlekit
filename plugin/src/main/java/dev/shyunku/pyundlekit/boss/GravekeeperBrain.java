@@ -909,12 +909,17 @@ public final class GravekeeperBrain extends SimpleBrain {
         fight.fx(m);
     }
 
-    /** Everyone's view narrows for this long (0 = back to normal now). */
+    /**
+     * Everyone's view goes dark for this long (0 = back to normal now). A vanilla effect (bosses.visionEffect): the client mod's
+     * own narrowed view was too slow (#36 test feedback).
+     */
     private void vignette(int ticks) {
-        JsonObject m = new JsonObject();
-        m.addProperty("a", "vignette");
-        m.addProperty("ticks", ticks);
-        fight.fx(m);
+        for (Player p : fight.targets()) {
+            fight.darken(p, ticks);
+        }
+        if (ticks > 0) {
+            fight.cue("vision_close");
+        }
     }
 
     private double floorY(Location at) {

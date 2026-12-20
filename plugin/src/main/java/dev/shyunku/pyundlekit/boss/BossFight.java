@@ -800,6 +800,17 @@ public final class BossFight {
         at.getWorld().playSound(at, "pyundlekit:boss." + kind.sound() + "_" + name, SoundCategory.HOSTILE, volume, pitch);
     }
 
+    /** Darkens a player's view for this long with the configured vanilla effect (0 = clear it now). */
+    public void darken(Player p, int ticks) {
+        org.bukkit.potion.PotionEffectType type = "darkness".equalsIgnoreCase(settings.visionEffect)
+            ? org.bukkit.potion.PotionEffectType.DARKNESS : org.bukkit.potion.PotionEffectType.BLINDNESS;
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS);
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS);
+        if (ticks > 0) {
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(type, ticks, 0, false, false, true));
+        }
+    }
+
     /** A shared cue (boss.cm_&lt;name&gt;) for everyone in the arena, played where each of them stands. */
     public void cue(String name) {
         for (Player p : center.getWorld().getPlayers()) {

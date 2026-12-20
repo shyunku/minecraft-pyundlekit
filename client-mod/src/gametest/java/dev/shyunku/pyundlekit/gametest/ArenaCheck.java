@@ -292,15 +292,15 @@ public final class ArenaCheck implements FabricClientGameTest {
 
         // phase 3: the lantern comes first
         cmd(context, "pyundle boss health 30");
-        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn(), 20 * 15);
+        context.waitFor(c -> (c.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || c.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)), 20 * 15);
         String p3 = context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossMusic.current());
         check("music: phase 3 crossfades to the harder track (" + p3 + ")", "boss.bgm_gk_p3".equals(p3));
         context.waitTicks(10);
         context.takeScreenshot("gk-p3-lantern");
-        check("lantern: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        check("lantern: the view narrows", context.computeOnClient(c -> (c.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || c.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))));
         attackBoss(context, -40);
         context.waitTicks(6);
-        check("lantern hit: the view comes back", context.computeOnClient(c -> !dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        check("lantern hit: the view comes back", context.computeOnClient(c -> !(c.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || c.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))));
         context.waitTicks(40);
         stand(context, 14);
         skill(context, "guard", "gk-p3-guard", 25);
@@ -331,10 +331,10 @@ public final class ArenaCheck implements FabricClientGameTest {
         context.waitTicks(40);
         stand(context, 20);
         cmd(context, "pyundle boss skill touch");
-        context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn(), 20 * 10);
+        context.waitFor(c -> (c.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || c.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)), 20 * 10);
         context.waitTicks(20);
         context.takeScreenshot("gk-p3-touch");
-        check("death's touch: the view narrows", context.computeOnClient(c -> dev.shyunku.pyundlekit.client.BossFx.vignetteOn()));
+        check("death's touch: the view narrows", context.computeOnClient(c -> (c.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || c.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))));
         // the spot it comes up at is marked 0.6 s before: step back from it and watch
         context.waitFor(c -> dev.shyunku.pyundlekit.client.BossFx.areaCount() > 0, 20 * 10);
         cmd(context, "tp @s ~ ~ ~6 180 25");
