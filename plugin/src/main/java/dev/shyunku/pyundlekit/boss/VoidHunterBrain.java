@@ -53,6 +53,8 @@ import org.bukkit.util.Vector;
  * player, five times; in phase 3 the arena's odd or even rows (or columns) are cut;</li>
  * <li>life harvest: a huge cone (hit and a 10 s bleed of 0.3 fixed a second), then a huge cone that kills, then the
  * whole arena kills but for ten 1x1 cells, three times;</li>
+ * <li>the true gaze (phase 2 on): the eyes fill purple for 2 s and flash; whoever looks at them (60 degrees) is
+ * blinded 5 s and hit like the scythe. In phase 3 the clones' eyes count too;</li>
  * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 5 s (16 a
  * player at most).</li>
  * </ul>
@@ -68,7 +70,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     private static final double SCYTHE_HALF = 60;
     private static final double HOVER = 2.2;
 
-    private enum Skill { NONE, SCYTHE, CLONES, DASH, GRID, HARVEST }
+    private enum Skill { NONE, SCYTHE, CLONES, DASH, GRID, HARVEST, GAZE }
 
     private int phase = 1;
     private Skill doing = Skill.NONE;
@@ -80,6 +82,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     private int cloneReady = 14 * 20;
     private int dashReady = 6 * 20;
     private int harvestReady = 10 * 20;
+    private int gazeReady;
     private int nextVex;
 
     private int meleeHits;
@@ -247,6 +250,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             case DASH -> dash(in);
             case GRID -> grid(in);
             case HARVEST -> harvest(in);
+            case GAZE -> gaze(in);
             case NONE -> choose(t);
         }
     }
@@ -261,6 +265,9 @@ public final class VoidHunterBrain extends SimpleBrain {
         fight.log("phase %d", phase);
         fight.playSound("phase");
         removeClones(false);
+        if (phase == 2) {
+            gazeReady = t + 120;
+        }
         if (phase == 3) {
             nextVex = t + 40;
             Location at = fight.entity().getLocation();
@@ -285,6 +292,8 @@ public final class VoidHunterBrain extends SimpleBrain {
         boolean bigOk = !afterBig;
         if (!clonesOut && t >= harvestReady && (phase == 1 || bigOk)) {
             startHarvest(target);
+        } else if (phase >= 2 && t >= gazeReady && (!clonesOut || phase == 3)) {
+            startGaze();
         } else if (!clonesOut && t >= cloneReady) {
             startClones();
         } else if (!clonesOut && t >= dashReady && (phase < 3 || bigOk)) {
@@ -847,6 +856,77 @@ public final class VoidHunterBrain extends SimpleBrain {
         return false;
     }
 
+    // ---- the true gaze (phase 2 on; FF14's look-away) ----
+
+    private static final int GAZE_FOCUS = 40;
+    private static final double GAZE_CONE = 60;
+
+    private void startGaze() {
+        begin(Skill.GAZE, GAZE_FOCUS);
+        fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GAZE_FOCUS);
+        fight.playSound("cast", fight.entity().getLocation(), 0.7f);
+        gazeReady = fight.ticks() + cd(phase == 2 ? 22 : 18);
+        if (gazeReady == fight.ticks()) {
+            gazeReady++;
+        }
+    }
+
+    /** The eyes: the boss, and in phase 3 every clone too. */
+    private List<Location> eyes() {
+        List<Location> list = new ArrayList<>();
+        list.add(fight.entity().getLocation().add(0, fight.kind.hitHeight() - 0.4, 0));
+        if (phase == 3) {
+            for (Clone c : clones) {
+                if (c.body.isValid()) {
+                    list.add(c.body.getLocation().add(0, fight.kind.hitHeight() - 0.4, 0));
+                }
+            }
+        }
+        return list;
+    }
+
+    /** 2 s of purple filling the eyes, then a flash: whoever looks at an eye then is blinded 5 s and hit. */
+    private void gaze(int in) {
+        if (in < GAZE_FOCUS && in % 2 == 0) {
+            int n = 2 + in / 4;
+            for (Location eye : eyes()) {
+                eye.getWorld().spawnParticle(Particle.DUST, eye, n, 0.25, 0.15, 0.25, 0, PURPLE);
+                if (in % 10 == 0) {
+                    eye.getWorld().spawnParticle(Particle.REVERSE_PORTAL, eye, 6, 0.3, 0.3, 0.3, 0.02);
+                }
+            }
+        }
+        if (in == GAZE_FOCUS) {
+            List<Location> eyes = eyes();
+            for (Location eye : eyes) {
+                eye.getWorld().spawnParticle(Particle.FLASH, eye, 1, 0, 0, 0, 0, Color.fromRGB(170, 70, 255));
+                eye.getWorld().playSound(eye, "pyundlekit:boss.vh_blind", SoundCategory.HOSTILE, 1.4f, 0.8f);
+            }
+            for (Player p : fight.targets()) {
+                if (lookingAtAny(p, eyes)) {
+                    fight.log("gaze: %s looked", p.getName());
+                    hit(p, 22, 2);
+                    fight.darken(p, 100);
+                }
+            }
+        }
+        if (in >= GAZE_FOCUS + 10) {
+            done();
+        }
+    }
+
+    private static boolean lookingAtAny(Player p, List<Location> eyes) {
+        Location head = p.getEyeLocation();
+        Vector look = head.getDirection();
+        for (Location eye : eyes) {
+            Vector to = eye.toVector().subtract(head.toVector());
+            if (to.lengthSquared() < 1e-6 || Math.toDegrees(look.angle(to)) <= GAZE_CONE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ---- phase 3: vexes ----
 
     private void summonVexes() {
@@ -1102,7 +1182,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     }
 
     /** Skill names for /pyundle boss skill. */
-    static final List<String> SKILLS = List.of("scythe", "clones", "dash", "grid", "harvest");
+    static final List<String> SKILLS = List.of("scythe", "clones", "dash", "grid", "harvest", "gaze");
 
     @Override
     public boolean force(String skill) {
@@ -1115,6 +1195,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         cloneReady = skill.equals("clones") ? t : later;
         dashReady = skill.equals("dash") || skill.equals("grid") ? t : later;
         harvestReady = skill.equals("harvest") ? t : later;
+        gazeReady = skill.equals("gaze") ? t : later;
         restUntil = t;
         return true;
     }

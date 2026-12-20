@@ -467,5 +467,4 @@ bosses:
     contributeDamageShare: 0.05
     contributeSeconds: 30
     idleSeconds: 60
-    cooldownHours: 20
     despawnSeconds: 600

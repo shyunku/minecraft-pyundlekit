@@ -40,7 +40,7 @@ public final class BossSettings {
     public double arenaRadius = 30;
 
     // the arena world (#36 plan 3)
-    public int arenaRoundRadius = 50;
+    public int arenaRoundRadius = 30;
     public int arenaHeight = 24;
     public int arenaLives = 3;
     public int[] arenaRespawnSeconds = {8, 16};
@@ -81,7 +81,6 @@ public final class BossSettings {
     public double contributeDamageShare = 0.05;
     public int contributeSeconds = 30;
     public int idleSeconds = 60;
-    public long rewardCooldownHours = 20;
     public int rewardDespawnSeconds = 600;
 
     /** Per boss: base health (1 player). */
@@ -150,7 +149,6 @@ public final class BossSettings {
         s.contributeDamageShare = b.getDouble("reward.contributeDamageShare", s.contributeDamageShare);
         s.contributeSeconds = b.getInt("reward.contributeSeconds", s.contributeSeconds);
         s.idleSeconds = b.getInt("reward.idleSeconds", s.idleSeconds);
-        s.rewardCooldownHours = b.getLong("reward.cooldownHours", s.rewardCooldownHours);
         s.rewardDespawnSeconds = b.getInt("reward.despawnSeconds", s.rewardDespawnSeconds);
         return s;
     }

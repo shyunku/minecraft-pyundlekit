@@ -68,7 +68,7 @@ public final class EmberLordBrain extends SimpleBrain {
     private static final int CORE_OPEN = 52;
     private static final int CORE_CLOSE = 24;
 
-    private enum Skill { NONE, SLAM, SWEEP, FIREBALL, GAZE, THROW, PILLAR, NOVA, LEAP, CORE }
+    private enum Skill { NONE, SLAM, SWEEP, FIREBALL, GAZE, THROW, PILLAR, NOVA, LEAP, CORE, WAVE }
 
     private int phase = 1;
     private Skill doing = Skill.NONE;
@@ -84,6 +84,7 @@ public final class EmberLordBrain extends SimpleBrain {
     private int throwReady = 4 * 20;
     private int pillarReady = Integer.MAX_VALUE;
     private int leapReady = Integer.MAX_VALUE;
+    private int waveReady = Integer.MAX_VALUE;
 
     // the weak point
     private int skillsDone;
@@ -200,6 +201,7 @@ public final class EmberLordBrain extends SimpleBrain {
             case PILLAR -> pillar(in);
             case NOVA -> nova(in);
             case LEAP -> leap(in);
+            case WAVE -> wave(in);
             case CORE -> core(in);
             case NONE -> choose(t);
         }
@@ -221,6 +223,7 @@ public final class EmberLordBrain extends SimpleBrain {
             novaDue = true;
             pillarReady = t + cd(14);
             leapReady = t + cd(10);
+            waveReady = t + cd(16);
         }
     }
 
@@ -240,6 +243,8 @@ public final class EmberLordBrain extends SimpleBrain {
             startNova();
         } else if (phase == 3 && t >= leapReady && !afterBig) {
             startLeap(target);
+        } else if (phase == 3 && t >= waveReady) {
+            startWave();
         } else if (phase >= 2 && t >= pillarReady && !lavaFull()) {
             startPillar();
         } else if (phase == 1 && t >= throwReady) {
@@ -881,6 +886,56 @@ public final class EmberLordBrain extends SimpleBrain {
         setFire(at, 100);
     }
 
+    // ---- eruption wave (phase 3): a circle, then rings out to the wall ----
+
+    /** Ring width; the first area is a circle of this radius under the boss. */
+    private static final double WAVE_STEP = 6;
+    private static final int WAVE_FIRST = 30;
+    private static final int WAVE_GAP = 12;
+    private int waveRings;
+
+    private void startWave() {
+        from = fight.entity().getLocation();
+        waveRings = (int) Math.ceil((fight.arenaRadius() + 1) / WAVE_STEP);
+        int total = WAVE_FIRST + (waveRings - 1) * WAVE_GAP;
+        begin(Skill.WAVE, total);
+        fight.animate("fist_slam", AnimationIterator.Type.PLAY_ONCE, 26f / WAVE_FIRST);
+        // every ring shows now and fills until its own blast, 0.6 s after the one inside it
+        for (int k = 0; k < waveRings; k++) {
+            sector(from, 0, 180, k * WAVE_STEP, (k + 1) * WAVE_STEP, WAVE_FIRST + k * WAVE_GAP, false);
+        }
+        waveReady = fight.ticks() + cd(20);
+    }
+
+    private void wave(int in) {
+        int k = in < WAVE_FIRST ? -1 : (in - WAVE_FIRST) / WAVE_GAP;
+        if (k >= 0 && k < waveRings && (in - WAVE_FIRST) % WAVE_GAP == 0) {
+            double r0 = k * WAVE_STEP;
+            double r1 = (k + 1) * WAVE_STEP;
+            World world = from.getWorld();
+            if (k == 0) {
+                fight.playSound("nova_boom", from, 1.1f);
+            } else {
+                fight.playSound("slam_quick", from, 0.8f + 0.05f * k);
+            }
+            shake(0.25, 6);
+            for (int i = 0; i < 24; i++) {
+                double a = Math.PI * 2 * i / 24;
+                double r = (r0 + r1) / 2;
+                world.spawnParticle(Particle.FLAME, from.clone().add(Math.cos(a) * r, 0.3, Math.sin(a) * r), 3, 0.8, 0.1, 0.8, 0.02);
+            }
+            for (Player p : fight.targets()) {
+                double d = BossFight.horizontal(p.getLocation(), from);
+                if (d >= r0 && d < r1 + 0.3 && Math.abs(p.getLocation().getY() - from.getY()) < 3) {
+                    hit(p, 18, 1.8);
+                }
+            }
+        }
+        if (in >= WAVE_FIRST + (waveRings - 1) * WAVE_GAP + 8) {
+            done(true);
+        }
+    }
+
     // ---- flame leap (phase 3) ----
 
     /** 3.5 s to walk out of the 10-block ring (#36 dodge time); untouchable only for the first 2 s. */
@@ -1223,7 +1278,7 @@ public final class EmberLordBrain extends SimpleBrain {
     }
 
     /** Skill names for /pyundle boss skill. */
-    static final List<String> SKILLS = List.of("slam", "fireball", "gaze", "throw", "pillar", "nova", "leap", "core");
+    static final List<String> SKILLS = List.of("slam", "fireball", "gaze", "throw", "pillar", "nova", "leap", "core", "wave");
 
     @Override
     public boolean force(String skill) {
@@ -1238,6 +1293,7 @@ public final class EmberLordBrain extends SimpleBrain {
         throwReady = skill.equals("throw") && phase == 1 ? t : phase == 1 ? later : Integer.MAX_VALUE;
         pillarReady = skill.equals("pillar") ? t : phase >= 2 ? later : Integer.MAX_VALUE;
         leapReady = skill.equals("leap") ? t : phase == 3 ? later : Integer.MAX_VALUE;
+        waveReady = skill.equals("wave") ? t : phase == 3 ? later : Integer.MAX_VALUE;
         if (skill.equals("nova")) {
             novaDue = true;
         }

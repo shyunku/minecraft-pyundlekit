@@ -61,7 +61,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Boss fights (#36.5): using a summon seal, the running fights, rewards for each player who took part (kept for
- * players who are offline), the 20-hour reward cooldown, giving the seal back on a reset, and admin commands.
+ * players who are offline), giving the seal back on a reset, and admin commands.
  * The rules follow docs/tasks/0036.md 3.1.
  */
 public final class BossService implements Listener {
@@ -110,6 +110,10 @@ public final class BossService implements Listener {
         this.entry = new ArenaEntry(plugin, () -> settings, this::enter);
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
+        // the reward cooldown is gone (owner 2026-12-21): drop what it left behind
+        if (data.contains("cooldown")) {
+            data.set("cooldown", null);
+        }
     }
 
     public void enable() {
@@ -541,20 +545,10 @@ public final class BossService implements Listener {
         }
         Bukkit.broadcast(Component.text(fight.kind.object() + " 쓰러뜨렸습니다!" + (winners.isEmpty() ? "" : " 참가: " + names),
             NamedTextColor.GOLD));
-        long now = System.currentTimeMillis();
-        long cooldown = settings.rewardCooldownHours * 3600_000L;
+        // no reward cooldown any more (owner 2026-12-21): every kill rewards every contributor
         for (BossFight.Part part : winners) {
             String key = part.id.toString();
-            long until = data.getLong("cooldown." + key, 0);
             Player p = Bukkit.getPlayer(part.id);
-            if (until > now) {
-                if (p != null) {
-                    long hours = Math.max(1, (until - now + 3599_999L) / 3600_000L);
-                    p.sendMessage(Component.text("보스 보상은 " + hours + "시간 뒤에 다시 받을 수 있습니다.", NamedTextColor.GRAY));
-                }
-                continue;
-            }
-            data.set("cooldown." + key, now + cooldown);
             List<String> first = data.getStringList("firstKill." + key);
             boolean firstKill = !first.contains(fight.kind.id());
             if (firstKill) {
@@ -1159,16 +1153,8 @@ public final class BossService implements Listener {
                 }
                 sender.sendMessage(Component.text(BossTestKit.give(plugin, target), NamedTextColor.GREEN));
             }
-            case "cooldown" -> {
-                Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player p ? p : null;
-                if (target != null) {
-                    data.set("cooldown." + target.getUniqueId(), null);
-                    save();
-                    sender.sendMessage(Component.text(target.getName() + " 보스 보상 대기 초기화", NamedTextColor.GREEN));
-                }
-            }
             default -> sender.sendMessage(Component.text(
-                "/pyundle boss <seal|enter|arenas|close|summon|info|health <퍼센트>|reset|reload|cooldown [플레이어]|kit [플레이어]>", NamedTextColor.YELLOW));
+                "/pyundle boss <seal|enter|arenas|close|summon|info|health <퍼센트>|reset|reload|kit [플레이어]>", NamedTextColor.YELLOW));
         }
         return true;
     }

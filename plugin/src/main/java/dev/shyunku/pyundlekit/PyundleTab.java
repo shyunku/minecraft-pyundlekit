@@ -15,7 +15,7 @@ final class PyundleTab {
 
     /** Gravekeeper and Ember Lord skill names (the command picks the ones the boss in the fight knows). */
     private static final List<String> SKILLS = List.of("slam", "guard", "undead", "roar", "lantern", "touch",
-        "fireball", "gaze", "throw", "pillar", "nova", "leap", "core", "scythe", "clones", "dash", "grid", "harvest");
+        "fireball", "gaze", "throw", "pillar", "nova", "leap", "core", "wave", "scythe", "clones", "dash", "grid", "harvest");
 
     private final Supplier<Collection<String>> foods;
 
@@ -57,7 +57,7 @@ final class PyundleTab {
 
     private static List<String> boss(int n, String sub, String[] a) {
         if (n == 2) {
-            return List.of("enter", "close", "arenas", "summon", "seal", "info", "health", "skill", "reset", "kit", "cooldown", "reload");
+            return List.of("enter", "close", "arenas", "summon", "seal", "info", "health", "skill", "reset", "kit", "reload");
         }
         return switch (sub) {
             case "enter" -> n == 3 ? kinds() : n == 4 ? players() : List.of();
@@ -65,7 +65,7 @@ final class PyundleTab {
             case "seal" -> n == 3 ? kinds() : n == 4 ? List.of("1", "4", "16") : n == 5 ? players() : List.of();
             case "health" -> n == 3 ? List.of("100", "70", "50", "25", "10", "1", "0") : List.of();
             case "skill" -> n == 3 ? SKILLS : List.of();
-            case "kit", "cooldown" -> n == 3 ? players() : List.of();
+            case "kit" -> n == 3 ? players() : List.of();
             default -> List.of();
         };
     }

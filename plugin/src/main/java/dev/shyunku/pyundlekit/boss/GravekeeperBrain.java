@@ -363,12 +363,34 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 50 : phase == 2 ? 60 : 100;
     }
 
+    /** The donut guard (phase 2 on, half the time): safe within 4 blocks of the boss, hit out to donutOuter(). */
+    private boolean donut;
+    private static final double DONUT_INNER = 4;
+
+    /** Phase 2: 16 blocks; phase 3: the whole arena. */
+    private double donutOuter() {
+        return phase == 2 ? 16 : fight.arenaRadius() * 2.2;
+    }
+
+    /** Phase 3: full damage near the boss, falling off to the edge of this, past it fixed 2 and rooted. */
+    private double falloffEdge() {
+        return fight.arenaRadius() * 0.6;
+    }
+
     private void startGuard() {
         from = fight.entity().getLocation();
         int focus = guardFocus();
         begin(Skill.GUARD, focus);
         bigNow = phase == 3;
-        fight.playSound("guard_charge");
+        donut = phase >= 2 && ThreadLocalRandom.current().nextBoolean();
+        fight.playSound("guard_charge", from, donut ? 1.25f : 0.95f);
+        if (donut) {
+            // only the ring fills: run in to the boss
+            sector(from, 0, 180, DONUT_INNER, donutOuter(), focus, false);
+            fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 30f / focus);
+            guardReady = fight.ticks() + cd(phase == 2 ? 12 : 16);
+            return;
+        }
         if (phase == 3) {
             sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
             sector(from, 0, 180, 0, 4, focus, true);
@@ -383,9 +405,39 @@ public final class GravekeeperBrain extends SimpleBrain {
         int focus = guardFocus();
         World world = fight.entity().getWorld();
         if (in < focus && in % 5 == 0) {
-            world.spawnParticle(Particle.SOUL, from.clone().add(0, 0.3, 0), 6, 1.5, 0.1, 1.5, 0.01);
+            if (donut) {
+                // souls drawn in to the boss: the safe spot is close
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI * 2 * i / 8 + in * 0.1;
+                    Location ring = from.clone().add(Math.cos(a) * 7, 0.4, Math.sin(a) * 7);
+                    Vector in2 = from.toVector().subtract(ring.toVector()).normalize().multiply(0.3);
+                    world.spawnParticle(Particle.SOUL, ring, 0, in2.getX(), 0, in2.getZ(), 1);
+                }
+            } else {
+                world.spawnParticle(Particle.SOUL, from.clone().add(0, 0.3, 0), 6, 1.5, 0.1, 1.5, 0.01);
+            }
         }
-        if (in == focus) {
+        if (in == focus && donut) {
+            fight.playSound("guard_burst", from, 0.8f);
+            fight.playSound("chain", from, 0.7f, 1f);
+            shake(phase == 3 ? 1.2 : 0.8, 14);
+            for (Player p : fight.targets()) {
+                double d = BossFight.horizontal(p.getLocation(), from);
+                if (d <= DONUT_INNER || d > donutOuter() + 0.5 || Math.abs(p.getLocation().getY() - from.getY()) > 3) {
+                    continue;
+                }
+                if (phase == 2) {
+                    hit(p, 26, 3.6);
+                } else if (d <= falloffEdge()) {
+                    double k = (d - DONUT_INNER) / (falloffEdge() - DONUT_INNER);
+                    hit(p, 34 - 26 * k, 4 - 2 * k);
+                } else {
+                    fight.pierceHit(p, 2);
+                    root(p, 60);
+                }
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 200, 1, false, true, true));
+            }
+        } else if (in == focus) {
             world.spawnParticle(Particle.BLOCK, from.clone().add(0, 0.3, 0), 80, guardRadius() / 2, 0.3, guardRadius() / 2, 0, DIRT);
             fight.playSound("guard_burst", from, 1f);
             fight.playSound("chain", from, 0.7f, 1f);
@@ -408,8 +460,8 @@ public final class GravekeeperBrain extends SimpleBrain {
                         fight.pierceHit(p, KILL);
                         continue;
                     }
-                    if (d <= 30) {
-                        double k = (d - 4) / 26.0;
+                    if (d <= falloffEdge()) {
+                        double k = (d - 4) / (falloffEdge() - 4);
                         hit(p, 34 - 26 * k, 4 - 2 * k);
                     } else {
                         fight.pierceHit(p, 2);

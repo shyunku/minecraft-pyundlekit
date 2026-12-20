@@ -96,6 +96,8 @@ public class SimpleBrain implements BossBrain {
         groggyUntil = fight.ticks() + GROGGY;
         afterBig = true;
         stand();
+        // the gravekeeper has a stun animation; the others ignore the name
+        fight.animate("stun", kr.toxicity.model.api.animation.AnimationIterator.Type.PLAY_ONCE, 1f);
         fight.log("groggy %d ticks", GROGGY);
     }
 
