@@ -876,8 +876,8 @@ public final class EmberLordBrain extends SimpleBrain {
 
     // ---- flame leap (phase 3) ----
 
-    /** 2.9 s: time to walk out of the 10-block ring (#36 dodge time). */
-    private static final int LEAP_FOCUS = 58;
+    /** 3.5 s to walk out of the 10-block ring (#36 dodge time); untouchable only for the first 2 s. */
+    private static final int LEAP_FOCUS = 70;
 
     private void startLeap(Player target) {
         leapFrom = fight.entity().getLocation();
@@ -889,6 +889,7 @@ public final class EmberLordBrain extends SimpleBrain {
         }
         face(leapTo);
         begin(Skill.LEAP, LEAP_FOCUS);
+        focusUntil = Math.min(focusUntil, startedAt + 40);
         circle(leapTo, 10, LEAP_FOCUS, false);
         circle(leapTo, 5, LEAP_FOCUS, true);
         fight.playSound("leap");

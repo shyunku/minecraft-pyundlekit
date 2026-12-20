@@ -154,8 +154,8 @@ public final class GravekeeperBrain extends SimpleBrain {
         minions.removeIf(z -> !z.isValid());
         checkPhase(t);
         if (phase == 3 && t >= nextPassive) {
-            nextPassive = t + 20;
-            if (minions.size() < 25) {
+            nextPassive = t + 40;
+            if (minions.size() < fight.minionCap()) {
                 spawnMinion(randomSpot(fight.arenaRadius() - 4), ThreadLocalRandom.current().nextBoolean(), 1.5, false);
             }
         }
@@ -233,6 +233,11 @@ public final class GravekeeperBrain extends SimpleBrain {
         fight.entity().getPathfinder().stopPathfinding();
         fight.entity().setVelocity(new Vector(0, fight.entity().getVelocity().getY(), 0));
         stopLoop();
+    }
+
+    /** Long warnings keep the boss untouchable only for their first 2 s (#36), so it can still be hit. */
+    private void capFocus() {
+        focusUntil = Math.min(focusUntil, startedAt + 40);
     }
 
     private void done() {
@@ -346,15 +351,16 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 6 : 9;
     }
 
-    /** 2 s, 2.6 s (time to walk out of 9 blocks), 2.5 s. */
+    /** 2.5 s, 3 s, 5 s (phase 3 reaches the whole arena); untouchable only for the first 2 s. */
     private int guardFocus() {
-        return phase == 1 ? 40 : phase == 2 ? 52 : 50;
+        return phase == 1 ? 50 : phase == 2 ? 60 : 100;
     }
 
     private void startGuard() {
         from = fight.entity().getLocation();
         int focus = guardFocus();
         begin(Skill.GUARD, focus);
+        capFocus();
         fight.playSound("guard_charge");
         if (phase == 3) {
             sector(from, 0, 180, 4, fight.arenaRadius() * 2.2, focus, false);
@@ -443,7 +449,7 @@ public final class GravekeeperBrain extends SimpleBrain {
     }
 
     private void spawnMinion(Location at, boolean baby, double damage, boolean hungry) {
-        if (at == null) {
+        if (at == null || minions.size() >= fight.minionCap()) {
             return;
         }
         at.setY(at.getWorld().getHighestBlockYAt(at, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1);
@@ -493,8 +499,9 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     // ---- roar of the earth ----
 
+    /** 5 s (half the arena), 6 s (270 degrees, kills), 6 s (safe cells). */
     private int roarFocus() {
-        return phase == 1 ? 60 : phase == 2 ? 80 : 120;
+        return phase == 1 ? 100 : 120;
     }
 
     private void startRoar(Player target) {
@@ -502,6 +509,9 @@ public final class GravekeeperBrain extends SimpleBrain {
         face(target.getLocation());
         int focus = roarFocus();
         begin(Skill.ROAR, focus);
+        if (phase < 3) {
+            capFocus();
+        }
         fight.playSound("roar_charge");
         if (phase == 3) {
             pickSafeCells();

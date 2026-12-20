@@ -53,8 +53,8 @@ import org.bukkit.util.Vector;
  * player, five times; in phase 3 the arena's odd or even rows (or columns) are cut;</li>
  * <li>life harvest: a huge cone (hit and a 10 s bleed of 0.3 fixed a second), then a huge cone that kills, then the
  * whole arena kills but for ten 1x1 cells, three times;</li>
- * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 5 s (30 at
- * most).</li>
+ * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 5 s (16 a
+ * player at most).</li>
  * </ul>
  * Focus (the attack area shown, the boss standing still) makes it immune. Its vexes and clones die with it.
  */
@@ -730,8 +730,9 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- life harvest ----
 
+    /** 5 s (a 150 degree cone to the wall), 5.5 s (the same, kills), 3.5 s each (a safe cell 3-7 blocks off). */
     private int harvestFocus() {
-        return 60;
+        return phase == 1 ? 100 : phase == 2 ? 110 : 70;
     }
 
     private void startHarvest(Player target) {
@@ -741,6 +742,8 @@ public final class VoidHunterBrain extends SimpleBrain {
         count = 0;
         int focus = harvestFocus();
         begin(Skill.HARVEST, phase == 3 ? focus * 3 : focus);
+        // untouchable only for the first 2 s of a long warning
+        focusUntil = Math.min(focusUntil, startedAt + 40);
         harvestArea(focus);
         harvestReady = fight.ticks() + cd(phase == 1 ? 24 : phase == 2 ? 26 : 30);
     }
@@ -840,12 +843,12 @@ public final class VoidHunterBrain extends SimpleBrain {
     // ---- phase 3: vexes ----
 
     private void summonVexes() {
-        if (vexes.size() >= 30) {
+        if (vexes.size() >= fight.minionCap()) {
             return;
         }
         Location here = fight.entity().getLocation();
         fight.playSound("vex_summon", here, 1f);
-        for (int i = 0; i < 3 && vexes.size() < 30; i++) {
+        for (int i = 0; i < 3 && vexes.size() < fight.minionCap(); i++) {
             double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             Location at = here.clone().add(Math.cos(a) * 2, 2, Math.sin(a) * 2);
             Vex v = here.getWorld().spawn(at, Vex.class, x -> {

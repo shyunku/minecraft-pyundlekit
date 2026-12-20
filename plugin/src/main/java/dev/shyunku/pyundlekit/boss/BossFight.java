@@ -706,6 +706,11 @@ public final class BossFight {
         return plugin;
     }
 
+    /** How many summoned mobs the boss may have out at once: minionsPerPlayer for each counted player. */
+    public int minionCap() {
+        return settings.minionsPerPlayer * Math.max(1, counted.size());
+    }
+
     public int ticks() {
         return ticks;
     }

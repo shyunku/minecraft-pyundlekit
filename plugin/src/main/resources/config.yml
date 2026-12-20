@@ -423,6 +423,7 @@ bosses:
   # The vanilla effect for patterns that darken the view: blindness or darkness.
   visionEffect: blindness
   emberMagmaShare: 0.35      # Ember Lord arena floor: share of magma blocks, the rest netherrack (was 0.5)
+  minionsPerPlayer: 16       # mobs a boss may have out at once (zombies, vexes; not clones), per counted player
   summon:
     ritualSeconds: 5
     minSpawnDistance: 200
