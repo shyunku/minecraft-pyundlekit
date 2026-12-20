@@ -132,7 +132,11 @@ public final class EmberLordBrain extends SimpleBrain {
                 if (event.getEntity() instanceof LargeFireball ball && fireballs.contains(ball)) {
                     event.setCancelled(true);
                     if (event.getHitEntity() != null && event.getHitEntity().equals(fight.entity())) {
-                        return; // it flies out of its own body
+                        if (ball.getShooter() instanceof Player by) {
+                            // knocked back into the boss: the core opens for 2 s
+                            reflected(ball, by);
+                        }
+                        return; // otherwise it flies out of its own body
                     }
                     boom(ball.getLocation());
                     ball.remove();
@@ -364,6 +368,9 @@ public final class EmberLordBrain extends SimpleBrain {
 
     private void sweep(int at) {
         if (at < SWEEP_LEAD) {
+            if (at % 4 == 0) {
+                sweepArrow();
+            }
             return;
         }
         int in = at - SWEEP_LEAD;
@@ -396,6 +403,35 @@ public final class EmberLordBrain extends SimpleBrain {
                     hit(p, 18, 1.8);
                     p.setVelocity(d.clone().multiply(1.1).setY(0.45));
                 }
+            }
+        }
+    }
+
+    private static final Particle.DustOptions ARROW = new Particle.DustOptions(Color.fromRGB(255, 170, 40), 1.4f);
+
+    /** A curved arrow on the floor ahead of the first slice, pointing the way the sweep turns. */
+    private void sweepArrow() {
+        World world = from.getWorld();
+        double r = slamReach() * 0.65;
+        double y = floorY(from) + 0.15;
+        for (int k = 0; k <= 12; k++) {
+            float yaw = yaw0 - 10f + 6f * k;
+            Vector d = GravekeeperBrain.dirOf(yaw);
+            Location p = from.clone().add(d.multiply(r));
+            p.setY(y);
+            world.spawnParticle(Particle.DUST, p, 1, 0, 0, 0, 0, ARROW);
+        }
+        // the head, at the far end
+        float tip = yaw0 + 62f;
+        Vector td = GravekeeperBrain.dirOf(tip);
+        Vector back = GravekeeperBrain.dirOf(tip - 90f);
+        Location head = from.clone().add(td.clone().multiply(r));
+        head.setY(y);
+        for (int side = -1; side <= 1; side += 2) {
+            Vector wing = back.clone().multiply(0.8).add(td.clone().multiply(0.7 * side));
+            for (int k = 1; k <= 4; k++) {
+                Location w = head.clone().add(wing.clone().multiply(k * 0.3));
+                world.spawnParticle(Particle.DUST, w, 1, 0, 0, 0, 0, ARROW);
             }
         }
     }
@@ -461,6 +497,20 @@ public final class EmberLordBrain extends SimpleBrain {
         });
         fireballs.add(ball);
         fight.playSound("fireball_shoot", hand, 0.95f + ThreadLocalRandom.current().nextFloat() * 0.1f, 1.4f);
+    }
+
+    /** A fireball a player knocked back hit the boss: it bursts on the chest and the core opens for 2 s. */
+    private void reflected(LargeFireball ball, Player by) {
+        Location at = ball.getLocation();
+        at.getWorld().spawnParticle(Particle.EXPLOSION, at, 2, 0.3, 0.3, 0.3, 0);
+        at.getWorld().playSound(at, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.HOSTILE, 1.2f, 1.2f);
+        fight.playSound("weak_hit", coreSpot(), 1f, 1.4f);
+        ball.remove();
+        fireballs.remove(ball);
+        if (doing != Skill.CORE) {
+            weakUntil = Math.max(weakUntil, fight.ticks() + 40);
+        }
+        fight.log("fireball knocked back by %s: core open", by.getName());
     }
 
     private void tickFireballs(int t) {

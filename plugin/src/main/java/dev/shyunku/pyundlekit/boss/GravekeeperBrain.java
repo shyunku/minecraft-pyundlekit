@@ -387,7 +387,8 @@ public final class GravekeeperBrain extends SimpleBrain {
         if (donut) {
             // only the ring fills: run in to the boss
             sector(from, 0, 180, DONUT_INNER, donutOuter(), focus, false);
-            fight.animate("bind_hands", AnimationIterator.Type.PLAY_ONCE, 30f / focus);
+            // arms thrown wide (the ring guard gathers them in)
+            fight.animate("spread_hands", AnimationIterator.Type.PLAY_ONCE, 30f / focus);
             guardReady = fight.ticks() + cd(phase == 2 ? 12 : 16);
             return;
         }

@@ -83,6 +83,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     private int dashReady = 6 * 20;
     private int harvestReady = 10 * 20;
     private int gazeReady;
+    private int realHitAt = -1000;
     private int nextVex;
 
     private int meleeHits;
@@ -185,6 +186,8 @@ public final class VoidHunterBrain extends SimpleBrain {
         if (ranged) {
             return 0;
         }
+        // the real one was hit: the clone heal pauses 2 s, so the boss bar only drops when you hit the real one
+        realHitAt = fight.ticks();
         var hand = attacker.getInventory().getItemInMainHand();
         return (hand.containsEnchantment(Enchantment.FIRE_ASPECT) ? 1.15 : 1.0) * groggyTaken();
     }
@@ -363,7 +366,7 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     /** 0.5 s; 1.1 s in phase 3, where it reaches 15 blocks (#36 dodge time). */
     private int scytheFocus() {
-        return phase == 3 ? 22 : 10;
+        return phase == 3 ? 30 : 10;
     }
 
     private void startScythe(Player target) {
@@ -500,7 +503,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             removeClones(true);
             return;
         }
-        if (t % 20 == 0) {
+        if (t % 20 == 0 && t - realHitAt >= 40) {
             double share = phase == 1 ? 0.002 : 0.003;
             fight.heal(fight.maxHealth() * share);
             if (t % 40 == 0) {
