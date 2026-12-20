@@ -150,6 +150,15 @@ public final class VoidHunterBrain extends SimpleBrain {
                     breakClone(c, hitter);
                 }
             }
+
+            /** Phase 3 harvest: vexes cannot knock anyone out of a safe cell (owner 2026-12-21). */
+            @EventHandler(priority = EventPriority.HIGH)
+            public void onVexKnock(org.bukkit.event.entity.EntityKnockbackByEntityEvent event) {
+                if (phase == 3 && doing == Skill.HARVEST && event.getEntity() instanceof Player
+                    && event.getSourceEntity() != null && event.getSourceEntity().getScoreboardTags().contains(MINION_TAG)) {
+                    event.setCancelled(true);
+                }
+            }
         };
         fight.plugin().getServer().getPluginManager().registerEvents(listener, fight.plugin());
     }
@@ -372,9 +381,9 @@ public final class VoidHunterBrain extends SimpleBrain {
         return phase == 1 ? 5 : phase == 2 ? 10 : 15;
     }
 
-    /** 1 s, 1.25 s, 1.5 s (owner 2026-12-21). */
+    /** 1 s, 2 s, 3 s (owner 2026-12-21). */
     private int scytheFocus() {
-        return phase == 1 ? 20 : phase == 2 ? 25 : 30;
+        return phase == 1 ? 20 : phase == 2 ? 40 : 60;
     }
 
     private void startScythe(Player target) {
