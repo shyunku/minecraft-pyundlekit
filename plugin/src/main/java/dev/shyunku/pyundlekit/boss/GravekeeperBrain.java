@@ -154,7 +154,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         minions.removeIf(z -> !z.isValid());
         checkPhase(t);
         if (phase == 3 && t >= nextPassive) {
-            nextPassive = t + 60;
+            nextPassive = t + 80;
             if (minions.size() < fight.minionCap()) {
                 spawnMinion(randomSpot(fight.arenaRadius() - 4), ThreadLocalRandom.current().nextBoolean(), 1.5, false);
             }
@@ -321,8 +321,8 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     // ---- phase 3: the pizza three times, turning clockwise ----
 
-    /** Ticks per turn in phase 3 (0.6 s each). */
-    private static final int SWEEP_STEP = 12;
+    /** Ticks per turn in phase 3 (1 s each, like the phase 1-2 warning; 0.6 s left no time to dodge). */
+    private static final int SWEEP_STEP = 20;
     private static final int SWEEP_TURNS = 3;
 
     private void startSweep(Player target) {
@@ -358,7 +358,7 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 6 : 9;
     }
 
-    /** 2.5 s, 3 s, 5 s (phase 3 reaches the whole arena); untouchable only for the first 2 s. */
+    /** 1.8 s, 3 s, 3.5 s. */
     private int guardFocus() {
         return phase == 1 ? 36 : phase == 2 ? 60 : 70;
     }
