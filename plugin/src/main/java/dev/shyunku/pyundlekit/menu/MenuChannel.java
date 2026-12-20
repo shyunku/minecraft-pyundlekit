@@ -285,6 +285,11 @@ public final class MenuChannel implements PluginMessageListener {
                     plugin.getBossService().answerEntry(player, payload);
                 }
             }
+            case "arenaLeave" -> {
+                if (plugin.getBossService() != null) {
+                    plugin.getBossService().leaveArena(player, payload.has("confirm") && payload.get("confirm").getAsBoolean());
+                }
+            }
             case "party" -> {
                 if (plugin.getPartyService() != null && plugin.isRegisteredPlayer(player)) {
                     plugin.getPartyService().handleMenu(player, payload);

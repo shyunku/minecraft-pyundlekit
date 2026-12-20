@@ -397,6 +397,60 @@ public final class BossArena {
         }
     }
 
+    /** Waiting for a second "leave" while the fight is on (the time it was asked). */
+    private final Map<UUID, Long> leaveAsked = new java.util.HashMap<>();
+
+    /** The chat line with a clickable [바로 나가기] that runs /boss leave. */
+    static Component leaveLink() {
+        return Component.text("[바로 나가기]", NamedTextColor.AQUA)
+            .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/boss leave"))
+            .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("아레나에서 바로 나갑니다")));
+    }
+
+    /**
+     * Leaves the run on the spot (#36, owner 2026-12-21: a quick way out when giving up or after the end). After the end
+     * or while watching it is at once; during the fight it asks once more (the seal stays spent and there is no coming
+     * back to this run). The last one out fails the run.
+     */
+    void leave(Player p, boolean confirmed) {
+        Entry e = entries.get(p.getUniqueId());
+        if (e == null) {
+            return;
+        }
+        if (state == State.OPENING) {
+            p.sendMessage(Component.text("전투가 시작된 뒤에 나갈 수 있습니다.", NamedTextColor.GRAY));
+            return;
+        }
+        boolean watching = e.down || e.lives <= 0;
+        if (state == State.FIGHT && !watching && !confirmed) {
+            Long asked = leaveAsked.get(p.getUniqueId());
+            if (asked == null || System.currentTimeMillis() - asked > 10_000) {
+                leaveAsked.put(p.getUniqueId(), System.currentTimeMillis());
+                p.sendMessage(Component.text("나가면 이번 판엔 다시 못 들어가고 인장은 돌아오지 않습니다. ", NamedTextColor.YELLOW)
+                    .append(Component.text("[정말 나가기]", NamedTextColor.RED)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/boss leave confirm")))
+                    .append(Component.text(" (10초 안에 한 번 더 눌러도 나감)", NamedTextColor.GRAY)));
+                return;
+            }
+        }
+        leaveAsked.remove(p.getUniqueId());
+        entries.remove(p.getUniqueId());
+        if (e.respawn != null) {
+            e.respawn.cancel();
+        }
+        if (fight != null) {
+            fight.log("%s left the arena", e.name);
+        }
+        service.sendHome(p);
+        p.sendMessage(Component.text("아레나에서 나왔습니다.", NamedTextColor.GRAY));
+        for (Player o : online()) {
+            o.sendMessage(Component.text(e.name + " 님이 아레나에서 나갔습니다.", NamedTextColor.GRAY));
+        }
+        if (state == State.FIGHT) {
+            checkWipe();
+        }
+    }
+
     /** Nobody left who can fight: the run fails. */
     private void checkWipe() {
         for (Entry e : entries.values()) {
@@ -413,6 +467,7 @@ public final class BossArena {
         }
         state = State.DONE;
         for (Player p : online()) {
+            p.sendMessage(Component.text("곧 아레나에서 나갑니다. ", NamedTextColor.YELLOW).append(leaveLink()));
             p.showTitle(Title.title(Component.text("실패", NamedTextColor.RED), Component.text(why, NamedTextColor.GRAY)));
             // the defeat sting (#36, not decided yet: remove this line to drop it)
             p.playSound(p.getLocation(), "pyundlekit:boss.cm_defeat", SoundCategory.HOSTILE, 1f, 1f);
@@ -440,7 +495,7 @@ public final class BossArena {
                 }
                 int seconds = settings.arenaExitSeconds;
                 for (Player p : online()) {
-                    p.sendMessage(Component.text(seconds + "초 뒤 아레나에서 나갑니다.", NamedTextColor.YELLOW));
+                    p.sendMessage(Component.text(seconds + "초 뒤 아레나에서 나갑니다. ", NamedTextColor.YELLOW).append(leaveLink()));
                 }
                 tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> close(BossFight.End.KILLED), seconds * 20L));
             }

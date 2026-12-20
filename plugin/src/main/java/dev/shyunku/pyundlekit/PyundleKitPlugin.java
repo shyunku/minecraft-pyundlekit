@@ -107,6 +107,18 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             event -> event.registrar().register(PyundleBrigadier.tree(ADMIN_PERMISSION,
                 new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of()),
                 (src, args) -> onCommand(src.getSender(), null, "pyundle", args)).build(), "Pyundle admin commands."));
+        // /boss leave (= /보스 나가기) for everyone: out of the boss arena at once
+        getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
+            event -> {
+                for (String[] words : new String[][] {{"boss", "leave", "confirm"}, {"보스", "나가기", "확인"}}) {
+                    event.registrar().register(io.papermc.paper.command.brigadier.Commands.literal(words[0])
+                        .then(io.papermc.paper.command.brigadier.Commands.literal(words[1])
+                            .executes(ctx -> leaveCommand(ctx.getSource(), false))
+                            .then(io.papermc.paper.command.brigadier.Commands.literal(words[2])
+                                .executes(ctx -> leaveCommand(ctx.getSource(), true))))
+                        .build(), "Leave the boss arena.");
+                }
+            });
         this.backendApiClient = new BackendApiClient(
             getConfig().getBoolean("backend.enabled", false),
             getConfig().getString("backend.baseUrl", "http://127.0.0.1:19135")
@@ -221,6 +233,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         });
         bossService = new dev.shyunku.pyundlekit.boss.BossService(this, partyService);
         bossService.enable();
+    }
+
+    private int leaveCommand(io.papermc.paper.command.brigadier.CommandSourceStack src, boolean confirmed) {
+        if (src.getSender() instanceof Player p && bossService != null) {
+            bossService.leaveArena(p, confirmed);
+        }
+        return com.mojang.brigadier.Command.SINGLE_SUCCESS;
     }
 
     public dev.shyunku.pyundlekit.boss.BossService getBossService() {

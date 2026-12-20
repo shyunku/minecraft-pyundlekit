@@ -391,6 +391,16 @@ public final class BossService implements Listener {
         return fight;
     }
 
+    /** /boss leave, /보스 나가기 and the client's arenaLeave: out of the arena run the player is in. */
+    public void leaveArena(Player p, boolean confirmed) {
+        BossArena arena = arenaOf(p);
+        if (arena == null) {
+            p.sendMessage(Component.text("보스 아레나 안에서만 쓸 수 있습니다.", NamedTextColor.GRAY));
+            return;
+        }
+        arena.leave(p, confirmed);
+    }
+
     BossArena arenaOf(Player p) {
         for (BossArena arena : arenas) {
             if (arena.has(p.getUniqueId())) {
