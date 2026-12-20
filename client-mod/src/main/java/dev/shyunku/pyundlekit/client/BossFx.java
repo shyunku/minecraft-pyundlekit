@@ -183,9 +183,8 @@ public final class BossFx {
         double half = Math.min(180, a.half());
         double r0 = a.r0();
         double r1 = a.r1();
-        double grow = r0 + (r1 - r0) * p;
-        int base = flash ? 150 : 46;
-        int fill = flash ? 150 : 70;
+        int base = flash ? 200 : 40;
+        int fill = flash ? 200 : 95;
         // steps: about one per 4 degrees, more on wide circles
         int steps = Math.max(2, (int) Math.ceil(half * 2 / 4));
         double from = a.yaw() - half;
@@ -193,8 +192,9 @@ public final class BossFx {
             double ya = Math.toRadians(from + half * 2 * i / steps);
             double yb = Math.toRadians(from + half * 2 * (i + 1) / steps);
             ring(at, vc, a, ya, yb, r0, r1, argb(base, rgb));
-            if (!flash && grow > r0) {
-                ring(at, vc, a, ya, yb, r0, grow, argb(fill, rgb));
+            if (!flash && p > 0) {
+                // fills out to where it really ends (the wall cuts long cones), full right as it hits
+                fillRing(at, vc, a, ya, yb, r0, r1, p, argb(fill, rgb));
             }
             // the bright rim where it ends
             ring(at, vc, a, ya, yb, Math.max(r0, r1 - 0.18), r1, argb(200, rgb));
@@ -228,6 +228,17 @@ public final class BossFx {
         double[] p0 = point(a, ya, r0);
         double[] p1 = point(a, ya, r1);
         double[] p2 = point(a, yb, r1);
+        double[] p3 = point(a, yb, r0);
+        quad(at, vc, p0, p1, p2, p3, color);
+    }
+
+    private static void fillRing(PoseStack.Pose at, VertexConsumer vc, Area a, double ya, double yb, double r0, double r1,
+                                 float p, int color) {
+        double ea = r0 + (Math.min(r1, wallDistance(a, -Math.sin(ya), Math.cos(ya))) - r0) * p;
+        double eb = r0 + (Math.min(r1, wallDistance(a, -Math.sin(yb), Math.cos(yb))) - r0) * p;
+        double[] p0 = point(a, ya, r0);
+        double[] p1 = point(a, ya, Math.max(r0, ea));
+        double[] p2 = point(a, yb, Math.max(r0, eb));
         double[] p3 = point(a, yb, r0);
         quad(at, vc, p0, p1, p2, p3, color);
     }

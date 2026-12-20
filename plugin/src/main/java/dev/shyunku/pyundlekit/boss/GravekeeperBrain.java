@@ -33,8 +33,9 @@ import org.bukkit.util.Vector;
  * The Gravekeeper, plan 3 (docs/tasks/0036.md "기획 3차", numbers in docs/tasks/0036-numbers.md, confirmed
  * 2026-12-20 23:52). Phases at 70% and 35% health, never back. Ranged damage taken -10/25/40%.
  * <ul>
- * <li>shovel slam (basic): a narrow cone to the arena's edge toward the target (10, then 30 degrees); in phase 3 nine
- * 30 degree sweeps clockwise over 270 degrees with a push;</li>
+ * <li>shovel slam (basic): the pizza, 15 degree slices to the arena's edge, one toward the target: 4, then 6; in phase 3
+ * 8 slices three times, turning 22.5 degrees clockwise each time, with a push. It runs along the ground: a jump
+ * clears it;</li>
  * <li>grave guard: a circle around it (radius 6, then 9 and slowness), in phase 3 the whole arena: dead within 4,
  * less the farther, rooted 3 s past 30;</li>
  * <li>king of the undead: zombies around every player (3 grown, then 4 babies whose hits starve), in phase 3 a
@@ -240,15 +241,22 @@ public final class GravekeeperBrain extends SimpleBrain {
         restUntil = fight.ticks() + REST;
     }
 
-    // ---- shovel slam ----
+    // ---- shovel slam: the pizza ----
+
+    /** 15 degree slices from the boss to the arena's edge, one aimed at the target. */
+    private static final double SLICE_HALF = 7.5;
+
+    private int slices() {
+        return phase == 1 ? 4 : phase == 2 ? 6 : 8;
+    }
 
     private void startSlam(Player target) {
         face(target.getLocation());
         aimAt(target.getLocation());
+        yaw0 = yaw(dir);
         int focus = slamFocus();
         begin(Skill.SLAM, focus);
-        double half = phase == 1 ? 5 : 15;
-        sector(from, yaw(dir), half, 0, reach(), focus, false);
+        pizza(yaw0, focus);
         fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / focus);
         slamReady = fight.ticks() + cd(phase == 1 ? 4 : 3.4);
     }
@@ -258,64 +266,77 @@ public final class GravekeeperBrain extends SimpleBrain {
         return phase == 1 ? 16 : 20;
     }
 
+    private void pizza(float first, int ticks) {
+        int n = slices();
+        for (int k = 0; k < n; k++) {
+            sector(from, first + 360f * k / n, SLICE_HALF, 0, reach(), ticks, false);
+        }
+    }
+
+    /** The shockwave runs along the ground: everyone in a slice and on their feet is hit. */
+    private void pizzaHit(float first, double normal, double fixed, boolean push) {
+        int n = slices();
+        fight.playSound("shovel_slam");
+        for (int k = 0; k < n; k++) {
+            crackLine(from, dirOf(first + 360f * k / n), 14);
+        }
+        shake(0.35, 6);
+        for (Player p : fight.targets()) {
+            for (int k = 0; k < n; k++) {
+                Vector d = dirOf(first + 360f * k / n);
+                if (inSector(p.getLocation(), from, d, SLICE_HALF, 0, reach())) {
+                    if (!jumping(p)) {
+                        hit(p, normal, fixed);
+                        if (push) {
+                            p.setVelocity(d.clone().multiply(1.1).setY(0.45));
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
     private void slam(int in) {
         int focus = slamFocus();
         if (in == focus) {
-            double half = phase == 1 ? 5 : 15;
-            double normal = phase == 1 ? 20 : 24;
-            double fixed = phase == 1 ? 2 : 2.4;
-            fight.playSound("shovel_slam");
-            crackLine(from, dir, 18);
-            shake(0.35, 6);
-            for (Player p : fight.targets()) {
-                if (inSector(p.getLocation(), from, dir, half, 0, reach()) && !jumping(p)) {
-                    hit(p, normal, fixed);
-                }
-            }
+            pizzaHit(yaw0, phase == 1 ? 20 : 24, phase == 1 ? 2 : 2.4, false);
         }
         if (in >= focus + 10) {
             done();
         }
     }
 
-    // ---- phase 3: nine sweeps ----
+    // ---- phase 3: the pizza three times, turning clockwise ----
+
+    /** Ticks per turn in phase 3 (0.6 s each). */
+    private static final int SWEEP_STEP = 12;
+    private static final int SWEEP_TURNS = 3;
 
     private void startSweep(Player target) {
+        face(target.getLocation());
         aimAt(target.getLocation());
-        yaw0 = yaw(dir) - 135f;
-        begin(Skill.SWEEP, 9 * SWEEP_STEP);
+        yaw0 = yaw(dir);
+        begin(Skill.SWEEP, SWEEP_TURNS * SWEEP_STEP);
         slamReady = fight.ticks() + cd(6);
     }
-
-    /** Ticks per sweep in phase 3 (0.6 s each). */
-    private static final int SWEEP_STEP = 12;
 
     private void sweep(int in) {
         int i = in / SWEEP_STEP;
         int step = in % SWEEP_STEP;
-        if (i >= 9) {
-            if (in >= 9 * SWEEP_STEP + 10) {
+        if (i >= SWEEP_TURNS) {
+            if (in >= SWEEP_TURNS * SWEEP_STEP + 10) {
                 done();
             }
             return;
         }
-        float center = yaw0 + 30f * i + 15f;
-        Vector d = dirOf(center);
+        float first = yaw0 + 22.5f * i;
         if (step == 0) {
-            face(from.clone().add(d));
-            sector(from, center, 15, 0, reach(), SWEEP_STEP, false);
+            pizza(first, SWEEP_STEP);
             fight.animate("shovel_slam", AnimationIterator.Type.PLAY_ONCE, 22f / SWEEP_STEP);
         }
         if (step == SWEEP_STEP - 1) {
-            fight.playSound("shovel_slam", from, 0.9f + i * 0.03f);
-            crackLine(from, d, 14);
-            shake(0.3, 4);
-            for (Player p : fight.targets()) {
-                if (inSector(p.getLocation(), from, d, 15, 0, reach()) && !jumping(p)) {
-                    hit(p, 24, 2.4);
-                    p.setVelocity(d.clone().multiply(1.1).setY(0.45));
-                }
-            }
+            pizzaHit(first, 24, 2.4, true);
         }
     }
 
