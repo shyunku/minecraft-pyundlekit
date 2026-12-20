@@ -3254,5 +3254,30 @@
         "stream": true
       }
     ]
+  },
+  "gun.shot": {
+    "subtitle": "subtitles.pyundlekit.gun.shot",
+    "sounds": [
+      {
+        "name": "pyundlekit:gun/shot_1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "pyundlekit:gun/shot_2",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "pyundlekit:gun/shot_3",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gun.reload": {
+    "subtitle": "subtitles.pyundlekit.gun.reload",
+    "sounds": [
+      "pyundlekit:gun/reload_1",
+      "pyundlekit:gun/reload_2",
+      "pyundlekit:gun/reload_3"
+    ]
   }
 }

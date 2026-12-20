@@ -307,7 +307,7 @@ public final class GunService implements Listener {
         int ticks = GunEnchants.reloadTicks(settings, gun);
         st.reloadSlot = inv.getHeldItemSlot();
         st.reloadUntil = Bukkit.getCurrentTick() + ticks;
-        player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, SoundCategory.PLAYERS, 0.8f, 1.3f);
+        player.getWorld().playSound(player.getLocation(), "pyundlekit:gun.reload", SoundCategory.PLAYERS, 1f, pitch());
         sendReload(player, ticks);
         if (ticks == 0) {
             finishReload(player, st);
@@ -344,7 +344,10 @@ public final class GunService implements Listener {
         }
         GunItems.setLoaded(gun, Math.min(settings.magazine, GunItems.loaded(gun)) + taken);
         inv.setItem(slot, gun);
-        player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, SoundCategory.PLAYERS, 0.8f, 1.4f);
+    }
+
+    private static float pitch() {
+        return 0.95f + java.util.concurrent.ThreadLocalRandom.current().nextFloat() * 0.1f;
     }
 
     private void cancelReload(Player player) {
@@ -670,7 +673,7 @@ public final class GunService implements Listener {
             world.spawnParticle(Particle.CRIT, at, 4, 0.1, 0.1, 0.1, 0.1);
         }
         float volume = (float) Math.max(1, settings.soundRange / 16);
-        world.playSound(eye, Sound.ENTITY_FIREWORK_ROCKET_BLAST, SoundCategory.PLAYERS, volume, 0.6f);
+        world.playSound(eye, "pyundlekit:gun.shot", SoundCategory.PLAYERS, volume, pitch());
     }
 
     // ---------------------------------------------------------------- guards

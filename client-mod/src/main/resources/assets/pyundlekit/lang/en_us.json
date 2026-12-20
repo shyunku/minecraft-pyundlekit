@@ -61,5 +61,7 @@
   "subtitles.pyundlekit.boss.vh_harvest_charge": "Souls gather",
   "subtitles.pyundlekit.boss.vh_heal": "Life being drained",
   "subtitles.pyundlekit.boss.vh_phase": "Void Hunter roars",
-  "subtitles.pyundlekit.boss.vh_vex_summon": "Vexes summoned"
+  "subtitles.pyundlekit.boss.vh_vex_summon": "Vexes summoned",
+  "subtitles.pyundlekit.gun.shot": "Pistol fires",
+  "subtitles.pyundlekit.gun.reload": "Pistol reloads"
 }
