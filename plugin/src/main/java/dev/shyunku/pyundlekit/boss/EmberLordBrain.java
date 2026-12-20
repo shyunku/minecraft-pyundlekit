@@ -972,7 +972,7 @@ public final class EmberLordBrain extends SimpleBrain {
     /** Ring width; the first area is a circle of this radius under the boss. */
     private static final double WAVE_STEP = 6;
     private static final int WAVE_FIRST = 30;
-    private static final int WAVE_GAP = 12;
+    private static final int WAVE_GAP = 16;
     private int waveRings;
 
     private void startWave() {
