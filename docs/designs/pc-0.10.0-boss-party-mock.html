@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>보스 아레나: 파티 탭·입장 창·로딩·HUD 시안</title>
+<style>
+  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1280x720, GUI scale 2 */
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000 center/cover; font-family: "Noto KR", "Malgun Gothic", sans-serif; }
+  .game .bgimg { position: absolute; inset: 0; background: center/cover no-repeat; }
+  .game .blur { filter: blur(6px) brightness(.55); transform: scale(1.05); }
+  .scr { position: absolute; inset: 0; display: none; }
+  .scr.on { display: block; }
+  .lbl { position: absolute; left: 12px; bottom: 10px; z-index: 9; font: 13px "Malgun Gothic"; color: #fff; background: rgba(0,0,0,.55); padding: 3px 8px; pointer-events: none; }
+
+  /* menu */
+  .panel { position: absolute; left: 20px; top: 20px; width: 1240px; height: 680px; background: rgba(16,18,22,.94); border: 2px solid rgba(255,255,255,.15); }
+  .head { position: absolute; left: 0; top: 0; right: 0; height: 52px; border-bottom: 2px solid rgba(255,255,255,.15); font-size: 22px; padding: 10px 20px; }
+  .head .v { color: #878f97; margin-left: 8px; } .head .on { color: #7ee08f; margin-left: 14px; }
+  .xbtn { position: absolute; right: 12px; top: 8px; width: 34px; height: 34px; background: rgba(255,255,255,.14); color: #e9ecef; font-size: 24px; text-align: center; line-height: 32px; }
+  .tabs { position: absolute; left: 10px; top: 62px; width: 234px; }
+  .tab { height: 42px; margin-bottom: 6px; padding: 5px 10px; display: flex; align-items: center; gap: 14px; font-size: 21px; }
+  .tab img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .tab.sel { background: rgba(255,255,255,.18); }
+  .tab .ph { width: 32px; height: 32px; background: #3a2a22; border: 3px solid #5a4030; }
+  .content { position: absolute; left: 268px; top: 66px; right: 22px; bottom: 16px; }
+  .sec { display: flex; justify-content: space-between; font-size: 21px; margin: 4px 0 10px; }
+  .sec .m { color: #aeb6be; margin-left: 10px; }
+  .row { height: 58px; margin-bottom: 8px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.08); display: flex; align-items: center; padding: 0 10px; gap: 12px; font-size: 21px; }
+  .dot { width: 10px; height: 10px; background: #7ee08f; } .dot.off { background: #555b62; }
+  .face { width: 30px; height: 30px; background: #555b62; }
+  .crown { color: #ffcf4d; font-size: 17px; border: 2px solid #8a6f22; padding: 0 6px; }
+  .grow { flex: 1; }
+  .mut { color: #878f97; } .gold { color: #ffcf4d; } .grn { color: #7ee08f; }
+  .btn { padding: 4px 14px; background: rgba(255,255,255,.14); border: 2px solid transparent; font-size: 20px; white-space: nowrap; }
+  .btn.g { border-color: #7ee08f; color: #7ee08f; background: rgba(126,224,143,.10); }
+  .btn.r { border-color: #ff8a8a; color: #ff8a8a; background: rgba(255,138,138,.08); }
+  .btn.dis { color: #5d646b; }
+  .life { color: #ff8a8a; letter-spacing: 2px; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; color: #878f97; font-size: 19px; }
+  .search { height: 40px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.35); color: #878f97; font-size: 19px; padding: 5px 10px; margin-bottom: 10px; }
+
+  /* in game */
+  .hotbar { position: absolute; left: 458px; bottom: 4px; width: 364px; height: 44px; background: rgba(40,40,40,.85); border: 2px solid #111; display: flex; }
+  .hotbar div { width: 40px; height: 40px; border: 2px solid #5a5a5a; }
+  .hotbar div.sel { border: 3px solid #fff; }
+  .hotbar img { width: 32px; height: 32px; margin: 2px; image-rendering: pixelated; }
+  .hearts { position: absolute; left: 458px; bottom: 56px; color: #ff4a4a; font-size: 18px; letter-spacing: -1px; }
+  .chat { position: absolute; left: 4px; bottom: 96px; width: 640px; font-size: 18px; }
+  .chat div { background: rgba(0,0,0,.45); padding: 1px 6px; }
+  .chat .g { color: #55ff55; } .chat .y { color: #ffff55; } .chat .gy { color: #aaaaaa; }
+  /* vanilla dialog */
+  .vdlg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .vdlg .t { position: absolute; top: 40px; width: 100%; text-align: center; font-size: 22px; color: #fff; text-shadow: 2px 2px #3f3f3f; }
+  .vdlg .b { position: absolute; top: 120px; left: 340px; width: 600px; text-align: center; font-size: 19px; color: #e0e0e0; line-height: 1.6; text-shadow: 2px 2px #3f3f3f; }
+  .vdlg .bt { position: absolute; top: 560px; width: 300px; height: 40px; background: #6f6f6f; border: 2px solid #000; box-shadow: inset 2px 2px #a8a8a8, inset -2px -2px #555; color: #fff; text-align: center; line-height: 36px; font-size: 19px; text-shadow: 2px 2px #3f3f3f; }
+  /* mod dialog */
+  .mdlg { position: absolute; left: 340px; top: 170px; width: 600px; height: 330px; background: rgba(16,18,22,.96); border: 2px solid rgba(255,255,255,.15); }
+  .mdlg .h { height: 50px; border-bottom: 2px solid rgba(255,255,255,.15); padding: 10px 18px; font-size: 22px; }
+  .mdlg .bd { padding: 16px 18px; font-size: 19px; line-height: 1.7; }
+  .mdlg .bs { position: absolute; bottom: 16px; right: 18px; display: flex; gap: 10px; }
+  .mdlg .seal { float: left; width: 64px; height: 64px; image-rendering: pixelated; margin: 4px 16px 8px 0; }
+  /* loading */
+  .load { position: absolute; inset: 0; background: #0b0c0f; }
+  .load .nm { position: absolute; top: 250px; width: 100%; text-align: center; font-size: 44px; color: #fff; letter-spacing: 4px; }
+  .load .sub { position: absolute; top: 320px; width: 100%; text-align: center; font-size: 20px; color: #aeb6be; }
+  .load .bar { position: absolute; left: 440px; top: 380px; width: 400px; height: 8px; background: rgba(255,255,255,.15); }
+  .load .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 62%; background: #5fe3e0; }
+  .load .tip { position: absolute; bottom: 60px; width: 100%; text-align: center; font-size: 18px; color: #878f97; }
+  .title { position: absolute; top: 230px; width: 100%; text-align: center; }
+  .title .a { font-size: 64px; color: #ff5555; text-shadow: 4px 4px #3f1515; }
+  .title .b { font-size: 26px; color: #aaa; text-shadow: 2px 2px #2a2a2a; margin-top: 6px; }
+  .fade { position: absolute; inset: 0; background: rgba(0,0,0,.82); }
+  /* hud */
+  .bossbar { position: absolute; top: 62px; left: 438px; width: 404px; text-align: center; font-size: 18px; color: #fff; text-shadow: 2px 2px #2a2a2a; }
+  .bossbar .tr { height: 10px; margin-top: 4px; background: #13394a; border: 1px solid #000; }
+  .bossbar .tr i { display: block; height: 100%; width: 72%; background: #3fa9ff; }
+  .apanel { position: absolute; left: 10px; top: 10px; width: 250px; background: rgba(16,18,22,.78); border: 2px solid rgba(255,255,255,.12); padding: 8px 12px; font-size: 18px; }
+  .apanel .tm { font-size: 26px; }
+  .apanel .pr { display: flex; justify-content: space-between; color: #aeb6be; }
+  .lifeicons { position: absolute; left: 600px; bottom: 76px; color: #5fe3e0; font-size: 18px; }
+
+  /* shift helpers */
+  .hit { position: absolute; z-index: 5; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: 1px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 1px; cursor: help; }
+  body.shift .clk.cand { outline-color: #ffa24d; box-shadow: 0 0 0 4px rgba(77,163,255,.9); }
+  .new { position: absolute; z-index: 6; pointer-events: none; display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .new.on { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 300px; max-width: 400px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  /* side note */
+  .note { flex: 1; min-width: 330px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <div class="bgimg" id="bg"></div>
+
+  <!-- 1. menu, party tab -->
+  <div class="scr" id="s-menu">
+    <div class="panel">
+      <div class="head">편들 메뉴<span class="v">0.10v</span><span class="on">4명 접속 중</span></div>
+      <div class="xbtn">×</div>
+      <div class="tabs" id="tabs"></div>
+      <div class="content" id="party"></div>
+    </div>
+  </div>
+
+  <!-- 2. seal used: entry confirm -->
+  <div class="scr" id="s-enter">
+    <div class="chat" id="chatEntry"></div>
+    <div id="entryWin"></div>
+    <div class="hearts">♥♥♥♥♥♥♥♥♥♥</div>
+    <div class="hotbar" id="hotbar"></div>
+  </div>
+
+  <!-- 3. countdown / loading -->
+  <div class="scr" id="s-load"><div id="loadWin"></div></div>
+
+  <!-- 4. in the arena -->
+  <div class="scr" id="s-hud">
+    <div id="hudWin"></div>
+  </div>
+
+  <div class="lbl" id="lbl"></div>
+  <div id="hits"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선에 올리면 후보, 파란 점선을 누르면 다음 화면(메뉴 → 인장 사용 → 이동 → 아레나 안). 파티 탭에서 Shift+목록 클릭: 파티 없음 → 파티장 → 파티원.</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const IC = "../../.local/party-mock/";
+const BG = { world: "../../.local/vanilla-gun/range.png", arena: IC + "bg-arena.png" };
+
+const OPTS = {
+  tabPos: { title: "파티 탭 자리", list: [
+    { id: "afterFriends", name: "친구 다음", rec: true, desc: "친구 → 파티 순. 초대할 사람을 고르는 흐름이 이어짐" },
+    { id: "afterHome", name: "홈 다음 (맨 위 둘째)", desc: "보스 갈 때 가장 먼저 보임" },
+    { id: "beforeSettings", name: "업적 다음 (설정 위)", desc: "자주 안 쓰는 탭 쪽에 둠" },
+    { id: "none", name: "탭 없음 (명령어만)", old: true, desc: "/파티 명령어만 있음. 지금 구현 상태" },
+  ]},
+  tabIcon: { title: "파티 탭 아이콘", list: [
+    { id: "bell", name: "종", rec: true, desc: "모이라는 느낌" },
+    { id: "totem", name: "불사의 토템", desc: "보스 전투 느낌" },
+    { id: "horn", name: "염소 뿔", desc: "출전 나팔 느낌" },
+    { id: "cake", name: "케이크", desc: "가벼운 느낌" },
+  ]},
+  invite: { title: "파티 초대 대상 (탭 안 목록)", list: [
+    { id: "online", name: "접속한 모든 사람", rec: true, desc: "접속 중인 사람 전부를 목록에 띄우고 [초대] 버튼" },
+    { id: "friends", name: "친구만 목록, 그 밖은 이름 입력", desc: "친구가 위, 이름 입력 칸으로 다른 사람도 초대" },
+    { id: "type", name: "이름 입력 칸만", desc: "목록 없이 이름을 쳐서 초대" },
+    { id: "none", name: "탭에서 초대 안 됨", old: true, desc: "명령어(/파티 초대 이름)로만. 지금 구현 상태" },
+  ]},
+  entry: { title: "인장 우클릭 → 입장 확인", list: [
+    { id: "vanilla", name: "바닐라 대화 창", rec: true, desc: "서버가 띄우는 마인크래프트 기본 대화 창. 모드 없는 사람도 같은 창" },
+    { id: "mod", name: "편들 스타일 창", desc: "메뉴와 같은 모양, 인장 그림·인원·목숨·제한 시간. 모드 없는 사람은 채팅 버튼" },
+    { id: "chat", name: "채팅 [입장] [취소]", old: true, desc: "채팅에 버튼 두 개. 지금 임시로 들어가 있는 방식" },
+  ]},
+  load: { title: "들어가기 전 5초 + 이동", list: [
+    { id: "screen", name: "전용 로딩 화면", rec: true, desc: "5초 카운트다운 뒤 화면을 덮고 보스 이름·진행 바·한 줄 팁, 아레나가 보이면 걷힘" },
+    { id: "fade", name: "카운트다운 + 어두워졌다 밝아짐", desc: "로딩 화면 대신 검게 덮였다가 아레나에서 밝아짐" },
+    { id: "title", name: "화면 가운데 큰 글자 카운트다운", old: true, desc: "보스 이름 + 'N초 뒤 아레나로 들어갑니다'. 지금 구현 상태, 이동은 그냥 순간이동" },
+  ]},
+  hud: { title: "아레나 안 남은 시간·목숨", list: [
+    { id: "panel", name: "왼쪽 위 작은 판", rec: true, desc: "남은 시간, 내 목숨, 파티원 목숨(이름 옆 하트 수)" },
+    { id: "icons", name: "하트 줄 옆 아이콘 + 보스 바에 시간", desc: "내 목숨만 하트 옆에 보석 아이콘으로, 시간은 보스 바 글자 끝" },
+    { id: "bar", name: "보스 바 글자에 시간만", old: true, desc: "'무덤지기 · 1단계 · 72% · 14:32'. 목숨은 죽었을 때 제목 글자로만. 지금 구현 상태" },
+  ]},
+};
+const pick = { tabPos: "afterFriends", tabIcon: "bell", invite: "online", entry: "vanilla", load: "screen", hud: "panel" };
+const notes = {};
+let screen = "menu", partyState = "leader";
+const SCREENS = ["menu", "enter", "load", "hud"];
+const NAMES = { menu: "편들 메뉴 · 파티 탭", enter: "인장 우클릭", load: "아레나로 이동", hud: "아레나 안" };
+
+const ICON = { bell: "bell.png", totem: "totem_of_undying.png", horn: "goat_horn.png", cake: "cake.png" };
+function tabsHtml() {
+  const base = [["홈", "campfire.png"], ["친구", null], ["좌표", "compass_00.png"], ["거래", "emerald.png"], ["업적", "knowledge_book.png"], ["설정", "comparator.png"], ["관리자", "command_block_front.png"]];
+  const party = ["파티", ICON[pick.tabIcon], true];
+  const at = { afterFriends: 2, afterHome: 1, beforeSettings: 5, none: -1 }[pick.tabPos];
+  const list = base.map(b => [b[0], b[1], false]);
+  if (at >= 0) list.splice(at, 0, party);
+  return list.map(([n, ic, p]) => `<div class="tab${p ? " sel" : ""}" ${p ? 'id="partyTab"' : ""}>${ic ? `<img src="${IC + ic}">` : '<div class="ph"></div>'}${n}</div>`).join("");
+}
+
+function person(name, right, opts = {}) {
+  return `<div class="row"><div class="dot${opts.off ? " off" : ""}"></div><div class="face"></div><div>${name}</div>${opts.crown ? '<span class="crown">파티장</span>' : ""}<div class="grow"></div>${right}</div>`;
+}
+function partyHtml() {
+  if (pick.tabPos === "none") return `<div class="sec"><span>친구 <span class="m">3명</span></span></div>` + person("돌쇠", '<span class="btn">위치 보임</span><span class="btn">끊기</span>');
+  let h = "";
+  if (partyState === "none") {
+    h += `<div class="sec"><span>파티 <span class="m">없음</span></span><span class="mut">초대하면 내가 파티장이 됩니다</span></div>`;
+    h += `<div class="sec" style="font-size:19px"><span class="gold">받은 초대</span></div>`;
+    h += person("길동 <span class='mut'>님의 파티 · 2명</span>", '<span class="mut">52초</span><span class="btn g">수락</span><span class="btn r">거절</span>');
+  } else {
+    const leader = partyState === "leader";
+    h += `<div class="sec"><span>파티 <span class="m">3명</span></span><span class="btn r" style="font-size:18px">나가기</span></div>`;
+    h += person("나 (돌쇠)", leader ? "" : "", { crown: leader });
+    h += person("길동", leader ? '<span class="btn">파티장 넘기기</span><span class="btn">내보내기</span>' : "", { crown: !leader });
+    h += person("춘향", leader ? '<span class="btn">파티장 넘기기</span><span class="btn">내보내기</span>' : '<span class="mut">접속 안 함</span>', { off: !leader });
+    if (!leader) h += `<div class="mut" style="font-size:19px;margin:4px 0 10px">파티장만 초대·내보내기를 할 수 있습니다. 보스 인장은 파티장이 씁니다.</div>`;
+  }
+  if (partyState !== "member" && pick.invite !== "none") {
+    h += `<div class="sec" style="margin-top:14px"><span>초대하기</span><span class="mut" style="font-size:18px">파티는 10명까지</span></div>`;
+    if (pick.invite === "type" || pick.invite === "friends") h += `<div class="search">이름 입력 후 Enter</div>`;
+    if (pick.invite !== "type") {
+      const ppl = pick.invite === "online" ? [["마당쇠", ""], ["몽룡", "친구"], ["향단", "다른 파티"]] : [["몽룡", "친구"], ["방자", "친구 · 접속 안 함"]];
+      for (const [n, t] of ppl) {
+        const busy = t.includes("다른 파티"), off = t.includes("접속 안 함");
+        h += person(n + (t ? ` <span class="mut" style="font-size:18px">${t}</span>` : ""), busy || off ? '<span class="btn dis">초대</span>' : (n === "마당쇠" ? '<span class="mut">초대함 · 54초</span>' : '<span class="btn g">초대</span>'), { off });
+      }
+    }
+  }
+  h += `<div class="foot">보스 인장을 우클릭하면 파티 전원이 5초 뒤 함께 들어갑니다. 파티장이 나가면 다음 사람이 파티장이 됩니다.</div>`;
+  return h;
+}
+
+function entryHtml() {
+  const seal = `<img class="seal" src="${IC}echo_shard.png">`;
+  if (pick.entry === "vanilla") return `<div class="vdlg"><div class="t">무덤지기 아레나</div><div class="b">파티 3명이 함께 들어갑니다.<br>목숨 3개 · 제한 시간 15분<br>무덤지기 인장 1개를 씁니다.<br><br><span style="color:#aaa">입장하면 5초 뒤 파티 전원이 아레나로 옮겨집니다.</span></div><div class="bt" style="left:318px">입장</div><div class="bt" style="left:662px">취소</div></div>`;
+  if (pick.entry === "mod") return `<div class="mdlg"><div class="h">무덤지기 아레나</div><div class="bd">${seal}파티 <span class="grn">3명</span>이 함께 들어갑니다 (돌쇠, 길동, 춘향)<br>목숨 <span class="life">♥♥♥</span> · 제한 시간 15분<br><span class="mut">무덤지기 인장 1개를 씁니다. 5초 뒤 이동합니다.</span></div><div class="bs"><span class="btn">취소</span><span class="btn g">입장</span></div></div>`;
+  return "";
+}
+function chatEntry() {
+  if (pick.entry !== "chat") return "";
+  return `<div><span class="y">무덤지기 아레나에 파티 3명이 들어갑니다. </span><span class="g">[입장]</span> <span class="gy">[취소]</span></div>`;
+}
+function loadHtml() {
+  if (pick.load === "screen") return `<div class="load"><div class="nm">무덤지기</div><div class="sub">아레나로 들어가는 중 · 파티 3명</div><div class="bar"><i></i></div><div class="tip">멀리 떨어져 있어도 삽은 아레나 끝까지 닿습니다.</div></div>`;
+  if (pick.load === "fade") return `<div class="fade"></div><div class="title"><div class="a" style="color:#fff">3</div><div class="b">무덤지기 아레나로 들어갑니다</div></div>`;
+  return `<div class="title"><div class="a">무덤지기</div><div class="b">3초 뒤 아레나로 들어갑니다</div></div>`;
+}
+function hudHtml() {
+  const timeInBar = pick.hud !== "panel";
+  let h = `<div class="bossbar">무덤지기 · 1단계 · 72%${timeInBar ? " · 14:32" : ""}<div class="tr"><i></i></div></div>`;
+  if (pick.hud === "panel") h += `<div class="apanel" id="apanel"><div class="tm">14:32 <span class="mut" style="font-size:17px">남음</span></div><div class="pr"><span>나</span><span class="life">♥♥♥</span></div><div class="pr"><span>길동</span><span class="life">♥♥<span class="mut">♥</span></span></div><div class="pr"><span>춘향</span><span class="mut">관전 · 12초</span></div></div>`;
+  if (pick.hud === "icons") h += `<div class="lifeicons" id="apanel">◆◆◆</div>`;
+  return h;
+}
+function hotbar(id) {
+  const cells = Array.from({ length: 9 }, (_, i) => `<div class="${i === 0 ? "sel" : ""}">${i === 0 ? `<img src="${IC}echo_shard.png">` : ""}</div>`).join("");
+  document.getElementById(id).innerHTML = cells;
+}
+
+// ---------- layout of hit areas ----------
+function rectOf(el) { const g = document.getElementById("game").getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - g.left, y: r.top - g.top, w: r.width, h: r.height }; }
+function hit(r, cls, data) { const d = document.createElement("div"); d.className = "hit " + cls; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); for (const k in data) d.dataset[k] = data[k]; document.getElementById("hits").appendChild(d); return d; }
+function newBox(r) { const d = document.createElement("div"); d.className = "new on"; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); document.getElementById("hits").appendChild(d); }
+
+function render() {
+  for (const s of SCREENS) document.getElementById("s-" + s).classList.toggle("on", s === screen);
+  const bg = document.getElementById("bg");
+  bg.style.backgroundImage = `url("${screen === "hud" ? BG.arena : BG.world}")`;
+  bg.classList.toggle("blur", screen === "menu");
+  document.getElementById("tabs").innerHTML = tabsHtml();
+  document.getElementById("party").innerHTML = partyHtml();
+  document.getElementById("entryWin").innerHTML = entryHtml();
+  document.getElementById("chatEntry").innerHTML = chatEntry();
+  document.getElementById("loadWin").innerHTML = loadHtml();
+  document.getElementById("hudWin").innerHTML = hudHtml();
+  hotbar("hotbar");
+  document.getElementById("lbl").textContent = NAMES[screen] + (screen === "menu" ? " · " + { none: "파티 없음", leader: "파티장", member: "파티원" }[partyState] : "");
+  const hits = document.getElementById("hits"); hits.innerHTML = "";
+  const G = { x: 0, y: 0, w: 1280, h: 720 };
+  if (screen === "menu") {
+    const tab = document.getElementById("partyTab"), tabs = document.getElementById("tabs");
+    hit(rectOf(tabs), "cand", { k: "tabPos,tabIcon" });
+    const content = document.getElementById("party");
+    hit(rectOf(content), "clk cand", { k: "invite", go: "party" });
+    hit({ x: 1242, y: 28, w: 34, h: 34 }, "clk", { go: "next" });
+    if (tab) newBox(rectOf(tab));
+    if (pick.tabPos !== "none") newBox(rectOf(content));
+  } else if (screen === "enter") {
+    hit(G, "clk cand", { k: "entry", go: "next" });
+    newBox({ x: 300, y: 30, w: 680, h: 600 });
+  } else if (screen === "load") {
+    hit(G, "clk cand", { k: "load", go: "next" });
+    if (pick.load !== "title") newBox({ x: 0, y: 0, w: 1280, h: 720 });
+  } else {
+    const p = document.getElementById("apanel");
+    hit(G, "clk", { go: "next" });
+    hit(p ? rectOf(p) : { x: 438, y: 4, w: 404, h: 40 }, "cand", { k: "hud" });
+    if (p) newBox(rectOf(p));
+  }
+  renderNotes();
+}
+
+// ---------- shift, tooltips ----------
+let shift = false, tipOpen = false;
+const ctip = document.getElementById("ctip");
+addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+document.getElementById("hits").addEventListener("mousemove", e => {
+  if (!shift) return;
+  const t = e.target.closest(".cand"); if (!t || (tipOpen && ctip.dataset.k === t.dataset.k)) return;
+  showTip(t.dataset.k, e.clientX, e.clientY);
+});
+document.getElementById("hits").addEventListener("click", e => {
+  const t = e.target.closest(".clk"); if (!t || !shift) return;
+  if (t.dataset.go === "party") partyState = { none: "leader", leader: "member", member: "none" }[partyState];
+  else screen = SCREENS[(SCREENS.indexOf(screen) + 1) % SCREENS.length];
+  hideTip(); render();
+});
+document.addEventListener("mousedown", e => { if (tipOpen && !ctip.contains(e.target) && !e.target.closest(".cand")) hideTip(); });
+function showTip(keys, x, y) {
+  ctip.dataset.k = keys;
+  ctip.innerHTML = keys.split(",").map(k => `<h4>${OPTS[k].title}</h4>` + OPTS[k].list.map(o => `<div class="o${pick[k] === o.id ? " cur" : ""}" data-k="${k}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("")).join("");
+  ctip.style.display = "block";
+  const w = ctip.offsetWidth, h = ctip.offsetHeight;
+  ctip.style.left = Math.min(x + 4, innerWidth - w - 8) + "px";
+  ctip.style.top = Math.min(y + 4, innerHeight - h - 8) + "px";
+  tipOpen = true;
+}
+function hideTip() { ctip.style.display = "none"; tipOpen = false; ctip.dataset.k = ""; }
+ctip.addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; choose(o.dataset.k, o.dataset.id); const k = ctip.dataset.k; const r = ctip.getBoundingClientRect(); render(); showTip(k, r.left - 4, r.top - 4); });
+
+// ---------- side note ----------
+function badges(o) { return (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : ""); }
+function renderNotes() {
+  const list = document.getElementById("noteList");
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o =>
+    `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" data-key="${k}:${o.id}" placeholder="의견 (선택)">${notes[k + ":" + o.id] || ""}</textarea></div>`).join("")}</div>`).join("");
+  list.querySelectorAll("textarea").forEach(t => { grow(t); if (t.dataset.key === focused) t.focus(); });
+}
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function choose(k, id) { pick[k] = id; }
+document.getElementById("noteList").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const r = e.target.closest(".orow"); if (!r) return;
+  choose(r.dataset.k, r.dataset.id); render();
+  const t = document.querySelector(`textarea[data-key="${r.dataset.k}:${r.dataset.id}"]`); if (t) t.focus();
+});
+document.getElementById("noteList").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") { notes[e.target.dataset.key] = e.target.value; grow(e.target); } });
+document.getElementById("copy").addEventListener("click", () => {
+  const out = ["[보스 아레나 파티·입장 시안]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]); const n = notes[k + ":" + o.id];
+    return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  navigator.clipboard.writeText(out).then(() => { const t = document.getElementById("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+});
+document.getElementById("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+document.fonts.load('20px "Noto KR"').finally(render);
+</script>
+</body>
+</html>

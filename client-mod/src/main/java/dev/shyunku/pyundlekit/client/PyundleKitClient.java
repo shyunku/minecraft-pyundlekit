@@ -74,6 +74,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ));
         Guns.register(CATEGORY);
         GunHud.register();
+        BossRays.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             moveMenuKeyToTab(client);
@@ -240,6 +241,11 @@ public final class PyundleKitClient implements ClientModInitializer {
             if (message.has("r")) {
                 ThirstHud.setRelief(message.get("r").getAsInt());
             }
+            return;
+        }
+
+        if ("bossRays".equals(message.get("t").getAsString())) {
+            BossRays.handle(message);
             return;
         }
 
