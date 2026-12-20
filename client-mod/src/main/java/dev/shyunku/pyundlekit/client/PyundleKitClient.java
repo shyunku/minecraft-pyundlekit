@@ -38,6 +38,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ThirstHud.register();
         ArmorOverHud.register();
         ArenaHud.register();
+        ArenaLeave.register();
         BossFx.register();
         BossMusic.register();
         ThirstRelief.register();

@@ -206,12 +206,14 @@ public final class BossArena {
      * for the bar at the top, and every entry's lives, health and state for the list on the left.
      */
     private void hud() {
-        if (closed || state != State.FIGHT) {
+        if (closed || state == State.OPENING) {
             return;
         }
         com.google.gson.JsonObject m = new com.google.gson.JsonObject();
         m.addProperty("t", "arenaHud");
         m.addProperty("name", kind.label());
+        // after a kill or a wipe only the leave button stays on the client (#36 leave mock, owner 2026-12-21)
+        m.addProperty("done", state == State.DONE);
         if (fight != null && !fight.ended()) {
             m.addProperty("hp", Math.max(0, Math.ceil(fight.health())));
             m.addProperty("max", Math.ceil(fight.maxHealth()));

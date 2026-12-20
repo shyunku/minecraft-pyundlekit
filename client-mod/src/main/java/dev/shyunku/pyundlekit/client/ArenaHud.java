@@ -42,6 +42,7 @@ public final class ArenaHud {
     private static int maxLives = 3;
     private static final List<Member> party = new ArrayList<>();
     private static long lastAt;
+    private static boolean done;
 
     private ArenaHud() {
     }
@@ -60,6 +61,7 @@ public final class ArenaHud {
             lastAt = 0;
             return;
         }
+        done = m.has("done") && m.get("done").getAsBoolean();
         name = m.has("name") ? m.get("name").getAsString() : name;
         hp = m.has("hp") ? m.get("hp").getAsDouble() : -1;
         max = m.has("max") ? m.get("max").getAsDouble() : 0;
@@ -82,6 +84,51 @@ public final class ArenaHud {
     private static boolean active(Minecraft client) {
         return lastAt > 0 && System.currentTimeMillis() - lastAt < 2000 && client.level != null
             && "pyundle_boss".equals(client.level.dimension().identifier().getPath());
+    }
+
+    /** In a boss arena with the HUD coming (the leave button shows). */
+    static boolean inArena() {
+        return active(Minecraft.getInstance());
+    }
+
+    /** The run is over (killed or failed): leaving needs no confirmation. */
+    static boolean done() {
+        return done;
+    }
+
+    static String bossName() {
+        return name;
+    }
+
+    static int secondsLeft() {
+        return left;
+    }
+
+    static int maxLives() {
+        return maxLives;
+    }
+
+    /** This player's lives left, or -1 when not in the list. */
+    static int myLives() {
+        Minecraft client = Minecraft.getInstance();
+        String me = client.player == null ? "" : client.player.getUUID().toString();
+        for (Member m : party) {
+            if (m.uuid().equals(me)) {
+                return m.lives();
+            }
+        }
+        return -1;
+    }
+
+    /** Members still in the run: online with a life left. */
+    static int partyLeft() {
+        int n = 0;
+        for (Member m : party) {
+            if (!m.off() && m.lives() > 0) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static Component styled(String text, FontDescription face) {
@@ -114,8 +161,13 @@ public final class ArenaHud {
             return;
         }
         Font font = client.font;
-        drawBoss(g, font);
-        drawParty(g, font);
+        if (!done) {
+            drawBoss(g, font);
+            drawParty(g, font);
+        }
+        if (client.gui.screen() == null) {
+            ArenaLeave.draw(g, -1, -1);
+        }
     }
 
     private static void drawBoss(GuiGraphicsExtractor g, Font font) {
