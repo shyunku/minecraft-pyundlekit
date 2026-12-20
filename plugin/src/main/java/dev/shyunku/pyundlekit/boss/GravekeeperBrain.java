@@ -275,7 +275,7 @@ public final class GravekeeperBrain extends SimpleBrain {
 
     /** Time to step out or jump: 0.8 s, then 1 s. */
     private int slamFocus() {
-        return phase == 1 ? 16 : 20;
+        return 20;
     }
 
     private void pizza(float first, int ticks) {
