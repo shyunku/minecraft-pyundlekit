@@ -94,7 +94,8 @@ public final class ThirstRelief {
                                            int mouseX, int mouseY) {
         Minecraft client = Minecraft.getInstance();
         int ticks = ticksLeft();
-        if (ticks <= 0 || client.player == null) {
+        int bleed = Bleed.ticksLeft();
+        if ((ticks <= 0 && bleed <= 0) || client.player == null) {
             lastInventoryBox = null;
             return false;
         }
@@ -107,25 +108,39 @@ public final class ThirstRelief {
         }
         int maxWidth = room >= 120 ? room - 7 : 32;
         Collection<MobEffectInstance> effects = client.player.getActiveEffects();
-        int count = effects.size() + 1;
+        int count = effects.size() + (ticks > 0 ? 1 : 0) + (bleed > 0 ? 1 : 0);
         int spacing = count > 5 ? 132 / (count - 1) : 33;
         EffectsInInventoryInvoker vanilla = (EffectsInInventoryInvoker) list;
         if (!effects.isEmpty()) {
             vanilla.pyundlekit$extractEffects(g, effects, x, spacing, mouseX, mouseY, maxWidth);
         }
         Font font = screen.getFont();
-        Component time = Component.literal(timeText(ticks));
         int y = pos.pyundlekit$topPos() + spacing * effects.size();
-        int w = vanilla.pyundlekit$extractBackground(g, font, NAME, time, x, y, false, maxWidth);
+        lastInventoryBox = null;
+        if (ticks > 0) {
+            int w = extra(vanilla, g, font, NAME, DESCRIPTION, ICON, ticks, x, y, maxWidth, mouseX, mouseY);
+            lastInventoryBox = new int[] {x, y, w, 32};
+            y += spacing;
+        }
+        if (bleed > 0) {
+            extra(vanilla, g, font, Bleed.NAME, Bleed.DESCRIPTION, Bleed.ICON, bleed, x, y, maxWidth, mouseX, mouseY);
+        }
+        return true;
+    }
+
+    /** One of our own effects as a vanilla box: icon, white name, grey time, the description on hover. */
+    private static int extra(EffectsInInventoryInvoker vanilla, GuiGraphicsExtractor g, Font font, Component name, Component description,
+                             Identifier icon, int ticks, int x, int y, int maxWidth, int mouseX, int mouseY) {
+        Component time = Component.literal(timeText(ticks));
+        int w = vanilla.pyundlekit$extractBackground(g, font, name, time, x, y, false, maxWidth);
         if (w - 39 > 0) {
-            g.text(font, NAME, x + 32, y + 7, -1);
+            g.text(font, name, x + 32, y + 7, -1);
             g.text(font, time, x + 32, y + 16, -8355712);
         }
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, ICON, x + 7, y + 7, 18, 18);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x + 7, y + 7, 18, 18);
         if (mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + 32) {
-            g.setTooltipForNextFrame(font, List.of(NAME.copy().append(" " + timeText(ticks)), DESCRIPTION), Optional.empty(), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, List.of(name.copy().append(" " + timeText(ticks)), description), Optional.empty(), mouseX, mouseY);
         }
-        lastInventoryBox = new int[] {x, y, w, 32};
-        return true;
+        return w;
     }
 }

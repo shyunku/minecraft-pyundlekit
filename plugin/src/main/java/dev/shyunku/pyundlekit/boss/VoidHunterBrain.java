@@ -1061,6 +1061,15 @@ public final class VoidHunterBrain extends SimpleBrain {
     /** perSecond for ticks; fixed: through armour (the harvest's 0.3), else an ordinary hit (the phase 2 scythe's 4). */
     private void bleed(Player p, int ticks, double perSecond, boolean fixed) {
         bleeds.put(p.getUniqueId(), new int[] {fight.ticks() + ticks, (int) Math.round(perSecond * 100), fixed ? 1 : 0});
+        bleedIcon(p, ticks);
+    }
+
+    /** The 출혈 icon in the client's effect row and list (#36 bleed mock). */
+    private void bleedIcon(Player p, int ticks) {
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "bleed");
+        m.addProperty("ticks", ticks);
+        fight.fxTo(p, m);
     }
 
     private void tickBleeds(int t) {
@@ -1073,6 +1082,9 @@ public final class VoidHunterBrain extends SimpleBrain {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null || t >= b[0] || !fight.targets().contains(p)) {
                 it.remove();
+                if (p != null) {
+                    bleedIcon(p, 0);
+                }
                 continue;
             }
             double amount = b[1] / 100.0;
@@ -1276,7 +1288,14 @@ public final class VoidHunterBrain extends SimpleBrain {
     public void onEnd(BossFight.End end) {
         if (Bukkit.isPrimaryThread()) {
             removeClones(true);
+            for (java.util.UUID id : bleeds.keySet()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) {
+                    bleedIcon(p, 0);
+                }
+            }
         }
+        bleeds.clear();
         for (Vex v : vexes) {
             if (v.isValid()) {
                 v.remove();

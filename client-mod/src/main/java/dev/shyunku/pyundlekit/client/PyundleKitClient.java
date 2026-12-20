@@ -42,6 +42,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         BossFx.register();
         BossMusic.register();
         ThirstRelief.register();
+        Bleed.register();
         SocialHud.register();
         Pings.register();
         Toasts.register();

@@ -306,6 +306,15 @@ public final class BossFight {
         }
     }
 
+    /** A client mod effect for one player only (the bleed icon). */
+    public void fxTo(Player p, com.google.gson.JsonObject message) {
+        if (!(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        message.addProperty("t", "bossFx");
+        kit.getMenuChannel().sendRaw(p, message);
+    }
+
     private int lastTelegraph = -100;
 
     /** The shared sounds that go with an effect: an attack area, a big shake, the view narrowing. */

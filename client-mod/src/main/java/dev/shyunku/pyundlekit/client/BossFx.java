@@ -69,6 +69,7 @@ public final class BossFx {
                     m.has("cx") ? d(m, "cx") : d(m, "x"), m.has("cz") ? d(m, "cz") : d(m, "z"), cells, now, now + ticks * 50,
                     m.has("kill") && m.get("kill").getAsBoolean()));
             }
+            case "bleed" -> Bleed.set(m.has("ticks") ? m.get("ticks").getAsInt() : 0);
             case "shake" -> {
                 double power = d(m, "power");
                 long until = now + m.get("ticks").getAsLong() * 50;
