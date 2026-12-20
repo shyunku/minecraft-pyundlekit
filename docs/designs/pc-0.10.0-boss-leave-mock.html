@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>보스방 나가기 시안: ESC 화면 버튼·확인 창·처치 뒤</title>
+<style>
+  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  /* game client 1280x720, GUI scale 2: sizes are real screen pixels */
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; font-family: "Noto KR", "Malgun Gothic", sans-serif; color: #fff; }
+  .bg { position: absolute; inset: -12px; background: url("../../.local/party-mock/arena-gravekeeper.png") center/cover no-repeat; }
+  .bg.blur { filter: blur(5px) brightness(.55); }
+  .lbl { position: absolute; right: 4px; bottom: 4px; z-index: 9; font: 12px "Malgun Gothic"; background: rgba(0,0,0,.6); padding: 2px 8px; pointer-events: none; }
+  .sh { text-shadow: 2px 2px 0 #3f3f3f; }
+
+  /* vanilla pause menu (GUI 2: button 204x20 -> 408x40) */
+  .ttl { position: absolute; top: 80px; left: 0; right: 0; text-align: center; font-size: 18px; }
+  .vb { position: absolute; height: 40px; line-height: 36px; text-align: center; font-size: 18px; color: #fff; background: linear-gradient(#8b8b8b, #6c6c6c); border: 2px solid #000; box-shadow: inset 2px 2px 0 rgba(255,255,255,.35), inset -2px -3px 0 rgba(0,0,0,.35); text-shadow: 2px 2px 0 #3f3f3f; white-space: nowrap; overflow: hidden; }
+  .vb.red { color: #ff6b6b; }
+  .vb.hl { border-color: #fff; }
+  /* pyundle style small button */
+  .pb { position: absolute; height: 36px; line-height: 32px; padding: 0 12px; background: rgba(18,20,22,.92); border: 2px solid #ff8a8a; color: #ff8a8a; font-size: 18px; }
+
+  /* the entry window style (chosen in the screens mock) */
+  .veil { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .win { position: absolute; background: rgba(18,20,22,.97); border: 2px solid #3a3e44; color: #e9ecef; }
+  .win .wh { height: 54px; border-bottom: 2px solid #2c3036; font-size: 22px; padding: 11px 20px; display: flex; gap: 12px; align-items: center; }
+  .win .wb { padding: 16px 20px; font-size: 21px; line-height: 1.6; }
+  .win .wf { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; gap: 10px; align-items: center; }
+  .win .wf .grow { flex: 1; }
+  .btn { height: 42px; line-height: 38px; padding: 0 14px; background: #41444a; border: 2px solid transparent; font-size: 21px; white-space: nowrap; }
+  .btn.r { border-color: #ff8a8a; color: #ff8a8a; background: #3a2b2d; }
+  .kv { display: flex; gap: 22px; font-size: 20px; color: #aeb6be; }
+  .kv b { color: #e9ecef; font-weight: 400; margin-left: 6px; }
+  .kv .lv { color: #ff5a5a; } .kv .lv s { color: #555b62; text-decoration: none; }
+  .mut { color: #878f97; }
+
+  /* after the kill: chat + hint */
+  .chat { position: absolute; left: 4px; bottom: 80px; font-size: 18px; line-height: 22px; }
+  .chat div { background: rgba(0,0,0,.5); padding: 0 4px; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 150px; text-align: center; font-size: 20px; }
+  .hint span { background: rgba(18,20,22,.75); padding: 6px 14px; border: 2px solid #3a3e44; }
+  .title { position: absolute; top: 230px; left: 0; right: 0; text-align: center; font-size: 56px; color: #ffcf4d; }
+
+  /* shift helpers */
+  .hit { position: absolute; z-index: 5; }
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: -2px; cursor: pointer; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: -2px; cursor: help; }
+  body.shift .clk.cand { outline-color: #ffa24d; box-shadow: inset 0 0 0 4px rgba(77,163,255,.9); }
+  .new { position: absolute; z-index: 6; pointer-events: none; display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; min-width: 300px; max-width: 420px; display: none; font: 13px/1.4 "Malgun Gothic", sans-serif; color: #e9ecef; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; }
+  .ctip .o.cur { background: #34404f; }
+  .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  /* side note */
+  .note { flex: 1; min-width: 330px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; }
+  .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; }
+  .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <div id="scene"></div>
+  <div class="lbl" id="lbl"></div>
+  <div id="hits"></div>
+</div>
+
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다. Shift+파란 점선 클릭: 장면 넘기기 (ESC 화면 전투 중 → 확인 창 → 처치 직후 → ESC 화면 처치 뒤).</p>
+    <p>ESC 화면은 바닐라 26.3 배치를 GUI 2배 크기로 다시 그린 것입니다(실제 캡처 아님, 사용자 접속 중이라 테스트 클라를 못 띄움).</p>
+  </div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast">복사했습니다</div>
+
+<script>
+const OPTS = {
+  where: { title: "ESC 화면 나가기 버튼 자리", list: [
+    { id: "row", name: "'연결 끊기' 바로 위에 한 줄", rec: true, desc: "바닐라 버튼과 같은 폭(408). 연결 끊기와 붙어 있어 '나가는 버튼'으로 읽힘" },
+    { id: "half", name: "'연결 끊기' 줄을 반으로 나눠 옆에", desc: "줄이 안 늘어남. 연결 끊기를 잘못 누르기 쉬움" },
+    { id: "corner", name: "왼쪽 위 작은 편들 스타일 버튼", desc: "바닐라 메뉴는 그대로. 눈에 덜 띔" },
+    { id: "none", name: "기능 없음", old: true, desc: "지금 모습: /보스 나가기 명령이나 채팅 [바로 나가기]만" },
+  ]},
+  color: { title: "버튼 글자색", list: [
+    { id: "red", name: "빨간 글씨", rec: true, desc: "판을 포기하는 버튼이라 다른 버튼과 구분" },
+    { id: "white", name: "바닐라 흰 글씨", desc: "다른 버튼과 똑같이 보임" },
+  ]},
+  body: { title: "확인 창 내용 (전투 중에 누르면)", list: [
+    { id: "info", name: "경고 + 남은 목숨·시간·파티 인원", rec: true, desc: "나가도 될지 판단할 정보를 같이 보여 줌" },
+    { id: "short", name: "경고 한 줄만", desc: "'이번 판엔 다시 못 들어오고 인장은 돌아오지 않습니다'" },
+    { id: "chat", name: "채팅 [정말 나가기]", old: true, desc: "지금 구현: 채팅에 한 번 더 누르는 줄" },
+  ]},
+  after: { title: "처치·실패 뒤 나가는 수단", list: [
+    { id: "both", name: "채팅 [바로 나가기] + 화면 아래 안내", rec: true, desc: "처치·실패 순간 화면 가운데 아래 '[바로 나가기] 클릭 또는 ESC → 보스방 나가기' 안내가 5초 뜸" },
+    { id: "chat", name: "채팅 [바로 나가기]만", old: true, desc: "지금 구현" },
+  ]},
+  label: { title: "처치·실패 뒤 ESC 버튼 이름", list: [
+    { id: "now", name: "'바로 나가기'", rec: true, desc: "끝났으니 확인 창 없이 바로 나감을 이름으로 알림" },
+    { id: "same", name: "그대로 '보스방 나가기'", desc: "이름은 그대로, 누르면 확인 없이 나감" },
+  ]},
+  party: { title: "편들 메뉴 파티 탭에도 버튼 (그림 없음)", list: [
+    { id: "yes", name: "아레나 안일 때 파티 탭 아래에 같은 버튼", desc: "메뉴로도 나갈 수 있음. 누르면 같은 확인 창" },
+    { id: "no", name: "기능 없음", old: true, rec: true, desc: "ESC 화면 하나로 충분. 메뉴는 아레나 안에서 잘 안 엶" },
+  ]},
+};
+const pick = { where: "row", color: "red", body: "info", after: "both", label: "now", party: "no" };
+const notes = {};
+const SCENES = ["pause", "confirm", "killed", "pauseAfter"];
+const NAMES = { pause: "ESC 화면 · 전투 중", confirm: "ESC → 보스방 나가기 → 확인 창", killed: "처치 직후", pauseAfter: "ESC 화면 · 처치 뒤 (30초 대기 중)" };
+let scene = "pause";
+
+function el(id) { return document.getElementById(id); }
+function vb(x, y, w, text, cls, id) { return `<div class="vb ${cls || ""}"${id ? ` id="${id}"` : ""} style="left:${x}px;top:${y}px;width:${w}px">${text}</div>`; }
+function pauseHtml(after) {
+  const L = 436, W = 408, H = 196, R = L + 212;
+  const leaveText = after && pick.label === "now" ? "바로 나가기" : "보스방 나가기";
+  const red = pick.color === "red" ? "red" : "";
+  let rows = [
+    vb(L, 128, W, "게임으로 돌아가기"),
+    vb(L, 176, H, "발전 과제"), vb(R, 176, H, "통계"),
+    vb(L, 224, H, "피드백 보내기"), vb(R, 224, H, "버그 신고"),
+    vb(L, 272, H, "설정..."), vb(R, 272, H, "플레이어 신고"),
+  ];
+  if (pick.where === "row") {
+    rows.push(vb(L, 320, W, leaveText, red, "leave"), vb(L, 368, W, "연결 끊기"));
+  } else if (pick.where === "half") {
+    rows.push(vb(L, 320, H, leaveText, red, "leave"), vb(R, 320, H, "연결 끊기"));
+  } else {
+    rows.push(vb(L, 320, W, "연결 끊기"));
+    if (pick.where === "corner") rows.push(`<div class="pb" id="leave" style="left:12px;top:12px">${leaveText}</div>`);
+  }
+  return `<div class="bg blur"></div><div class="ttl sh">게임 메뉴</div>` + rows.join("");
+}
+function confirmHtml() {
+  if (pick.body === "chat") {
+    return pauseHtmlClosed() + `<div class="chat sh" id="cw"><div><span style="color:#ffff55">나가면 이번 판엔 다시 못 들어가고 인장은 돌아오지 않습니다. </span><span style="color:#ff5555">[정말 나가기]</span><span style="color:#aaa"> (10초 안에 한 번 더 눌러도 나감)</span></div></div>`;
+  }
+  const info = pick.body === "info" ? `<div class="kv" style="margin-top:8px"><span>남은 목숨<b class="lv">♥♥<s>♥</s></b></span><span>남은 시간<b>11:24</b></span><span>남은 파티원<b>2명</b></span></div>` : "";
+  const h = pick.body === "info" ? 262 : 214;
+  return `<div class="bg blur"></div><div class="veil"></div><div class="win" id="cw" style="left:330px;top:${360 - h / 2}px;width:620px;height:${h}px"><div class="wh"><span style="color:#5fe3e0">무덤지기</span> 아레나에서 나갈까요?</div><div class="wb">이번 판엔 다시 들어올 수 없고, 인장은 돌아오지 않습니다.${info}</div><div class="wf"><div class="grow"></div><span class="btn">취소</span><span class="btn r">나가기</span></div></div>`;
+}
+function pauseHtmlClosed() { return `<div class="bg"></div>`; }
+function killedHtml() {
+  let h = `<div class="bg"></div><div class="title sh">무덤지기 처치!</div>`;
+  h += `<div class="chat sh" id="kchat"><div><span style="color:#ffaa00">무덤지기 쓰러뜨렸습니다! 참가: [나, 길동, 춘향]</span></div><div><span style="color:#ffff55">30초 뒤 아레나에서 나갑니다. </span><span style="color:#55ffff">[바로 나가기]</span></div></div>`;
+  if (pick.after === "both") h += `<div class="hint sh" id="khint"><span>채팅 <span style="color:#55ffff;background:none;border:0;padding:0">[바로 나가기]</span> 클릭 또는 ESC → ${pick.label === "now" ? "바로 나가기" : "보스방 나가기"}</span></div>`;
+  return h;
+}
+
+function rectOf(e) { const g = el("game").getBoundingClientRect(), r = e.getBoundingClientRect(); return { x: r.left - g.left, y: r.top - g.top, w: r.width, h: r.height }; }
+function hit(r, cls, data) { const d = document.createElement("div"); d.className = "hit " + cls; Object.assign(d.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); for (const k in data) d.dataset[k] = data[k]; el("hits").appendChild(d); }
+function newBox(r) { const d = document.createElement("div"); d.className = "new"; Object.assign(d.style, { left: r.x - 3 + "px", top: r.y - 3 + "px", width: r.w + 6 + "px", height: r.h + 6 + "px" }); el("hits").appendChild(d); }
+function render() {
+  const s = el("scene");
+  s.innerHTML = scene === "pause" ? pauseHtml(false) : scene === "pauseAfter" ? pauseHtml(true) : scene === "confirm" ? confirmHtml() : killedHtml();
+  el("lbl").textContent = NAMES[scene];
+  el("hits").innerHTML = "";
+  hit({ x: 0, y: 0, w: 1280, h: 720 }, "clk", { go: "next" });
+  if (scene === "pause" || scene === "pauseAfter") {
+    const keys = scene === "pause" ? "where,color" : "label,where";
+    const lv = el("leave");
+    if (lv) { const r = rectOf(lv); hit(r, "clk cand", { k: keys, go: "confirm" }); newBox(r); }
+    else hit({ x: 436, y: 320, w: 408, h: 40 }, "cand", { k: keys });
+  } else if (scene === "confirm") {
+    const r = rectOf(el("cw")); hit(r, "clk cand", { k: "body", go: "next" }); if (pick.body !== "chat") newBox(r);
+  } else {
+    const r = rectOf(el("kchat")); hit(r, "cand", { k: "after" });
+    const kh = el("khint"); if (kh) { const r2 = rectOf(kh.firstElementChild); hit(r2, "cand", { k: "after,label" }); newBox(r2); }
+  }
+  renderNotes();
+}
+
+let shift = false, tipOpen = false;
+const ctip = el("ctip");
+addEventListener("keydown", e => { if (e.key === "Shift") { shift = true; document.body.classList.add("shift"); } });
+addEventListener("keyup", e => { if (e.key === "Shift") { shift = false; document.body.classList.remove("shift"); } });
+addEventListener("blur", () => { shift = false; document.body.classList.remove("shift"); });
+el("hits").addEventListener("mousemove", e => {
+  if (!shift) return;
+  const t = e.target.closest(".cand"); if (!t || (tipOpen && ctip.dataset.k === t.dataset.k)) return;
+  showTip(t.dataset.k, e.clientX, e.clientY);
+});
+el("hits").addEventListener("click", e => {
+  if (!shift) return;
+  const t = e.target.closest(".clk"); if (!t) return;
+  scene = t.dataset.go === "confirm" ? (scene === "pause" ? "confirm" : "killed") : SCENES[(SCENES.indexOf(scene) + 1) % SCENES.length];
+  hideTip(); render();
+});
+document.addEventListener("mousedown", e => { if (tipOpen && !ctip.contains(e.target) && !e.target.closest(".cand")) hideTip(); });
+function showTip(keys, x, y) {
+  ctip.dataset.k = keys;
+  ctip.innerHTML = keys.split(",").map(k => `<h4>${OPTS[k].title}</h4>` + OPTS[k].list.map(o => `<div class="o${pick[k] === o.id ? " cur" : ""}" data-k="${k}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("")).join("");
+  ctip.style.display = "block";
+  const w = ctip.offsetWidth, h = ctip.offsetHeight;
+  ctip.style.left = Math.max(4, Math.min(x + 4, innerWidth - w - 8)) + "px";
+  ctip.style.top = Math.max(4, Math.min(y + 4, innerHeight - h - 8)) + "px";
+  tipOpen = true;
+}
+function hideTip() { ctip.style.display = "none"; tipOpen = false; ctip.dataset.k = ""; }
+ctip.addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; pick[o.dataset.k] = o.dataset.id; const k = ctip.dataset.k; const r = ctip.getBoundingClientRect(); render(); showTip(k, r.left - 4, r.top - 4); });
+
+function badges(o) { return (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : ""); }
+function renderNotes() {
+  const list = el("noteList");
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const scroll = list.scrollTop;
+  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o =>
+    `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" data-key="${k}:${o.id}" placeholder="의견 (선택)">${notes[k + ":" + o.id] || ""}</textarea></div>`).join("")}</div>`).join("");
+  list.querySelectorAll("textarea").forEach(t => { grow(t); if (t.dataset.key === focused) t.focus(); });
+  list.scrollTop = scroll;
+}
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+el("noteList").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const r = e.target.closest(".orow"); if (!r) return;
+  pick[r.dataset.k] = r.dataset.id;
+  if (r.dataset.k === "body") scene = "confirm";
+  else if (r.dataset.k === "after") scene = "killed";
+  else if (r.dataset.k === "label") scene = "pauseAfter";
+  else if (r.dataset.k === "where" || r.dataset.k === "color") scene = "pause";
+  render();
+  const t = document.querySelector(`textarea[data-key="${r.dataset.k}:${r.dataset.id}"]`); if (t) t.focus();
+});
+el("noteList").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") { notes[e.target.dataset.key] = e.target.value; grow(e.target); } });
+el("copy").addEventListener("click", () => {
+  const out = ["[보스방 나가기 시안]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]); const n = notes[k + ":" + o.id];
+    return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  navigator.clipboard.writeText(out).then(() => { const t = el("toast"); t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1200); });
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+document.fonts.load('20px "Noto KR"').finally(render);
+</script>
+</body>
+</html>
