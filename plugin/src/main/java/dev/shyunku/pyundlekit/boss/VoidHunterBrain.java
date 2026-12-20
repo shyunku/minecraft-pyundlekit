@@ -49,7 +49,7 @@ import org.bukkit.util.Vector;
  * <li>clones: it fades and comes back with 3 (then 4) copies that walk and swing like it (half damage, in phase 3
  * the same) for 10 s; three hits break one. It heals 0.2% (then 0.3%) a second meanwhile. In phase 2 a broken copy
  * blows up; in phase 3 breaking one kills whoever broke it;</li>
- * <li>void dash: a strip toward the target, 10 blocks, darkness 5 s; then to the arena wall toward the farthest
+ * <li>void dash: a strip toward the target, 20 blocks, darkness 4 s; then to the arena wall toward the farthest
  * player, five times; in phase 3 the arena's odd or even rows (or columns) are cut;</li>
  * <li>life harvest: a huge cone (hit and a 10 s bleed of 0.3 fixed a second), then a huge cone that kills, then the
  * whole arena kills but for ten 1x1 cells, three times;</li>
@@ -692,7 +692,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             if (along >= -0.5 && along <= length * f + 0.8 && side <= 1.5 && p.getLocation().getY() - floorY(p.getLocation()) < 3) {
                 struck.add(p.getUniqueId());
                 hit(p, 20, 2);
-                darkness(p, 100);
+                darkness(p, 80);
             }
         }
     }
