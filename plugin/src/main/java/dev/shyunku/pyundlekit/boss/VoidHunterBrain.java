@@ -621,7 +621,7 @@ public final class VoidHunterBrain extends SimpleBrain {
     private static final int DASH_RUN = 6;
 
     private int dashTimes() {
-        return phase == 1 ? 1 : 5;
+        return phase == 1 ? 1 : 6;
     }
 
     private void startDash(Player target) {
@@ -899,23 +899,81 @@ public final class VoidHunterBrain extends SimpleBrain {
     /** The eyes: the boss, and in phase 3 every clone too. */
     private List<Location> eyes() {
         List<Location> list = new ArrayList<>();
-        list.add(fight.entity().getLocation().add(0, fight.kind.hitHeight() - 0.4, 0));
+        list.add(eyeOf(fight.entity()));
         if (phase == 3) {
             for (Clone c : clones) {
                 if (c.body.isValid()) {
-                    list.add(c.body.getLocation().add(0, fight.kind.hitHeight() - 0.4, 0));
+                    list.add(eyeOf(c.body));
                 }
             }
         }
         return list;
     }
 
+    /** Where the big eye is drawn: above the head, a little in front (owner 2026-12-21: the eye could not be seen). */
+    private Location eyeOf(Entity body) {
+        Location at = body.getLocation();
+        Vector front = GravekeeperBrain.dirOf(at.getYaw());
+        return at.clone().add(0, fight.kind.hitHeight() + 1.6, 0).add(front.multiply(0.3));
+    }
+
+    private static final Particle.DustOptions EYE_LINE = new Particle.DustOptions(Color.fromRGB(205, 120, 255), 1.1f);
+    private static final Particle.DustOptions EYE_IRIS = new Particle.DustOptions(Color.fromRGB(170, 40, 255), 1.4f);
+    private static final Particle.DustOptions EYE_PUPIL = new Particle.DustOptions(Color.fromRGB(20, 0, 30), 1.6f);
+
+    /**
+     * A big eye, drawn for each player facing them: the lids open from a slit as it charges, the iris fills in. Sent
+     * per player so it never shows edge-on.
+     */
+    private void drawEye(Location c, double fill) {
+        for (Player p : fight.targets()) {
+            Vector to = p.getEyeLocation().toVector().subtract(c.toVector()).setY(0);
+            if (to.lengthSquared() < 1e-4) {
+                continue;
+            }
+            to.normalize();
+            drawEye(p, c, new Vector(-to.getZ(), 0, to.getX()), fill);
+        }
+    }
+
+    private void drawEye(Player viewer, Location c, Vector side, double fill) {
+        double w = 1.5;
+        double h = 0.08 + 0.62 * fill;
+        for (double u = -1; u <= 1.001; u += 0.1) {
+            double y = h * (1 - u * u);
+            Location base = c.clone().add(side.clone().multiply(u * w));
+            viewer.spawnParticle(Particle.DUST, base.clone().add(0, y, 0), 1, 0, 0, 0, 0, EYE_LINE);
+            viewer.spawnParticle(Particle.DUST, base.clone().add(0, -y, 0), 1, 0, 0, 0, 0, EYE_LINE);
+        }
+        double r = Math.min(0.5, h - 0.05);
+        for (double rr = 0.12; rr <= r; rr += 0.13) {
+            int n = (int) Math.max(6, rr * 40);
+            for (int i = 0; i < n; i++) {
+                double a = Math.PI * 2 * i / n;
+                Location at = c.clone().add(side.clone().multiply(Math.cos(a) * rr)).add(0, Math.sin(a) * rr, 0);
+                viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, EYE_IRIS);
+            }
+        }
+        viewer.spawnParticle(Particle.DUST, c, 3, 0.04, 0.04, 0.04, 0, EYE_PUPIL);
+    }
+
     /** 2 s of purple filling the eyes, then a flash: whoever looks at an eye then is blinded 5 s and hit. */
     private void gaze(int in) {
         if (in < GAZE_FOCUS && in % 2 == 0) {
-            int n = 2 + in / 4;
+            double fill = Math.min(1, (in + 2) / (double) GAZE_FOCUS);
+            List<Entity> bodies = new ArrayList<>();
+            bodies.add(fight.entity());
+            if (phase == 3) {
+                for (Clone c : clones) {
+                    if (c.body.isValid()) {
+                        bodies.add(c.body);
+                    }
+                }
+            }
+            for (Entity b : bodies) {
+                drawEye(eyeOf(b), fill);
+            }
             for (Location eye : eyes()) {
-                eye.getWorld().spawnParticle(Particle.DUST, eye, n, 0.25, 0.15, 0.25, 0, PURPLE);
                 if (in % 10 == 0) {
                     eye.getWorld().spawnParticle(Particle.REVERSE_PORTAL, eye, 6, 0.3, 0.3, 0.3, 0.02);
                 }
