@@ -619,6 +619,15 @@ public final class BossFight {
         return ticks;
     }
 
+    /** Health now and at most, for the arena HUD. */
+    public double health() {
+        return health;
+    }
+
+    public double maxHealth() {
+        return maxHealth;
+    }
+
     public double healthShare() {
         return maxHealth <= 0 ? 0 : health / maxHealth;
     }
@@ -774,7 +783,10 @@ public final class BossFight {
         Set<UUID> now = new HashSet<>();
         Location boss = entity.getLocation();
         for (Player p : boss.getWorld().getPlayers()) {
-            if (!p.isDead() && horizontal(p.getLocation(), boss) <= settings.barRadius) {
+            // players with the client mod see the arena HUD's own bar instead
+            boolean ownBar = arena != null && plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit
+                && kit.getMenuChannel() != null && kit.getMenuChannel().hasMod(p);
+            if (!ownBar && !p.isDead() && horizontal(p.getLocation(), boss) <= settings.barRadius) {
                 now.add(p.getUniqueId());
                 if (barViewers.add(p.getUniqueId())) {
                     p.showBossBar(bar);

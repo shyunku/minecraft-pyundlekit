@@ -40,6 +40,8 @@ public final class BossArena {
         /** Waiting to come back (spectator). */
         boolean down;
         BukkitTask respawn;
+        /** Seconds until the player comes back, while down. */
+        int backIn;
 
         Entry(UUID id, String name, int lives) {
             this.id = id;
@@ -189,6 +191,50 @@ public final class BossArena {
         // entries that never came in drop out
         entries.values().removeIf(e -> in.stream().noneMatch(p -> p.getUniqueId().equals(e.id)));
         tasks.add(Bukkit.getScheduler().runTaskLater(plugin, this::spawnBoss, settings.arenaBossDelayTicks));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::hud, 1L, 5L));
+    }
+
+    /**
+     * The arena HUD of players with the client mod (#36 HUD mock round 3): the boss's name, health and time left
+     * for the bar at the top, and every entry's lives, health and state for the list on the left.
+     */
+    private void hud() {
+        if (closed || state != State.FIGHT) {
+            return;
+        }
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("t", "arenaHud");
+        m.addProperty("name", kind.label());
+        if (fight != null && !fight.ended()) {
+            m.addProperty("hp", Math.max(0, Math.ceil(fight.health())));
+            m.addProperty("max", Math.ceil(fight.maxHealth()));
+        }
+        m.addProperty("limit", settings.arenaTimeLimitSeconds);
+        m.addProperty("left", Math.max(0, settings.arenaTimeLimitSeconds - fightSeconds));
+        m.addProperty("maxLives", settings.arenaLives);
+        com.google.gson.JsonArray party = new com.google.gson.JsonArray();
+        for (Entry e : entries.values()) {
+            Player p = Bukkit.getPlayer(e.id);
+            com.google.gson.JsonObject row = new com.google.gson.JsonObject();
+            row.addProperty("u", e.id.toString());
+            row.addProperty("n", e.name);
+            row.addProperty("lives", Math.max(0, e.lives));
+            boolean down = e.down || p == null || e.lives <= 0;
+            row.addProperty("hp", down || p.isDead() ? 0 : p.getHealth());
+            row.addProperty("maxHp", p == null ? 20 : p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+            if (p == null) {
+                row.addProperty("off", true);
+            } else if (e.down && e.lives > 0) {
+                row.addProperty("back", e.backIn);
+            }
+            party.add(row);
+        }
+        m.add("party", party);
+        for (Player p : online()) {
+            if (mod(p)) {
+                channel().sendRaw(p, m);
+            }
+        }
     }
 
     private void spawnBoss() {
@@ -304,6 +350,7 @@ public final class BossArena {
                 e.respawn.cancel();
                 return;
             }
+            e.backIn = left[0];
             if (left[0] <= 0) {
                 e.respawn.cancel();
                 e.down = false;

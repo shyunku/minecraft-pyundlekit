@@ -267,6 +267,24 @@ public final class ArenaCheck implements FabricClientGameTest {
         check("in the arena, loading screen gone (" + context.computeOnClient(client -> String.valueOf(client.gui.screen())) + ")",
             context.computeOnClient(client -> !(client.gui.screen() instanceof dev.shyunku.pyundlekit.client.ArenaScreens.Loading)));
         System.out.println("[ArenaCheck] seal-like echo shards left: " + seals);
+        // HUD mock round 3: layered bar, time bar, party panel
+        double[] a = dev.shyunku.pyundlekit.client.ArenaHud.layers(13262, 13262);
+        check("13262: 132 layers, full (" + a[0] + "/" + a[1] + ")", a[0] == 132 && a[1] == 132 && a[2] == 1);
+        double[] b = dev.shyunku.pyundlekit.client.ArenaHud.layers(150, 13262);
+        check("150 of 13262: last layer of 162 (" + a[2] + ")", b[0] == 1 && Math.abs(b[2] - 150 / 162.0) < 1e-9);
+        double[] c = dev.shyunku.pyundlekit.client.ArenaHud.layers(213, 13262);
+        check("213 of 13262: second layer half (" + c[0] + ", " + c[2] + ")", c[0] == 2 && Math.abs(c[2] - 0.51) < 1e-9);
+        context.waitTicks(80);
+        cmd(context, "pyundle boss health 57.3");
+        context.waitTicks(20);
+        context.takeScreenshot("arena-hud");
+        cmd(context, "pyundle boss health 1.5");
+        context.waitTicks(20);
+        context.takeScreenshot("arena-hud-last");
+        cmd(context, "kill @s");
+        context.waitTicks(50);
+        context.takeScreenshot("arena-hud-down");
+        context.waitTicks(200);
         cmd(context, "pyundle boss close");
         context.waitTicks(60);
     }
