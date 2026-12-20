@@ -92,6 +92,7 @@ public final class BossArena {
         countdown = settings.arenaCountdownSeconds;
         for (Player p : online()) {
             loading(p, true);
+            service.shield(p);
         }
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::second, 0L, 20L));
     }
@@ -174,6 +175,7 @@ public final class BossArena {
             Player p = Bukkit.getPlayer(e.id);
             if (p != null && !in.contains(p)) {
                 loading(p, false);
+                service.unshield(p);
             }
         }
         if (in.isEmpty()) {
@@ -183,6 +185,7 @@ public final class BossArena {
         }
         for (int i = 0; i < in.size(); i++) {
             Player p = in.get(i);
+            service.shield(p);
             service.teleport(p, edge(i, in.size()));
             p.setGameMode(GameMode.SURVIVAL);
             p.setFallDistance(0);
@@ -310,6 +313,7 @@ public final class BossArena {
             service.sendHome(p);
             return;
         }
+        service.shield(p);
         if (state == State.DONE) {
             service.teleport(p, randomEdge());
             p.setGameMode(GameMode.SURVIVAL);

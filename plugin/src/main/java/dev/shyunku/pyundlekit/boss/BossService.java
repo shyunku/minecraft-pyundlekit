@@ -87,6 +87,13 @@ public final class BossService implements Listener {
     private final List<BossArena> arenas = new ArrayList<>();
     /** Players our own code is moving right now (teleports out of or into the arena world are blocked otherwise). */
     private final Set<UUID> moving = new HashSet<>();
+    /**
+     * Players on the way into the arena (countdown, loading screen, the move, a rejoin): no damage and no boss
+     * attention. -1 waits for the client to say the world loaded, then it lasts {@link #SHIELD_AFTER_LOAD} ticks more.
+     */
+    private final java.util.Map<UUID, Integer> shield = new java.util.HashMap<>();
+    private static final int SHIELD_AFTER_LOAD = 60;
+    private static final int SHIELD_MAX_WAIT = 600;
     private final File dataFile;
     private final YamlConfiguration data;
 
@@ -430,6 +437,51 @@ public final class BossService implements Listener {
         p.setFireTicks(0);
         p.setFallDistance(0);
         teleport(p, home);
+    }
+
+    /** Untouchable until the client has loaded the world, then for 3 s more (30 s at most if it never says so). */
+    void shield(Player p) {
+        UUID id = p.getUniqueId();
+        shield.put(id, -1);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Integer v = shield.get(id);
+            if (v != null && v < 0) {
+                shield.put(id, Bukkit.getCurrentTick() + SHIELD_AFTER_LOAD);
+            }
+        }, SHIELD_MAX_WAIT);
+    }
+
+    void unshield(Player p) {
+        shield.remove(p.getUniqueId());
+    }
+
+    public boolean shielded(Player p) {
+        Integer v = shield.get(p.getUniqueId());
+        if (v == null) {
+            return false;
+        }
+        if (v >= 0 && Bukkit.getCurrentTick() >= v) {
+            shield.remove(p.getUniqueId());
+            return false;
+        }
+        return true;
+    }
+
+    @EventHandler
+    public void onClientLoaded(io.papermc.paper.event.player.PlayerClientLoadedWorldEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        Integer v = shield.get(id);
+        if (v != null && v < 0 && ArenaWorld.is(event.getPlayer().getWorld())) {
+            shield.put(id, Bukkit.getCurrentTick() + SHIELD_AFTER_LOAD);
+        }
+    }
+
+    /** Hits during the way in are dropped quietly, before armour effects (no clang). */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onShieldedHurt(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player p && shielded(p)) {
+            event.setCancelled(true);
+        }
     }
 
     void teleport(Player p, Location to) {

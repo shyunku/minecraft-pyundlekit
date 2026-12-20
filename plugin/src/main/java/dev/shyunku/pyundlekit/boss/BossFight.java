@@ -734,7 +734,7 @@ public final class BossFight {
     public List<Player> targets() {
         List<Player> list = new ArrayList<>();
         for (Player p : center.getWorld().getPlayers()) {
-            if (fighting(p) && horizontal(p.getLocation(), center) <= arenaRadius() + 4) {
+            if (fighting(p) && !service.shielded(p) && horizontal(p.getLocation(), center) <= arenaRadius() + 4) {
                 list.add(p);
             }
         }
