@@ -49,7 +49,7 @@ import org.joml.Vector3f;
  * lava patch 2 s after landing, gone 10 s later;</li>
  * <li>magma pillar (phases 2, 3): 6 s looking up while lava falls from the ceiling every 2 s (1 s) and sinks into a
  * one-block pit that stays; not used once 6% (12%) of the floor is lava;</li>
- * <li>phase 3 entry: 8 s focus, then everything within 12 blocks dies; from then on it leaves fire where it walks;</li>
+ * <li>phase 3 entry: 6 s focus, then everything within 12 blocks dies; from then on it leaves fire where it walks;</li>
  * <li>flame leap (phase 3): it jumps onto a marked circle; dead inside 5, hit and thrown up inside 10.</li>
  * </ul>
  * Focus (the attack area shown, the boss standing still) makes it immune. Fire and lava never hurt it.
@@ -913,7 +913,7 @@ public final class EmberLordBrain extends SimpleBrain {
 
     // ---- phase 3 entry ----
 
-    private static final int NOVA_FOCUS = 160;
+    private static final int NOVA_FOCUS = 120;
     private static final double NOVA_RADIUS = 12;
 
     private void startNova() {
