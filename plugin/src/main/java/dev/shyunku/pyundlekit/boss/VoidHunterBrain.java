@@ -614,8 +614,10 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- void dash ----
 
-    private static final int DASH_FOCUS = 20;
-    private static final int DASH_AGAIN = 20;
+    /** The warning before each dash: 1 s in phase 1, 0.8 s in phase 2 (owner 2026-12-21). */
+    private int dashWarn() {
+        return phase == 1 ? 20 : 16;
+    }
     private static final int DASH_RUN = 6;
 
     private int dashTimes() {
@@ -624,8 +626,8 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     private void startDash(Player target) {
         count = 0;
-        begin(Skill.DASH, DASH_FOCUS);
-        aimDash(target, DASH_FOCUS);
+        begin(Skill.DASH, dashWarn());
+        aimDash(target, dashWarn());
         dashReady = fight.ticks() + cd(phase == 1 ? 12 : 18);
     }
 
@@ -644,24 +646,24 @@ public final class VoidHunterBrain extends SimpleBrain {
     }
 
     private void dash(int in) {
-        int first = DASH_FOCUS + DASH_RUN;
+        int first = dashWarn() + DASH_RUN;
         int warn;
         int local;
         if (in < first) {
-            warn = DASH_FOCUS;
+            warn = dashWarn();
             local = in;
         } else {
-            int k = (in - first) / (DASH_AGAIN + DASH_RUN) + 1;
-            local = (in - first) % (DASH_AGAIN + DASH_RUN);
-            warn = DASH_AGAIN;
+            int k = (in - first) / (dashWarn() + DASH_RUN) + 1;
+            local = (in - first) % (dashWarn() + DASH_RUN);
+            warn = dashWarn();
             if (k >= dashTimes()) {
-                if (in >= first + (dashTimes() - 1) * (DASH_AGAIN + DASH_RUN) + 8) {
+                if (in >= first + (dashTimes() - 1) * (dashWarn() + DASH_RUN) + 8) {
                     done();
                 }
                 return;
             }
             if (local == 0) {
-                aimDash(farthest(), DASH_AGAIN);
+                aimDash(farthest(), dashWarn());
             }
         }
         if (local < warn) {
