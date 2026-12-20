@@ -102,6 +102,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // /pyundle through Brigadier: argument names show above the chat input; the old handler does the work
+        getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
+            event -> event.registrar().register(PyundleBrigadier.tree(ADMIN_PERMISSION,
+                new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of()),
+                (src, args) -> onCommand(src.getSender(), null, "pyundle", args)).build(), "Pyundle admin commands."));
         this.backendApiClient = new BackendApiClient(
             getConfig().getBoolean("backend.enabled", false),
             getConfig().getString("backend.baseUrl", "http://127.0.0.1:19135")

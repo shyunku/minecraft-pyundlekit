@@ -4,11 +4,6 @@ version: ${project.version}
 api-version: "26.3"
 description: Pyundle server kit (members, achievements, leaderboard, random spawn).
 softdepend: [voicechat, BetterModel]
-commands:
-  pyundle:
-    description: Pyundle admin commands.
-    usage: /pyundle <name|thirst|relief|reload>
-    permission: pyundlekit.admin
 permissions:
   pyundlekit.admin:
     description: Grants access to Pyundle admin commands and the admin menu.
