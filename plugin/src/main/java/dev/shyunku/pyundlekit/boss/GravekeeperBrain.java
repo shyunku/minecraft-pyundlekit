@@ -333,7 +333,9 @@ public final class GravekeeperBrain extends SimpleBrain {
         slamReady = fight.ticks() + cd(6);
     }
 
-    private void sweep(int in) {
+    private void sweep(int tick) {
+        // the first call is one tick after begin(): count from there, or the first turn is never shown
+        int in = tick - 1;
         int i = in / SWEEP_STEP;
         int step = in % SWEEP_STEP;
         if (i >= SWEEP_TURNS) {
