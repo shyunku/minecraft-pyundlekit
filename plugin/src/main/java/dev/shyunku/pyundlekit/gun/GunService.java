@@ -179,8 +179,42 @@ public final class GunService implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         player.discoverRecipes(keys);
+        freshen(player.getInventory());
         // after the client mod has said hello
         Bukkit.getScheduler().runTaskLater(plugin, () -> sendConfig(player), 60L);
+    }
+
+    /** Pistols made before a damage or reload change keep the old numbers in their tooltip; write them again. */
+    private void freshen(org.bukkit.inventory.Inventory inv) {
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (fresh(it)) {
+                inv.setItem(i, it);
+            }
+        }
+    }
+
+    private boolean fresh(ItemStack it) {
+        if (!GunItems.isPistol(it)) {
+            return false;
+        }
+        var before = it.getData(io.papermc.paper.datacomponent.DataComponentTypes.LORE);
+        items.refreshLore(it);
+        return !java.util.Objects.equals(before, it.getData(io.papermc.paper.datacomponent.DataComponentTypes.LORE));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onOpenFreshen(org.bukkit.event.inventory.InventoryOpenEvent event) {
+        freshen(event.getInventory());
+        freshen(event.getPlayer().getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickupFreshen(org.bukkit.event.entity.EntityPickupItemEvent event) {
+        ItemStack it = event.getItem().getItemStack();
+        if (fresh(it)) {
+            event.getItem().setItemStack(it);
+        }
     }
 
     private void sendToClient(Player player, JsonObject msg) {

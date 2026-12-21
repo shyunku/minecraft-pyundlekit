@@ -466,6 +466,15 @@ final class BerserkerAi implements Listener {
         }
     }
 
+    /** True (and forgotten) when the block is a berserker's dirt, so whoever breaks it gets nothing. */
+    boolean takeTemp(Location at) {
+        if (temp.remove(at) != null) {
+            dirty = true;
+            return true;
+        }
+        return false;
+    }
+
     /** A player mining the zombie's dirt gets nothing (no free dirt). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {

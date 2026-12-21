@@ -755,6 +755,7 @@ public final class EliteMobs implements Listener {
                 continue;
             }
             org.bukkit.block.Block block = at.getBlock();
+            var g = block.getBlockData().getSoundGroup();
             boolean door = Tag.WOODEN_DOORS.isTagged(block.getType()) || Tag.WOODEN_TRAPDOORS.isTagged(block.getType());
             Location mid = at.clone().add(0.5, 0.5, 0.5);
             if (door) {
@@ -764,15 +765,21 @@ public final class EliteMobs implements Listener {
                 }
             } else if ((tick - b.start()) % 4 == 0) {
                 // the block's own mining sound, as quiet as a player's (owner 2026-12-22: the door bang was too loud)
-                var g = block.getBlockData().getSoundGroup();
                 at.getWorld().playSound(mid, g.getHitSound(), (g.getVolume() + 1) / 8f, g.getPitch() * 0.5f);
             }
             if (progress >= 1f) {
                 if (door) {
                     at.getWorld().playSound(mid, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 1f, 1f);
                 }
-                // with the block's own break sound and bits
-                block.breakNaturally(true);
+                // the block's own break sound and bits, played here: breakNaturally's effect gave no sound
+                at.getWorld().playSound(mid, g.getBreakSound(), (g.getVolume() + 1) / 2f, g.getPitch() * 0.8f);
+                at.getWorld().spawnParticle(Particle.BLOCK, mid, 30, 0.25, 0.25, 0.25, 0, block.getBlockData());
+                if (ai.takeTemp(at)) {
+                    // its own dirt drops nothing
+                    block.setType(Material.AIR);
+                } else {
+                    block.breakNaturally();
+                }
                 placed.remove(at);
                 it.remove();
             }
@@ -1138,7 +1145,10 @@ public final class EliteMobs implements Listener {
         };
     }
 
-    /** 5%: diamond 1-2, a golden apple, adamantite fragments 2 or an enchanted book below its top level. */
+    /**
+     * 5%: diamond 1-2, a golden apple, 4-8 bottles o' enchanting or an enchanted book below its top level. Adamantite
+     * fragments were taken out (owner 2026-12-22: too late-game for a field mob).
+     */
     private static ItemStack bonus(ThreadLocalRandom r) {
         switch (r.nextInt(4)) {
             case 0 -> {
@@ -1148,7 +1158,7 @@ public final class EliteMobs implements Listener {
                 return ItemStack.of(Material.GOLDEN_APPLE);
             }
             case 2 -> {
-                return OreItems.create("adamantite_fragment", 2);
+                return ItemStack.of(Material.EXPERIENCE_BOTTLE, 4 + r.nextInt(5));
             }
             default -> {
                 List<Enchantment> all = new ArrayList<>();
