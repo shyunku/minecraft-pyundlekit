@@ -1146,11 +1146,11 @@ public final class EliteMobs implements Listener {
     }
 
     /**
-     * 5%: diamond 1-2, a golden apple, 4-8 bottles o' enchanting or an enchanted book below its top level. Adamantite
-     * fragments were taken out (owner 2026-12-22: too late-game for a field mob).
+     * 5%: diamond 1-2, a golden apple, emeralds 1-3, a nautilus shell, golden carrots 2-4 or an enchanted book below its
+     * top level. Rare vanilla things rather than late-game ones (owner 2026-12-22: no adamantite, no xp bottles).
      */
     private static ItemStack bonus(ThreadLocalRandom r) {
-        switch (r.nextInt(4)) {
+        switch (r.nextInt(6)) {
             case 0 -> {
                 return ItemStack.of(Material.DIAMOND, 1 + r.nextInt(2));
             }
@@ -1158,7 +1158,13 @@ public final class EliteMobs implements Listener {
                 return ItemStack.of(Material.GOLDEN_APPLE);
             }
             case 2 -> {
-                return ItemStack.of(Material.EXPERIENCE_BOTTLE, 4 + r.nextInt(5));
+                return ItemStack.of(Material.EMERALD, 1 + r.nextInt(3));
+            }
+            case 3 -> {
+                return ItemStack.of(Material.NAUTILUS_SHELL);
+            }
+            case 4 -> {
+                return ItemStack.of(Material.GOLDEN_CARROT, 2 + r.nextInt(3));
             }
             default -> {
                 List<Enchantment> all = new ArrayList<>();
