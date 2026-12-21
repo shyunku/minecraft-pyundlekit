@@ -223,6 +223,14 @@ public final class EliteMobs implements Listener {
             gear.setItemInMainHandDropChance(0);
             gear.setItemInOffHandDropChance(0);
         }
+        // elites are always grown (owner 2026-12-21): no baby zombies or drowned, no chicken jockeys
+        if (e instanceof org.bukkit.entity.Ageable a && !a.isAdult()) {
+            a.setAdult();
+        }
+        if (e.getVehicle() instanceof org.bukkit.entity.Chicken chicken) {
+            e.leaveVehicle();
+            chicken.remove();
+        }
         switch (kind) {
             case BERSERKER -> {
                 scale(e, 1.1);
