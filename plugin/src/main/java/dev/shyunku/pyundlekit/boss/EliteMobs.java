@@ -88,6 +88,15 @@ public final class EliteMobs implements Listener {
     private final Map<UUID, Long> lastHit = new HashMap<>();
     private final Map<UUID, Long> nextMove = new HashMap<>();
     private long tick;
+    /** Blocks players placed in the last minute (the berserker only breaks those). */
+    private final Map<Location, Long> placed = new HashMap<>();
+    /** Berserker breaking: block -> zombie, with start and length. */
+    private final Map<Location, Breaking> breaking = new HashMap<>();
+    private final Map<UUID, Location> lastSpot = new HashMap<>();
+    private final Map<UUID, Long> stillSince = new HashMap<>();
+
+    private record Breaking(UUID zombie, long start, long length, int id) {
+    }
 
     public EliteMobs(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -278,7 +287,9 @@ public final class EliteMobs implements Listener {
         tick++;
         if (tick % 200 == 0) {
             checkReady();
+            placed.values().removeIf(t -> tick - t > 1200);
         }
+        breakTick();
         if (tick % 5 != 0) {
             return;
         }
@@ -289,7 +300,10 @@ public final class EliteMobs implements Listener {
                     continue;
                 }
                 switch (kind) {
-                    case MARKSMAN -> marksman((Skeleton) e);
+                    case MARKSMAN -> {
+                        marksman((Skeleton) e);
+                        keepRange((Skeleton) e);
+                    }
                     case LEAPER -> leaper((Spider) e);
                     case DEEP -> deep((Drowned) e);
                     case BERSERKER -> berserker((Zombie) e);
@@ -385,11 +399,120 @@ public final class EliteMobs implements Listener {
         mul(d, Attribute.MOVEMENT_SPEED, d.isInWater() ? 2.0 : 0.6);
     }
 
-    /** Raises both arms half a second before a hit can land (the tell): particles over the head while close. */
+    /**
+     * The tell: vanilla zombies already raise both arms before a hit; a puff over the head marks the berserker's
+     * ready hit. Blocked while chasing (still for over a second), it breaks a block in its way that a player placed
+     * in the last minute, soft blocks only (dirt to planks and glass), 2-6 s with cracks, and the block drops.
+     */
     private void berserker(Zombie z) {
-        if (z.getTarget() instanceof Player p && p.getLocation().distanceSquared(z.getLocation()) < 9
-            && tick - lastHit.getOrDefault(z.getUniqueId(), -100L) >= 30) {
+        if (!(z.getTarget() instanceof Player p)) {
+            stillSince.remove(z.getUniqueId());
+            return;
+        }
+        if (p.getLocation().distanceSquared(z.getLocation()) < 9 && tick - lastHit.getOrDefault(z.getUniqueId(), -100L) >= 30) {
             z.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, z.getEyeLocation().add(0, 0.6, 0), 1);
+        }
+        Location here = z.getLocation();
+        Location before = lastSpot.put(z.getUniqueId(), here);
+        if (before == null || before.getWorld() != here.getWorld() || before.distanceSquared(here) > 0.04
+            || p.getLocation().distanceSquared(here) < 4) {
+            stillSince.put(z.getUniqueId(), tick);
+            return;
+        }
+        if (tick - stillSince.getOrDefault(z.getUniqueId(), tick) < 20 || breakingBy(z.getUniqueId())) {
+            return;
+        }
+        Boolean griefing = z.getWorld().getGameRuleValue(org.bukkit.GameRules.MOB_GRIEFING);
+        if (Boolean.FALSE.equals(griefing) || nearSpawn(here)) {
+            return;
+        }
+        Vector dir = p.getLocation().toVector().subtract(here.toVector()).setY(0).normalize();
+        Location front = here.clone().add(dir.multiply(0.9));
+        for (int dy = 0; dy <= 2; dy++) {
+            org.bukkit.block.Block b = front.clone().add(0, dy, 0).getBlock();
+            Location key = b.getLocation();
+            Long when = placed.get(key);
+            float hard = b.getType().getHardness();
+            if (when == null || tick - when > 1200 || b.getType().isAir() || hard < 0 || hard > 2.0f
+                || breaking.containsKey(key)) {
+                continue;
+            }
+            long length = Math.round(40 + 80 * Math.min(1, hard / 2.0));
+            breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt()));
+            return;
+        }
+    }
+
+    private boolean breakingBy(UUID zombie) {
+        for (Breaking b : breaking.values()) {
+            if (b.zombie().equals(zombie)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean nearSpawn(Location l) {
+        Location spawn = l.getWorld().getSpawnLocation();
+        int r = Bukkit.getSpawnRadius();
+        return l.getWorld().getEnvironment() == World.Environment.NORMAL && r > 0
+            && Math.abs(l.getBlockX() - spawn.getBlockX()) <= r && Math.abs(l.getBlockZ() - spawn.getBlockZ()) <= r;
+    }
+
+    private void breakTick() {
+        var it = breaking.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            Location at = e.getKey();
+            Breaking b = e.getValue();
+            Entity z = Bukkit.getEntity(b.zombie());
+            boolean gone = z == null || !z.isValid() || z.getLocation().distanceSquared(at.clone().add(0.5, 0, 0.5)) > 9
+                || at.getBlock().getType().isAir();
+            float progress = gone ? 0 : Math.min(1f, (tick - b.start()) / (float) b.length());
+            for (Player p : at.getWorld().getPlayers()) {
+                if (p.getLocation().distanceSquared(at) < 32 * 32) {
+                    p.sendBlockDamage(at, gone ? 0 : progress, b.id());
+                }
+            }
+            if (gone) {
+                it.remove();
+                continue;
+            }
+            if ((tick - b.start()) % 10 == 0) {
+                at.getWorld().playSound(at, Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR, 0.8f, 0.9f);
+            }
+            if (progress >= 1f) {
+                at.getWorld().playSound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 1f, 1f);
+                at.getBlock().breakNaturally();
+                placed.remove(at);
+                it.remove();
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+        placed.put(event.getBlockPlaced().getLocation(), tick);
+    }
+
+    /** 8-16 blocks: one closer than 8 backs off. */
+    private void keepRange(Skeleton s) {
+        if (!(s.getTarget() instanceof Player p) || tick % 10 != 0) {
+            return;
+        }
+        Vector away = s.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+        double d = away.length();
+        if (d < 8 && d > 0.01) {
+            Location to = s.getLocation().add(away.normalize().multiply(6));
+            s.getPathfinder().moveTo(to, 1.25);
+        }
+    }
+
+    /** Shoots about 1.3x less often: some draws are dropped. */
+    @EventHandler(ignoreCancelled = true)
+    public void onShoot(org.bukkit.event.entity.EntityShootBowEvent event) {
+        if (MARKSMAN.equals(kind(event.getEntity())) && ThreadLocalRandom.current().nextDouble() < 0.23) {
+            event.setCancelled(true);
         }
     }
 
@@ -489,6 +612,8 @@ public final class EliteMobs implements Listener {
         String kind = kind(e);
         Double dealt = playerDamage.remove(e.getUniqueId());
         lastHit.remove(e.getUniqueId());
+        lastSpot.remove(e.getUniqueId());
+        stillSince.remove(e.getUniqueId());
         nextMove.remove(e.getUniqueId());
         if (kind == null || e.getKiller() == null) {
             return;
