@@ -19,6 +19,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -58,6 +59,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 /**
@@ -105,7 +107,8 @@ public final class EliteMobs implements Listener {
     /** Local tests only (-Dpyundle.eliteTestTarget=true): berserkers chase any target, so a villager can stand in. */
     private static final boolean TEST_ANY_TARGET = Boolean.getBoolean("pyundle.eliteTestTarget");
 
-    private record Breaking(UUID zombie, long start, long length, int id) {
+    /** from: where the zombie stood when it started; it gives up once it walks off from there. */
+    private record Breaking(UUID zombie, long start, long length, int id, Vector from) {
     }
 
     public EliteMobs(JavaPlugin plugin) {
@@ -142,7 +145,7 @@ public final class EliteMobs implements Listener {
     void startBreak(Zombie z, org.bukkit.block.Block b, long length) {
         Location key = b.getLocation();
         if (!breaking.containsKey(key)) {
-            breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt()));
+            breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt(), z.getLocation().toVector()));
         }
     }
 
@@ -265,13 +268,14 @@ public final class EliteMobs implements Listener {
             e.leaveVehicle();
             chicken.remove();
         }
+        // every elite has twice its vanilla health (owner 2026-12-22)
         switch (kind) {
             case BERSERKER -> {
                 // vanilla size (owner 2026-12-21, was 1.1): 2.15 blocks tall it could not pass doors or 2-high tunnels;
                 // its own skin tells it apart now
                 scale(e, 1.0);
                 // owner 2026-12-21 after testing: stronger all round (health, speed, swing)
-                health(e, 30);
+                health(e, 40);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.5);
                 mul(e, Attribute.ATTACK_DAMAGE, 1.5);
                 set(e, Attribute.FOLLOW_RANGE, 16);
@@ -282,12 +286,12 @@ public final class EliteMobs implements Listener {
                 c.setExplosionRadius(5);
                 // the vanilla fuse (1.5 s); the size and the glow are the tell
                 c.setMaxFuseTicks(30);
-                health(e, 30);
+                health(e, 40);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.1);
             }
             case MARKSMAN -> {
                 scale(e, 0.9);
-                health(e, 34);
+                health(e, 40);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.2);
                 // sees and shoots from 2.5x as far (owner 2026-12-21): 16 -> 40 blocks
                 set(e, Attribute.FOLLOW_RANGE, 40);
@@ -299,7 +303,7 @@ public final class EliteMobs implements Listener {
                 }
             }
             case LEAPER -> {
-                health(e, 20);
+                health(e, 32);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.2);
                 mul(e, Attribute.ATTACK_DAMAGE, 1.5);
             }
@@ -308,11 +312,11 @@ public final class EliteMobs implements Listener {
                     gear.setItemInMainHand(ItemStack.of(Material.TRIDENT));
                     gear.setItemInMainHandDropChance(0.085f);
                 }
-                health(e, 30);
+                health(e, 40);
                 mul(e, Attribute.ATTACK_DAMAGE, 1.3);
             }
             case FRENZY -> {
-                health(e, 24);
+                health(e, 40);
             }
             default -> {
             }
@@ -535,7 +539,16 @@ public final class EliteMobs implements Listener {
         if (Bukkit.getMobGoals().hasGoal(s, VanillaGoal.LEAP_AT)) {
             Bukkit.getMobGoals().removeGoal(s, VanillaGoal.LEAP_AT);
         }
-        if (!due(s) || !s.isOnGround() || !(s.getTarget() instanceof Player target)) {
+        if (TEST_ANY_TARGET && s.getTarget() == null) {
+            for (Entity n : s.getNearbyEntities(16, 8, 16)) {
+                if (n instanceof org.bukkit.entity.Villager v) {
+                    s.setTarget(v);
+                    break;
+                }
+            }
+        }
+        if (!due(s) || !s.isOnGround() || !(s.getTarget() instanceof LivingEntity target)
+            || !(target instanceof Player || TEST_ANY_TARGET)) {
             return;
         }
         double d = target.getLocation().distance(s.getLocation());
@@ -556,20 +569,50 @@ public final class EliteMobs implements Listener {
                 return;
             }
             face(s, v);
-            // air drag 0.91 a tick over the ~20 ticks in the air carries about 9.4x the start speed
-            s.setVelocity(v.normalize().multiply(Math.min(1.2, len / 9.4)).setY(0.75));
+            // air drag 0.91 a tick over the 19 ticks in the air carries about 9.26x the start speed; aim half a block
+            // past the target so a player standing still is landed on, not in front of (owner 2026-12-22)
+            s.setVelocity(v.clone().normalize().multiply(Math.min(1.25, (len + 0.5) / 9.26)).setY(0.75));
             s.addScoreboardTag("pyundle_leaping");
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!s.isValid()) {
-                    return;
+            new BukkitRunnable() {
+                int t;
+                boolean hit;
+
+                @Override
+                public void run() {
+                    t++;
+                    if (!s.isValid() || !target.isValid() || target.getWorld() != s.getWorld()) {
+                        s.removeScoreboardTag("pyundle_leaping");
+                        cancel();
+                        return;
+                    }
+                    // face the target every tick in the air: it used to turn and land back first
+                    Vector to = target.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0);
+                    face(s, to);
+                    s.lookAt(target);
+                    if (t == 1 && to.lengthSquared() > 1e-4) {
+                        // the take-off tick still has ground friction and loses about a fifth of the speed: set it
+                        // again so the rest of the flight (about 8.9x with air drag) lands half a block past the target
+                        Vector fly = s.getVelocity();
+                        Vector flat = to.clone().normalize().multiply(Math.min(1.25, (to.length() + 0.5) / 8.9));
+                        s.setVelocity(flat.setY(fly.getY()));
+                    }
+                    // the hit lands on contact, without waiting for the vanilla melee swing
+                    if (!hit && s.getBoundingBox().expand(0.3).overlaps(target.getBoundingBox())) {
+                        hit = true;
+                        s.attack(target);
+                    }
+                    if ((t > 3 && s.isOnGround()) || t > 40) {
+                        if (!hit && s.getLocation().distanceSquared(target.getLocation()) < 2.2 * 2.2) {
+                            s.attack(target);
+                        }
+                        s.removeScoreboardTag("pyundle_leaping");
+                        // the gap after landing, still looking at its target
+                        hold(s, 30);
+                        face(s, to);
+                        cancel();
+                    }
                 }
-                s.removeScoreboardTag("pyundle_leaping");
-                // the gap after landing, still looking at its target
-                hold(s, 30);
-                if (s.getTarget() instanceof LivingEntity t) {
-                    face(s, t.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0));
-                }
-            }, 24L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }, 12L);
     }
 
@@ -666,7 +709,7 @@ public final class EliteMobs implements Listener {
             }
             // 1.3-4 s (owner 2026-12-21: 1.5x faster than 2-6 s)
             long length = Math.round((40 + 80 * Math.min(1, hard / 2.0)) / 1.5);
-            breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt()));
+            breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt(), z.getLocation().toVector()));
             return true;
         }
         return false;
@@ -695,7 +738,11 @@ public final class EliteMobs implements Listener {
             Location at = e.getKey();
             Breaking b = e.getValue();
             Entity z = Bukkit.getEntity(b.zombie());
-            boolean gone = z == null || !z.isValid() || z.getLocation().distanceSquared(at.clone().add(0.5, 0, 0.5)) > 16
+            // stops the moment it walks off, loses its target or the block goes (it used to keep cracking while
+            // the zombie wandered within 4 blocks)
+            boolean gone = !(z instanceof Zombie zz) || !zz.isValid() || zz.getTarget() == null
+                || zz.getLocation().toVector().distanceSquared(b.from()) > 1.5 * 1.5
+                || zz.getLocation().distanceSquared(at.clone().add(0.5, 0, 0.5)) > 16
                 || at.getBlock().getType().isAir();
             float progress = gone ? 0 : Math.min(1f, (tick - b.start()) / (float) b.length());
             for (Player p : at.getWorld().getPlayers()) {
@@ -707,15 +754,57 @@ public final class EliteMobs implements Listener {
                 it.remove();
                 continue;
             }
-            if ((tick - b.start()) % 10 == 0) {
-                at.getWorld().playSound(at, Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR, 0.8f, 0.9f);
+            org.bukkit.block.Block block = at.getBlock();
+            boolean door = Tag.WOODEN_DOORS.isTagged(block.getType()) || Tag.WOODEN_TRAPDOORS.isTagged(block.getType());
+            Location mid = at.clone().add(0.5, 0.5, 0.5);
+            if (door) {
+                // the vanilla zombie door bangs
+                if ((tick - b.start()) % 10 == 0) {
+                    at.getWorld().playSound(mid, Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR, 0.8f, 0.9f);
+                }
+            } else if ((tick - b.start()) % 4 == 0) {
+                // the block's own mining sound, as quiet as a player's (owner 2026-12-22: the door bang was too loud)
+                var g = block.getBlockData().getSoundGroup();
+                at.getWorld().playSound(mid, g.getHitSound(), (g.getVolume() + 1) / 8f, g.getPitch() * 0.5f);
             }
             if (progress >= 1f) {
-                at.getWorld().playSound(at, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 1f, 1f);
-                at.getBlock().breakNaturally();
+                if (door) {
+                    at.getWorld().playSound(mid, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 1f, 1f);
+                }
+                // with the block's own break sound and bits
+                block.breakNaturally(true);
                 placed.remove(at);
                 it.remove();
             }
+        }
+    }
+
+    // ---- seal materials made with the old tooltip (before 2026-12-22) ----
+
+    private static void freshen(org.bukkit.inventory.Inventory inv) {
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack f = EliteItems.fresh(inv.getItem(i));
+            if (f != null) {
+                inv.setItem(i, f);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onJoinFreshen(org.bukkit.event.player.PlayerJoinEvent event) {
+        freshen(event.getPlayer().getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onOpenFreshen(org.bukkit.event.inventory.InventoryOpenEvent event) {
+        freshen(event.getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickupFreshen(org.bukkit.event.entity.EntityPickupItemEvent event) {
+        ItemStack f = EliteItems.fresh(event.getItem().getItemStack());
+        if (f != null) {
+            event.getItem().setItemStack(f);
         }
     }
 

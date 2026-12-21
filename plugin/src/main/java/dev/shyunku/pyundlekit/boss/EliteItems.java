@@ -67,12 +67,28 @@ public final class EliteItems {
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 64);
         stack.unsetData(DataComponentTypes.DAMAGE_RESISTANT);
         List<Component> lore = new ArrayList<>();
-        lore.add(line(def.from() + "에게서 얻는 보스 소환 인장 재료입니다."));
         if (id.equals(DRAGON_SCALE)) {
+            lore.add(line(def.from() + "에게서 얻는 보스 소환 인장 재료입니다."));
             lore.add(line("모루에서 겉날개를 고칠 수도 있습니다."));
+        } else {
+            // what it makes is left for players to find out (owner 2026-12-22)
+            lore.add(line("특수 조합 재료"));
         }
         stack.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
         return stack;
+    }
+
+    /** One made with an older tooltip, given back as made now; null when it is not a seal material or is current. */
+    public static ItemStack fresh(ItemStack s) {
+        if (s == null || s.isEmpty()) {
+            return null;
+        }
+        String id = OreItems.id(s);
+        if (id == null || !DEFS.containsKey(id)) {
+            return null;
+        }
+        ItemStack now = create(id, s.getAmount());
+        return java.util.Objects.equals(now.getData(DataComponentTypes.LORE), s.getData(DataComponentTypes.LORE)) ? null : now;
     }
 
     private static Component line(String text) {
