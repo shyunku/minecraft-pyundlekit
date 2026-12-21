@@ -249,7 +249,8 @@ public final class VoidHunterBrain extends SimpleBrain {
         vexes.removeIf(v -> !v.isValid());
         // owner 2026-12-21: from phase 2, 2 vexes every 10 s; phase 3 as before, 3 every 5 s
         if (phase >= 2 && t >= nextVex) {
-            nextVex = t + (phase == 2 ? 200 : 100);
+            // owner 2026-12-21: every 16 s / 8 s
+            nextVex = t + (phase == 2 ? 320 : 160);
             summonVexes(phase == 2 ? 2 : 3);
         }
         if (phase == 3) {
@@ -310,6 +311,23 @@ public final class VoidHunterBrain extends SimpleBrain {
             return;
         }
         boolean bigOk = !afterBig;
+        // owner 2026-12-21: from phase 2 the swing never came (the skills above it were always ready first).
+        // After every other skill it now gets a turn: swing if in reach, else chase for up to 3 s.
+        if (phase >= 2 && scytheTurn && t >= scytheReady) {
+            if (near <= scytheReach() + 0.5) {
+                scytheTurn = false;
+                startScythe(target);
+                return;
+            }
+            if (scytheChase < 0) {
+                scytheChase = t;
+            }
+            if (t - scytheChase < 60) {
+                move(target.getLocation());
+                return;
+            }
+            scytheTurn = false;
+        }
         if (!clonesOut && t >= harvestReady && (phase == 1 || bigOk)) {
             startHarvest(target);
         } else if (phase >= 2 && t >= gazeReady && (!clonesOut || phase == 3)) {
@@ -364,7 +382,15 @@ public final class VoidHunterBrain extends SimpleBrain {
     /** The skill now is lethal or arena-wide: the boss is stunned when it ends. */
     private boolean bigNow;
 
+    /** Phase 2+: the swing goes next (see choose()). */
+    private boolean scytheTurn;
+    private int scytheChase = -1;
+
     private void done() {
+        if (doing != Skill.SCYTHE && doing != Skill.NONE) {
+            scytheTurn = true;
+            scytheChase = -1;
+        }
         doing = Skill.NONE;
         focusUntil = -1;
         restUntil = fight.ticks() + REST;
@@ -455,7 +481,8 @@ public final class VoidHunterBrain extends SimpleBrain {
             int n = phase == 1 ? 3 : 4;
             // owner 2026-12-21: they scatter to the arena's edge, one each way (4 bodies: N/E/S/W; 5: every 72 degrees)
             List<Location> spots = new ArrayList<>();
-            double edge = fight.arenaRadius() - 4;
+            // owner 2026-12-21: halfway from the middle to the wall (the edge was too far)
+            double edge = fight.arenaRadius() / 2.0;
             double turn = n + 1 == 4 ? 0 : ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             for (int i = 0; i <= n; i++) {
                 double a = turn + Math.PI * 2 * i / (n + 1);
@@ -783,9 +810,39 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     // ---- life harvest ----
 
-    /** 5 s (a 150 degree cone to the wall), 5.5 s (the same, kills), 3.5 s each (a safe cell 3-7 blocks off). */
+    /** Half the cone: 120 degrees (owner 2026-12-21, was 150). */
+    private static final double HARVEST_HALF = 60;
+    /** This harvest's warning in phases 1 and 2 (see harvestWarn()). */
+    private int harvestTicks = 110;
+
+    /** Phases 1, 2: harvestTicks; phase 3: 3.6 s each (owner 2026-12-21, was 3.5). */
     private int harvestFocus() {
-        return phase == 1 ? 100 : phase == 2 ? 110 : 70;
+        return phase == 3 ? 72 : harvestTicks;
+    }
+
+    /**
+     * Owner 2026-12-21: the warning follows how much of the floor the cone covers (it is small by a wall):
+     * 3 s + 5 s x share, so half the floor is 5.5 s, kept within 3-7 s.
+     */
+    private int harvestWarn() {
+        double r = fight.arenaRadius();
+        Location c = fight.center;
+        int all = 0;
+        int in = 0;
+        for (int dx = (int) -r; dx <= r; dx++) {
+            for (int dz = (int) -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz > r * r) {
+                    continue;
+                }
+                all++;
+                Location at = new Location(c.getWorld(), c.getBlockX() + dx + 0.5, from.getY(), c.getBlockZ() + dz + 0.5);
+                if (GravekeeperBrain.inSector(at, floor(from), dir, HARVEST_HALF, 0, reach())) {
+                    in++;
+                }
+            }
+        }
+        double share = all == 0 ? 0.5 : in / (double) all;
+        return (int) Math.round(20 * Math.max(3, Math.min(7, 3 + 5 * share)));
     }
 
     private void startHarvest(Player target) {
@@ -793,6 +850,9 @@ public final class VoidHunterBrain extends SimpleBrain {
         aimAt(target.getLocation());
         yaw0 = GravekeeperBrain.yaw(dir);
         count = 0;
+        if (phase < 3) {
+            harvestTicks = harvestWarn();
+        }
         int focus = harvestFocus();
         begin(Skill.HARVEST, phase == 3 ? focus * 3 : focus);
         bigNow = phase >= 2;
@@ -807,7 +867,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             pickSafeCells();
             cells(focus);
         } else {
-            sector(from, yaw0, 75, 0, reach(), focus, phase == 2);
+            sector(from, yaw0, HARVEST_HALF, 0, reach(), focus, phase == 2);
         }
     }
 
@@ -825,7 +885,7 @@ public final class VoidHunterBrain extends SimpleBrain {
                     if (!inSafeCell(p.getLocation())) {
                         fight.pierceHit(p, KILL);
                     }
-                } else if (GravekeeperBrain.inSector(p.getLocation(), floor(from), dir, 75, 0, reach())) {
+                } else if (GravekeeperBrain.inSector(p.getLocation(), floor(from), dir, HARVEST_HALF, 0, reach())) {
                     if (phase == 1) {
                         hit(p, 26, 3);
                         bleed(p, 200, 0.3, true);
@@ -869,9 +929,9 @@ public final class VoidHunterBrain extends SimpleBrain {
         }
     }
 
-    /** 5 cells and one more for each player in the fight, each 2x2 (owner 2026-12-21). */
+    /** 6 cells and one more for each player in the fight, each 2x2 (owner 2026-12-21). */
     private int cellCount() {
-        return 5 + fight.targets().size();
+        return 6 + fight.targets().size();
     }
 
     private static final int CELL = 2;
