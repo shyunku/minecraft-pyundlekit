@@ -307,7 +307,10 @@ public final class GunService implements Listener {
         int ticks = GunEnchants.reloadTicks(settings, gun);
         st.reloadSlot = inv.getHeldItemSlot();
         st.reloadUntil = Bukkit.getCurrentTick() + ticks;
-        player.getWorld().playSound(player.getLocation(), "pyundlekit:gun.reload", SoundCategory.PLAYERS, 1f, pitch());
+        // the recording is 2 s with the closing click at about 1.3-1.5 s; a faster reload (Quick Charge) plays it faster
+        // so the click still lands before the reload ends
+        float speed = ticks >= 32 ? 1f : Math.min(2f, 32f / Math.max(1, ticks));
+        player.getWorld().playSound(player.getLocation(), "pyundlekit:gun.reload", SoundCategory.PLAYERS, 1f, pitch() * speed);
         sendReload(player, ticks);
         if (ticks == 0) {
             finishReload(player, st);
