@@ -165,9 +165,6 @@ public final class ArenaHud {
             drawBoss(g, font);
             drawParty(g, font);
         }
-        if (client.gui.screen() == null) {
-            ArenaLeave.draw(g, -1, -1);
-        }
     }
 
     private static void drawBoss(GuiGraphicsExtractor g, Font font) {

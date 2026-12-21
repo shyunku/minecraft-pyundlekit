@@ -12,10 +12,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * The arena's leave button (#36 leave mock, owner 2026-12-21): a small menu-style button with red text at the top
- * left, always there inside an arena and clickable on any screen with a cursor. During the fight it reads 포기하기
- * and asks first in a menu-style window (lives, time and party left); after a kill or a wipe, or with no life left,
- * it reads 나가기 and leaves at once.
+ * The arena's leave button (#36 leave mock, owner 2026-12-21): in the pause (ESC) screen, right above 연결 끊기,
+ * a vanilla button of the same size with red text, only inside an arena (owner: no button always on screen).
+ * During the fight it reads 포기하기 and asks first in a menu-style window (lives, time and party left); after a
+ * kill or a wipe, or with no life left, it reads 나가기 and leaves at once.
  */
 public final class ArenaLeave {
     private static final int X = 3;
@@ -34,21 +34,32 @@ public final class ArenaLeave {
 
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof Confirm || screen instanceof ArenaScreens.Loading) {
+            if (!(screen instanceof net.minecraft.client.gui.screens.PauseScreen) || !ArenaHud.inArena()) {
                 return;
             }
-            ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, tick) -> {
-                if (ArenaHud.inArena()) {
-                    draw(g, mouseX, mouseY);
+            java.util.List<net.minecraft.client.gui.components.AbstractWidget> buttons =
+                net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen);
+            net.minecraft.client.gui.components.AbstractWidget disconnect = null;
+            for (var w : buttons) {
+                if (w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                    && (t.getKey().equals("menu.disconnect") || t.getKey().equals("menu.returnToMenu"))) {
+                    disconnect = w;
                 }
-            });
-            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                if (ArenaHud.inArena() && inside(event.x(), event.y())) {
-                    press(s);
-                    return false;
+            }
+            if (disconnect == null) {
+                return;
+            }
+            int y = disconnect.getY();
+            int step = disconnect.getHeight() + 4;
+            // everything from 연결 끊기 down moves one row lower
+            for (var w : buttons) {
+                if (w.getY() >= y) {
+                    w.setY(w.getY() + step);
                 }
-                return true;
-            });
+            }
+            Component text = Component.literal(label()).withStyle(st -> st.withColor(RED & 0xFFFFFF));
+            buttons.add(net.minecraft.client.gui.components.Button.builder(text, b -> press(screen))
+                .bounds(disconnect.getX(), y, disconnect.getWidth(), disconnect.getHeight()).build());
         });
     }
 
@@ -58,23 +69,6 @@ public final class ArenaLeave {
 
     private static String label() {
         return free() ? "나가기" : "포기하기";
-    }
-
-    private static int width() {
-        return MenuFont.menu().width(label()) + 10;
-    }
-
-    private static boolean inside(double mx, double my) {
-        return mx >= X && mx < X + width() && my >= Y && my < Y + H;
-    }
-
-    static void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        Font ui = MenuFont.menu();
-        int w = width();
-        boolean hover = inside(mouseX, mouseY);
-        g.fill(X, Y, X + w, Y + H, hover ? 0xF73A2B2D : 0xE0121416);
-        g.outline(X, Y, w, H, hover ? RED : 0xA0FF6B6B);
-        g.text(ui, label(), X + 5, Y + 2, RED, false);
     }
 
     private static void press(Screen from) {
