@@ -98,6 +98,7 @@ public final class BossService implements Listener {
     private final YamlConfiguration data;
     private BossRewards rewards;
     private final BossBlocks blocks;
+    private final EliteMobs elites;
 
     public BossService(JavaPlugin plugin, PartyService parties) {
         this.plugin = plugin;
@@ -111,6 +112,7 @@ public final class BossService implements Listener {
         this.settings = BossSettings.load(plugin.getConfig());
         this.rewards = loadRewards();
         this.blocks = new BossBlocks(plugin);
+        this.elites = new EliteMobs(plugin);
         this.entry = new ArenaEntry(plugin, () -> settings, this::enter);
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
@@ -125,6 +127,7 @@ public final class BossService implements Listener {
         blocks.enable();
         new SealRecipes(plugin).enable(settings.sealTempRecipes);
         new DragonBoost(plugin).enable();
+        elites.enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         // rewards that did not fit go in as soon as there is room
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -1181,6 +1184,14 @@ public final class BossService implements Listener {
                 settings = BossSettings.load(plugin.getConfig());
                 rewards = loadRewards();
                 sender.sendMessage(Component.text("보스 설정을 다시 불러왔습니다(진행 중인 전투는 다음 전투부터).", NamedTextColor.GREEN));
+            }
+            case "elite" -> {
+                if (!(sender instanceof Player p) || args.length < 3 || EliteMobs.type(args[2]) == null) {
+                    sender.sendMessage(Component.text("/pyundle boss elite <" + String.join("|", EliteMobs.kinds()) + ">", NamedTextColor.YELLOW));
+                    return true;
+                }
+                elites.spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(4)), args[2]);
+                sender.sendMessage(Component.text("강화 몹 소환: " + args[2], NamedTextColor.GREEN));
             }
             case "kit" -> {
                 Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player p ? p : null;

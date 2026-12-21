@@ -1,0 +1,582 @@
+package dev.shyunku.pyundlekit.boss;
+
+import dev.shyunku.pyundlekit.ore.OreEffects;
+import dev.shyunku.pyundlekit.ore.OreItems;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Blaze;
+import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Drowned;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Skeleton;
+import org.bukkit.entity.SmallFireball;
+import org.bukkit.entity.Spider;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.CreeperPowerEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
+
+/**
+ * Elite mobs (#36 2.1-2.3, owner 2026-12-19 / 12-21): six fixed variants, each with one clear strength, one clear
+ * weakness and a tell before its dangerous move. 4% of natural spawns once the server is ready (someone has been
+ * to the Nether and three game days passed), at most two within 32 blocks and 24 in all, only near a survival player.
+ * A player kill with at least half its health from players: vanilla drops once more, XP x3, its seal material at
+ * 50% and a good item at 5%. Their own looks (textures) come later; for now size and gear tell them apart.
+ */
+public final class EliteMobs implements Listener {
+    public static final String BERSERKER = "berserker_zombie";
+    public static final String BLAST = "blast_creeper";
+    public static final String MARKSMAN = "marksman_skeleton";
+    public static final String LEAPER = "leaping_spider";
+    public static final String DEEP = "deep_drowned";
+    public static final String FRENZY = "frenzy_blaze";
+
+    private static final double CHANCE = 0.04;
+    private static final int NEAR_CAP = 2;
+    private static final int TOTAL_CAP = 24;
+    private static final long READY_TICKS = 72000;
+
+    private final JavaPlugin plugin;
+    private final NamespacedKey kindKey;
+    private final NamespacedKey netherKey;
+    private final NamespacedKey readyKey;
+    private final NamespacedKey modKey;
+    private final Map<UUID, Double> playerDamage = new HashMap<>();
+    private final Map<UUID, Long> lastHit = new HashMap<>();
+    private final Map<UUID, Long> nextMove = new HashMap<>();
+    private long tick;
+
+    public EliteMobs(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.kindKey = new NamespacedKey(OreItems.NS, "elite");
+        this.netherKey = new NamespacedKey(OreItems.NS, "elite_nether_seen");
+        this.readyKey = new NamespacedKey(OreItems.NS, "elite_ready");
+        this.modKey = new NamespacedKey(OreItems.NS, "elite_mod");
+    }
+
+    public void enable() {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+    }
+
+    // ---- when they start ----
+
+    private World main() {
+        return Bukkit.getWorlds().get(0);
+    }
+
+    private boolean ready() {
+        return main().getPersistentDataContainer().has(readyKey);
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent event) {
+        if (event.getPlayer().getWorld().getEnvironment() == World.Environment.NETHER) {
+            main().getPersistentDataContainer().set(netherKey, PersistentDataType.BYTE, (byte) 1);
+        }
+    }
+
+    private void checkReady() {
+        World w = main();
+        if (ready() || !w.getPersistentDataContainer().has(netherKey) || w.getFullTime() < READY_TICKS) {
+            return;
+        }
+        w.getPersistentDataContainer().set(readyKey, PersistentDataType.BYTE, (byte) 1);
+        Bukkit.broadcast(Component.text("[시스템] 세상이 거칠어졌습니다. 이제부터 강화 몹이 나타납니다.", NamedTextColor.RED));
+    }
+
+    public static String kind(Entity e) {
+        if (e == null) {
+            return null;
+        }
+        return e.getPersistentDataContainer().get(new NamespacedKey(OreItems.NS, "elite"), PersistentDataType.STRING);
+    }
+
+    // ---- spawning ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent event) {
+        if (event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL || !ready()) {
+            return;
+        }
+        LivingEntity e = event.getEntity();
+        String kind = switch (e.getType()) {
+            case ZOMBIE -> BERSERKER;
+            case CREEPER -> BLAST;
+            case SKELETON -> MARKSMAN;
+            case SPIDER -> LEAPER;
+            case DROWNED -> DEEP;
+            case BLAZE -> FRENZY;
+            default -> null;
+        };
+        if (kind == null || ThreadLocalRandom.current().nextDouble() >= CHANCE) {
+            return;
+        }
+        Location l = event.getLocation();
+        boolean playerNear = false;
+        for (Player p : l.getWorld().getPlayers()) {
+            if ((p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)
+                && p.getLocation().distanceSquared(l) <= 48 * 48) {
+                playerNear = true;
+                break;
+            }
+        }
+        if (!playerNear || count(l.getWorld(), l, 32) >= NEAR_CAP || total() >= TOTAL_CAP) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (e.isValid()) {
+                make(e, kind);
+            }
+        });
+    }
+
+    private int count(World w, Location l, double r) {
+        int n = 0;
+        for (Entity e : w.getNearbyEntities(l, r, r, r)) {
+            if (kind(e) != null) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private int total() {
+        int n = 0;
+        for (World w : Bukkit.getWorlds()) {
+            for (LivingEntity e : w.getLivingEntities()) {
+                if (kind(e) != null) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /** Turns a mob into an elite (also used by /pyundle elite for tests). */
+    public void make(LivingEntity e, String kind) {
+        e.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind);
+        e.addScoreboardTag(OreEffects.ELITE_TAG);
+        EntityEquipment gear = e.getEquipment();
+        if (gear != null) {
+            gear.setHelmetDropChance(0);
+            gear.setChestplateDropChance(0);
+            gear.setLeggingsDropChance(0);
+            gear.setBootsDropChance(0);
+            gear.setItemInMainHandDropChance(0);
+            gear.setItemInOffHandDropChance(0);
+        }
+        switch (kind) {
+            case BERSERKER -> {
+                scale(e, 1.1);
+                mul(e, Attribute.MOVEMENT_SPEED, 1.35);
+                mul(e, Attribute.ATTACK_DAMAGE, 1.5);
+                set(e, Attribute.FOLLOW_RANGE, 16);
+            }
+            case BLAST -> {
+                Creeper c = (Creeper) e;
+                scale(e, 1.3);
+                c.setExplosionRadius(5);
+                c.setMaxFuseTicks(40);
+                mul(e, Attribute.MOVEMENT_SPEED, 0.85);
+            }
+            case MARKSMAN -> {
+                scale(e, 0.9);
+                set(e, Attribute.MAX_HEALTH, 30);
+                e.setHealth(30);
+                if (gear != null) {
+                    ItemStack hood = ItemStack.of(Material.LEATHER_HELMET);
+                    hood.editMeta(LeatherArmorMeta.class, m -> m.setColor(org.bukkit.Color.fromRGB(0x5A4632)));
+                    gear.setHelmet(hood);
+                    gear.setHelmetDropChance(0);
+                }
+            }
+            case LEAPER -> {
+                set(e, Attribute.MAX_HEALTH, 12);
+                e.setHealth(12);
+            }
+            case DEEP -> {
+                if (gear != null) {
+                    gear.setItemInMainHand(ItemStack.of(Material.TRIDENT));
+                    gear.setItemInMainHandDropChance(0.085f);
+                }
+            }
+            case FRENZY -> {
+                set(e, Attribute.MAX_HEALTH, 14);
+                e.setHealth(14);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void scale(LivingEntity e, double s) {
+        set(e, Attribute.SCALE, s);
+    }
+
+    private static void set(LivingEntity e, Attribute a, double v) {
+        AttributeInstance inst = e.getAttribute(a);
+        if (inst != null) {
+            inst.setBaseValue(v);
+        }
+    }
+
+    private void mul(LivingEntity e, Attribute a, double factor) {
+        AttributeInstance inst = e.getAttribute(a);
+        if (inst != null) {
+            inst.removeModifier(modKey);
+            inst.addModifier(new AttributeModifier(modKey, factor - 1, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        }
+    }
+
+    // ---- behaviour ----
+
+    private void tick() {
+        tick++;
+        if (tick % 200 == 0) {
+            checkReady();
+        }
+        if (tick % 5 != 0) {
+            return;
+        }
+        for (World w : Bukkit.getWorlds()) {
+            for (LivingEntity e : w.getLivingEntities()) {
+                String kind = kind(e);
+                if (kind == null) {
+                    continue;
+                }
+                switch (kind) {
+                    case MARKSMAN -> marksman((Skeleton) e);
+                    case LEAPER -> leaper((Spider) e);
+                    case DEEP -> deep((Drowned) e);
+                    case BERSERKER -> berserker((Zombie) e);
+                    default -> {
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean due(Entity e) {
+        return tick >= nextMove.getOrDefault(e.getUniqueId(), 0L);
+    }
+
+    private void later(Entity e, long ticks) {
+        nextMove.put(e.getUniqueId(), tick + ticks);
+    }
+
+    /** A player aiming a bow, crossbow or pistol at it makes it crouch, then dash to the side (3 s cooldown). */
+    private void marksman(Skeleton s) {
+        if (!due(s) || !s.isOnGround()) {
+            return;
+        }
+        for (Player p : s.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(s.getLocation()) > 32 * 32 || !aiming(p)) {
+                continue;
+            }
+            Vector look = p.getEyeLocation().getDirection();
+            Vector to = s.getLocation().add(0, 1, 0).toVector().subtract(p.getEyeLocation().toVector()).normalize();
+            if (look.angle(to) > Math.toRadians(12)) {
+                continue;
+            }
+            later(s, 60);
+            s.getWorld().playSound(s.getLocation(), Sound.ENTITY_SKELETON_STEP, 1f, 1.4f);
+            Vector side = new Vector(-to.getZ(), 0, to.getX()).normalize().multiply(ThreadLocalRandom.current().nextBoolean() ? 0.9 : -0.9);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (s.isValid()) {
+                    s.setVelocity(side.setY(0.25));
+                }
+            }, 4L);
+            return;
+        }
+    }
+
+    private static boolean aiming(Player p) {
+        if (!p.isHandRaised()) {
+            return false;
+        }
+        ItemStack hand = p.getActiveItem();
+        Material m = hand.getType();
+        return m == Material.BOW || m == Material.CROSSBOW || "pistol".equals(OreItems.id(hand));
+    }
+
+    /** 8-10 blocks from its target: crouches 0.6 s with a hiss, then leaps; a hit slows for 1 s. */
+    private void leaper(Spider s) {
+        if (!due(s) || !s.isOnGround() || !(s.getTarget() instanceof Player target)) {
+            return;
+        }
+        double d = target.getLocation().distance(s.getLocation());
+        if (d < 7.5 || d > 10.5) {
+            return;
+        }
+        later(s, 100);
+        s.getWorld().playSound(s.getLocation(), Sound.ENTITY_SPIDER_AMBIENT, 1.2f, 0.6f);
+        s.getWorld().spawnParticle(Particle.CRIT, s.getLocation().add(0, 0.5, 0), 10, 0.4, 0.2, 0.4, 0);
+        s.setAI(false);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!s.isValid()) {
+                return;
+            }
+            s.setAI(true);
+            Vector v = target.getLocation().toVector().subtract(s.getLocation().toVector());
+            double len = v.length();
+            s.setVelocity(v.normalize().multiply(Math.min(1.6, len * 0.17)).setY(0.55));
+            s.addScoreboardTag("pyundle_leaping");
+            // the gap after the leap
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (s.isValid()) {
+                    s.removeScoreboardTag("pyundle_leaping");
+                    s.setAI(false);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (s.isValid()) {
+                            s.setAI(true);
+                        }
+                    }, 30L);
+                }
+            }, 16L);
+        }, 12L);
+    }
+
+    /** Twice as fast in water, 40% slower on land. */
+    private void deep(Drowned d) {
+        mul(d, Attribute.MOVEMENT_SPEED, d.isInWater() ? 2.0 : 0.6);
+    }
+
+    /** Raises both arms half a second before a hit can land (the tell): particles over the head while close. */
+    private void berserker(Zombie z) {
+        if (z.getTarget() instanceof Player p && p.getLocation().distanceSquared(z.getLocation()) < 9
+            && tick - lastHit.getOrDefault(z.getUniqueId(), -100L) >= 30) {
+            z.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, z.getEyeLocation().add(0, 0.6, 0), 1);
+        }
+    }
+
+    // ---- hits ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent event) {
+        Entity damager = event.getDamager();
+        String kind = kind(damager);
+        if (BERSERKER.equals(kind)) {
+            // a hit every 2 s instead of every 1 s
+            long last = lastHit.getOrDefault(damager.getUniqueId(), -100L);
+            if (tick - last < 40) {
+                event.setCancelled(true);
+                return;
+            }
+            lastHit.put(damager.getUniqueId(), tick);
+        } else if (BLAST.equals(kind)) {
+            // the bigger blast reaches further; at the same distance it hits at most about 1.2x a vanilla creeper
+            event.setDamage(event.getDamage() * 0.72);
+        } else if (LEAPER.equals(kind) && damager.getScoreboardTags().contains("pyundle_leaping")
+            && event.getEntity() instanceof Player p) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20, 1));
+        }
+        // how much of an elite's health players took
+        if (kind(event.getEntity()) != null) {
+            Player by = damager instanceof Player p ? p
+                : damager instanceof Projectile pr && pr.getShooter() instanceof Player p2 ? p2 : null;
+            if (by != null) {
+                playerDamage.merge(event.getEntity().getUniqueId(), event.getFinalDamage(), Double::sum);
+            }
+        }
+    }
+
+    /** The frenzied blaze fires six instead of three: each shot gets a twin a moment later. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof SmallFireball ball) || !(ball.getShooter() instanceof Blaze blaze)
+            || !FRENZY.equals(kind(blaze)) || ball.getScoreboardTags().contains("pyundle_twin")) {
+            return;
+        }
+        Vector dir = ball.getVelocity();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!blaze.isValid()) {
+                return;
+            }
+            Vector spread = dir.clone().add(new Vector(ThreadLocalRandom.current().nextGaussian() * 0.05, 0,
+                ThreadLocalRandom.current().nextGaussian() * 0.05));
+            blaze.launchProjectile(SmallFireball.class, spread, f -> f.addScoreboardTag("pyundle_twin"));
+        }, 3L);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPower(CreeperPowerEvent event) {
+        if (kind(event.getEntity()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTransform(EntityTransformEvent event) {
+        if (kind(event.getEntity()) == null) {
+            return;
+        }
+        for (Entity e : event.getTransformedEntities()) {
+            e.getPersistentDataContainer().remove(kindKey);
+            e.removeScoreboardTag(OreEffects.ELITE_TAG);
+            if (e instanceof LivingEntity le) {
+                set(le, Attribute.SCALE, 1);
+                for (Attribute a : List.of(Attribute.MOVEMENT_SPEED, Attribute.ATTACK_DAMAGE)) {
+                    AttributeInstance inst = le.getAttribute(a);
+                    if (inst != null) {
+                        inst.removeModifier(modKey);
+                    }
+                }
+            }
+        }
+    }
+
+    /** No name tags or leads on elites. */
+    @EventHandler(ignoreCancelled = true)
+    public void onInteract(PlayerInteractEntityEvent event) {
+        if (kind(event.getRightClicked()) == null) {
+            return;
+        }
+        Material m = event.getPlayer().getInventory().getItem(event.getHand()).getType();
+        if (m == Material.NAME_TAG || m == Material.LEAD) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- rewards ----
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(EntityDeathEvent event) {
+        LivingEntity e = event.getEntity();
+        String kind = kind(e);
+        Double dealt = playerDamage.remove(e.getUniqueId());
+        lastHit.remove(e.getUniqueId());
+        nextMove.remove(e.getUniqueId());
+        if (kind == null || e.getKiller() == null) {
+            return;
+        }
+        AttributeInstance max = e.getAttribute(Attribute.MAX_HEALTH);
+        if (dealt == null || max == null || dealt < max.getValue() * 0.5) {
+            return;
+        }
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        List<ItemStack> extra = new ArrayList<>();
+        for (ItemStack d : event.getDrops()) {
+            if (d.getType() != Material.TRIDENT && OreItems.id(d) == null) {
+                extra.add(d.clone());
+            }
+        }
+        event.getDrops().addAll(extra);
+        event.setDroppedExp(event.getDroppedExp() * 3);
+        if (r.nextDouble() < 0.5) {
+            event.getDrops().add(EliteItems.create(material(kind), 1));
+        }
+        if (r.nextDouble() < 0.05) {
+            event.getDrops().add(bonus(r));
+        }
+    }
+
+    private static String material(String kind) {
+        return switch (kind) {
+            case BERSERKER -> EliteItems.ROTTEN_HEART;
+            case BLAST -> EliteItems.UNSTABLE_GUNPOWDER;
+            case MARKSMAN -> EliteItems.MARKSMAN_FEATHER;
+            case LEAPER -> EliteItems.TOUGH_WEB;
+            case DEEP -> EliteItems.DEEP_SCALE;
+            default -> EliteItems.GLOWING_ROD;
+        };
+    }
+
+    /** 5%: diamond 1-2, a golden apple, adamantite fragments 2 or an enchanted book below its top level. */
+    private static ItemStack bonus(ThreadLocalRandom r) {
+        switch (r.nextInt(4)) {
+            case 0 -> {
+                return ItemStack.of(Material.DIAMOND, 1 + r.nextInt(2));
+            }
+            case 1 -> {
+                return ItemStack.of(Material.GOLDEN_APPLE);
+            }
+            case 2 -> {
+                return OreItems.create("adamantite_fragment", 2);
+            }
+            default -> {
+                List<Enchantment> all = new ArrayList<>();
+                RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).forEach(all::add);
+                all.removeIf(en -> en.getMaxLevel() < 2 || en.isCursed());
+                Enchantment en = all.get(r.nextInt(all.size()));
+                int level = 1 + r.nextInt(en.getMaxLevel() - 1);
+                ItemStack book = ItemStack.of(Material.ENCHANTED_BOOK);
+                book.editMeta(EnchantmentStorageMeta.class, m -> m.addStoredEnchant(en, level, true));
+                return book;
+            }
+        }
+    }
+
+    public static List<String> kinds() {
+        return List.of(BERSERKER, BLAST, MARKSMAN, LEAPER, DEEP, FRENZY);
+    }
+
+    public static EntityType type(String kind) {
+        return switch (kind) {
+            case BERSERKER -> EntityType.ZOMBIE;
+            case BLAST -> EntityType.CREEPER;
+            case MARKSMAN -> EntityType.SKELETON;
+            case LEAPER -> EntityType.SPIDER;
+            case DEEP -> EntityType.DROWNED;
+            case FRENZY -> EntityType.BLAZE;
+            default -> null;
+        };
+    }
+
+    /** Admin test: spawn one at a location. */
+    public LivingEntity spawn(Location at, String kind) {
+        EntityType type = type(kind);
+        if (type == null) {
+            return null;
+        }
+        LivingEntity e = (LivingEntity) at.getWorld().spawnEntity(at, type, CreatureSpawnEvent.SpawnReason.COMMAND);
+        make(e, kind);
+        if (e instanceof Mob) {
+            return e;
+        }
+        return e;
+    }
+}

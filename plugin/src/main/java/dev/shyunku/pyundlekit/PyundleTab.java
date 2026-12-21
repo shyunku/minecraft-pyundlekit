@@ -60,7 +60,7 @@ final class PyundleTab {
 
     private static List<String> boss(int n, String sub, String[] a) {
         if (n == 2) {
-            return List.of("enter", "close", "arenas", "summon", "seal", "info", "health", "skill", "reset", "kit", "reload");
+            return List.of("enter", "close", "arenas", "summon", "seal", "info", "health", "skill", "reset", "kit", "reload", "elite");
         }
         return switch (sub) {
             case "enter" -> n == 3 ? kinds() : n == 4 ? players() : List.of();
@@ -69,6 +69,7 @@ final class PyundleTab {
             case "health" -> n == 3 ? List.of("100", "70", "50", "25", "10", "1", "0") : List.of();
             case "skill" -> n == 3 ? SKILLS : List.of();
             case "kit" -> n == 3 ? players() : List.of();
+            case "elite" -> n == 3 ? dev.shyunku.pyundlekit.boss.EliteMobs.kinds() : List.of();
             default -> List.of();
         };
     }

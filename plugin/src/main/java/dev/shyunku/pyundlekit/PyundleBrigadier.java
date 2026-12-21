@@ -27,6 +27,7 @@ final class PyundleBrigadier {
         "boss health <percent>",
         "boss skill <skill>",
         "boss kit <player>",
+        "boss elite <kind>",
         "gun give <item> <amount> <player>",
         "gun info <player>",
         "gun trace <world> <x> <y> <z> <yaw> <pitch>",
