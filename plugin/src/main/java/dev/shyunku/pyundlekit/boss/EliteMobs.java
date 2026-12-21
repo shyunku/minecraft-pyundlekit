@@ -93,6 +93,7 @@ public final class EliteMobs implements Listener {
     /** Berserker breaking: block -> zombie, with start and length. */
     private final Map<Location, Breaking> breaking = new HashMap<>();
     private final Map<UUID, Location> lastSpot = new HashMap<>();
+    private final Map<UUID, Integer> volley = new HashMap<>();
     private final Map<UUID, Long> stillSince = new HashMap<>();
 
     private record Breaking(UUID zombie, long start, long length, int id) {
@@ -307,6 +308,7 @@ public final class EliteMobs implements Listener {
                     case LEAPER -> leaper((Spider) e);
                     case DEEP -> deep((Drowned) e);
                     case BERSERKER -> berserker((Zombie) e);
+                    case FRENZY -> lowFlight((Blaze) e);
                     default -> {
                     }
                 }
@@ -392,6 +394,14 @@ public final class EliteMobs implements Listener {
                 }
             }, 16L);
         }, 12L);
+    }
+
+    /** Flies low: never more than 1.5 blocks over its target's feet, so it is easy to reach with a sword. */
+    private void lowFlight(Blaze b) {
+        if (b.getTarget() instanceof LivingEntity t && b.getY() > t.getY() + 1.5) {
+            Vector v = b.getVelocity();
+            b.setVelocity(v.setY(Math.min(v.getY(), -0.12)));
+        }
     }
 
     /** Twice as fast in water, 40% slower on land. */
@@ -555,6 +565,22 @@ public final class EliteMobs implements Listener {
             return;
         }
         Vector dir = ball.getVelocity();
+        // a volley is three shots; after it the rest is 1.3x: the blaze loses its target for 1.5 s when it
+        // would start the next one
+        int shot = volley.merge(blaze.getUniqueId(), 1, Integer::sum);
+        if (shot >= 3) {
+            volley.remove(blaze.getUniqueId());
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (blaze.isValid() && blaze.getTarget() instanceof LivingEntity target) {
+                    blaze.setTarget(null);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (blaze.isValid() && target.isValid()) {
+                            blaze.setTarget(target);
+                        }
+                    }, 30L);
+                }
+            }, 85L);
+        }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!blaze.isValid()) {
                 return;
@@ -612,6 +638,7 @@ public final class EliteMobs implements Listener {
         String kind = kind(e);
         Double dealt = playerDamage.remove(e.getUniqueId());
         lastHit.remove(e.getUniqueId());
+        volley.remove(e.getUniqueId());
         lastSpot.remove(e.getUniqueId());
         stillSince.remove(e.getUniqueId());
         nextMove.remove(e.getUniqueId());
