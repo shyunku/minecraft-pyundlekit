@@ -29,7 +29,7 @@ final class PyundleTab {
         int n = a.length;
         String last = n == 0 ? "" : a[n - 1];
         if (n <= 1) {
-            return filter(List.of("give", "boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
+            return filter(List.of("give", "recipes", "boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
         }
         String top = a[0].toLowerCase(Locale.ROOT);
         String sub = a[1].toLowerCase(Locale.ROOT);

@@ -24,10 +24,27 @@
 
 ### 만들기
 
-- 작업대에서 **조각 9개 → 아다만타이트 주괴 1개**.
-- 주괴 9개 ↔ 아다만타이트 블록 1개.
-- 장비는 작업대에서 바닐라 도구·갑옷과 같은 모양으로 만듭니다(형판 필요 없음).
-- 모루에서 아다만타이트 주괴로 수리합니다.
+조각 9개로 주괴 1개를 만들고, 주괴 9개와 블록 1개는 서로 바꿀 수 있습니다.
+
+<Recipe id="adamantite_ingot" />
+<Recipe id="adamantite_block" />
+<Recipe id="adamantite_ingot_from_adamantite_block" />
+
+장비는 작업대에서 바닐라 도구·갑옷과 같은 모양으로 만듭니다(형판 필요 없음). 모루에서 아다만타이트 주괴로 수리합니다.
+
+<Recipe id="adamantite_sword" />
+<Recipe id="adamantite_pickaxe" />
+
+::: details 장비 조합법 전부 보기
+<Recipe id="adamantite_axe" />
+<Recipe id="adamantite_shovel" />
+<Recipe id="adamantite_hoe" />
+<Recipe id="adamantite_spear" />
+<Recipe id="adamantite_helmet" />
+<Recipe id="adamantite_chestplate" />
+<Recipe id="adamantite_leggings" />
+<Recipe id="adamantite_boots" />
+:::
 
 ### 수치
 
@@ -51,9 +68,27 @@
 아스트라이트는 **운석 이벤트**에서만 나옵니다. 운석 이벤트는 아직 없고 [향후 계획](/info/roadmap)에 있습니다.
 :::
 
-- 운석 블록을 네더라이트 곡괭이 이상으로 캐고, 용광로에 녹이면 아스트라이트 파편이 나옵니다.
-- 작업대에서 **파편 3 + 금 주괴 6 → 아스트라이트 주괴 1개**.
-- 장비는 대장장이 작업대에서 **아스트라이트 강화 형판 + 다이아 장비 + 아스트라이트 주괴**로 만듭니다. 형판은 다이아 7개와 아스트라이트 파편 1개로 복제할 수 있습니다.
+운석 블록을 네더라이트 곡괭이 이상으로 캐고, 용광로에 녹이면 아스트라이트 파편이 나옵니다. 작업대에서 파편 3개와 금 주괴 6개로 주괴를 만듭니다.
+
+<Recipe id="astrite_fragment_from_blasting" />
+<Recipe id="astrite_ingot" />
+
+장비는 대장장이 작업대에서 **아스트라이트 강화 형판 + 다이아 장비 + 아스트라이트 주괴**로 만듭니다. 형판은 다이아 7개와 아스트라이트 파편 1개로 복제할 수 있습니다.
+
+<Recipe id="astrite_sword_smithing" />
+<Recipe id="astrite_upgrade_smithing_template" />
+
+::: details 장비 조합법 전부 보기
+<Recipe id="astrite_pickaxe_smithing" />
+<Recipe id="astrite_axe_smithing" />
+<Recipe id="astrite_shovel_smithing" />
+<Recipe id="astrite_hoe_smithing" />
+<Recipe id="astrite_spear_smithing" />
+<Recipe id="astrite_helmet_smithing" />
+<Recipe id="astrite_chestplate_smithing" />
+<Recipe id="astrite_leggings_smithing" />
+<Recipe id="astrite_boots_smithing" />
+:::
 
 | | 아스트라이트 |
 | --- | --- |

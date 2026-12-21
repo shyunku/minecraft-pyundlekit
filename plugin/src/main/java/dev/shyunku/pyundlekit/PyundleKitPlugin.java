@@ -101,6 +101,14 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // the wiki's crafting grids read this file (#58); written once every recipe is in
+        getServer().getScheduler().runTaskLater(this, () -> {
+            try {
+                new RecipeExport(this).write();
+            } catch (java.io.IOException e) {
+                getLogger().warning("recipes.json: " + e.getMessage());
+            }
+        }, 100L);
         // /pyundle through Brigadier: argument names show above the chat input; the old handler does the work
         getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
             event -> event.registrar().register(PyundleBrigadier.tree(ADMIN_PERMISSION,
@@ -545,6 +553,15 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
         if (args.length >= 1 && args[0].equalsIgnoreCase("give")) {
             return giveCommand(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("recipes")) {
+            try {
+                java.io.File out = new RecipeExport(this).write();
+                sender.sendMessage(Component.text("조합법 내보냄: " + out.getPath(), NamedTextColor.GREEN));
+            } catch (java.io.IOException e) {
+                sender.sendMessage(Component.text("조합법 내보내기 실패: " + e.getMessage(), NamedTextColor.RED));
+            }
+            return true;
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("food") && foodService != null) {
             return foodService.command(sender, args);

@@ -1,0 +1,1012 @@
+{
+  "recipes": {
+    "adamantite_axe": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "ab",
+        "cd",
+        "ef"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "minecraft:stick",
+        "f": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_axe",
+        "count": 1
+      }
+    },
+    "adamantite_block": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "pyundlekit:adamantite_ingot",
+        "e": "pyundlekit:adamantite_ingot",
+        "f": "pyundlekit:adamantite_ingot",
+        "g": "pyundlekit:adamantite_ingot",
+        "h": "pyundlekit:adamantite_ingot",
+        "i": "pyundlekit:adamantite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_block",
+        "count": 1
+      }
+    },
+    "adamantite_boots": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "pyundlekit:adamantite_ingot",
+        "f": "pyundlekit:adamantite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_boots",
+        "count": 1
+      }
+    },
+    "adamantite_chestplate": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "pyundlekit:adamantite_ingot",
+        "e": "pyundlekit:adamantite_ingot",
+        "f": "pyundlekit:adamantite_ingot",
+        "g": "pyundlekit:adamantite_ingot",
+        "h": "pyundlekit:adamantite_ingot",
+        "i": "pyundlekit:adamantite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_chestplate",
+        "count": 1
+      }
+    },
+    "adamantite_helmet": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "pyundlekit:adamantite_ingot",
+        "f": "pyundlekit:adamantite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_helmet",
+        "count": 1
+      }
+    },
+    "adamantite_hoe": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "ab",
+        "cd",
+        "ef"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "d": "minecraft:stick",
+        "f": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_hoe",
+        "count": 1
+      }
+    },
+    "adamantite_ingot": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment",
+        "pyundlekit:adamantite_fragment"
+      ],
+      "result": {
+        "item": "pyundlekit:adamantite_ingot",
+        "count": 1
+      }
+    },
+    "adamantite_ingot_from_adamantite_block": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "pyundlekit:adamantite_block"
+      ],
+      "result": {
+        "item": "pyundlekit:adamantite_ingot",
+        "count": 9
+      }
+    },
+    "adamantite_leggings": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "d": "pyundlekit:adamantite_ingot",
+        "f": "pyundlekit:adamantite_ingot",
+        "g": "pyundlekit:adamantite_ingot",
+        "i": "pyundlekit:adamantite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_leggings",
+        "count": 1
+      }
+    },
+    "adamantite_pickaxe": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "pyundlekit:adamantite_ingot",
+        "e": "minecraft:stick",
+        "h": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_pickaxe",
+        "count": 1
+      }
+    },
+    "adamantite_shovel": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "a",
+        "b",
+        "c"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "minecraft:stick",
+        "c": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_shovel",
+        "count": 1
+      }
+    },
+    "adamantite_spear": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "c": "pyundlekit:adamantite_ingot",
+        "e": "minecraft:stick",
+        "g": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_spear",
+        "count": 1
+      }
+    },
+    "adamantite_sword": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "a",
+        "b",
+        "c"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_ingot",
+        "b": "pyundlekit:adamantite_ingot",
+        "c": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:adamantite_sword",
+        "count": 1
+      }
+    },
+    "astrite_axe_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_axe",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_axe",
+        "count": 1
+      }
+    },
+    "astrite_block": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:astrite_ingot",
+        "b": "pyundlekit:astrite_ingot",
+        "c": "pyundlekit:astrite_ingot",
+        "d": "pyundlekit:astrite_ingot",
+        "e": "pyundlekit:astrite_ingot",
+        "f": "pyundlekit:astrite_ingot",
+        "g": "pyundlekit:astrite_ingot",
+        "h": "pyundlekit:astrite_ingot",
+        "i": "pyundlekit:astrite_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:astrite_block",
+        "count": 1
+      }
+    },
+    "astrite_boots_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_boots",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_boots",
+        "count": 1
+      }
+    },
+    "astrite_chestplate_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_chestplate",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_chestplate",
+        "count": 1
+      }
+    },
+    "astrite_fragment_from_blasting": {
+      "type": "blasting",
+      "input": "pyundlekit:meteor_block",
+      "cookTime": 100,
+      "result": {
+        "item": "pyundlekit:astrite_fragment",
+        "count": 1
+      }
+    },
+    "astrite_helmet_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_helmet",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_helmet",
+        "count": 1
+      }
+    },
+    "astrite_hoe_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_hoe",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_hoe",
+        "count": 1
+      }
+    },
+    "astrite_ingot": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "pyundlekit:astrite_fragment",
+        "pyundlekit:astrite_fragment",
+        "pyundlekit:astrite_fragment",
+        "minecraft:gold_ingot",
+        "minecraft:gold_ingot",
+        "minecraft:gold_ingot",
+        "minecraft:gold_ingot",
+        "minecraft:gold_ingot",
+        "minecraft:gold_ingot"
+      ],
+      "result": {
+        "item": "pyundlekit:astrite_ingot",
+        "count": 1
+      }
+    },
+    "astrite_ingot_from_astrite_block": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "pyundlekit:astrite_block"
+      ],
+      "result": {
+        "item": "pyundlekit:astrite_ingot",
+        "count": 9
+      }
+    },
+    "astrite_leggings_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_leggings",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_leggings",
+        "count": 1
+      }
+    },
+    "astrite_pickaxe_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_pickaxe",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_pickaxe",
+        "count": 1
+      }
+    },
+    "astrite_shovel_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_shovel",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_shovel",
+        "count": 1
+      }
+    },
+    "astrite_spear_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_spear",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_spear",
+        "count": 1
+      }
+    },
+    "astrite_sword_smithing": {
+      "type": "smithing",
+      "template": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:diamond_sword",
+      "addition": "pyundlekit:astrite_ingot",
+      "result": {
+        "item": "pyundlekit:astrite_sword",
+        "count": 1
+      }
+    },
+    "astrite_upgrade_smithing_template": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "minecraft:diamond",
+        "b": "pyundlekit:astrite_upgrade_smithing_template",
+        "c": "minecraft:diamond",
+        "d": "minecraft:diamond",
+        "e": "pyundlekit:astrite_fragment",
+        "f": "minecraft:diamond",
+        "g": "minecraft:diamond",
+        "h": "minecraft:diamond",
+        "i": "minecraft:diamond"
+      },
+      "result": {
+        "item": "pyundlekit:astrite_upgrade_smithing_template",
+        "count": 2
+      }
+    },
+    "boiled_water": {
+      "type": "smelting",
+      "input": "minecraft:water_bottle",
+      "cookTime": 200,
+      "result": {
+        "item": "pyundlekit:boiled_water",
+        "count": 1
+      }
+    },
+    "bullet": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "minecraft:copper_ingot",
+        "minecraft:gunpowder",
+        "minecraft:paper"
+      ],
+      "result": {
+        "item": "pyundlekit:bullet",
+        "count": 4
+      }
+    },
+    "cactus_juice": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "minecraft:glass_bottle",
+        "minecraft:cactus",
+        "minecraft:cactus"
+      ],
+      "result": {
+        "item": "pyundlekit:cactus_juice",
+        "count": 1
+      }
+    },
+    "cooking_pot": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def"
+      ],
+      "key": {
+        "a": "minecraft:brick",
+        "b": "minecraft:cauldron",
+        "c": "minecraft:brick",
+        "e": "minecraft:iron_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:cooking_pot",
+        "count": 1
+      }
+    },
+    "ember_pyundlekit_astrite_fragment_from_blasting": {
+      "type": "smelting",
+      "input": "pyundlekit:meteor_block",
+      "cookTime": 200,
+      "result": {
+        "item": "pyundlekit:astrite_fragment",
+        "count": 1
+      }
+    },
+    "field_ration": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "minecraft:golden_carrot",
+        "pyundlekit:jerky",
+        "minecraft:bread"
+      ],
+      "result": {
+        "item": "pyundlekit:field_ration",
+        "count": 1
+      }
+    },
+    "iced_water": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "pyundlekit:boiled_water",
+        "minecraft:ice"
+      ],
+      "result": {
+        "item": "pyundlekit:iced_water",
+        "count": 1
+      }
+    },
+    "jerky_campfire": {
+      "type": "campfire",
+      "input": [
+        "minecraft:cooked_beef",
+        "minecraft:cooked_chicken",
+        "minecraft:cooked_mutton",
+        "minecraft:cooked_porkchop",
+        "minecraft:cooked_rabbit"
+      ],
+      "cookTime": 1200,
+      "result": {
+        "item": "pyundlekit:jerky",
+        "count": 3
+      }
+    },
+    "jerky_smelting": {
+      "type": "smelting",
+      "input": [
+        "minecraft:cooked_beef",
+        "minecraft:cooked_chicken",
+        "minecraft:cooked_mutton",
+        "minecraft:cooked_porkchop",
+        "minecraft:cooked_rabbit"
+      ],
+      "cookTime": 400,
+      "result": {
+        "item": "pyundlekit:jerky",
+        "count": 3
+      }
+    },
+    "jerky_smoking": {
+      "type": "smoking",
+      "input": [
+        "minecraft:cooked_beef",
+        "minecraft:cooked_chicken",
+        "minecraft:cooked_mutton",
+        "minecraft:cooked_porkchop",
+        "minecraft:cooked_rabbit"
+      ],
+      "cookTime": 200,
+      "result": {
+        "item": "pyundlekit:jerky",
+        "count": 3
+      }
+    },
+    "pistol": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "minecraft:iron_ingot",
+        "b": "minecraft:iron_ingot",
+        "c": "minecraft:iron_ingot",
+        "d": "pyundlekit:pistol_part",
+        "e": "pyundlekit:pistol_cylinder",
+        "f": "pyundlekit:pistol_part",
+        "g": "minecraft:stick"
+      },
+      "result": {
+        "item": "pyundlekit:pistol",
+        "count": 1
+      }
+    },
+    "pistol_cylinder": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "b": "minecraft:iron_ingot",
+        "d": "minecraft:iron_ingot",
+        "e": "minecraft:copper_ingot",
+        "f": "minecraft:iron_ingot",
+        "h": "minecraft:iron_ingot"
+      },
+      "result": {
+        "item": "pyundlekit:pistol_cylinder",
+        "count": 1
+      }
+    },
+    "pistol_part": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc"
+      ],
+      "key": {
+        "a": "pyundlekit:adamantite_fragment",
+        "b": "minecraft:iron_nugget",
+        "c": "pyundlekit:adamantite_fragment"
+      },
+      "result": {
+        "item": "pyundlekit:pistol_part",
+        "count": 1
+      }
+    },
+    "sandwich": {
+      "type": "crafting_shapeless",
+      "ingredients": [
+        "minecraft:bread",
+        [
+          "minecraft:cooked_beef",
+          "minecraft:cooked_chicken",
+          "minecraft:cooked_mutton",
+          "minecraft:cooked_porkchop",
+          "minecraft:cooked_rabbit"
+        ],
+        [
+          "minecraft:beetroot",
+          "minecraft:carrot",
+          "minecraft:potato"
+        ]
+      ],
+      "result": {
+        "item": "pyundlekit:sandwich",
+        "count": 1
+      }
+    },
+    "seal_ember_lord": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:glowing_rod",
+        "b": "pyundlekit:unstable_gunpowder",
+        "c": "pyundlekit:glowing_rod",
+        "d": "pyundlekit:unstable_gunpowder",
+        "e": "pyundlekit:dragon_scale",
+        "f": "pyundlekit:unstable_gunpowder",
+        "g": "pyundlekit:glowing_rod",
+        "h": "minecraft:magma_block",
+        "i": "pyundlekit:glowing_rod"
+      },
+      "result": {
+        "item": "pyundlekit:ember_lord_seal",
+        "count": 1
+      }
+    },
+    "seal_ember_lord_temp": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "minecraft:gold_block",
+        "b": "minecraft:diamond",
+        "c": "minecraft:gold_block",
+        "d": "minecraft:diamond",
+        "e": "pyundlekit:dragon_scale",
+        "f": "minecraft:diamond",
+        "g": "minecraft:gold_block",
+        "h": "minecraft:magma_block",
+        "i": "minecraft:gold_block"
+      },
+      "result": {
+        "item": "pyundlekit:ember_lord_seal",
+        "count": 1
+      }
+    },
+    "seal_gravekeeper": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:rotten_heart",
+        "b": "pyundlekit:marksman_feather",
+        "c": "pyundlekit:rotten_heart",
+        "d": "pyundlekit:marksman_feather",
+        "e": "pyundlekit:dragon_scale",
+        "f": "pyundlekit:marksman_feather",
+        "g": "pyundlekit:rotten_heart",
+        "h": "minecraft:soul_soil",
+        "i": "pyundlekit:rotten_heart"
+      },
+      "result": {
+        "item": "pyundlekit:gravekeeper_seal",
+        "count": 1
+      }
+    },
+    "seal_gravekeeper_temp": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "minecraft:golden_apple",
+        "b": "minecraft:diamond",
+        "c": "minecraft:golden_apple",
+        "d": "minecraft:diamond",
+        "e": "pyundlekit:dragon_scale",
+        "f": "minecraft:diamond",
+        "g": "minecraft:golden_apple",
+        "h": "minecraft:soul_soil",
+        "i": "minecraft:golden_apple"
+      },
+      "result": {
+        "item": "pyundlekit:gravekeeper_seal",
+        "count": 1
+      }
+    },
+    "seal_void_hunter": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "pyundlekit:deep_scale",
+        "b": "pyundlekit:tough_web",
+        "c": "pyundlekit:deep_scale",
+        "d": "pyundlekit:tough_web",
+        "e": "pyundlekit:dragon_scale",
+        "f": "pyundlekit:tough_web",
+        "g": "pyundlekit:deep_scale",
+        "h": "pyundlekit:dragon_scale",
+        "i": "pyundlekit:deep_scale"
+      },
+      "result": {
+        "item": "pyundlekit:void_hunter_seal",
+        "count": 1
+      }
+    },
+    "seal_void_hunter_temp": {
+      "type": "crafting_shaped",
+      "pattern": [
+        "abc",
+        "def",
+        "ghi"
+      ],
+      "key": {
+        "a": "minecraft:nautilus_shell",
+        "b": "minecraft:shulker_shell",
+        "c": "minecraft:nautilus_shell",
+        "d": "minecraft:shulker_shell",
+        "e": "pyundlekit:dragon_scale",
+        "f": "minecraft:shulker_shell",
+        "g": "minecraft:nautilus_shell",
+        "h": "pyundlekit:dragon_scale",
+        "i": "minecraft:nautilus_shell"
+      },
+      "result": {
+        "item": "pyundlekit:void_hunter_seal",
+        "count": 1
+      }
+    }
+  },
+  "items": {
+    "pyundlekit:adamantite_axe": {
+      "name": "아다만타이트 도끼",
+      "model": "pyundlekit:adamantite_axe",
+      "base": "minecraft:netherite_axe"
+    },
+    "pyundlekit:adamantite_block": {
+      "name": "아다만타이트 블록",
+      "model": "pyundlekit:adamantite_block",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:adamantite_boots": {
+      "name": "아다만타이트 부츠",
+      "model": "pyundlekit:adamantite_boots",
+      "base": "minecraft:netherite_boots"
+    },
+    "pyundlekit:adamantite_chestplate": {
+      "name": "아다만타이트 흉갑",
+      "model": "pyundlekit:adamantite_chestplate",
+      "base": "minecraft:netherite_chestplate"
+    },
+    "pyundlekit:adamantite_fragment": {
+      "name": "아다만타이트 조각",
+      "model": "pyundlekit:adamantite_fragment",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:adamantite_helmet": {
+      "name": "아다만타이트 투구",
+      "model": "pyundlekit:adamantite_helmet",
+      "base": "minecraft:netherite_helmet"
+    },
+    "pyundlekit:adamantite_hoe": {
+      "name": "아다만타이트 괭이",
+      "model": "pyundlekit:adamantite_hoe",
+      "base": "minecraft:netherite_hoe"
+    },
+    "pyundlekit:adamantite_ingot": {
+      "name": "아다만타이트 주괴",
+      "model": "pyundlekit:adamantite_ingot",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:adamantite_leggings": {
+      "name": "아다만타이트 레깅스",
+      "model": "pyundlekit:adamantite_leggings",
+      "base": "minecraft:netherite_leggings"
+    },
+    "pyundlekit:adamantite_pickaxe": {
+      "name": "아다만타이트 곡괭이",
+      "model": "pyundlekit:adamantite_pickaxe",
+      "base": "minecraft:netherite_pickaxe"
+    },
+    "pyundlekit:adamantite_shovel": {
+      "name": "아다만타이트 삽",
+      "model": "pyundlekit:adamantite_shovel",
+      "base": "minecraft:netherite_shovel"
+    },
+    "pyundlekit:adamantite_spear": {
+      "name": "아다만타이트 창",
+      "model": "pyundlekit:adamantite_spear",
+      "base": "minecraft:netherite_spear"
+    },
+    "pyundlekit:adamantite_sword": {
+      "name": "아다만타이트 칼",
+      "model": "pyundlekit:adamantite_sword",
+      "base": "minecraft:netherite_sword"
+    },
+    "pyundlekit:astrite_axe": {
+      "name": "아스트라이트 도끼",
+      "model": "pyundlekit:astrite_axe",
+      "base": "minecraft:netherite_axe"
+    },
+    "pyundlekit:astrite_block": {
+      "name": "아스트라이트 블록",
+      "model": "pyundlekit:astrite_block",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:astrite_boots": {
+      "name": "아스트라이트 부츠",
+      "model": "pyundlekit:astrite_boots",
+      "base": "minecraft:netherite_boots"
+    },
+    "pyundlekit:astrite_chestplate": {
+      "name": "아스트라이트 흉갑",
+      "model": "pyundlekit:astrite_chestplate",
+      "base": "minecraft:netherite_chestplate"
+    },
+    "pyundlekit:astrite_fragment": {
+      "name": "아스트라이트 파편",
+      "model": "pyundlekit:astrite_fragment",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:astrite_helmet": {
+      "name": "아스트라이트 투구",
+      "model": "pyundlekit:astrite_helmet",
+      "base": "minecraft:netherite_helmet"
+    },
+    "pyundlekit:astrite_hoe": {
+      "name": "아스트라이트 괭이",
+      "model": "pyundlekit:astrite_hoe",
+      "base": "minecraft:netherite_hoe"
+    },
+    "pyundlekit:astrite_ingot": {
+      "name": "아스트라이트 주괴",
+      "model": "pyundlekit:astrite_ingot",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:astrite_leggings": {
+      "name": "아스트라이트 레깅스",
+      "model": "pyundlekit:astrite_leggings",
+      "base": "minecraft:netherite_leggings"
+    },
+    "pyundlekit:astrite_pickaxe": {
+      "name": "아스트라이트 곡괭이",
+      "model": "pyundlekit:astrite_pickaxe",
+      "base": "minecraft:netherite_pickaxe"
+    },
+    "pyundlekit:astrite_shovel": {
+      "name": "아스트라이트 삽",
+      "model": "pyundlekit:astrite_shovel",
+      "base": "minecraft:netherite_shovel"
+    },
+    "pyundlekit:astrite_spear": {
+      "name": "아스트라이트 창",
+      "model": "pyundlekit:astrite_spear",
+      "base": "minecraft:netherite_spear"
+    },
+    "pyundlekit:astrite_sword": {
+      "name": "아스트라이트 칼",
+      "model": "pyundlekit:astrite_sword",
+      "base": "minecraft:netherite_sword"
+    },
+    "pyundlekit:astrite_upgrade_smithing_template": {
+      "name": "아스트라이트 강화 형판",
+      "model": "pyundlekit:astrite_upgrade_smithing_template",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:boiled_water": {
+      "name": "끓인 물",
+      "model": "minecraft:potion",
+      "base": "minecraft:potion"
+    },
+    "pyundlekit:bullet": {
+      "name": "구리 탄환",
+      "model": "pyundlekit:bullet",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:cactus_juice": {
+      "name": "선인장 즙",
+      "model": "pyundlekit:cactus_juice",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:cooking_pot": {
+      "name": "조리 냄비",
+      "model": "pyundlekit:cooking_pot",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:deep_scale": {
+      "name": "심해 비늘",
+      "model": "minecraft:prismarine_shard",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:dragon_scale": {
+      "name": "드래곤 비늘",
+      "model": "minecraft:phantom_membrane",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:ember_lord_seal": {
+      "name": "잿불 골렘 소환 인장",
+      "model": "minecraft:magma_cream",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:field_ration": {
+      "name": "전투 식량",
+      "model": "pyundlekit:field_ration",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:glowing_rod": {
+      "name": "백열 막대",
+      "model": "minecraft:blaze_rod",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:gravekeeper_seal": {
+      "name": "무덤지기 소환 인장",
+      "model": "minecraft:echo_shard",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:iced_water": {
+      "name": "얼음물",
+      "model": "pyundlekit:iced_water",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:jerky": {
+      "name": "육포",
+      "model": "pyundlekit:jerky",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:marksman_feather": {
+      "name": "명사수의 깃",
+      "model": "minecraft:feather",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:meteor_block": {
+      "name": "운석 블록",
+      "model": "pyundlekit:meteor_block",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:pistol": {
+      "name": "권총",
+      "model": "pyundlekit:pistol",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:pistol_cylinder": {
+      "name": "탄창",
+      "model": "pyundlekit:pistol_cylinder",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:pistol_part": {
+      "name": "권총 부품",
+      "model": "pyundlekit:pistol_part",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:rotten_heart": {
+      "name": "썩은 심장",
+      "model": "minecraft:rotten_flesh",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:sandwich": {
+      "name": "샌드위치",
+      "model": "pyundlekit:sandwich",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:tough_web": {
+      "name": "질긴 거미줄",
+      "model": "minecraft:string",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:unstable_gunpowder": {
+      "name": "불안정한 화약",
+      "model": "minecraft:gunpowder",
+      "base": "minecraft:netherite_scrap"
+    },
+    "pyundlekit:void_hunter_seal": {
+      "name": "공허의 사냥꾼 소환 인장",
+      "model": "minecraft:ender_eye",
+      "base": "minecraft:netherite_scrap"
+    }
+  }
+}

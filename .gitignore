@@ -27,6 +27,8 @@ wiki/docs/.vitepress/dist
 wiki/docs/.vitepress/cache
 wiki/docs/public/shots
 wiki/docs/public/icons
+wiki/docs/public/mc
+wiki/docs/.vitepress/data/mc-names.json
 
 scripts/kit/bin/
 scripts/kit/obj/
