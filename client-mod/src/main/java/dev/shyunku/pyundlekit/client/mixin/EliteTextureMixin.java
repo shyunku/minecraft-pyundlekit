@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Elite mobs are drawn with their own skin (same layout as the vanilla one, twice the texel density). */
+/** Elite mobs are drawn with their own skin (same layout and size as the vanilla one). */
 @Mixin(LivingEntityRenderer.class)
 public class EliteTextureMixin {
     @Redirect(method = "getRenderType", at = @At(value = "INVOKE",
