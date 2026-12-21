@@ -468,3 +468,29 @@ bosses:
     contributeSeconds: 30
     idleSeconds: 60
     despawnSeconds: 600
+    # Per contributor (#36.11, decided 2026-12-21): xp + unique item (chance, first kill included) + a trophy on
+    # their first kill + N draws. A draw picks the tier by these weights, then one entry of it.
+    # Entry: "<item> <count|min-max>"; item = vanilla id, pyundlekit:<id>, or book:<ench>=<lvl>,... (one of them).
+    tierWeights: [70, 25, 5]
+    tables:
+      gravekeeper:
+        rolls: 3
+        unique: 0.25
+        xp: 1000
+        common: ["diamond 2-4", "golden_apple 2", "experience_bottle 8-16", "soul_soil 8-16", "pyundlekit:adamantite_fragment 2-4", "pyundlekit:bullet 16", "pyundlekit:field_ration 4"]
+        rare: ["netherite_scrap 1", "pyundlekit:adamantite_ingot 1", "totem_of_undying 1", "book:protection=4,sharpness=5,efficiency=5,unbreaking=3 1"]
+        legendary: ["enchanted_golden_apple 1", "netherite_upgrade_smithing_template 1"]
+      ember_lord:
+        rolls: 4
+        unique: 0.25
+        xp: 1500
+        common: ["diamond 3-5", "blaze_rod 4-8", "magma_cream 4-8", "gold_block 2-4", "pyundlekit:adamantite_fragment 3-6", "experience_bottle 16", "pyundlekit:iced_water 4"]
+        rare: ["ancient_debris 2-3", "netherite_scrap 1-2", "pyundlekit:adamantite_ingot 2", "book:fire_protection=4,fire_aspect=2,flame=1,mending=1 1"]
+        legendary: ["netherite_ingot 1", "netherite_upgrade_smithing_template 1", "enchanted_golden_apple 1"]
+      void_hunter:
+        rolls: 5
+        unique: 0.25
+        xp: 2500
+        common: ["diamond 4-6", "ender_pearl 8", "shulker_shell 2", "experience_bottle 16-32", "pyundlekit:adamantite_ingot 1", "golden_carrot 16"]
+        rare: ["netherite_ingot 1", "totem_of_undying 1", "enchanted_golden_apple 1", "book:mending=1,protection=4,sharpness=5,infinity=1 1"]
+        legendary: ["netherite_ingot 3", "netherite_upgrade_smithing_template 2", "elytra 1"]

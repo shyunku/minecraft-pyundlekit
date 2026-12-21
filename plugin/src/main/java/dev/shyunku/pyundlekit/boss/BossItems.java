@@ -42,11 +42,47 @@ public final class BossItems {
         return stack;
     }
 
-    /** The Gravekeeper's lantern (its spawn-thinning effect comes with the Gravekeeper, #36.6). */
+    /** The Gravekeeper's lantern: placed, natural hostile spawns within 32 blocks are halved (BossBlocks). */
     public static ItemStack gravekeeperLantern() {
-        ItemStack stack = base("gravekeeper_lantern", "무덤지기 등불", Material.NETHERITE_SCRAP, "minecraft:soul_lantern");
+        ItemStack stack = unique("gravekeeper_lantern", "무덤지기 등불", Material.SOUL_LANTERN);
+        stack.setData(DataComponentTypes.LORE, lore("놓아 두면 반경 32칸에 적대 몹이 절반만 생깁니다.",
+            "여러 개를 겹쳐 놓아도 한 번만 적용됩니다.", "무덤지기에게서만 얻을 수 있습니다."));
+        return stack;
+    }
+
+    /** The Ember Lord's furnace: burns without fuel at vanilla speed (BossBlocks). */
+    public static ItemStack emberFurnace() {
+        ItemStack stack = unique("ember_furnace", "잿불 화로", Material.FURNACE);
+        stack.setData(DataComponentTypes.LORE, lore("연료 없이 계속 탑니다. 굽는 속도는 화로와 같습니다.",
+            "잿불 골렘에게서만 얻을 수 있습니다."));
+        return stack;
+    }
+
+    /** The Void Hunter's pearl: an ender pearl that is not used up, 15 s between throws (BossBlocks). */
+    public static ItemStack voidPearl() {
+        ItemStack stack = unique(BossBlocks.PEARL, "공허 진주", Material.ENDER_PEARL);
+        stack.setData(DataComponentTypes.USE_COOLDOWN, io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(15f)
+            .cooldownGroup(Key.key(OreItems.NS, BossBlocks.PEARL)).build());
+        stack.setData(DataComponentTypes.LORE, lore("던져도 사라지지 않는 엔더 진주입니다. 15초마다 던질 수 있습니다.",
+            "공허의 사냥꾼에게서만 얻을 수 있습니다."));
+        return stack;
+    }
+
+    /** The unique drop of a boss (25% each kill). */
+    public static ItemStack unique(BossKind kind) {
+        if (kind == BossKind.GRAVEKEEPER) {
+            return gravekeeperLantern();
+        }
+        return kind == BossKind.EMBER_LORD ? emberFurnace() : voidPearl();
+    }
+
+    /** Vanilla look for now (art comes later): the base item's own model, with a glint. */
+    private static ItemStack unique(String id, String name, Material material) {
+        ItemStack stack = ItemStack.of(material);
+        stack.editMeta(meta -> meta.getPersistentDataContainer().set(OreItems.ID_KEY, PersistentDataType.STRING, id));
+        stack.setData(DataComponentTypes.ITEM_NAME, Component.text(name, NamedTextColor.GOLD));
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
-        stack.setData(DataComponentTypes.LORE, lore("놓아 두면 반경 32칸에 적대 몹이 덜 생깁니다.", "무덤지기에게서만 얻을 수 있습니다."));
+        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         return stack;
     }
 

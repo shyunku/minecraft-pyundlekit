@@ -198,6 +198,10 @@ public final class FoodService implements Listener {
 
     /** /pyundle food give <id|all|cooking_pot> [n] [player] | selftest */
     /** Food ids for /pyundle food give tab completion. */
+    public FoodItems items() {
+        return items;
+    }
+
     public java.util.Collection<String> foodIds() {
         return settings.foods.keySet();
     }

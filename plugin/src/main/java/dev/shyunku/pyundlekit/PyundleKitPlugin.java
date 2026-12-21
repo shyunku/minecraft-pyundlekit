@@ -1026,6 +1026,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         return menuChannel;
     }
 
+    public dev.shyunku.pyundlekit.food.FoodService getFoodService() {
+        return foodService;
+    }
+
     public dev.shyunku.pyundlekit.gun.GunService getGunService() {
         return gunService;
     }

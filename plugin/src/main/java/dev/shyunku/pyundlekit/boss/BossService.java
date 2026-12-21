@@ -96,6 +96,8 @@ public final class BossService implements Listener {
     private static final int SHIELD_MAX_WAIT = 600;
     private final File dataFile;
     private final YamlConfiguration data;
+    private BossRewards rewards;
+    private final BossBlocks blocks;
 
     public BossService(JavaPlugin plugin, PartyService parties) {
         this.plugin = plugin;
@@ -107,6 +109,8 @@ public final class BossService implements Listener {
             return arena != null && arena.kind == BossKind.EMBER_LORD && arena.fighting() ? 5.0 : 1.0;
         };
         this.settings = BossSettings.load(plugin.getConfig());
+        this.rewards = loadRewards();
+        this.blocks = new BossBlocks(plugin);
         this.entry = new ArenaEntry(plugin, () -> settings, this::enter);
         this.dataFile = new File(plugin.getDataFolder(), "boss-data.yml");
         this.data = YamlConfiguration.loadConfiguration(dataFile);
@@ -118,7 +122,16 @@ public final class BossService implements Listener {
 
     public void enable() {
         arenaWorld.enable();
+        blocks.enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        // rewards that did not fit go in as soon as there is room
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (data.contains("pending." + p.getUniqueId()) && p.getInventory().firstEmpty() >= 0) {
+                    deliverPending(p);
+                }
+            }
+        }, 100L, 100L);
         for (Player p : Bukkit.getOnlinePlayers()) {
             lastInput.put(p.getUniqueId(), System.currentTimeMillis());
             deliverPending(p);
@@ -565,15 +578,32 @@ public final class BossService implements Listener {
                 first.add(fight.kind.id());
                 data.set("firstKill." + key, first);
             }
-            List<ItemStack> items = drops(fight.kind, firstKill);
-            int xp = xp(fight.kind);
+            BossRewards.Table table = rewards.table(fight.kind);
+            List<ItemStack> items = new ArrayList<>();
+            if (firstKill) {
+                items.add(BossItems.trophy(fight.kind));
+            }
+            // the unique item: 25% every kill, the first one included (owner 2026-12-21)
+            if (ThreadLocalRandom.current().nextDouble() < table.unique()) {
+                items.add(BossItems.unique(fight.kind));
+            }
+            List<ItemStack> legendary = new ArrayList<>();
+            for (BossRewards.Draw d : rewards.draw(fight.kind)) {
+                items.add(d.stack());
+                if (d.tier() == 2) {
+                    legendary.add(d.stack());
+                }
+            }
+            int xp = table.xp();
             fight.log("reward %s: %d items, %d xp%s", part.name, items.size(), xp, firstKill ? ", first kill" : "");
-            if (p != null && fight.arena != null) {
-                // the arena is wiped when the run closes: straight into the bag
+            for (ItemStack stack : legendary) {
+                Component got = Component.text(part.name + "님이 ", NamedTextColor.GOLD)
+                    .append(stack.effectiveName().color(NamedTextColor.LIGHT_PURPLE))
+                    .append(Component.text((stack.getAmount() > 1 ? " " + stack.getAmount() + "개" : "") + "를 얻었습니다! (" + fight.kind.label() + " 전설 보상)", NamedTextColor.GOLD));
+                Bukkit.broadcast(got);
+            }
+            if (p != null) {
                 give(p, items);
-                p.giveExp(xp);
-            } else if (p != null && p.getWorld() == fight.center.getWorld()) {
-                dropFor(p, items);
                 p.giveExp(xp);
             } else {
                 addPending(part.id, items, xp);
@@ -586,46 +616,6 @@ public final class BossService implements Listener {
                     p.sendMessage(Component.text("참가 조건(피해 5% 또는 경기장 안 30초)을 채우지 못해 보상이 없습니다.", NamedTextColor.GRAY));
                 }
             }
-        }
-    }
-
-    /** Items for one player (docs 3.1 / 3.3; numbers marked as proposals in the Gravekeeper design). */
-    private static List<ItemStack> drops(BossKind kind, boolean firstKill) {
-        List<ItemStack> items = new ArrayList<>();
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        if (firstKill) {
-            items.add(BossItems.trophy(kind));
-        }
-        if (kind == BossKind.GRAVEKEEPER) {
-            if (firstKill || random.nextDouble() < 0.25) {
-                items.add(BossItems.gravekeeperLantern());
-            }
-            items.add(new ItemStack(Material.SOUL_SOIL, 8 + random.nextInt(9)));
-        }
-        return items;
-    }
-
-    private static int xp(BossKind kind) {
-        if (kind == BossKind.GRAVEKEEPER) {
-            return 1000;
-        }
-        return kind == BossKind.EMBER_LORD ? 1500 : 2500;
-    }
-
-    /** At the player's feet; only they can pick it up, it stays 10 minutes. */
-    private void dropFor(Player p, List<ItemStack> items) {
-        for (ItemStack stack : items) {
-            Item item = p.getWorld().dropItem(p.getLocation(), stack, i -> {
-                i.setOwner(p.getUniqueId());
-                i.setCanMobPickup(false);
-                i.setUnlimitedLifetime(true);
-                i.setPickupDelay(10);
-            });
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (item.isValid()) {
-                    item.remove();
-                }
-            }, settings.rewardDespawnSeconds * 20L);
         }
     }
 
@@ -666,18 +656,68 @@ public final class BossService implements Listener {
         int xp = data.getInt(key + ".xp", 0);
         data.set(key, null);
         save();
-        give(p, items);
         if (xp > 0) {
             p.giveExp(xp);
         }
+        int before = items.stream().mapToInt(ItemStack::getAmount).sum();
+        List<ItemStack> left = fit(p, items);
+        int after = left.stream().mapToInt(ItemStack::getAmount).sum();
+        if (after < before) {
+            p.sendMessage(Component.text("보관 중이던 보상을 가방에 넣었습니다." + (left.isEmpty() ? "" : " (아직 " + left.size() + "칸 분량 남음)"),
+                NamedTextColor.GREEN));
+        }
+        if (!left.isEmpty()) {
+            keep(p.getUniqueId(), left);
+        }
     }
 
-    private static void give(Player p, List<ItemStack> items) {
+    /**
+     * Into the bag; what does not fit is kept and goes in once there is room (owner 2026-12-21: rewards were lost
+     * when the arena world was cleared).
+     */
+    private void give(Player p, List<ItemStack> items) {
         if (items.isEmpty()) {
             return;
         }
-        p.getInventory().addItem(items.toArray(ItemStack[]::new)).values()
-            .forEach(left -> p.getWorld().dropItem(p.getLocation(), left, i -> i.setOwner(p.getUniqueId())));
+        List<ItemStack> left = fit(p, items);
+        if (!left.isEmpty()) {
+            keep(p.getUniqueId(), left);
+            p.sendMessage(Component.text("가방이 꽉 차서 보상 " + left.size() + "칸 분량을 보관합니다. 빈칸이 생기면 바로 넣어 드립니다.",
+                NamedTextColor.YELLOW));
+        }
+    }
+
+    private static List<ItemStack> fit(Player p, List<ItemStack> items) {
+        return new ArrayList<>(p.getInventory().addItem(items.stream().map(ItemStack::clone).toArray(ItemStack[]::new)).values());
+    }
+
+    private void keep(UUID who, List<ItemStack> items) {
+        addPending(who, items, 0);
+    }
+
+    private BossRewards loadRewards() {
+        return new BossRewards(plugin.getConfig().getConfigurationSection("bosses.reward"), this::ourItem, plugin.getLogger());
+    }
+
+    /** One of our items by id (ores, foods, the bullet, boss items), or null. */
+    private ItemStack ourItem(String id, int count) {
+        try {
+            return dev.shyunku.pyundlekit.ore.OreItems.create(id, count);
+        } catch (IllegalArgumentException ignored) {
+            // not an ore item
+        }
+        dev.shyunku.pyundlekit.PyundleKitPlugin pk = (dev.shyunku.pyundlekit.PyundleKitPlugin) plugin;
+        if (dev.shyunku.pyundlekit.gun.GunItems.BULLET.equals(id) && pk.getGunService() != null) {
+            return pk.getGunService().items().bullet(count);
+        }
+        if (pk.getFoodService() != null) {
+            try {
+                return pk.getFoodService().items().create(id, count);
+            } catch (IllegalArgumentException ignored) {
+                // not a food
+            }
+        }
+        return null;
     }
 
     private void save() {
@@ -1153,6 +1193,7 @@ public final class BossService implements Listener {
             case "reload" -> {
                 plugin.reloadConfig();
                 settings = BossSettings.load(plugin.getConfig());
+                rewards = loadRewards();
                 sender.sendMessage(Component.text("보스 설정을 다시 불러왔습니다(진행 중인 전투는 다음 전투부터).", NamedTextColor.GREEN));
             }
             case "kit" -> {
