@@ -651,7 +651,8 @@ public final class GunService implements Listener {
             }
             amount *= settings.pvpMultiplier;
         }
-        if (target instanceof Boss) {
+        // vanilla bosses and ours (#49.4: the same boss tag as the astrite bonus and the achievements)
+        if (target instanceof Boss || target.getScoreboardTags().contains(dev.shyunku.pyundlekit.ore.OreEffects.BOSS_TAG)) {
             amount *= settings.bossMultiplier;
         }
         if (target instanceof Wither wither && wither.getHealth() <= maxHealth(wither) / 2) {
