@@ -463,6 +463,9 @@ bosses:
     leaveSeconds: 900
     enrageDamage: 1.5
     enrageSpeed: 1.2
+  seal:
+    # seal recipes take vanilla stand-ins for elite materials until elite mobs drop them (#36.4); false once they do
+    tempRecipes: true
   reward:
     contributeDamageShare: 0.05
     contributeSeconds: 30

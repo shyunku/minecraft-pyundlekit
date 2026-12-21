@@ -82,6 +82,8 @@ public final class BossSettings {
     public int contributeSeconds = 30;
     public int idleSeconds = 60;
     public int rewardDespawnSeconds = 600;
+    /** Vanilla stand-ins for elite materials in seal recipes, until elite mobs drop them (#36.4). */
+    public boolean sealTempRecipes = true;
 
     /** Per boss: base health (1 player). */
     public final Map<String, Double> health = new HashMap<>(Map.of(
@@ -150,6 +152,7 @@ public final class BossSettings {
         s.contributeSeconds = b.getInt("reward.contributeSeconds", s.contributeSeconds);
         s.idleSeconds = b.getInt("reward.idleSeconds", s.idleSeconds);
         s.rewardDespawnSeconds = b.getInt("reward.despawnSeconds", s.rewardDespawnSeconds);
+        s.sealTempRecipes = b.getBoolean("seal.tempRecipes", s.sealTempRecipes);
         return s;
     }
 

@@ -38,6 +38,7 @@ public final class PyundleItems {
             ids.add(kind.id() + "_trophy");
         }
         ids.addAll(List.of("gravekeeper_lantern", "ember_furnace", "void_pearl"));
+        ids.addAll(dev.shyunku.pyundlekit.boss.EliteItems.ids());
         return new ArrayList<>(ids);
     }
 
@@ -104,6 +105,9 @@ public final class PyundleItems {
             if (key.equals(kind.id() + "_trophy")) {
                 return BossItems.trophy(kind);
             }
+        }
+        if (dev.shyunku.pyundlekit.boss.EliteItems.has(key)) {
+            return dev.shyunku.pyundlekit.boss.EliteItems.create(key, count);
         }
         return switch (key) {
             case "gravekeeper_lantern" -> BossItems.gravekeeperLantern();
