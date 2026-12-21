@@ -78,6 +78,16 @@ public final class EliteMobs implements Listener {
     public static final String FRENZY = "frenzy_blaze";
 
     private static final double CHANCE = 0.04;
+    /**
+     * Mob-farm guard (owner 2026-12-22): for 5 minutes after an elite appears, the 3x3 chunks around it make elites
+     * 10x less often. Another one inside renews the 5 minutes; kept in memory only.
+     */
+    private static final long FARM_TICKS = 5 * 60 * 20;
+    private static final double FARM_FACTOR = 0.1;
+    private final Map<ChunkSpot, Long> farmUntil = new HashMap<>();
+
+    private record ChunkSpot(UUID world, int x, int z) {
+    }
     /** Share of the marksman's draws dropped (0: the vanilla rate; owner 2026-12-21 wanted elites faster). */
     private static final double SKIP_SHOT = 0;
     /** The longer rest after a frenzy volley (off since owner 2026-12-21 wanted elites faster). */
@@ -199,10 +209,12 @@ public final class EliteMobs implements Listener {
             case BLAZE -> FRENZY;
             default -> null;
         };
-        if (kind == null || ThreadLocalRandom.current().nextDouble() >= CHANCE) {
+        Location l = event.getLocation();
+        ChunkSpot spot = new ChunkSpot(l.getWorld().getUID(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
+        double chance = farmUntil.getOrDefault(spot, 0L) > tick ? CHANCE * FARM_FACTOR : CHANCE;
+        if (kind == null || ThreadLocalRandom.current().nextDouble() >= chance) {
             return;
         }
-        Location l = event.getLocation();
         boolean playerNear = false;
         for (Player p : l.getWorld().getPlayers()) {
             if ((p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)
@@ -213,6 +225,14 @@ public final class EliteMobs implements Listener {
         }
         if (!playerNear || count(l.getWorld(), l, 32) >= NEAR_CAP || total() >= TOTAL_CAP) {
             return;
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                farmUntil.put(new ChunkSpot(spot.world(), spot.x() + dx, spot.z() + dz), tick + FARM_TICKS);
+            }
+        }
+        if (farmUntil.size() > 4096) {
+            farmUntil.values().removeIf(until -> until <= tick);
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (e.isValid()) {
