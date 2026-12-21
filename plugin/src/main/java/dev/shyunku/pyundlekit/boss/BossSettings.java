@@ -83,7 +83,7 @@ public final class BossSettings {
     public int idleSeconds = 60;
     public int rewardDespawnSeconds = 600;
     /** Vanilla stand-ins for elite materials in seal recipes, until elite mobs drop them (#36.4). */
-    public boolean sealTempRecipes = true;
+    public boolean sealTempRecipes = false;
     /** The stronger dragon flies this much faster (+25%), and this much when enraged under 25% (+50%). */
     public double dragonSpeed = 0.25;
     public double dragonEnragedSpeed = 0.5;
