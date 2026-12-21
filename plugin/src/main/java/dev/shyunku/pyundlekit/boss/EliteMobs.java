@@ -75,6 +75,10 @@ public final class EliteMobs implements Listener {
     public static final String FRENZY = "frenzy_blaze";
 
     private static final double CHANCE = 0.04;
+    /** Share of the marksman's draws dropped (0: the vanilla rate; owner 2026-12-21 wanted elites faster). */
+    private static final double SKIP_SHOT = 0;
+    /** The longer rest after a frenzy volley (off since owner 2026-12-21 wanted elites faster). */
+    private static final boolean BLAZE_REST = false;
     private static final int NEAR_CAP = 2;
     private static final int TOTAL_CAP = 24;
     private static final long READY_TICKS = 72000;
@@ -222,7 +226,9 @@ public final class EliteMobs implements Listener {
         switch (kind) {
             case BERSERKER -> {
                 scale(e, 1.1);
-                mul(e, Attribute.MOVEMENT_SPEED, 1.35);
+                // owner 2026-12-21 after testing: stronger all round (health, speed, swing)
+                health(e, 30);
+                mul(e, Attribute.MOVEMENT_SPEED, 1.5);
                 mul(e, Attribute.ATTACK_DAMAGE, 1.5);
                 set(e, Attribute.FOLLOW_RANGE, 16);
             }
@@ -230,13 +236,15 @@ public final class EliteMobs implements Listener {
                 Creeper c = (Creeper) e;
                 scale(e, 1.3);
                 c.setExplosionRadius(5);
-                c.setMaxFuseTicks(40);
-                mul(e, Attribute.MOVEMENT_SPEED, 0.85);
+                // the vanilla fuse (1.5 s); the size and the glow are the tell
+                c.setMaxFuseTicks(30);
+                health(e, 30);
+                mul(e, Attribute.MOVEMENT_SPEED, 1.1);
             }
             case MARKSMAN -> {
                 scale(e, 0.9);
-                set(e, Attribute.MAX_HEALTH, 30);
-                e.setHealth(30);
+                health(e, 34);
+                mul(e, Attribute.MOVEMENT_SPEED, 1.2);
                 if (gear != null) {
                     ItemStack hood = ItemStack.of(Material.LEATHER_HELMET);
                     hood.editMeta(LeatherArmorMeta.class, m -> m.setColor(org.bukkit.Color.fromRGB(0x5A4632)));
@@ -245,22 +253,29 @@ public final class EliteMobs implements Listener {
                 }
             }
             case LEAPER -> {
-                set(e, Attribute.MAX_HEALTH, 12);
-                e.setHealth(12);
+                health(e, 20);
+                mul(e, Attribute.MOVEMENT_SPEED, 1.2);
+                mul(e, Attribute.ATTACK_DAMAGE, 1.5);
             }
             case DEEP -> {
                 if (gear != null) {
                     gear.setItemInMainHand(ItemStack.of(Material.TRIDENT));
                     gear.setItemInMainHandDropChance(0.085f);
                 }
+                health(e, 30);
+                mul(e, Attribute.ATTACK_DAMAGE, 1.3);
             }
             case FRENZY -> {
-                set(e, Attribute.MAX_HEALTH, 14);
-                e.setHealth(14);
+                health(e, 24);
             }
             default -> {
             }
         }
+    }
+
+    private static void health(LivingEntity e, double h) {
+        set(e, Attribute.MAX_HEALTH, h);
+        e.setHealth(h);
     }
 
     private void scale(LivingEntity e, double s) {
@@ -379,7 +394,9 @@ public final class EliteMobs implements Listener {
             s.setAI(true);
             Vector v = target.getLocation().toVector().subtract(s.getLocation().toVector());
             double len = v.length();
-            s.setVelocity(v.normalize().multiply(Math.min(1.6, len * 0.17)).setY(0.55));
+            // a high, long arc (owner 2026-12-21): about 3.5 blocks up, landing on the target 8-10 blocks away
+            // (air drag 0.91 a tick over the ~20 ticks in the air carries about 9.4x the start speed)
+            s.setVelocity(v.setY(0).normalize().multiply(Math.min(1.2, len / 9.4)).setY(0.75));
             s.addScoreboardTag("pyundle_leaping");
             // the gap after the leap
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -392,7 +409,7 @@ public final class EliteMobs implements Listener {
                         }
                     }, 30L);
                 }
-            }, 16L);
+            }, 24L);
         }, 12L);
     }
 
@@ -404,9 +421,9 @@ public final class EliteMobs implements Listener {
         }
     }
 
-    /** Twice as fast in water, 40% slower on land. */
+    /** 2.2x as fast in water, 20% slower on land. */
     private void deep(Drowned d) {
-        mul(d, Attribute.MOVEMENT_SPEED, d.isInWater() ? 2.0 : 0.6);
+        mul(d, Attribute.MOVEMENT_SPEED, d.isInWater() ? 2.2 : 0.8);
     }
 
     /**
@@ -447,7 +464,8 @@ public final class EliteMobs implements Listener {
                 || breaking.containsKey(key)) {
                 continue;
             }
-            long length = Math.round(40 + 80 * Math.min(1, hard / 2.0));
+            // 1.3-4 s (owner 2026-12-21: 1.5x faster than 2-6 s)
+            long length = Math.round((40 + 80 * Math.min(1, hard / 2.0)) / 1.5);
             breaking.put(key, new Breaking(z.getUniqueId(), tick, length, ThreadLocalRandom.current().nextInt()));
             return;
         }
@@ -521,7 +539,7 @@ public final class EliteMobs implements Listener {
     /** Shoots about 1.3x less often: some draws are dropped. */
     @EventHandler(ignoreCancelled = true)
     public void onShoot(org.bukkit.event.entity.EntityShootBowEvent event) {
-        if (MARKSMAN.equals(kind(event.getEntity())) && ThreadLocalRandom.current().nextDouble() < 0.23) {
+        if (MARKSMAN.equals(kind(event.getEntity())) && ThreadLocalRandom.current().nextDouble() < SKIP_SHOT) {
             event.setCancelled(true);
         }
     }
@@ -533,9 +551,9 @@ public final class EliteMobs implements Listener {
         Entity damager = event.getDamager();
         String kind = kind(damager);
         if (BERSERKER.equals(kind)) {
-            // a hit every 2 s instead of every 1 s
+            // a hit every 1.25 s (vanilla 1 s; was 2 s until owner 2026-12-21 asked for faster elites)
             long last = lastHit.getOrDefault(damager.getUniqueId(), -100L);
-            if (tick - last < 40) {
+            if (tick - last < 25) {
                 event.setCancelled(true);
                 return;
             }
@@ -568,7 +586,7 @@ public final class EliteMobs implements Listener {
         // a volley is three shots; after it the rest is 1.3x: the blaze loses its target for 1.5 s when it
         // would start the next one
         int shot = volley.merge(blaze.getUniqueId(), 1, Integer::sum);
-        if (shot >= 3) {
+        if (BLAZE_REST && shot >= 3) {
             volley.remove(blaze.getUniqueId());
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (blaze.isValid() && blaze.getTarget() instanceof LivingEntity target) {
