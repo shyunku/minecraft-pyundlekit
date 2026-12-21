@@ -254,6 +254,8 @@ public final class EliteMobs implements Listener {
                 scale(e, 0.9);
                 health(e, 34);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.2);
+                // sees and shoots from 2.5x as far (owner 2026-12-21): 16 -> 40 blocks
+                set(e, Attribute.FOLLOW_RANGE, 40);
                 if (gear != null) {
                     ItemStack hood = ItemStack.of(Material.LEATHER_HELMET);
                     hood.editMeta(LeatherArmorMeta.class, m -> m.setColor(org.bukkit.Color.fromRGB(0x5A4632)));
@@ -328,6 +330,7 @@ public final class EliteMobs implements Listener {
                     case MARKSMAN -> {
                         marksman((Skeleton) e);
                         keepRange((Skeleton) e);
+                        widenBow((Skeleton) e);
                     }
                     case LEAPER -> leaper((Spider) e);
                     case DEEP -> deep((Drowned) e);
@@ -568,8 +571,41 @@ public final class EliteMobs implements Listener {
     /** Shoots about 1.3x less often: some draws are dropped. */
     @EventHandler(ignoreCancelled = true)
     public void onShoot(org.bukkit.event.entity.EntityShootBowEvent event) {
-        if (MARKSMAN.equals(kind(event.getEntity())) && ThreadLocalRandom.current().nextDouble() < SKIP_SHOT) {
+        if (!MARKSMAN.equals(kind(event.getEntity()))) {
+            return;
+        }
+        if (ThreadLocalRandom.current().nextDouble() < SKIP_SHOT) {
             event.setCancelled(true);
+            return;
+        }
+        if (!(event.getEntity() instanceof Skeleton s) || !(s.getTarget() instanceof LivingEntity t)
+            || !(event.getProjectile() instanceof org.bukkit.entity.AbstractArrow arrow)) {
+            return;
+        }
+        // vanilla shoots at 1.6 and lifts by 0.2 x distance, which falls short well before 37 blocks; past 16
+        // blocks the arrow flies faster (up to 3.0, a full player bow) and is aimed over the drop. Arrow damage
+        // grows with speed, so the base damage is cut by the same ratio: a hit lands as hard as a vanilla one.
+        Vector from = arrow.getLocation().toVector();
+        Vector to = t.getLocation().toVector().add(new Vector(0, t.getHeight() * 0.33, 0));
+        Vector d = to.clone().subtract(from);
+        double flat = Math.hypot(d.getX(), d.getZ());
+        if (flat <= 16) {
+            return;
+        }
+        double speed = Math.min(3.0, flat * 0.1);
+        // ticks in the air with 1% drag a tick, then the drop under 0.05 gravity over those ticks
+        double ticks = Math.log(1 - flat * 0.01 / speed) / Math.log(0.99);
+        if (Double.isNaN(ticks)) {
+            ticks = flat / speed * 1.2;
+        }
+        double drop = 0.05 * ticks * ticks / 2 * 0.9;
+        Vector aim = new Vector(d.getX(), d.getY() + drop, d.getZ()).normalize();
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        aim.add(new Vector(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).multiply(0.008)).normalize();
+        double was = arrow.getVelocity().length();
+        arrow.setVelocity(aim.multiply(speed));
+        if (was > 0) {
+            arrow.setDamage(arrow.getDamage() * was / speed);
         }
     }
 
@@ -717,50 +753,88 @@ public final class EliteMobs implements Listener {
     }
 
     private static final int BLAZE_REST_CUT = 40;
-    private boolean blazeGoalBroken;
+    /** The marksman's bow range: vanilla 15 blocks x2.5. */
+    private static final float MARKSMAN_RANGE = 37.5f;
+    private boolean goalsBroken;
+    private java.lang.reflect.Field goalSelectorField;
 
     /**
-     * Cuts the vanilla blaze's rest after a volley. The attack goal has no API, so its private counters are reached
-     * by reflection on the Mojang-mapped server (Blaze$BlazeAttackGoal.attackStep/attackTime). Only acts right after
-     * a volley ends (step back to 0 with the 100-tick rest still mostly left); fails once and quietly turns off.
+     * A vanilla goal object of this mob whose class name ends with the suffix, or null. Goals have no API for their
+     * timers and ranges, so they are reached by reflection on the Mojang-mapped server; on the first failure this
+     * logs once and turns itself off (the mob then plays vanilla).
      */
+    private Object vanillaGoal(Mob mob, String suffix) {
+        if (goalsBroken || !mob.isValid()) {
+            return null;
+        }
+        try {
+            Object handle = mob.getClass().getMethod("getHandle").invoke(mob);
+            if (goalSelectorField == null) {
+                for (Class<?> c = handle.getClass(); c != null && goalSelectorField == null; c = c.getSuperclass()) {
+                    try {
+                        goalSelectorField = c.getDeclaredField("goalSelector");
+                    } catch (NoSuchFieldException ignored) {
+                        // keep walking up
+                    }
+                }
+                if (goalSelectorField == null) {
+                    throw new NoSuchFieldException("goalSelector");
+                }
+                goalSelectorField.setAccessible(true);
+            }
+            Object selector = goalSelectorField.get(handle);
+            for (Object wrapped : (Iterable<?>) selector.getClass().getMethod("getAvailableGoals").invoke(selector)) {
+                Object goal = wrapped.getClass().getMethod("getGoal").invoke(wrapped);
+                if (goal.getClass().getName().endsWith(suffix)) {
+                    return goal;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+        }
+        return null;
+    }
+
+    private java.lang.reflect.Field goalField(Object goal, String name) throws NoSuchFieldException {
+        java.lang.reflect.Field f = goal.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    /** Cuts the vanilla blaze's rest right after a volley (step back to 0 with most of the 100-tick rest left). */
     private void shortenBlazeRest(Blaze blaze) {
-        if (blazeGoalBroken || !blaze.isValid()) {
+        Object goal = vanillaGoal(blaze, "BlazeAttackGoal");
+        if (goal == null) {
             return;
         }
         try {
-            Object handle = blaze.getClass().getMethod("getHandle").invoke(blaze);
-            java.lang.reflect.Field selectorField = null;
-            for (Class<?> c = handle.getClass(); c != null && selectorField == null; c = c.getSuperclass()) {
-                try {
-                    selectorField = c.getDeclaredField("goalSelector");
-                } catch (NoSuchFieldException ignored) {
-                    // keep walking up
-                }
-            }
-            if (selectorField == null) {
-                throw new NoSuchFieldException("goalSelector");
-            }
-            selectorField.setAccessible(true);
-            Object selector = selectorField.get(handle);
-            for (Object wrapped : (Iterable<?>) selector.getClass().getMethod("getAvailableGoals").invoke(selector)) {
-                Object goal = wrapped.getClass().getMethod("getGoal").invoke(wrapped);
-                if (!goal.getClass().getName().endsWith("BlazeAttackGoal")) {
-                    continue;
-                }
-                java.lang.reflect.Field step = goal.getClass().getDeclaredField("attackStep");
-                java.lang.reflect.Field time = goal.getClass().getDeclaredField("attackTime");
-                step.setAccessible(true);
-                time.setAccessible(true);
-                int t = time.getInt(goal);
-                if (step.getInt(goal) == 0 && t > 100 - BLAZE_REST_CUT) {
-                    time.setInt(goal, Math.max(1, t - BLAZE_REST_CUT));
-                }
-                return;
+            java.lang.reflect.Field step = goalField(goal, "attackStep");
+            java.lang.reflect.Field time = goalField(goal, "attackTime");
+            int t = time.getInt(goal);
+            if (step.getInt(goal) == 0 && t > 100 - BLAZE_REST_CUT) {
+                time.setInt(goal, Math.max(1, t - BLAZE_REST_CUT));
             }
         } catch (ReflectiveOperationException | RuntimeException ex) {
-            blazeGoalBroken = true;
-            plugin.getLogger().warning("frenzy blaze rest cut off: " + ex);
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+        }
+    }
+
+    /** Widens the skeleton bow goal's range (a new goal object comes with every chunk load, so checked each pass). */
+    private void widenBow(Skeleton s) {
+        Object goal = vanillaGoal(s, "RangedBowAttackGoal");
+        if (goal == null) {
+            return;
+        }
+        try {
+            java.lang.reflect.Field r = goalField(goal, "attackRadiusSqr");
+            if (r.getFloat(goal) < MARKSMAN_RANGE * MARKSMAN_RANGE) {
+                r.setFloat(goal, MARKSMAN_RANGE * MARKSMAN_RANGE);
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
         }
     }
 
