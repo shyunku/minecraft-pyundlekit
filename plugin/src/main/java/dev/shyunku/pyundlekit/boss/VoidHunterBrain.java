@@ -1092,7 +1092,8 @@ public final class VoidHunterBrain extends SimpleBrain {
 
     /** At most 3 vexes a player (owner 2026-12-21), under the shared minion cap. */
     private int vexCap() {
-        return Math.min(fight.minionCap(), 3 * Math.max(1, fight.targets().size()));
+        // owner 2026-12-21: two a player in phase 2, three in phase 3
+        return Math.min(fight.minionCap(), (phase == 2 ? 2 : 3) * Math.max(1, fight.targets().size()));
     }
 
     private void summonVexes(int count) {
