@@ -80,12 +80,15 @@ public final class BossLaser {
             pose.mulPose(new org.joml.Matrix4f().rotation(new Quaternionf().rotationTo(0f, 1f, 0f, (float) (dx / length), (float) (dy / length), (float) (dz / length))));
             pose.mulPose(new org.joml.Matrix4f().rotationY(now / 200f));
             // the wide glow in the boss's colour, then the near-white core
-            // the glow is additive: at full it is drawn at full strength, twice for the core, so it reads in daylight
-            prism(context, pose, length, b.width * 1.5f * flicker, alpha(0.55f * fade) | (b.color & 0xFFFFFF));
-            prism(context, pose, length, b.width * flicker, alpha(fade) | (b.color & 0xFFFFFF));
-            prism(context, pose, length, b.width * 0.55f * flicker, alpha(fade) | mix(b.color, 0xFFFFFF, 0.5f));
-            prism(context, pose, length, b.width * 0.25f, alpha(fade) | 0xFFFFF0);
-            prism(context, pose, length, b.width * 0.25f, alpha(fade) | 0xFFFFF0);
+            // owner 2026-12-21 "still faint": the additive ray type washes out in daylight. Now an unlit core that is
+            // fully opaque at the start (ordinary alpha blending, so the fade still works), a coloured sleeve and a
+            // soft additive glow around it
+            float core = Math.max(0.3f, b.width * 0.4f);
+            float sleeve = Math.max(0.55f, b.width * 0.8f);
+            float glow = Math.max(0.8f, b.width * 1.6f) * flicker;
+            prism(context, pose, false, length, glow, alpha(0.6f * fade) | (b.color & 0xFFFFFF));
+            prism(context, pose, true, length, sleeve, alpha(0.75f * fade) | (b.color & 0xFFFFFF));
+            prism(context, pose, true, length, core, alpha(fade) | 0xFFF6D8);
             pose.popPose();
         }
     }
@@ -101,27 +104,22 @@ public final class BossLaser {
         return (r << 16) | (g << 8) | bl;
     }
 
-    /** A square column along +Y, width wide and length long, as triangles (the dragon ray type is additive). */
-    private static void prism(LevelRenderContext context, PoseStack pose, float length, float width, int color) {
+    /** A square column along +Y, both faces of each side: triangles for the ray type, quads for debug quads. */
+    private static void prism(LevelRenderContext context, PoseStack pose, boolean quads, float length, float width, int color) {
         float h = width / 2f;
         float[][] corners = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
-        context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.dragonRays(), (at, vc) -> {
+        context.submitNodeCollector().submitCustomGeometry(pose, quads ? RenderTypes.debugQuads() : RenderTypes.dragonRays(), (at, vc) -> {
             for (int i = 0; i < 4; i++) {
                 float[] a = corners[i];
                 float[] c = corners[(i + 1) % 4];
-                vc.addVertex(at, a[0], 0, a[1]).setColor(color);
-                vc.addVertex(at, c[0], 0, c[1]).setColor(color);
-                vc.addVertex(at, c[0], length, c[1]).setColor(color);
-                vc.addVertex(at, a[0], 0, a[1]).setColor(color);
-                vc.addVertex(at, c[0], length, c[1]).setColor(color);
-                vc.addVertex(at, a[0], length, a[1]).setColor(color);
-                // the back faces too, so it shows from inside and from any side
-                vc.addVertex(at, c[0], length, c[1]).setColor(color);
-                vc.addVertex(at, c[0], 0, c[1]).setColor(color);
-                vc.addVertex(at, a[0], 0, a[1]).setColor(color);
-                vc.addVertex(at, a[0], length, a[1]).setColor(color);
-                vc.addVertex(at, c[0], length, c[1]).setColor(color);
-                vc.addVertex(at, a[0], 0, a[1]).setColor(color);
+                float[][] face = {{a[0], 0, a[1]}, {c[0], 0, c[1]}, {c[0], length, c[1]}, {a[0], length, a[1]}};
+                for (int side = 0; side < 2; side++) {
+                    int[] order = side == 0 ? (quads ? new int[] {0, 1, 2, 3} : new int[] {0, 1, 2, 0, 2, 3})
+                        : (quads ? new int[] {3, 2, 1, 0} : new int[] {2, 1, 0, 3, 2, 0});
+                    for (int k : order) {
+                        vc.addVertex(at, face[k][0], face[k][1], face[k][2]).setColor(color);
+                    }
+                }
             }
         });
     }
