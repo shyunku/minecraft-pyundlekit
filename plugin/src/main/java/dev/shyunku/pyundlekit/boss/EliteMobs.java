@@ -267,7 +267,9 @@ public final class EliteMobs implements Listener {
         }
         switch (kind) {
             case BERSERKER -> {
-                scale(e, 1.1);
+                // vanilla size (owner 2026-12-21, was 1.1): 2.15 blocks tall it could not pass doors or 2-high tunnels;
+                // its own skin tells it apart now
+                scale(e, 1.0);
                 // owner 2026-12-21 after testing: stronger all round (health, speed, swing)
                 health(e, 30);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.5);
@@ -606,6 +608,11 @@ public final class EliteMobs implements Listener {
      */
     private void berserker(Zombie z) {
         UUID id = z.getUniqueId();
+        AttributeInstance size = z.getAttribute(Attribute.SCALE);
+        if (size != null && size.getBaseValue() > 1.0) {
+            // ones made at 1.1 before 2026-12-21
+            size.setBaseValue(1.0);
+        }
         LivingEntity t = z.getTarget();
         if (TEST_ANY_TARGET && tick % 40 == 0) {
             plugin.getLogger().info("[elite-ai] berserker target=" + t);
