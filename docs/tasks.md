@@ -15,6 +15,7 @@
 
 | Index | Tag | Updated | Status | Completed | Deps | 항목 | 완료 조건 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [57](tasks/0057.md) | plugin+client/item-ids | 26.12.21 20:47 | 🟡 WIP |  |  | 아이템 고유 ID 표시·통합 지급 | F3+H 툴팁에 pyundlekit:<id>를 보이고 /pyundle give <id>로 우리 아이템을 모두 줄 수 있게 한 뒤 배포한다. |
 | [56](tasks/0056.md) | plugin+client/menu-star | 26.12.21 05:05 | 🟡 WIP |  |  | 네더의 별 메뉴 아이템 제거 | 9번 칸 네더의 별을 없애고 접속할 때마다 편들 메뉴 키를 안내해 배포한다. |
 | [54](tasks/0054.md) | docs/leftovers | 26.12.18 19:17 | 🔴 TODO |  |  | 남은 자잘한 일 모음 | 다른 태스크에 없는 문서 정리·보류 항목(운영 문서, 지난 시안, 키트 스마트 앱 컨트롤)을 처리하거나 보류 사유를 남긴다. |
 | [53](tasks/0053.md) | deployment/security | 26.12.18 19:17 | 🔴 TODO |  |  | 오픈 전 운영·보안 점검 | SSH·포트·RCON·관리자 로그인·디스크·백업·알림·업데이트 정책을 점검하고 빈 곳을 메운다. |

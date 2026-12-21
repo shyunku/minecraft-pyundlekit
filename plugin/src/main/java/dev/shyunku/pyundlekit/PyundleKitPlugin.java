@@ -104,7 +104,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         // /pyundle through Brigadier: argument names show above the chat input; the old handler does the work
         getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
             event -> event.registrar().register(PyundleBrigadier.tree(ADMIN_PERMISSION,
-                new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of()),
+                new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of(), items::ids),
                 (src, args) -> onCommand(src.getSender(), null, "pyundle", args)).build(), "Pyundle admin commands."));
         // /boss leave (= /보스 나가기) for everyone: out of the boss arena at once
         getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
@@ -503,7 +503,37 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             return List.of();
         }
-        return new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of()).complete(args);
+        return new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of(), items::ids).complete(args);
+    }
+
+    /** /pyundle give &lt;id&gt; [amount] [player]: any item of ours by its id (owner 2026-12-21). */
+    private boolean giveCommand(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Component.text("/pyundle give <id> [개수] [플레이어]", NamedTextColor.YELLOW));
+            return true;
+        }
+        Player target = args.length >= 4 ? Bukkit.getPlayerExact(args[3]) : sender instanceof Player p ? p : null;
+        if (target == null) {
+            sender.sendMessage(Component.text("대상 플레이어가 없습니다.", NamedTextColor.RED));
+            return true;
+        }
+        int n;
+        try {
+            n = args.length >= 3 ? Math.max(1, Math.min(6400, Integer.parseInt(args[2]))) : 1;
+        } catch (NumberFormatException e) {
+            sender.sendMessage(Component.text("개수는 숫자로 적어 주세요.", NamedTextColor.RED));
+            return true;
+        }
+        List<ItemStack> stacks = items.create(args[1], n);
+        if (stacks.isEmpty()) {
+            sender.sendMessage(Component.text("없는 아이템: " + args[1], NamedTextColor.RED));
+            return true;
+        }
+        target.getInventory().addItem(stacks.toArray(ItemStack[]::new)).values()
+            .forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
+        sender.sendMessage(Component.text(target.getName() + "에게 pyundlekit:" + args[1].replaceFirst("^pyundlekit:", "") + " " + n + "개를 줬습니다.",
+            NamedTextColor.GREEN));
+        return true;
     }
 
     @Override
@@ -513,6 +543,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length >= 1 && args[0].equalsIgnoreCase("give")) {
+            return giveCommand(sender, args);
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("food") && foodService != null) {
             return foodService.command(sender, args);
         }
@@ -1024,6 +1057,12 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     public MenuChannel getMenuChannel() {
         return menuChannel;
+    }
+
+    private final PyundleItems items = new PyundleItems(this);
+
+    public PyundleItems items() {
+        return items;
     }
 
     public dev.shyunku.pyundlekit.food.FoodService getFoodService() {

@@ -18,20 +18,23 @@ final class PyundleTab {
         "fireball", "gaze", "throw", "pillar", "nova", "leap", "core", "wave", "scythe", "clones", "dash", "grid", "harvest");
 
     private final Supplier<Collection<String>> foods;
+    private final Supplier<Collection<String>> items;
 
-    PyundleTab(Supplier<Collection<String>> foods) {
+    PyundleTab(Supplier<Collection<String>> foods, Supplier<Collection<String>> items) {
         this.foods = foods;
+        this.items = items;
     }
 
     List<String> complete(String[] a) {
         int n = a.length;
         String last = n == 0 ? "" : a[n - 1];
         if (n <= 1) {
-            return filter(List.of("boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
+            return filter(List.of("give", "boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
         }
         String top = a[0].toLowerCase(Locale.ROOT);
         String sub = a[1].toLowerCase(Locale.ROOT);
         List<String> options = switch (top) {
+            case "give" -> n == 2 ? new ArrayList<>(items.get()) : n == 3 ? List.of("1", "16", "64") : n == 4 ? players() : List.of();
             case "boss" -> boss(n, sub, a);
             case "gun" -> n == 2 ? List.of("give", "info", "trace")
                 : sub.equals("give") ? (n == 3 ? List.of("pistol", "pistol_part", "pistol_cylinder", "bullet", "all")

@@ -19,6 +19,7 @@ final class PyundleBrigadier {
 
     /** Each line is one path; &lt;name&gt; is a word argument, &lt;name...&gt; takes the rest of the line. */
     private static final List<String> PATHS = List.of(
+        "give <item> <amount> <player>",
         "boss enter <boss> <leader>",
         "boss close", "boss arenas", "boss info", "boss reset", "boss reload",
         "boss summon <boss> <players> <x> <y> <z> <world>",

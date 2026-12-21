@@ -699,25 +699,9 @@ public final class BossService implements Listener {
         return new BossRewards(plugin.getConfig().getConfigurationSection("bosses.reward"), this::ourItem, plugin.getLogger());
     }
 
-    /** One of our items by id (ores, foods, the bullet, boss items), or null. */
+    /** One of our items by id (ores, foods, guns, boss items), or null. */
     private ItemStack ourItem(String id, int count) {
-        try {
-            return dev.shyunku.pyundlekit.ore.OreItems.create(id, count);
-        } catch (IllegalArgumentException ignored) {
-            // not an ore item
-        }
-        dev.shyunku.pyundlekit.PyundleKitPlugin pk = (dev.shyunku.pyundlekit.PyundleKitPlugin) plugin;
-        if (dev.shyunku.pyundlekit.gun.GunItems.BULLET.equals(id) && pk.getGunService() != null) {
-            return pk.getGunService().items().bullet(count);
-        }
-        if (pk.getFoodService() != null) {
-            try {
-                return pk.getFoodService().items().create(id, count);
-            } catch (IllegalArgumentException ignored) {
-                // not a food
-            }
-        }
-        return null;
+        return ((dev.shyunku.pyundlekit.PyundleKitPlugin) plugin).items().one(id, count);
     }
 
     private void save() {
