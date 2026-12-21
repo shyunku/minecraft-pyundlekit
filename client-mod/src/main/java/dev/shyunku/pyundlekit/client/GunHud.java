@@ -208,14 +208,14 @@ public final class GunHud {
         lines(g, cx, cy, gap, len, th, shade, 1);
         lines(g, cx, cy, gap, len, th, white, 0);
 
-        // magazine pips: no border, thin, a small gap between
+        // magazine pips: no border, thin, a small gap between; 21 px off the centre so they clear the reload ring (owner 2026-12-21)
         int n = magazine;
         int left = loaded(player.getMainHandItem());
         int pw = Math.max(1, Math.round(4.8f * u));
         int ph = Math.round(10 * u);
         int step = pw + Math.max(1, Math.round(3 * u));
-        int ox = cx + Math.round(16 * u);
-        int oy = cy + Math.round(16 * u);
+        int ox = cx + Math.round(21 * u);
+        int oy = cy + Math.round(21 * u);
         for (int i = 0; i < n; i++) {
             int x = ox + i * step;
             g.fill(x, oy, x + pw, oy + ph, i < left ? 0xFFFFD84A : 0xFF6B6B6B);
