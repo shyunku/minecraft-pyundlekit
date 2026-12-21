@@ -215,6 +215,10 @@ public final class EliteMobs implements Listener {
     public void make(LivingEntity e, String kind) {
         e.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind);
         e.addScoreboardTag(OreEffects.ELITE_TAG);
+        // players already seeing it (an admin spawn) get its look now; everyone else when it comes into view
+        for (Player p : e.getTrackedBy()) {
+            sendLook(p, e, kind);
+        }
         EntityEquipment gear = e.getEquipment();
         if (gear != null) {
             gear.setHelmetDropChance(0);
@@ -682,6 +686,35 @@ public final class EliteMobs implements Listener {
         if (kind(event.getEntity()) != null) {
             event.setCancelled(true);
         }
+    }
+
+    // ---- client look (#36 plan 2.4): the client mod swaps the texture of mobs on this list ----
+
+    @EventHandler
+    public void onTrack(io.papermc.paper.event.player.PlayerTrackEntityEvent event) {
+        String kind = kind(event.getEntity());
+        if (kind != null) {
+            sendLook(event.getPlayer(), event.getEntity(), kind);
+        }
+    }
+
+    @EventHandler
+    public void onUntrack(io.papermc.paper.event.player.PlayerUntrackEntityEvent event) {
+        if (kind(event.getEntity()) != null) {
+            sendLook(event.getPlayer(), event.getEntity(), "");
+        }
+    }
+
+    /** {"t":"elite","id":entity id,"k":kind} ("" when it leaves view or stops being an elite). */
+    private void sendLook(Player p, Entity e, String kind) {
+        if (!(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("t", "elite");
+        m.addProperty("id", e.getEntityId());
+        m.addProperty("k", kind);
+        kit.getMenuChannel().sendRaw(p, m);
     }
 
     @EventHandler(ignoreCancelled = true)

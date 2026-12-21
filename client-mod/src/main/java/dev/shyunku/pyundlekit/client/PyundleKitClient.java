@@ -55,6 +55,7 @@ public final class PyundleKitClient implements ClientModInitializer {
             SocialHud.clear();
             Pings.clear();
             Toasts.clear();
+            Elites.clear();
         });
         ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
         // the trade chest opens as a plain chest screen; show it in the trade layout instead
@@ -294,6 +295,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("achievement".equals(message.get("t").getAsString())) {
             AchievementToast.handle(message);
+            return;
+        }
+
+        if ("elite".equals(message.get("t").getAsString())) {
+            Elites.handle(message);
             return;
         }
 

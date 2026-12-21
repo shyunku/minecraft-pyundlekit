@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "pyundlekit:block/ember_furnace_top",
+    "front": "pyundlekit:block/ember_furnace_front_on",
+    "side": "pyundlekit:block/ember_furnace_side"
+  }
+}

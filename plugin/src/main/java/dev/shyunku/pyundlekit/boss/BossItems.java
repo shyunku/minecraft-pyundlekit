@@ -24,7 +24,7 @@ public final class BossItems {
     }
 
     public static ItemStack seal(BossKind kind) {
-        ItemStack stack = base(kind.sealId(), kind.label() + " 소환 인장", Material.NETHERITE_SCRAP, kind.sealLook());
+        ItemStack stack = base(kind.sealId(), kind.label() + " 소환 인장", Material.NETHERITE_SCRAP, OreItems.NS + ":" + kind.sealId());
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
         stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.setData(DataComponentTypes.LORE, lore(
@@ -35,7 +35,7 @@ public final class BossItems {
 
     /** First-kill trophy: worn on the head as decoration. */
     public static ItemStack trophy(BossKind kind) {
-        ItemStack stack = base(kind.id() + "_trophy", kind.label() + " 트로피", Material.NETHERITE_SCRAP, "minecraft:wither_skeleton_skull");
+        ItemStack stack = base(kind.id() + "_trophy", kind.label() + " 트로피", Material.NETHERITE_SCRAP, OreItems.NS + ":" + kind.id() + "_trophy");
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         stack.setData(DataComponentTypes.EQUIPPABLE, Equippable.equippable(EquipmentSlot.HEAD).build());
         stack.setData(DataComponentTypes.LORE, lore(kind.object() + " 처음 쓰러뜨린 기념입니다.", "머리에 쓸 수 있습니다."));
@@ -76,13 +76,13 @@ public final class BossItems {
         return kind == BossKind.EMBER_LORD ? emberFurnace() : voidPearl();
     }
 
-    /** Vanilla look for now (art comes later): the base item's own model, with a glint. */
+    /** Own art from the client mod (pyundlekit:<id>) on the base item. */
     private static ItemStack unique(String id, String name, Material material) {
         ItemStack stack = ItemStack.of(material);
         stack.editMeta(meta -> meta.getPersistentDataContainer().set(OreItems.ID_KEY, PersistentDataType.STRING, id));
+        stack.setData(DataComponentTypes.ITEM_MODEL, Key.key(OreItems.NS, id));
         stack.setData(DataComponentTypes.ITEM_NAME, Component.text(name, NamedTextColor.GOLD));
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
-        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         return stack;
     }
 

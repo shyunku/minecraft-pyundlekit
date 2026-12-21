@@ -17,7 +17,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Seal materials (#36.4): one per elite mob, and the dragon scale. They only go into summon seals (the scale also
- * mends elytra). Until their art exists they borrow a vanilla look with a glint.
+ * mends elytra). Their art lives in the client mod (pyundlekit:item/<id>).
  */
 public final class EliteItems {
     public static final String ROTTEN_HEART = "rotten_heart";
@@ -61,10 +61,10 @@ public final class EliteItems {
         }
         ItemStack stack = ItemStack.of(Material.NETHERITE_SCRAP, Math.max(1, amount));
         stack.editMeta(meta -> meta.getPersistentDataContainer().set(OreItems.ID_KEY, PersistentDataType.STRING, id));
-        stack.setData(DataComponentTypes.ITEM_MODEL, Key.key(def.look()));
+        // own art in the client mod since 2026-12-21; the vanilla look stays as the fallback note in DEFS
+        stack.setData(DataComponentTypes.ITEM_MODEL, Key.key(OreItems.NS, id));
         stack.setData(DataComponentTypes.ITEM_NAME, Component.text(def.name()));
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 64);
-        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.unsetData(DataComponentTypes.DAMAGE_RESISTANT);
         List<Component> lore = new ArrayList<>();
         lore.add(line(def.from() + "에게서 얻는 보스 소환 인장 재료입니다."));
