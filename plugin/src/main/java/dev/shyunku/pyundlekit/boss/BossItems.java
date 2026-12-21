@@ -53,7 +53,7 @@ public final class BossItems {
     /** The Ember Lord's furnace: burns without fuel at vanilla speed (BossBlocks). */
     public static ItemStack emberFurnace() {
         ItemStack stack = unique("ember_furnace", "잿불 화로", Material.FURNACE);
-        stack.setData(DataComponentTypes.LORE, lore("연료 없이 계속 탑니다. 굽는 속도는 화로와 같습니다.",
+        stack.setData(DataComponentTypes.LORE, lore("연료 없이 계속 탑니다. 용광로·훈연기만큼 빠르고,", "화로·용광로·훈연기로 굽는 것은 모두 구울 수 있습니다.",
             "잿불 골렘에게서만 얻을 수 있습니다."));
         return stack;
     }

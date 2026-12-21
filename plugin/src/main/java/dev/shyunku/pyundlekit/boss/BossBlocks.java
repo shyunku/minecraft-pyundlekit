@@ -52,6 +52,7 @@ public final class BossBlocks implements Listener {
     private static final int LANTERN_RADIUS = 32;
     private static final double LANTERN_CUT = 0.5;
     private static final int PEARL_COOLDOWN = 300;
+    private static final String EMBER_PREFIX = "ember_";
 
     private final JavaPlugin plugin;
     private final NamespacedKey key;
@@ -72,6 +73,71 @@ public final class BossBlocks implements Listener {
         }
         // the ember furnace never runs out
         Bukkit.getScheduler().runTaskTimer(plugin, this::stoke, 20L, 20L);
+        emberRecipes();
+    }
+
+    /**
+     * The ember furnace cooks everything a furnace, blast furnace or smoker cooks (owner 2026-12-21). Blasting and
+     * smoking recipes whose input no furnace recipe takes (the meteor block) get a furnace copy that only ember
+     * furnaces run.
+     */
+    private void emberRecipes() {
+        List<org.bukkit.inventory.FurnaceRecipe> furnace = new ArrayList<>();
+        List<org.bukkit.inventory.CookingRecipe<?>> others = new ArrayList<>();
+        java.util.Iterator<org.bukkit.inventory.Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            org.bukkit.inventory.Recipe r = it.next();
+            if (r instanceof org.bukkit.inventory.FurnaceRecipe f) {
+                furnace.add(f);
+            } else if (r instanceof org.bukkit.inventory.BlastingRecipe || r instanceof org.bukkit.inventory.SmokingRecipe) {
+                others.add((org.bukkit.inventory.CookingRecipe<?>) r);
+            }
+        }
+        int added = 0;
+        for (org.bukkit.inventory.CookingRecipe<?> r : others) {
+            List<ItemStack> samples = samples(r.getInputChoice());
+            boolean covered = !samples.isEmpty() && samples.stream()
+                .allMatch(sample -> furnace.stream().anyMatch(f -> f.getInputChoice().test(sample)));
+            if (covered || samples.isEmpty()) {
+                continue;
+            }
+            NamespacedKey k = new NamespacedKey(OreItems.NS, EMBER_PREFIX + r.getKey().getNamespace() + "_" + r.getKey().getKey());
+            if (Bukkit.getRecipe(k) != null) {
+                continue;
+            }
+            // furnace times are twice the blasting / smoking times; the ember furnace runs at double speed
+            org.bukkit.inventory.FurnaceRecipe copy = new org.bukkit.inventory.FurnaceRecipe(k, r.getResult(),
+                r.getInputChoice(), r.getExperience(), r.getCookingTime() * 2);
+            Bukkit.addRecipe(copy);
+            added++;
+        }
+        if (added > 0) {
+            plugin.getLogger().info("[boss] ember furnace recipes added: " + added);
+        }
+    }
+
+    private static List<ItemStack> samples(org.bukkit.inventory.RecipeChoice choice) {
+        List<ItemStack> out = new ArrayList<>();
+        if (choice instanceof org.bukkit.inventory.RecipeChoice.ExactChoice e) {
+            out.addAll(e.getChoices());
+        } else if (choice instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice m) {
+            for (Material mat : m.getChoices()) {
+                out.add(ItemStack.of(mat));
+            }
+        }
+        return out;
+    }
+
+    private static boolean emberOnly(org.bukkit.inventory.CookingRecipe<?> recipe) {
+        return recipe != null && recipe.getKey().getNamespace().equals(OreItems.NS) && recipe.getKey().getKey().startsWith(EMBER_PREFIX);
+    }
+
+    /** Ember-only recipes do not run in other furnaces. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSmelt(org.bukkit.event.inventory.FurnaceSmeltEvent event) {
+        if (emberOnly(event.getRecipe()) && !FURNACE.equals(at(event.getBlock()))) {
+            event.setCancelled(true);
+        }
     }
 
     // ---- chunk data ----
@@ -164,6 +230,9 @@ public final class BossBlocks implements Listener {
         Block block = event.getBlockPlaced();
         if (LANTERN.equals(id) || FURNACE.equals(id)) {
             put(block, id);
+            if (block.getState(false) instanceof Furnace furnace) {
+                furnace.setCookSpeedMultiplier(2.0);
+            }
         } else if (at(block) != null) {
             remove(block);
         }
@@ -283,6 +352,10 @@ public final class BossBlocks implements Listener {
                     gone.add(e.getKey());
                     continue;
                 }
+                // blast furnace / smoker speed (owner 2026-12-21)
+                if (furnace.getCookSpeedMultiplier() != 2.0) {
+                    furnace.setCookSpeedMultiplier(2.0);
+                }
                 if (furnace.getBurnTime() < 100) {
                     // burns as if fed; a lit furnace with nothing to smelt just stays lit
                     furnace.setBurnTime((short) 400);
@@ -295,12 +368,33 @@ public final class BossBlocks implements Listener {
         }
     }
 
-    /** Boss items are no fuel. */
+    /** Boss items are no fuel; an ordinary furnace does not burn fuel on an ember-only input. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBurn(FurnaceBurnEvent event) {
         if (OreItems.id(event.getFuel()) != null) {
             event.setCancelled(true);
+            return;
         }
+        if (!FURNACE.equals(at(event.getBlock())) && event.getBlock().getState(false) instanceof Furnace furnace) {
+            ItemStack input = furnace.getInventory().getSmelting();
+            if (input != null && !input.isEmpty() && emberOnlyInput(input)) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    private static boolean emberOnlyInput(ItemStack input) {
+        boolean ember = false;
+        java.util.Iterator<org.bukkit.inventory.Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            if (it.next() instanceof org.bukkit.inventory.FurnaceRecipe f && f.getInputChoice().test(input)) {
+                if (!emberOnly(f)) {
+                    return false;
+                }
+                ember = true;
+            }
+        }
+        return ember;
     }
 
     // ---- the pearl ----
