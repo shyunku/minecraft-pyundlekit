@@ -64,7 +64,7 @@ import org.bukkit.util.Vector;
  * weakness and a tell before its dangerous move. 4% of natural spawns once the server is ready (someone has been
  * to the Nether and three game days passed), at most two within 32 blocks and 24 in all, only near a survival player.
  * A player kill with at least half its health from players: vanilla drops once more, XP x3, its seal material at
- * 50% and a good item at 5%. Their own looks (textures) come later; for now size and gear tell them apart.
+ * 30% and a good item at 5%. Their own looks (textures) come later; for now size and gear tell them apart.
  */
 public final class EliteMobs implements Listener {
     public static final String BERSERKER = "berserker_zombie";
@@ -604,6 +604,9 @@ public final class EliteMobs implements Listener {
                 }
             }, 85L);
         }
+        // shorter rest between volleys (owner 2026-12-21: cooldown -25%): after the third shot vanilla rests 100
+        // ticks and charges 60 before the next shot; take 40 off the rest so 8 s between volleys becomes 6 s
+        Bukkit.getScheduler().runTaskLater(plugin, () -> shortenBlazeRest(blaze), 7L);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!blaze.isValid()) {
                 return;
@@ -681,11 +684,59 @@ public final class EliteMobs implements Listener {
         }
         event.getDrops().addAll(extra);
         event.setDroppedExp(event.getDroppedExp() * 3);
-        if (r.nextDouble() < 0.5) {
+        if (r.nextDouble() < 0.3) {
             event.getDrops().add(EliteItems.create(material(kind), 1));
         }
         if (r.nextDouble() < 0.05) {
             event.getDrops().add(bonus(r));
+        }
+    }
+
+    private static final int BLAZE_REST_CUT = 40;
+    private boolean blazeGoalBroken;
+
+    /**
+     * Cuts the vanilla blaze's rest after a volley. The attack goal has no API, so its private counters are reached
+     * by reflection on the Mojang-mapped server (Blaze$BlazeAttackGoal.attackStep/attackTime). Only acts right after
+     * a volley ends (step back to 0 with the 100-tick rest still mostly left); fails once and quietly turns off.
+     */
+    private void shortenBlazeRest(Blaze blaze) {
+        if (blazeGoalBroken || !blaze.isValid()) {
+            return;
+        }
+        try {
+            Object handle = blaze.getClass().getMethod("getHandle").invoke(blaze);
+            java.lang.reflect.Field selectorField = null;
+            for (Class<?> c = handle.getClass(); c != null && selectorField == null; c = c.getSuperclass()) {
+                try {
+                    selectorField = c.getDeclaredField("goalSelector");
+                } catch (NoSuchFieldException ignored) {
+                    // keep walking up
+                }
+            }
+            if (selectorField == null) {
+                throw new NoSuchFieldException("goalSelector");
+            }
+            selectorField.setAccessible(true);
+            Object selector = selectorField.get(handle);
+            for (Object wrapped : (Iterable<?>) selector.getClass().getMethod("getAvailableGoals").invoke(selector)) {
+                Object goal = wrapped.getClass().getMethod("getGoal").invoke(wrapped);
+                if (!goal.getClass().getName().endsWith("BlazeAttackGoal")) {
+                    continue;
+                }
+                java.lang.reflect.Field step = goal.getClass().getDeclaredField("attackStep");
+                java.lang.reflect.Field time = goal.getClass().getDeclaredField("attackTime");
+                step.setAccessible(true);
+                time.setAccessible(true);
+                int t = time.getInt(goal);
+                if (step.getInt(goal) == 0 && t > 100 - BLAZE_REST_CUT) {
+                    time.setInt(goal, Math.max(1, t - BLAZE_REST_CUT));
+                }
+                return;
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            blazeGoalBroken = true;
+            plugin.getLogger().warning("frenzy blaze rest cut off: " + ex);
         }
     }
 
