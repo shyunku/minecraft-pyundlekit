@@ -31,6 +31,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
+import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Skeleton;
@@ -382,43 +383,66 @@ public final class EliteMobs implements Listener {
         return m == Material.BOW || m == Material.CROSSBOW || "pistol".equals(OreItems.id(hand));
     }
 
-    /** 8-10 blocks from its target: crouches 0.6 s with a hiss, then leaps; a hit slows for 1 s. */
+    /**
+     * Every jump attack is the big one (owner 2026-12-21): the vanilla short leap goal is taken out, and 3-10.5 blocks
+     * from its target it crouches 0.6 s with a hiss, then leaps in a high arc (about 3.5 blocks up) that lands on the
+     * target; a hit slows for 1 s. 3 s between leaps, 1.5 s gap after landing. Held in place with slowness rather
+     * than by switching the AI off, which made it lose its facing and turn away after the leap.
+     */
     private void leaper(Spider s) {
+        if (Bukkit.getMobGoals().hasGoal(s, VanillaGoal.LEAP_AT)) {
+            Bukkit.getMobGoals().removeGoal(s, VanillaGoal.LEAP_AT);
+        }
         if (!due(s) || !s.isOnGround() || !(s.getTarget() instanceof Player target)) {
             return;
         }
         double d = target.getLocation().distance(s.getLocation());
-        if (d < 7.5 || d > 10.5) {
+        if (d < 3 || d > 10.5 || !s.hasLineOfSight(target)) {
             return;
         }
-        later(s, 100);
+        later(s, 60);
         s.getWorld().playSound(s.getLocation(), Sound.ENTITY_SPIDER_AMBIENT, 1.2f, 0.6f);
         s.getWorld().spawnParticle(Particle.CRIT, s.getLocation().add(0, 0.5, 0), 10, 0.4, 0.2, 0.4, 0);
-        s.setAI(false);
+        hold(s, 12);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!s.isValid()) {
+            if (!s.isValid() || !target.isValid() || target.getWorld() != s.getWorld()) {
                 return;
             }
-            s.setAI(true);
-            Vector v = target.getLocation().toVector().subtract(s.getLocation().toVector());
+            Vector v = target.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0);
             double len = v.length();
-            // a high, long arc (owner 2026-12-21): about 3.5 blocks up, landing on the target 8-10 blocks away
-            // (air drag 0.91 a tick over the ~20 ticks in the air carries about 9.4x the start speed)
-            s.setVelocity(v.setY(0).normalize().multiply(Math.min(1.2, len / 9.4)).setY(0.75));
+            if (len < 0.1) {
+                return;
+            }
+            face(s, v);
+            // air drag 0.91 a tick over the ~20 ticks in the air carries about 9.4x the start speed
+            s.setVelocity(v.normalize().multiply(Math.min(1.2, len / 9.4)).setY(0.75));
             s.addScoreboardTag("pyundle_leaping");
-            // the gap after the leap
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (s.isValid()) {
-                    s.removeScoreboardTag("pyundle_leaping");
-                    s.setAI(false);
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (s.isValid()) {
-                            s.setAI(true);
-                        }
-                    }, 30L);
+                if (!s.isValid()) {
+                    return;
+                }
+                s.removeScoreboardTag("pyundle_leaping");
+                // the gap after landing, still looking at its target
+                hold(s, 30);
+                if (s.getTarget() instanceof LivingEntity t) {
+                    face(s, t.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0));
                 }
             }, 24L);
         }, 12L);
+    }
+
+    /** Keeps a mob in place without turning its AI off (heavy slowness, no particles or icon). */
+    private static void hold(Mob m, int ticks) {
+        m.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 9, false, false, false));
+    }
+
+    private static void face(Mob m, Vector flat) {
+        if (flat.lengthSquared() < 1e-4) {
+            return;
+        }
+        float yaw = (float) Math.toDegrees(Math.atan2(-flat.getX(), flat.getZ()));
+        m.setRotation(yaw, 0);
+        m.setBodyYaw(yaw);
     }
 
     /** Flies low: never more than 1.5 blocks over its target's feet, so it is easy to reach with a sword. */
