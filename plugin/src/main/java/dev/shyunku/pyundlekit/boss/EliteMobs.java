@@ -435,17 +435,14 @@ public final class EliteMobs implements Listener {
     }
 
     /**
-     * The tell: vanilla zombies already raise both arms before a hit; a puff over the head marks the berserker's
-     * ready hit. Blocked while chasing (still for over a second), it breaks a block in its way that a player placed
+     * The tell: vanilla zombies already raise both arms before a hit (the puff over the head was taken out: it looked
+     * like smoke, owner 2026-12-21). Blocked while chasing (still for over a second), it breaks a block in its way that a player placed
      * in the last minute, soft blocks only (dirt to planks and glass), 2-6 s with cracks, and the block drops.
      */
     private void berserker(Zombie z) {
         if (!(z.getTarget() instanceof Player p)) {
             stillSince.remove(z.getUniqueId());
             return;
-        }
-        if (p.getLocation().distanceSquared(z.getLocation()) < 9 && tick - lastHit.getOrDefault(z.getUniqueId(), -100L) >= 30) {
-            z.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, z.getEyeLocation().add(0, 0.6, 0), 1);
         }
         Location here = z.getLocation();
         Location before = lastSpot.put(z.getUniqueId(), here);
