@@ -17,7 +17,7 @@ import org.joml.Quaternionf;
  */
 public final class BossLaser {
     private record Beam(String id, double x1, double y1, double z1, double x2, double y2, double z2, float width,
-                        int color, long until) {
+                        int color, long until, long start, long fadeMillis) {
     }
 
     private static final List<Beam> BEAMS = new ArrayList<>();
@@ -31,11 +31,20 @@ public final class BossLaser {
 
     public static void handle(JsonObject m) {
         String id = m.has("id") ? m.get("id").getAsString() : "";
+        long now = System.currentTimeMillis();
+        // the same beam keeps the moment it started: full at once, then fading over "fade" ticks (owner 2026-12-21)
+        long start = now;
+        for (Beam b : BEAMS) {
+            if (b.id.equals(id)) {
+                start = b.start;
+            }
+        }
         BEAMS.removeIf(b -> b.id.equals(id));
+        long fade = (m.has("fade") ? m.get("fade").getAsInt() : 0) * 50L;
+        long until = Math.max(now + Math.max(1, m.get("ticks").getAsInt()) * 50L, start + fade);
         BEAMS.add(new Beam(id, m.get("x1").getAsDouble(), m.get("y1").getAsDouble(), m.get("z1").getAsDouble(),
             m.get("x2").getAsDouble(), m.get("y2").getAsDouble(), m.get("z2").getAsDouble(),
-            m.get("width").getAsFloat(), m.get("color").getAsInt(),
-            System.currentTimeMillis() + Math.max(1, m.get("ticks").getAsInt()) * 50L));
+            m.get("width").getAsFloat(), m.get("color").getAsInt(), until, start, fade));
     }
 
     private static void submit(LevelRenderContext context) {
@@ -43,7 +52,7 @@ public final class BossLaser {
             return;
         }
         long now = System.currentTimeMillis();
-        BEAMS.removeIf(b -> now > b.until + 100);
+        BEAMS.removeIf(b -> now > b.until + 100 && now > b.start + b.fadeMillis);
         Vec3 cam = context.levelState().cameraRenderState.pos;
         PoseStack pose = context.poseStack();
         for (Beam b : BEAMS) {
@@ -54,16 +63,29 @@ public final class BossLaser {
             if (length < 0.05f) {
                 continue;
             }
-            float fade = now > b.until ? 1f - (now - b.until) / 100f : 1f;
-            float flicker = 0.9f + 0.1f * (float) Math.sin(now / 35.0);
+            float fade;
+            if (b.fadeMillis > 0) {
+                // 100% the moment it is drawn, then slowly down to 0
+                float p = Math.min(1f, (now - b.start) / (float) b.fadeMillis);
+                fade = (float) Math.pow(1f - p, 1.6);
+            } else {
+                fade = now > b.until ? 1f - (now - b.until) / 100f : 1f;
+            }
+            if (fade <= 0.01f) {
+                continue;
+            }
+            float flicker = 0.92f + 0.08f * (float) Math.sin(now / 35.0);
             pose.pushPose();
             pose.translate(b.x1 - cam.x, b.y1 - cam.y, b.z1 - cam.z);
             pose.mulPose(new org.joml.Matrix4f().rotation(new Quaternionf().rotationTo(0f, 1f, 0f, (float) (dx / length), (float) (dy / length), (float) (dz / length))));
             pose.mulPose(new org.joml.Matrix4f().rotationY(now / 200f));
             // the wide glow in the boss's colour, then the near-white core
-            prism(context, pose, length, b.width * flicker, alpha(0.45f * fade) | (b.color & 0xFFFFFF));
-            prism(context, pose, length, b.width * 0.55f * flicker, alpha(0.7f * fade) | mix(b.color, 0xFFFFFF, 0.5f));
-            prism(context, pose, length, b.width * 0.22f, alpha(fade) | 0xFFFFF0);
+            // the glow is additive: at full it is drawn at full strength, twice for the core, so it reads in daylight
+            prism(context, pose, length, b.width * 1.5f * flicker, alpha(0.55f * fade) | (b.color & 0xFFFFFF));
+            prism(context, pose, length, b.width * flicker, alpha(fade) | (b.color & 0xFFFFFF));
+            prism(context, pose, length, b.width * 0.55f * flicker, alpha(fade) | mix(b.color, 0xFFFFFF, 0.5f));
+            prism(context, pose, length, b.width * 0.25f, alpha(fade) | 0xFFFFF0);
+            prism(context, pose, length, b.width * 0.25f, alpha(fade) | 0xFFFFF0);
             pose.popPose();
         }
     }

@@ -570,6 +570,8 @@ public final class EmberLordBrain extends SimpleBrain {
     private static final int GAZE_FOCUS = 20;
     private static final int GAZE_AGAIN = 16;
     private static final int GAZE_SWEEP = 12;
+    /** Counts sweeps, so each one is its own beam on the client. */
+    private int gazeShot;
 
     private int gazeTimes() {
         return phase == 1 ? 1 : phase == 2 ? 5 : 10;
@@ -608,14 +610,16 @@ public final class EmberLordBrain extends SimpleBrain {
         // owner 2026-12-21: a real laser, not a line of fire: the client mod draws a glowing beam
         JsonObject m = new JsonObject();
         m.addProperty("a", "laser");
-        m.addProperty("id", "el_gaze");
+        m.addProperty("id", "el_gaze_" + gazeShot);
+        // full at the start of the sweep, then fading over 2 s (owner 2026-12-21)
+        m.addProperty("fade", 40);
         m.addProperty("x1", eye.getX());
         m.addProperty("y1", eye.getY());
         m.addProperty("z1", eye.getZ());
         m.addProperty("x2", head.getX());
         m.addProperty("y2", head.getY());
         m.addProperty("z2", head.getZ());
-        m.addProperty("width", Math.max(0.35, gazeHalf() * 0.9));
+        m.addProperty("width", Math.max(0.5, gazeHalf() * 0.9));
         m.addProperty("color", 0xFF5A14);
         m.addProperty("ticks", 2);
         fight.fx(m);
@@ -664,6 +668,7 @@ public final class EmberLordBrain extends SimpleBrain {
         }
         int s = local - warn;
         if (s == 0) {
+            gazeShot++;
             fight.playSound("beam");
             shake(0.25, 8);
         }
