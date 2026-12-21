@@ -1,0 +1,515 @@
+package dev.shyunku.pyundlekit.boss;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.ComplexEntityPart;
+import org.bukkit.entity.DragonFireball;
+import org.bukkit.entity.EnderCrystal;
+import org.bukkit.entity.EnderDragon;
+import org.bukkit.entity.Enderman;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Repairable;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.projectiles.ProjectileSource;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import dev.shyunku.pyundlekit.ore.OreItems;
+
+/**
+ * The stronger Ender Dragon (#36 4.1, owner 2026-12-19 / 12-21): 1,000 health with the +50% per player as virtual
+ * health (damage it takes is divided), its damage x2.5, and seven extra patterns: crystal regrowth at 50% and 25%,
+ * dive slam, fireball rain, wing storm on the portal, enraged endermen under 30%, creeping breath under 25%, and a
+ * sweeping laser from 50% (two beams under 25%). On death it scatters dragon scales around the portal, one per
+ * player who took part (at least two), for whoever picks them up. Scales also mend elytra on an anvil.
+ */
+public final class DragonBoost implements Listener {
+    private static final double HEALTH = 1000;
+    private static final double PER_PLAYER = 0.5;
+    private static final double DAMAGE = 2.5;
+    private static final double ARENA = 160;
+
+    private final JavaPlugin plugin;
+    private UUID dragonId;
+    private double multiplier = 1;
+    private final Set<UUID> part = new HashSet<>();
+    private boolean regrew50;
+    private boolean regrew25;
+    private long nextSkill;
+    private long nextWing;
+    private long tick;
+    /** Laser state: crystals that draw the beams, the sweep's start and end points. */
+    private final List<Laser> lasers = new ArrayList<>();
+
+    private record Laser(EnderCrystal crystal, Location from, Location to, long start, long end) {
+    }
+
+    public DragonBoost(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void enable() {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+    }
+
+    // ---- finding and boosting the dragon ----
+
+    private EnderDragon dragon() {
+        for (World world : Bukkit.getWorlds()) {
+            if (world.getEnvironment() != World.Environment.THE_END || world.getEnderDragonBattle() == null) {
+                continue;
+            }
+            EnderDragon d = world.getEnderDragonBattle().getEnderDragon();
+            if (d != null && d.isValid()) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    private void boost(EnderDragon d) {
+        if (d.getUniqueId().equals(dragonId)) {
+            return;
+        }
+        dragonId = d.getUniqueId();
+        multiplier = 1;
+        part.clear();
+        regrew50 = false;
+        regrew25 = false;
+        nextSkill = tick + 400;
+        var max = d.getAttribute(Attribute.MAX_HEALTH);
+        if (max != null && max.getBaseValue() < HEALTH) {
+            double share = d.getHealth() / max.getBaseValue();
+            max.setBaseValue(HEALTH);
+            d.setHealth(HEALTH * share);
+        }
+    }
+
+    private List<Player> fighters(World world) {
+        List<Player> out = new ArrayList<>();
+        for (Player p : world.getPlayers()) {
+            if ((p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE) && !p.isDead()
+                && Math.hypot(p.getX(), p.getZ()) < ARENA) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    private double share(EnderDragon d) {
+        var max = d.getAttribute(Attribute.MAX_HEALTH);
+        return max == null ? 1 : d.getHealth() / max.getValue();
+    }
+
+    private void tick() {
+        tick++;
+        EnderDragon d = dragon();
+        if (d == null || d.getPhase() == EnderDragon.Phase.DYING) {
+            clearLasers();
+            return;
+        }
+        boost(d);
+        World world = d.getWorld();
+        List<Player> fighters = fighters(world);
+        for (Player p : fighters) {
+            part.add(p.getUniqueId());
+        }
+        // health grows with the players who joined, never shrinks
+        multiplier = Math.max(multiplier, 1 + PER_PLAYER * Math.max(0, part.size() - 1));
+        double share = share(d);
+        if (!regrew50 && share <= 0.5) {
+            regrew50 = true;
+            regrow(world, 2);
+        }
+        if (!regrew25 && share <= 0.25) {
+            regrew25 = true;
+            regrow(world, 2);
+        }
+        lasers(d, fighters);
+        if (share < 0.3 && tick % 100 == 0) {
+            enrageEndermen(world, fighters);
+        }
+        if (share < 0.25 && tick % 2 == 0) {
+            creepBreath(world, fighters);
+        }
+        boolean onPortal = d.getPhase() == EnderDragon.Phase.LAND_ON_PORTAL || d.getPhase() == EnderDragon.Phase.BREATH_ATTACK
+            || d.getPhase() == EnderDragon.Phase.SEARCH_FOR_BREATH_ATTACK_TARGET || d.getPhase() == EnderDragon.Phase.ROAR_BEFORE_ATTACK;
+        if (onPortal && tick >= nextWing) {
+            nextWing = tick + 160;
+            wingStorm(d, fighters);
+        }
+        if (fighters.isEmpty() || tick < nextSkill) {
+            return;
+        }
+        nextSkill = tick + 300 + ThreadLocalRandom.current().nextInt(200);
+        Player target = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size()));
+        int roll = ThreadLocalRandom.current().nextInt(share <= 0.5 ? 3 : 2);
+        switch (roll) {
+            case 0 -> dive(d, target);
+            case 1 -> fireballRain(world, fighters);
+            default -> startLaser(d, fighters, share <= 0.25 ? 2 : 1);
+        }
+    }
+
+    // ---- health and damage ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDragonHurt(EntityDamageEvent event) {
+        if (event.getEntity() instanceof EnderDragon d && d.getUniqueId().equals(dragonId) && multiplier > 1) {
+            event.setDamage(event.getDamage() / multiplier);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDragonHits(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player)) {
+            return;
+        }
+        Entity damager = event.getDamager();
+        boolean fromDragon = damager instanceof EnderDragon || damager instanceof ComplexEntityPart part && part.getParent() instanceof EnderDragon;
+        if (!fromDragon && damager instanceof AreaEffectCloud cloud) {
+            ProjectileSource src = cloud.getSource();
+            fromDragon = src instanceof EnderDragon;
+        }
+        if (!fromDragon && damager instanceof DragonFireball) {
+            fromDragon = true;
+        }
+        if (fromDragon) {
+            event.setDamage(event.getDamage() * DAMAGE);
+        }
+    }
+
+    // ---- patterns ----
+
+    /** Two broken crystals come back on their pillars (vanilla spike positions). */
+    private void regrow(World world, int count) {
+        List<Location> empty = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            int x = (int) Math.floor(42.0 * Math.cos(2.0 * (-Math.PI + (Math.PI / 10.0) * i)));
+            int z = (int) Math.floor(42.0 * Math.sin(2.0 * (-Math.PI + (Math.PI / 10.0) * i)));
+            Block top = world.getHighestBlockAt(x, z);
+            Location at = top.getLocation().add(0.5, 1, 0.5);
+            if (top.getType() == Material.FIRE) {
+                at = top.getLocation().add(0.5, 0, 0.5);
+            }
+            if (world.getNearbyEntities(at, 3, 4, 3, e -> e instanceof EnderCrystal).isEmpty()) {
+                empty.add(at);
+            }
+        }
+        java.util.Collections.shuffle(empty);
+        for (int i = 0; i < Math.min(count, empty.size()); i++) {
+            Location at = empty.get(i);
+            at.getBlock().setType(Material.AIR);
+            world.spawn(at, EnderCrystal.class, c -> c.setShowingBottom(true));
+            world.strikeLightningEffect(at);
+        }
+        if (!empty.isEmpty()) {
+            say(world, "엔드 수정이 다시 자라났습니다!");
+        }
+    }
+
+    /** A purple circle under the target for 1.5 s, then the dragon dives and a shockwave throws everyone up. */
+    private void dive(EnderDragon d, Player target) {
+        Location spot = target.getLocation().clone();
+        spot.setY(target.getWorld().getHighestBlockYAt(spot) + 1);
+        d.setPhase(EnderDragon.Phase.CHARGE_PLAYER);
+        for (int t = 0; t < 30; t += 3) {
+            int at = t;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> ring(spot, 6, Color.fromRGB(0xB04CFF), at / 30.0), t);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!d.isValid()) {
+                return;
+            }
+            World w = spot.getWorld();
+            w.playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
+            w.spawnParticle(Particle.EXPLOSION_EMITTER, spot, 2);
+            for (Player p : fighters(w)) {
+                double dist = p.getLocation().distance(spot);
+                if (dist <= 6) {
+                    p.damage(14 * DAMAGE * (1 - dist / 12), DamageSource.builder(DamageType.MOB_ATTACK).withDirectEntity(d).withCausingEntity(d).build());
+                    p.setVelocity(p.getLocation().toVector().subtract(spot.toVector()).setY(0).normalize().multiply(0.6).setY(1.1));
+                }
+            }
+        }, 30L);
+    }
+
+    /** 6-8 fireballs fall from the sky onto marked circles 1.5 s later; each leaves breath behind (vanilla). */
+    private void fireballRain(World world, List<Player> fighters) {
+        int n = 6 + ThreadLocalRandom.current().nextInt(3);
+        for (int i = 0; i < n; i++) {
+            Player near = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size()));
+            Location spot = near.getLocation().clone().add(ThreadLocalRandom.current().nextDouble(-8, 8), 0,
+                ThreadLocalRandom.current().nextDouble(-8, 8));
+            spot.setY(world.getHighestBlockYAt(spot) + 1);
+            for (int t = 0; t < 30; t += 5) {
+                int at = t;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> ring(spot, 2.5, Color.fromRGB(0xD050FF), at / 30.0), t);
+            }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Location sky = spot.clone().add(0, 14, 0);
+                world.spawn(sky, DragonFireball.class, f -> {
+                    f.setDirection(new Vector(0, -1, 0));
+                    f.setVelocity(new Vector(0, -1.6, 0));
+                    EnderDragon d = dragon();
+                    if (d != null) {
+                        f.setShooter(d);
+                    }
+                });
+            }, 30L);
+        }
+    }
+
+    /** While on the portal, the dragon beats its wings and pushes everyone near toward the edge. */
+    private void wingStorm(EnderDragon d, List<Player> fighters) {
+        Location c = d.getLocation();
+        c.getWorld().playSound(c, Sound.ENTITY_ENDER_DRAGON_FLAP, 3f, 0.6f);
+        c.getWorld().spawnParticle(Particle.CLOUD, c, 80, 4, 1, 4, 0.2);
+        for (Player p : fighters) {
+            Vector away = p.getLocation().toVector().subtract(c.toVector()).setY(0);
+            double dist = away.length();
+            if (dist < 14 && dist > 0.01) {
+                p.setVelocity(away.normalize().multiply(1.6 * (1 - dist / 20)).setY(0.4));
+            }
+        }
+    }
+
+    private void enrageEndermen(World world, List<Player> fighters) {
+        for (Player p : fighters) {
+            for (Entity e : world.getNearbyEntities(p.getLocation(), 32, 16, 32, e -> e instanceof Enderman)) {
+                Enderman man = (Enderman) e;
+                if (man.getTarget() == null) {
+                    man.setTarget(p);
+                }
+            }
+        }
+    }
+
+    /** Under 25% the breath clouds crawl toward the nearest player. */
+    private void creepBreath(World world, List<Player> fighters) {
+        if (fighters.isEmpty()) {
+            return;
+        }
+        for (AreaEffectCloud cloud : world.getEntitiesByClass(AreaEffectCloud.class)) {
+            if (!(cloud.getSource() instanceof EnderDragon)) {
+                continue;
+            }
+            Player near = null;
+            double best = 24 * 24;
+            for (Player p : fighters) {
+                double ds = p.getLocation().distanceSquared(cloud.getLocation());
+                if (ds < best) {
+                    best = ds;
+                    near = p;
+                }
+            }
+            if (near != null) {
+                Vector step = near.getLocation().toVector().subtract(cloud.getLocation().toVector()).setY(0);
+                if (step.lengthSquared() > 0.25) {
+                    cloud.teleport(cloud.getLocation().add(step.normalize().multiply(0.1)));
+                }
+            }
+        }
+    }
+
+    // ---- the laser ----
+
+    private void startLaser(EnderDragon d, List<Player> fighters, int beams) {
+        d.setPhase(EnderDragon.Phase.HOVER);
+        World w = d.getWorld();
+        say(w, "드래곤이 숨을 모읍니다... 기둥 뒤로 숨으세요!");
+        for (int b = 0; b < beams; b++) {
+            Player target = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size()));
+            Location tl = target.getLocation();
+            Vector side = new Vector(-(tl.getZ() - d.getZ()), 0, tl.getX() - d.getX()).normalize().multiply(10);
+            if (b == 1) {
+                side.multiply(-1);
+            }
+            Location from = tl.clone().add(side);
+            Location to = tl.clone().subtract(side);
+            from.setY(w.getHighestBlockYAt(from) + 0.5);
+            to.setY(w.getHighestBlockYAt(to) + 0.5);
+            long start = tick + 30;
+            EnderCrystal crystal = w.spawn(head(d), EnderCrystal.class, c -> {
+                c.setShowingBottom(false);
+                c.setInvulnerable(true);
+                c.setInvisible(true);
+                c.setPersistent(false);
+                c.addScoreboardTag("pyundle_dragon_laser");
+            });
+            lasers.add(new Laser(crystal, from, to, start, start + 50));
+        }
+    }
+
+    private Location head(EnderDragon d) {
+        Vector dir = d.getLocation().getDirection().setY(0).normalize().multiply(-4.5);
+        return d.getLocation().add(dir).add(0, 1.5, 0);
+    }
+
+    private void lasers(EnderDragon d, List<Player> fighters) {
+        var it = lasers.iterator();
+        while (it.hasNext()) {
+            Laser l = it.next();
+            if (!l.crystal().isValid() || tick > l.end()) {
+                l.crystal().remove();
+                it.remove();
+                continue;
+            }
+            Location head = head(d);
+            l.crystal().teleport(head);
+            if (tick < l.start()) {
+                // charging: particles gather at the head, a thin line slowly follows the target
+                head.getWorld().spawnParticle(Particle.DUST, head, 6, 0.6, 0.6, 0.6, 0, new Particle.DustOptions(Color.fromRGB(0xB04CFF), 1.6f));
+                l.crystal().setBeamTarget(null);
+                continue;
+            }
+            double p = (tick - l.start()) / (double) (l.end() - l.start());
+            Location point = l.from().clone().add(l.to().toVector().subtract(l.from().toVector()).multiply(p));
+            l.crystal().setBeamTarget(point.clone().subtract(0, 2, 0));
+            if (tick % 10 == 0) {
+                head.getWorld().spawn(point, AreaEffectCloud.class, c -> {
+                    c.setRadius(1.5f);
+                    c.setDuration(40);
+                    c.setParticle(Particle.DRAGON_BREATH, 1f);
+                    c.setSource(d);
+                });
+            }
+            if (tick % 5 != 0) {
+                continue;
+            }
+            Vector dir = point.toVector().subtract(head.toVector());
+            double len = dir.length();
+            dir.normalize();
+            for (Player pl : fighters) {
+                // within 1.2 of the beam line and not behind a block
+                Vector rel = pl.getLocation().add(0, 1, 0).toVector().subtract(head.toVector());
+                double along = rel.dot(dir);
+                if (along < 0 || along > len + 1) {
+                    continue;
+                }
+                double off = rel.clone().subtract(dir.clone().multiply(along)).length();
+                if (off > 1.2) {
+                    continue;
+                }
+                RayTraceResult hit = head.getWorld().rayTraceBlocks(head, dir, along, org.bukkit.FluidCollisionMode.NEVER, true);
+                if (hit != null && hit.getHitBlock() != null) {
+                    continue;
+                }
+                pl.damage(2.5 * DAMAGE, DamageSource.builder(DamageType.MAGIC).withDirectEntity(d).withCausingEntity(d).build());
+            }
+        }
+    }
+
+    private void clearLasers() {
+        for (Laser l : lasers) {
+            l.crystal().remove();
+        }
+        lasers.clear();
+    }
+
+    // ---- death: scattered scales ----
+
+    @EventHandler
+    public void onDeath(EntityDeathEvent event) {
+        if (!(event.getEntity() instanceof EnderDragon d) || d.getWorld().getEnvironment() != World.Environment.THE_END) {
+            return;
+        }
+        clearLasers();
+        World w = d.getWorld();
+        int n = Math.max(2, Math.max(part.size(), fighters(w).size()));
+        Location portal = w.getEnderDragonBattle() != null && w.getEnderDragonBattle().getEndPortalLocation() != null
+            ? w.getEnderDragonBattle().getEndPortalLocation() : new Location(w, 0, w.getHighestBlockYAt(0, 0), 0);
+        // the scales land around the exit portal, outside it (an item that falls in would be teleported)
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (int i = 0; i < n; i++) {
+                double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+                double r = 3.5 + ThreadLocalRandom.current().nextDouble(2.5);
+                Location at = portal.clone().add(0.5 + Math.cos(a) * r, 0, 0.5 + Math.sin(a) * r);
+                at.setY(w.getHighestBlockYAt(at) + 1.2);
+                w.dropItem(at, EliteItems.create(EliteItems.DRAGON_SCALE, 1), item -> {
+                    item.setVelocity(new Vector(0, 0.2, 0));
+                    item.setUnlimitedLifetime(true);
+                    item.setGlowing(true);
+                });
+            }
+            say(w, "드래곤 비늘 " + n + "개가 포탈 주변에 흩어졌습니다.");
+        }, 220L);
+        part.clear();
+        dragonId = null;
+    }
+
+    // ---- elytra repair ----
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAnvil(PrepareAnvilEvent event) {
+        ItemStack left = event.getInventory().getFirstItem();
+        ItemStack right = event.getInventory().getSecondItem();
+        if (left == null || left.getType() != Material.ELYTRA || right == null
+            || !EliteItems.DRAGON_SCALE.equals(OreItems.id(right))) {
+            return;
+        }
+        Integer damage = left.getData(DataComponentTypes.DAMAGE);
+        Integer max = left.getData(DataComponentTypes.MAX_DAMAGE);
+        if (damage == null || damage <= 0 || max == null) {
+            event.setResult(null);
+            return;
+        }
+        int per = Math.max(1, max / 4);
+        int count = Math.min(right.getAmount(), (damage + per - 1) / per);
+        ItemStack result = left.clone();
+        result.setData(DataComponentTypes.DAMAGE, Math.max(0, damage - count * per));
+        int prior = left.getItemMeta() instanceof Repairable r ? r.getRepairCost() : 0;
+        result.editMeta(Repairable.class, r -> r.setRepairCost(prior * 2 + 1));
+        event.setResult(result);
+        event.getView().setRepairCost(prior + count);
+        event.getView().setRepairItemCountCost(count);
+    }
+
+    private static void ring(Location c, double radius, Color color, double fill) {
+        World w = c.getWorld();
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1.4f);
+        int n = (int) (radius * 10);
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n;
+            w.spawnParticle(Particle.DUST, c.clone().add(Math.cos(a) * radius, 0.1, Math.sin(a) * radius), 1, 0, 0, 0, 0, dust);
+        }
+        double inner = radius * fill;
+        for (int i = 0; i < n / 2; i++) {
+            double a = Math.PI * 2 * i / (n / 2.0);
+            w.spawnParticle(Particle.DUST, c.clone().add(Math.cos(a) * inner, 0.1, Math.sin(a) * inner), 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    private static void say(World w, String text) {
+        for (Player p : w.getPlayers()) {
+            p.sendActionBar(net.kyori.adventure.text.Component.text(text, net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE));
+        }
+    }
+}

@@ -124,6 +124,7 @@ public final class BossService implements Listener {
         arenaWorld.enable();
         blocks.enable();
         new SealRecipes(plugin).enable(settings.sealTempRecipes);
+        new DragonBoost(plugin).enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         // rewards that did not fit go in as soon as there is room
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
