@@ -595,9 +595,6 @@ public final class EmberLordBrain extends SimpleBrain {
         struck.clear();
     }
 
-    private static final Particle.DustOptions BEAM_CORE = new Particle.DustOptions(Color.fromRGB(255, 236, 160), 1.6f);
-    private static final Particle.DustOptions BEAM_GLOW = new Particle.DustOptions(Color.fromRGB(255, 90, 20), 2.6f);
-
     /** The laser itself (owner 2026-12-21: only the trail showed): a bright line from the eye to the running head. */
     private void beam(Location eye, double reach) {
         World world = eye.getWorld();
@@ -608,15 +605,21 @@ public final class EmberLordBrain extends SimpleBrain {
         if (len < 1e-3) {
             return;
         }
-        step.multiply(0.35 / len);
-        Location at = eye.clone();
-        double spread = gazeHalf() * 0.25;
-        for (double d = 0; d <= len; d += 0.35) {
-            world.spawnParticle(Particle.DUST, at, 1, 0.02, 0.02, 0.02, 0, BEAM_CORE);
-            world.spawnParticle(Particle.DUST, at, 1, spread, spread, spread, 0, BEAM_GLOW);
-            at.add(step);
-        }
-        world.spawnParticle(Particle.FLAME, head, 6, 0.3, 0.2, 0.3, 0.04);
+        // owner 2026-12-21: a real laser, not a line of fire: the client mod draws a glowing beam
+        JsonObject m = new JsonObject();
+        m.addProperty("a", "laser");
+        m.addProperty("id", "el_gaze");
+        m.addProperty("x1", eye.getX());
+        m.addProperty("y1", eye.getY());
+        m.addProperty("z1", eye.getZ());
+        m.addProperty("x2", head.getX());
+        m.addProperty("y2", head.getY());
+        m.addProperty("z2", head.getZ());
+        m.addProperty("width", Math.max(0.35, gazeHalf() * 0.9));
+        m.addProperty("color", 0xFF5A14);
+        m.addProperty("ticks", 2);
+        fight.fx(m);
+        world.spawnParticle(Particle.FLAME, head, 4, 0.2, 0.1, 0.2, 0.03);
         world.spawnParticle(Particle.LAVA, head, 1, 0.2, 0.1, 0.2, 0);
         world.spawnParticle(Particle.FLASH, eye, 1, 0, 0, 0, 0, Color.fromRGB(255, 140, 40));
     }
@@ -674,7 +677,7 @@ public final class EmberLordBrain extends SimpleBrain {
         for (double r = r0; r <= r1; r += 0.6) {
             Location at = from.clone().add(dir.clone().multiply(r));
             at.setY(floorY(at) + 0.15);
-            world.spawnParticle(Particle.FLAME, at, 3, gazeHalf() * 0.6, 0.05, gazeHalf() * 0.6, 0.01);
+            world.spawnParticle(Particle.FLAME, at, 1, gazeHalf() * 0.6, 0.05, gazeHalf() * 0.6, 0.01);
             if (((int) (r * 10)) % 20 < 6) {
                 setFire(at, 100);
                 if (gazeHalf() >= 1) {
@@ -921,6 +924,17 @@ public final class EmberLordBrain extends SimpleBrain {
     }
 
     private Location pillarSpot() {
+        // owner 2026-12-21: on a magma block where it can, anywhere else only when none is found
+        for (int i = 0; i < 60; i++) {
+            Location at = randomSpot(fight.arenaRadius() - 2);
+            if (at != null && BossFight.horizontal(at, fight.entity().getLocation()) > 5) {
+                Location c = new Location(at.getWorld(), at.getBlockX() + 0.5, floorY(at), at.getBlockZ() + 0.5);
+                if (c.getBlock().getType() != Material.LAVA
+                    && c.clone().subtract(0, 1, 0).getBlock().getType() == Material.MAGMA_BLOCK) {
+                    return c;
+                }
+            }
+        }
         for (int i = 0; i < 12; i++) {
             Location at = randomSpot(fight.arenaRadius() - 2);
             if (at != null && BossFight.horizontal(at, fight.entity().getLocation()) > 5) {

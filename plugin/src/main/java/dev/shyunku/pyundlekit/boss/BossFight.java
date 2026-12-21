@@ -441,6 +441,16 @@ public final class BossFight {
 
     // ---- every tick ----
 
+    private static final int GRACE = 160;
+    private static final int GRACE_AFTER_HIT = 60;
+    /** The boss starts its patterns at this tick (see tick()). */
+    private int graceUntil = GRACE;
+
+    /** A test command wants a skill now: no waiting out the opening grace. */
+    public void endGrace() {
+        graceUntil = Math.min(graceUntil, ticks);
+    }
+
     private void tick() {
         if (ended) {
             return;
@@ -452,7 +462,10 @@ public final class BossFight {
         }
         ticks++;
         BossHitBoxes.douse(entity); // fire can reach the body through the model hit box, past the combust cancel
-        brain.tick();
+        // owner 2026-12-21: no attacks for the first 8 s, or from 3 s after someone first hits it
+        if (ticks >= graceUntil) {
+            brain.tick();
+        }
         if (ended) {
             return;
         }
@@ -661,6 +674,9 @@ public final class BossFight {
             log("hit %.1f (%s%s) -> %.0f/%.0f", amount, cause, attacker == null ? "" : " by " + attacker.getName(), health, maxHealth);
         }
         brain.onHurt(amount);
+        if (ticks < graceUntil) {
+            graceUntil = Math.min(graceUntil, ticks + GRACE_AFTER_HIT);
+        }
         if (health <= 0) {
             health = 0;
             updateBar();

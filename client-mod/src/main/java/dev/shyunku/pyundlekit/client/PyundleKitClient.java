@@ -80,6 +80,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         Guns.register(CATEGORY);
         GunHud.register();
         BossRays.register();
+        BossLaser.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             moveMenuKeyToTab(client);

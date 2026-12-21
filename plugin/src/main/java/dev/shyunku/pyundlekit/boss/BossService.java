@@ -1139,7 +1139,7 @@ public final class BossService implements Listener {
             case "skill" -> {
                 String name = args.length >= 3 ? args[2] : "";
                 for (BossFight fight : fights.values()) {
-                    sender.sendMessage(Component.text(fight.kind.label() + ": " + (fight.brain().force(name) ? name + " 다음에 씀" : "없는 스킬: " + name),
+                    sender.sendMessage(Component.text(fight.kind.label() + ": " + (fight.brain().force(name) && endGrace(fight) ? name + " 다음에 씀" : "없는 스킬: " + name),
                         NamedTextColor.YELLOW));
                 }
             }
@@ -1168,4 +1168,10 @@ public final class BossService implements Listener {
         }
         return true;
     }
+
+    private static boolean endGrace(BossFight fight) {
+        fight.endGrace();
+        return true;
+    }
+
 }
