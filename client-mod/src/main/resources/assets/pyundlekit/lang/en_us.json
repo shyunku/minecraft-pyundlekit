@@ -63,5 +63,7 @@
   "subtitles.pyundlekit.boss.vh_phase": "Void Hunter roars",
   "subtitles.pyundlekit.boss.vh_vex_summon": "Vexes summoned",
   "subtitles.pyundlekit.gun.shot": "Pistol fires",
-  "subtitles.pyundlekit.gun.reload": "Pistol reloads"
+  "subtitles.pyundlekit.gun.reload": "Pistol reloads",
+  "pyundlekit.arena.giveup.tooltip": "Give up this boss raid and escape.",
+  "pyundlekit.arena.leave.tooltip": "Leave the arena right away."
 }

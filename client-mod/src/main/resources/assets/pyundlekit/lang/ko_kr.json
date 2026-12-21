@@ -63,5 +63,7 @@
   "subtitles.pyundlekit.boss.vh_phase": "공허의 사냥꾼 포효",
   "subtitles.pyundlekit.boss.vh_vex_summon": "벡스 소환",
   "subtitles.pyundlekit.gun.shot": "권총 발사",
-  "subtitles.pyundlekit.gun.reload": "권총 장전"
+  "subtitles.pyundlekit.gun.reload": "권총 장전",
+  "pyundlekit.arena.giveup.tooltip": "현재 보스 레이드를 포기하고 탈출합니다.",
+  "pyundlekit.arena.leave.tooltip": "아레나에서 바로 탈출합니다."
 }

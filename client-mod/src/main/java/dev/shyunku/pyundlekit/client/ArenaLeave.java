@@ -58,8 +58,10 @@ public final class ArenaLeave {
                 }
             }
             Component text = Component.literal(label()).withStyle(st -> st.withColor(RED & 0xFFFFFF));
+            Component tip = Component.translatable(free() ? "pyundlekit.arena.leave.tooltip" : "pyundlekit.arena.giveup.tooltip");
             buttons.add(net.minecraft.client.gui.components.Button.builder(text, b -> press(screen))
-                .bounds(disconnect.getX(), y, disconnect.getWidth(), disconnect.getHeight()).build());
+                .bounds(disconnect.getX(), y, disconnect.getWidth(), disconnect.getHeight())
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(tip)).build());
         });
     }
 
