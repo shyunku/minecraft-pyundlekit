@@ -67,8 +67,10 @@ public final class DragonBoost implements Listener {
     /** Laser state: crystals that draw the beams, the sweep's start and end points. */
     private final List<Laser> lasers = new ArrayList<>();
 
-    private record Laser(EnderCrystal crystal, Location from, Location to, long start, long end) {
+    private record Laser(String id, Location from, Location to, long start, long end) {
     }
+    private int laserShot;
+    private Location lastAt;
 
     public DragonBoost(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -153,6 +155,7 @@ public final class DragonBoost implements Listener {
             regrow(world, 2);
         }
         lasers(d, fighters);
+        speed(d, share);
         if (share < 0.3 && tick % 100 == 0) {
             enrageEndermen(world, fighters);
         }
@@ -176,6 +179,36 @@ public final class DragonBoost implements Listener {
             case 1 -> fireballRain(world, fighters);
             default -> startLaser(d, fighters, share <= 0.25 ? 2 : 1);
         }
+    }
+
+    /**
+     * Flies faster than vanilla: +25%, +50% when enraged under 25% (config bosses.dragon.speed / enragedSpeed). The
+     * dragon's flight is phase code, not an attribute, so each tick it is moved on by that share of its own step.
+     */
+    private void speed(EnderDragon d, double share) {
+        Location now = d.getLocation();
+        EnderDragon.Phase phase = d.getPhase();
+        boolean flying = phase == EnderDragon.Phase.CIRCLING || phase == EnderDragon.Phase.STRAFING
+            || phase == EnderDragon.Phase.CHARGE_PLAYER || phase == EnderDragon.Phase.FLY_TO_PORTAL
+            || phase == EnderDragon.Phase.LEAVE_PORTAL;
+        if (flying && lastAt != null && lastAt.getWorld() == now.getWorld()) {
+            Vector step = now.toVector().subtract(lastAt.toVector());
+            double bonus = share < 0.25 ? enragedSpeed : speedBonus;
+            if (bonus > 0 && step.lengthSquared() > 0.0001 && step.lengthSquared() < 9) {
+                Location to = now.clone().add(step.multiply(bonus));
+                d.teleport(to);
+                now = to;
+            }
+        }
+        lastAt = now;
+    }
+
+    private double speedBonus = 0.25;
+    private double enragedSpeed = 0.5;
+
+    public void speeds(double normal, double enraged) {
+        this.speedBonus = Math.max(0, normal);
+        this.enragedSpeed = Math.max(0, enraged);
     }
 
     // ---- health and damage ----
@@ -357,14 +390,7 @@ public final class DragonBoost implements Listener {
             from.setY(w.getHighestBlockYAt(from) + 0.5);
             to.setY(w.getHighestBlockYAt(to) + 0.5);
             long start = tick + 30;
-            EnderCrystal crystal = w.spawn(head(d), EnderCrystal.class, c -> {
-                c.setShowingBottom(false);
-                c.setInvulnerable(true);
-                c.setInvisible(true);
-                c.setPersistent(false);
-                c.addScoreboardTag("pyundle_dragon_laser");
-            });
-            lasers.add(new Laser(crystal, from, to, start, start + 50));
+            lasers.add(new Laser("dragon_laser_" + (laserShot++), from, to, start, start + 50));
         }
     }
 
@@ -377,22 +403,21 @@ public final class DragonBoost implements Listener {
         var it = lasers.iterator();
         while (it.hasNext()) {
             Laser l = it.next();
-            if (!l.crystal().isValid() || tick > l.end()) {
-                l.crystal().remove();
+            if (tick > l.end()) {
                 it.remove();
                 continue;
             }
             Location head = head(d);
-            l.crystal().teleport(head);
             if (tick < l.start()) {
-                // charging: particles gather at the head, a thin line slowly follows the target
+                // charging: particles gather at the head, a thin line points where the sweep starts
                 head.getWorld().spawnParticle(Particle.DUST, head, 6, 0.6, 0.6, 0.6, 0, new Particle.DustOptions(Color.fromRGB(0xB04CFF), 1.6f));
-                l.crystal().setBeamTarget(null);
+                beam(d.getWorld(), l.id() + "_aim", head, l.from(), 0.08f);
                 continue;
             }
             double p = (tick - l.start()) / (double) (l.end() - l.start());
             Location point = l.from().clone().add(l.to().toVector().subtract(l.from().toVector()).multiply(p));
-            l.crystal().setBeamTarget(point.clone().subtract(0, 2, 0));
+            // the purple beam is drawn by the client mod (BossLaser), like the Ember Lord's gaze
+            beam(d.getWorld(), l.id(), head, point, 1.2f);
             if (tick % 10 == 0) {
                 head.getWorld().spawn(point, AreaEffectCloud.class, c -> {
                     c.setRadius(1.5f);
@@ -428,10 +453,31 @@ public final class DragonBoost implements Listener {
     }
 
     private void clearLasers() {
-        for (Laser l : lasers) {
-            l.crystal().remove();
-        }
         lasers.clear();
+    }
+
+    private void beam(World w, String id, Location from, Location to, float width) {
+        if (!(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+        m.addProperty("t", "bossFx");
+        m.addProperty("a", "laser");
+        m.addProperty("id", id);
+        m.addProperty("x1", from.getX());
+        m.addProperty("y1", from.getY());
+        m.addProperty("z1", from.getZ());
+        m.addProperty("x2", to.getX());
+        m.addProperty("y2", to.getY());
+        m.addProperty("z2", to.getZ());
+        m.addProperty("width", width);
+        m.addProperty("color", 0xB04CFF);
+        m.addProperty("ticks", 3);
+        for (Player p : w.getPlayers()) {
+            if (Math.hypot(p.getX(), p.getZ()) < ARENA + 40) {
+                kit.getMenuChannel().sendRaw(p, m);
+            }
+        }
     }
 
     // ---- death: scattered scales ----

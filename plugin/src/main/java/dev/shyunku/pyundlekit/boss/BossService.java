@@ -126,7 +126,9 @@ public final class BossService implements Listener {
         arenaWorld.enable();
         blocks.enable();
         new SealRecipes(plugin).enable(settings.sealTempRecipes);
-        new DragonBoost(plugin).enable();
+        DragonBoost dragon = new DragonBoost(plugin);
+        dragon.speeds(settings.dragonSpeed, settings.dragonEnragedSpeed);
+        dragon.enable();
         elites.enable();
         new WitherBoost(plugin).enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);

@@ -463,6 +463,9 @@ bosses:
     leaveSeconds: 900
     enrageDamage: 1.5
     enrageSpeed: 1.2
+  dragon:
+    speed: 0.25          # the stronger dragon flies 25% faster
+    enragedSpeed: 0.5    # and 50% faster under 25% health
   seal:
     # seal recipes take vanilla stand-ins for elite materials until elite mobs drop them (#36.4); false once they do
     tempRecipes: true

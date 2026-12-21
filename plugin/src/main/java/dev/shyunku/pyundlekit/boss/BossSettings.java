@@ -84,6 +84,9 @@ public final class BossSettings {
     public int rewardDespawnSeconds = 600;
     /** Vanilla stand-ins for elite materials in seal recipes, until elite mobs drop them (#36.4). */
     public boolean sealTempRecipes = true;
+    /** The stronger dragon flies this much faster (+25%), and this much when enraged under 25% (+50%). */
+    public double dragonSpeed = 0.25;
+    public double dragonEnragedSpeed = 0.5;
 
     /** Per boss: base health (1 player). */
     public final Map<String, Double> health = new HashMap<>(Map.of(
@@ -153,6 +156,8 @@ public final class BossSettings {
         s.idleSeconds = b.getInt("reward.idleSeconds", s.idleSeconds);
         s.rewardDespawnSeconds = b.getInt("reward.despawnSeconds", s.rewardDespawnSeconds);
         s.sealTempRecipes = b.getBoolean("seal.tempRecipes", s.sealTempRecipes);
+        s.dragonSpeed = b.getDouble("dragon.speed", s.dragonSpeed);
+        s.dragonEnragedSpeed = b.getDouble("dragon.enragedSpeed", s.dragonEnragedSpeed);
         return s;
     }
 
