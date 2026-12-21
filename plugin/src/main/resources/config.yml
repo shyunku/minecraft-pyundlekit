@@ -376,10 +376,10 @@ guns:
   ammo:
     perCraft: 4               # copper ingot + gunpowder + paper -> bullets (one round each, stacks of 64)
   pistol:
-    damage: 5
+    damage: 6                 # owner 2026-12-21: +1 (was 5)
     cooldownTicks: 10         # 0.5 s between shots
     magazine: 8
-    reloadTicks: 20           # 1 s
+    reloadTicks: 40           # 2 s (owner 2026-12-21, was 1 s)
     range: 96
     durability: 300           # one per shot; repair with iron ingots
     soundRange: 48
@@ -403,8 +403,8 @@ guns:
       moveSpeed: 0.2          # walking speed while aiming (bow draw is 0.2)
       zoomPercent: 10         # client mod
     enchant:                  # anvil + enchanted book only; Unbreaking and Mending work as in vanilla
-      powerPerLevel: 0.4      # Power I-V: damage per shot (V = 7)
-      quickChargeTicksPerLevel: 4   # Quick Charge I-III: reload 0.2 s faster per level (III = 0.4 s)
+      powerPerLevel: 0.4      # Power I-V: damage per shot (V = 8)
+      quickChargeTicksPerLevel: 4   # Quick Charge I-III: reload 0.2 s faster per level (III = 1.4 s)
       flameTicks: 80          # Flame: sets the target on fire for 4 s
       punchPerLevel: 0.6      # Punch I-II: knockback like a Punch arrow
       # Piercing I-IV: the shot goes through one more target per level
