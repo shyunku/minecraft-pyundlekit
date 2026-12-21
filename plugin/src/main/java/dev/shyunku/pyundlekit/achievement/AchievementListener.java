@@ -94,6 +94,42 @@ public final class AchievementListener implements Listener {
         achievementService.recordBlockPlace(event.getPlayer(), event.getBlockPlaced());
     }
 
+    /**
+     * Cooking by hand out of a cooking pot's result slot or jerky out of a smoker (#49 B6): the slot is compared a tick
+     * later, so every way of taking (click, shift, number key, double click) counts what actually left it. Hoppers do
+     * not click, so automation does not count (#46 decision 2).
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCookTake(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !plugin.isAchievementEligible(player)) {
+            return;
+        }
+        org.bukkit.inventory.Inventory top = event.getView().getTopInventory();
+        int slot;
+        if (top.getHolder(false) instanceof dev.shyunku.pyundlekit.food.CookingPots.Pot) {
+            slot = dev.shyunku.pyundlekit.food.CookingPots.RESULT;
+        } else if (top.getType() == InventoryType.SMOKER) {
+            slot = 2;
+        } else {
+            return;
+        }
+        org.bukkit.inventory.ItemStack before = top.getItem(slot);
+        if (before == null || before.getType().isAir()) {
+            return;
+        }
+        // a pot's own dishes are not cooking; in the smoker only our jerky (vanilla results go by FurnaceExtractEvent)
+        String id = dev.shyunku.pyundlekit.ore.OreItems.id(before);
+        if (slot == 2 ? !"jerky".equals(id) : id != null) {
+            return;
+        }
+        org.bukkit.inventory.ItemStack was = before.clone();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            org.bukkit.inventory.ItemStack after = top.getItem(slot);
+            int left = after != null && after.isSimilar(was) ? after.getAmount() : 0;
+            achievementService.recordCookTaken(player, was, was.getAmount() - left);
+        });
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFurnaceExtract(FurnaceExtractEvent event) {
         if (!plugin.isAchievementEligible(event.getPlayer())) {

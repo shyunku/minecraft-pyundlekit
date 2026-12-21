@@ -37,6 +37,10 @@ public final class FoodItems {
         return id == null ? null : settings.foods.get(id);
     }
 
+    public FoodSettings.Def def(String id) {
+        return id == null ? null : settings.foods.get(id);
+    }
+
     public boolean isPot(ItemStack stack) {
         return POT.equals(OreItems.id(stack));
     }

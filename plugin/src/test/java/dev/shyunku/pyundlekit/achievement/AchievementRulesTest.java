@@ -11,6 +11,12 @@ import org.junit.jupiter.api.Test;
 
 class AchievementRulesTest {
     @Test
+    void drinksLeaveBothStreaks() {
+        assertArrayEquals(new long[] {5L, 0L}, AchievementRules.nextFoodStreaks(5L, 0L, FoodKind.NEUTRAL));
+        assertArrayEquals(new long[] {0L, 7L}, AchievementRules.nextFoodStreaks(0L, 7L, FoodKind.NEUTRAL));
+    }
+
+    @Test
     void foodStreaksResetEachOther() {
         long[] streaks = {0L, 0L};
         for (int i = 0; i < 199; i++) {

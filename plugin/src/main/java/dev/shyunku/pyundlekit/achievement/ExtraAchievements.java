@@ -1127,13 +1127,21 @@ public final class ExtraAchievements implements Listener {
             default -> {
             }
         }
-        if (!type.isEdible()) {
+        AchievementRules.FoodKind kind;
+        var food = plugin.getFoodService() == null ? null : plugin.getFoodService().items();
+        var def = food == null ? null : food.def(event.getItem());
+        if (def != null) {
+            // our dishes are netherite scrap underneath, so they used to be skipped (#49 B5)
+            kind = AchievementRules.foodKind(def, food::def);
+        } else if (type.isEdible()) {
+            kind = AchievementRules.foodKind(type.name());
+        } else {
             return;
         }
         long[] streaks = AchievementRules.nextFoodStreaks(
             service.getStat(player, "vegetarian_streak_now"),
             service.getStat(player, "carnivore_streak_now"),
-            AchievementRules.foodKind(type.name())
+            kind
         );
         service.putStat(player, "vegetarian_streak_now", streaks[0]);
         service.putStat(player, "carnivore_streak_now", streaks[1]);

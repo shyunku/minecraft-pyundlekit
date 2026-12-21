@@ -30,13 +30,45 @@ public final class AchievementRules {
 
     public enum FishingCatch { FISH, TREASURE, JUNK }
 
-    public enum FoodKind { MEAT, OTHER }
+    /** NEUTRAL (drinks): neither streak moves. */
+    public enum FoodKind { MEAT, OTHER, NEUTRAL }
 
     private AchievementRules() {
     }
 
     public static FoodKind foodKind(String material) {
         return MEAT.contains(material) ? FoodKind.MEAT : FoodKind.OTHER;
+    }
+
+    /**
+     * Our foods (#49 B5): drinks are neutral; a dish with meat or fish among its ingredients (or one of our meat
+     * dishes, like jerky in the field ration) is meat; anything else is vegetarian.
+     */
+    public static FoodKind foodKind(dev.shyunku.pyundlekit.food.FoodSettings.Def def,
+                                    java.util.function.Function<String, dev.shyunku.pyundlekit.food.FoodSettings.Def> byId) {
+        if (def.drink()) {
+            return FoodKind.NEUTRAL;
+        }
+        return hasMeat(def, byId, 0) ? FoodKind.MEAT : FoodKind.OTHER;
+    }
+
+    private static boolean hasMeat(dev.shyunku.pyundlekit.food.FoodSettings.Def def,
+                                   java.util.function.Function<String, dev.shyunku.pyundlekit.food.FoodSettings.Def> byId,
+                                   int depth) {
+        for (var in : def.ingredients()) {
+            for (org.bukkit.Material m : in.materials()) {
+                if (MEAT.contains(m.name())) {
+                    return true;
+                }
+            }
+            if (in.ourId() != null && depth < 4) {
+                var inner = byId.apply(in.ourId());
+                if (inner != null && hasMeat(inner, byId, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** A bow or rod is treasure when enchanted; a plain rod is junk; a plain bow does not bite. */
@@ -87,6 +119,9 @@ public final class AchievementRules {
      * Returns {vegetarian, carnivore} after eating one item.
      */
     public static long[] nextFoodStreaks(long vegetarian, long carnivore, FoodKind kind) {
+        if (kind == FoodKind.NEUTRAL) {
+            return new long[] {vegetarian, carnivore};
+        }
         return kind == FoodKind.MEAT
             ? new long[] {0L, carnivore + 1L}
             : new long[] {vegetarian + 1L, 0L};

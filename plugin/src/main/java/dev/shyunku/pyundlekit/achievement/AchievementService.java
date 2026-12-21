@@ -338,6 +338,18 @@ public final class AchievementService {
         addGameplayScore(player, session, 3, now);
     }
 
+    /** Cooked food taken out of a cooking pot or jerky out of a smoker by hand (#49 B6); dishes are not cooking. */
+    public void recordCookTaken(Player player, ItemStack taken, int amount) {
+        if (taken == null || amount <= 0) {
+            return;
+        }
+        if ("jerky".equals(dev.shyunku.pyundlekit.ore.OreItems.id(taken))) {
+            recordCook(player, amount);
+        } else if (dev.shyunku.pyundlekit.ore.OreItems.id(taken) == null) {
+            recordCook(player, taken.getType(), amount);
+        }
+    }
+
     public void recordCook(Player player, int amount) {
         SessionState session = sessions.get(player.getUniqueId());
         if (session == null || amount <= 0) {
@@ -1201,7 +1213,7 @@ public final class AchievementService {
 
         Instant now = Instant.now();
         markActivity(session, now);
-        trackUniqueFood(player, session, item.getType(), now);
+        trackUniqueFood(player, session, item, now);
         switch (item.getType()) {
             case MILK_BUCKET -> incrementStat(player, session.playerKey, session.playerName, "milk_drink", 1L, now);
             case BREAD -> incrementStat(player, session.playerKey, session.playerName, "bread_eat", 1L, now);
@@ -1953,12 +1965,19 @@ public final class AchievementService {
         }
     }
 
-    private void trackUniqueFood(Player player, SessionState session, Material material, Instant now) {
-        if (material == null || !material.isEdible()) {
+    private void trackUniqueFood(Player player, SessionState session, ItemStack item, Instant now) {
+        Material material = item.getType();
+        // our dishes count too, each as its own kind (#46 decision 4, #49 B5)
+        var food = plugin.getFoodService() == null ? null : plugin.getFoodService().items();
+        var def = food == null ? null : food.def(item);
+        String markerKey;
+        if (def != null) {
+            markerKey = "food_seen:pyundlekit_" + def.id();
+        } else if (material != null && material.isEdible()) {
+            markerKey = "food_seen:" + material.name().toLowerCase(Locale.ROOT);
+        } else {
             return;
         }
-
-        String markerKey = "food_seen:" + material.name().toLowerCase(Locale.ROOT);
         try {
             if (repository.getStat(session.playerKey, markerKey) > 0L) {
                 return;

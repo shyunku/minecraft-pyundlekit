@@ -55,6 +55,22 @@ public final class OreGuards implements Listener {
         }
     }
 
+    /**
+     * An allay holding netherite scrap (or one of our items) gathers only that exact item: every item of ours is
+     * netherite scrap underneath, so otherwise it would hoover up all of them (#47 S-list, allay).
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onAllayPickup(org.bukkit.event.entity.EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.Allay allay)) {
+            return;
+        }
+        ItemStack item = event.getItem().getItemStack();
+        ItemStack held = allay.getEquipment().getItemInMainHand();
+        if (!Objects.equals(OreItems.id(item), OreItems.id(held))) {
+            event.setCancelled(true);
+        }
+    }
+
     /** The crafter has its own event: without this, our netherite-scrap based items craft netherite ingots there. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCrafterCraft(CrafterCraftEvent event) {

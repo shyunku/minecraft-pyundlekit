@@ -17,6 +17,7 @@
       "dev.shyunku.pyundlekit.gametest.EliteMockCapture",
       "dev.shyunku.pyundlekit.gametest.EliteSkinCapture",
       "dev.shyunku.pyundlekit.gametest.BugfixCheck",
+      "dev.shyunku.pyundlekit.gametest.AchFoodCheck",
       "dev.shyunku.pyundlekit.gametest.BetterModelCheck",
       "dev.shyunku.pyundlekit.gametest.BossRefCapture",
       "dev.shyunku.pyundlekit.gametest.BossModelCapture",
