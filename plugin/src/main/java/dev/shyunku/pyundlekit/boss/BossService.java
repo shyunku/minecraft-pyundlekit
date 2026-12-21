@@ -155,6 +155,7 @@ public final class BossService implements Listener {
             fight.end(BossFight.End.SHUTDOWN);
         }
         save();
+        elites.disable();
     }
 
     public BossSettings settings() {

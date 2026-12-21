@@ -466,6 +466,9 @@ bosses:
   dragon:
     speed: 0.25          # the stronger dragon flies 25% faster
     enragedSpeed: 0.5    # and 50% faster under 25% health
+  elite:
+    # berserker zombies dig out through natural stone too (owner chose soft ground only: dirt, sand, gravel, netherrack...)
+    digStone: false
   seal:
     # seal recipes take vanilla stand-ins for elite materials until elite mobs drop them (#36.4); false once they do
     tempRecipes: true
