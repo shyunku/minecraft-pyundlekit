@@ -165,7 +165,7 @@ public final class MarketService {
             log(() -> repo().updateMarketLogItems(id, giveView, want));
         }
         closeToMine(player);
-        player.sendActionBar(Component.text(offer == null ? "제안을 올렸어요" : "제안을 고쳤어요", NamedTextColor.GREEN));
+        player.sendActionBar(Component.text(offer == null ? "제안을 올렸어요" : "제안을 수정했어요", NamedTextColor.GREEN));
     }
 
     private void closeToMine(Player player) {

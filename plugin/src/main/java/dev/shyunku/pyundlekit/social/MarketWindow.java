@@ -35,7 +35,7 @@ import org.bukkit.persistence.PersistentDataType;
  */
 public final class MarketWindow implements Listener {
     private static final String TITLE_NEW = "제안 올리기";
-    private static final String TITLE_EDIT = "제안 고치기";
+    private static final String TITLE_EDIT = "제안 수정하기";
     /** On the copy of a stack the offer already holds: its index in the offer. The client reads it too. */
     private static final NamespacedKey KEPT = new NamespacedKey(OreItems.NS, "market_kept");
 

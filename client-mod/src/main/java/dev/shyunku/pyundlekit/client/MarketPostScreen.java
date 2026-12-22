@@ -43,11 +43,11 @@ import net.minecraft.world.item.component.CustomData;
  * the right live on the client only; "올리기" sends them.
  *
  * <p>When changing an offer, the stacks it already holds come as copies with an index on them. Clicking
- * one marks it to be taken back, which happens once "고치기" is pressed.
+ * one marks it to be taken back, which happens once "수정하기" is pressed.
  */
 public final class MarketPostScreen extends AbstractContainerScreen<DispenserMenu> {
     private static final String TITLE_NEW = "제안 올리기";
-    private static final String TITLE_EDIT = "제안 고치기";
+    private static final String TITLE_EDIT = "제안 수정하기";
     private static final Identifier HIGHLIGHT_BACK = Identifier.withDefaultNamespace("container/slot_highlight_back");
     private static final Identifier HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front");
 
@@ -392,7 +392,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             TradeScreen.slotFrame(g, leftPos + slot.x - 1, topPos + slot.y - 1);
         }
         drawWants(g, mouseX, mouseY);
-        TradeScreen.button(g, ui, editing ? "고치기" : "올리기", leftPos + 7, topPos + BUTTON_Y, 54, 18, !ready(), mouseX, mouseY);
+        TradeScreen.button(g, ui, editing ? "수정하기" : "올리기", leftPos + 7, topPos + BUTTON_Y, 54, 18, !ready(), mouseX, mouseY);
         TradeScreen.button(g, ui, "취소", leftPos + 115, topPos + BUTTON_Y, 54, 18, false, mouseX, mouseY);
 
         int x = listX();
@@ -548,7 +548,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         }
         lines = new ArrayList<>(lines);
         lines.add(gray(out.contains(kept) ? "누르면 그대로 둠" : "올려 둔 물건. 누르면 뺌"));
-        lines.add(gray("고치기를 눌러야 돌아옴"));
+        lines.add(gray("수정하기를 눌러야 돌아옴"));
         return lines;
     }
 
