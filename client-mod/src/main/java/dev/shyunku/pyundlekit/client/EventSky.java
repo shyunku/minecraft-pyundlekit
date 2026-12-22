@@ -21,7 +21,7 @@ import org.joml.Vector4fc;
 
 /**
  * Blood moon (#39.4, mock confirmed 2026-12-22): a dark red sky, fog, clouds and light, a red moon half as big again,
- * and an icon with the time left in the HUD's harmful row. The sky turns over a minute when it starts and ends
+ * and an icon with the time left in the HUD's harmful row. The sky turns over 24 seconds when it starts and ends
  * (owner: never at once). The server sends {"t":"event","a":"blood","on","age","left"} when it changes and every few
  * seconds while it lasts.
  */
@@ -29,7 +29,7 @@ public final class EventSky {
     private static final Identifier ID = Identifier.fromNamespaceAndPath("pyundlekit", "blood_moon");
     private static final Identifier HUD_BACKGROUND = Identifier.withDefaultNamespace("hud/effect_background");
     private static final Identifier MOON = Identifier.withDefaultNamespace("textures/environment/celestial/moon/full_moon.png");
-    private static final int RAMP_TICKS = 1200;
+    private static final int RAMP_TICKS = 480;
 
     private static final Vector3f SKY = new Vector3f(0.17f, 0.012f, 0.018f);
     private static final Vector3f FOG = new Vector3f(0.32f, 0.04f, 0.045f);
