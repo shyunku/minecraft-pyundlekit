@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="67">
+<meta name="doc-state" content="open">
+<title>파티 표시 시안 1차</title>
+<meta name="claude:search" content="Interactive mock of a game HUD for parties: a small panel on the left edge with party members and health bars outside the boss arenas, and party member names in red over heads, on far markers and on the compass strip. The reader compares options on real game captures, leaves comments in the side note and copies the result as text. Dark game screenshot at 1280x720 with a side panel.">
+<meta name="viewport" content="width=device-width">
+<style>
+  /* every picture is a capture of the real client (1280x720, GUI 2), kept in .local */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; user-select: none; }
+  .game img, .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+  .game img.off { display: none; }
+  .lbl { position: absolute; right: 6px; bottom: 6px; z-index: 5; font: 12px "Malgun Gothic", sans-serif; color: #fff; background: rgba(0,0,0,.62); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+  .z { position: absolute; }
+  .z.clk { cursor: pointer; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: -1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; pointer-events: none; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 350px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <img id="base" alt=""><img id="panel" alt="" class="off">
+  <div id="zones"></div>
+</div>
+
+<div class="note">
+  <div class="note-top"><button id="copy">결과 복사</button>
+    <p>옵션을 누르면 왼쪽 화면이 바로 바뀜. Shift를 누르고 있으면 후보가 있는 곳이 주황 점선으로 보임.</p></div>
+  <div class="manual" id="manual">자동 복사가 막혔습니다. 아래 글을 직접 복사해 주세요 (Ctrl+C).<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="list"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</div>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = "../../.local/event-mock/party-web/";
+const OPTS = {
+  panel: { title: "왼쪽 칸 (보스 아레나 밖, 파티 2명 이상일 때)", list: [
+    { id: "none", name: "칸 없음", old: 1, desc: "지금처럼 보스 아레나 안에서만 나옴" },
+    { id: "0", name: "이름 + 체력바", rec: 1, desc: "아레나에서 보던 칸에서 목숨(하트)만 뺀 모습" },
+    { id: "1", name: "이름 + 체력바 + 거리", desc: "나와 떨어진 거리까지 나옴. 칸이 조금 넓어짐" },
+  ]},
+  self: { title: "칸에 내 줄도 넣을지", list: [
+    { id: "1", name: "나도 나옴", old: 1, rec: 1, desc: "아레나 안과 똑같음. 들어갈 때 칸이 바뀌지 않음" },
+    { id: "0", name: "나는 뺌", desc: "내 체력은 아래에 이미 있으니 다른 파티원만 나옴. 칸이 한 줄 짧아짐" },
+  ]},
+  away: { title: "다른 월드에 있거나 접속이 끊긴 파티원", list: [
+    { id: "dim", name: "흐리게만", old: 1, desc: "이름이 회색이 되고 체력바가 빔. 왜 그런지는 안 나옴" },
+    { id: "text", name: "흐리게 + 어디 있는지", rec: 1, desc: "체력바 자리에 \"네더\", \"접속 끊김\"이 나옴" },
+    { id: "hide", name: "목록에서 뺌", desc: "같은 월드에 있는 사람만 나옴" },
+  ]},
+  scope: { title: "빨간 이름이 나오는 곳", list: [
+    { id: "none", name: "없음", old: 1, desc: "파티원도 다른 친구와 같은 색" },
+    { id: "head", name: "머리 위만", desc: "가까이 있을 때 머리 위 이름만 빨강" },
+    { id: "far", name: "머리 위 + 멀리 표시 + 나침반", rec: 1, desc: "멀리 있는 사람 이름과 위쪽 나침반의 이름도 빨강. 파티가 아닌 몽룡은 그대로" },
+    { id: "all", name: "왼쪽 칸 이름까지 전부", desc: "칸 안의 이름도 빨강. 체력바와 색이 비슷해서 덜 구분됨" },
+  ]},
+  color: { title: "빨간색 밝기", list: [
+    { id: "no", name: "흰색 그대로", old: 1, desc: "빨강을 안 씀" },
+    { id: "FF5555", name: "진한 빨강", desc: "마크 채팅의 빨강과 같은 색" },
+    { id: "FF7373", name: "조금 밝은 빨강", rec: 1, desc: "말한 \"조금 밝은 빨강\"에 제일 가까움" },
+    { id: "FF9C9C", name: "연한 빨강", desc: "분홍에 가까움" },
+  ]},
+  all: { title: "시안 전체", list: [
+    { id: "ok", name: "이대로 확정", desc: "고른 대로 구현을 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
+  ]},
+};
+/* where each captured panel sits: "distance-self-away": [x, y, w, h] in screen pixels */
+const BOX = { "0-1-dim": [0, 306, 162, 108], "0-1-text": [0, 306, 162, 108], "0-1-hide": [0, 326, 162, 68], "0-0-dim": [0, 316, 162, 88], "0-0-text": [0, 316, 162, 88], "0-0-hide": [0, 336, 162, 48], "1-1-dim": [0, 306, 208, 108], "1-1-text": [0, 306, 208, 108], "1-1-hide": [0, 326, 208, 68], "1-0-dim": [0, 316, 208, 88], "1-0-text": [0, 316, 208, 88], "1-0-hide": [0, 336, 208, 48] };
+const KEY = "pyundle-party-mock-1";
+let pick = { panel: "0", self: "1", away: "text", scope: "far", color: "FF7373" }, notes = {};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+
+/* ---- the picture: one capture for the names, one cut-out for the panel */
+const red = () => pick.color !== "no" && pick.scope !== "none";
+function draw() {
+  el("base").src = IMG + (red() ? `pw-${pick.scope === "head" ? "head" : "far"}-${pick.color}.webp` : "pw-none.webp");
+  const p = el("panel"), on = pick.panel !== "none"; p.classList.toggle("off", !on);
+  if (on) {
+    const k = `${pick.panel}-${pick.self}-${pick.away}`, b = BOX[k];
+    p.src = IMG + `pp-${k}-${red() && pick.scope === "all" ? pick.color : "no"}.webp`; p.style.left = b[0] + "px"; p.style.top = b[1] + "px";
+  }
+  zones();
+}
+
+/* ---- zones: c = candidates of that option, n = newly added part. x, y, w, h in screen pixels */
+const NAMES = { head: { x: 424, y: 318, w: 52, h: 28 }, far: { x: 586, y: 276, w: 76, h: 28 }, strip: { x: 534, y: 34, w: 134, h: 22 } };
+function zones() {
+  const on = pick.panel !== "none", b = BOX[`${on ? pick.panel : "0"}-${pick.self}-${pick.away}`], row = i => ({ x: b[0], y: b[1] + 4 + i * 20, w: b[2], h: 20 });
+  const me = pick.self === "1" ? 1 : 0, list = [{ c: "panel", x: b[0], y: b[1], w: b[2], h: b[3] }];
+  if (on) list.push(me ? { c: "self", ...row(0) } : { c: "self", x: b[0], y: b[1] - 22, w: b[2], h: 20 },
+    pick.away === "hide" ? { c: "away", x: b[0], y: b[1] + b[3] + 2, w: b[2], h: 24 } : { c: "away", ...row(me + 2), h: 40 });
+  list.push({ c: "scope", ...NAMES.head }, { c: "scope", ...NAMES.strip }, { c: "color", ...NAMES.far });
+  list.push({ n: on, x: b[0], y: b[1], w: b[2], h: b[3] }, { n: red(), ...NAMES.head }, { n: red() && pick.scope !== "head", ...NAMES.far }, { n: red() && pick.scope !== "head", ...NAMES.strip });
+  el("zones").innerHTML = list.filter(z => z.n !== false).map(z => `<div class="z ${z.c ? "cand" : "new"}" ${z.c ? `data-c="${z.c}"` : ""} style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px"></div>`).join("");
+}
+
+/* ---- candidate tooltip: only while Shift is held; stays when the mouse moves onto it or Shift is let go */
+let shift = false, mouse = null, tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  if (!mouse) return;
+  const under = document.elementsFromPoint(...mouse); if (under.some(n => n.id === "ctip")) return;
+  const z = under.filter(n => n.dataset && n.dataset.c).sort((a, b) => a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight)[0];
+  if (!z || z.dataset.c === tipKey) return;
+  tipKey = z.dataset.c; tipHtml(); const t = el("ctip"); t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(mouse[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(mouse[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+function tipHtml() {
+  const it = OPTS[tipKey];
+  el("ctip").innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[tipKey] === o.id ? " cur" : ""}" data-k="${tipKey}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) { choose(o.dataset.k, o.dataset.id, false); tipHtml(); } });
+addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
+addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
+const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && e.target.tagName !== "TEXTAREA") setShift(true); });
+addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+addEventListener("blur", () => setShift(false));
+
+/* ---- side note */
+function choose(k, id, focus) {
+  pick[k] = id; save(); draw();
+  renderNotes(); if (focus) { const a = document.querySelector(`textarea[data-k="${k}"][data-id="${id}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function grow(a) { a.style.height = "auto"; a.style.height = a.scrollHeight + 2 + "px"; }
+function renderNotes() {
+  let i = 0;
+  const top = el("list").scrollTop;
+  el("list").innerHTML = Object.entries(OPTS).map(([k, it]) => {
+    return `<div class="item"><h3>${++i}. ${it.title}</h3>` + it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><span class="n">${o.name}</span>${badges(o)}<div class="d">${o.desc}</div><textarea rows="1" data-k="${k}" data-id="${o.id}" placeholder="추가 의견 (선택)"></textarea></div>`).join("") + "</div>";
+  }).join("");
+  document.querySelectorAll(".orow textarea").forEach(a => { a.value = notes[a.dataset.k + "/" + a.dataset.id] || ""; if (a.offsetParent) grow(a); });
+  el("list").scrollTop = top;
+}
+el("list").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const o = e.target.closest(".orow"); if (o) choose(o.dataset.k, o.dataset.id, true);
+});
+el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.k + "/" + a.dataset.id] = a.value; grow(a); save(); });
+
+let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[파티 표시 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
+    return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+/* load every picture up front, so that switching does not flash */
+["pw-none"].concat(["head", "far"].flatMap(s => ["FF5555", "FF7373", "FF9C9C"].map(c => `pw-${s}-${c}`)), Object.keys(BOX).flatMap(k => ["no", "FF5555", "FF7373", "FF9C9C"].map(c => `pp-${k}-${c}`))).forEach(n => { new Image().src = IMG + n + ".webp"; });
+renderNotes(); draw();
+</script>
+</body>
+</html>
