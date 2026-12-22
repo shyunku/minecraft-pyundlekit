@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="36">
+<meta name="doc-state" content="fixed">
+<title>보스 입장 화면 배경 시안 1차</title>
+<meta name="viewport" content="width=device-width">
+<style>
+  /* arenas and text are captures of the real client (1280x720, GUI 2) */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; user-select: none; }
+  .game img, .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+  .game img.off { display: none; }
+  .lbl { position: absolute; right: 6px; bottom: 6px; z-index: 5; font: 12px "Malgun Gothic", sans-serif; color: #fff; background: rgba(0,0,0,.62); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+  .z { position: absolute; }
+  .z.clk { cursor: pointer; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: -1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; pointer-events: none; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 350px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .sec { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; font-weight: 700; color: #ffcf4d; cursor: pointer; background: #22252b; border: 1px solid transparent; }
+  .sec:hover { border-color: #4a4f58; } .sec.on { border-color: #ffcf4d; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .game img { width: 1280px; height: 720px; image-rendering: auto; }
+  #shade { position: absolute; inset: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <img id="bg" alt=""><div id="shade"></div><img id="text" alt="">
+  <div id="zones"></div>
+  <div class="lbl" id="lbl"></div>
+</div>
+<div class="note">
+  <div class="note-top"><button id="copy">결과 복사</button>
+    <p>화면을 Shift+클릭하면 다음 보스로 넘어감(무덤지기 → 잿불 골렘 → 공허의 사냥꾼). Shift를 누르고 있으면 누를 수 있는 곳(파랑)과 후보가 있는 곳(주황)이 보임.</p></div>
+  <div class="manual" id="manual">자동 복사가 막혔습니다. 아래 글을 직접 복사해 주세요 (Ctrl+C).<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="list"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</div>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+<script>
+const IMG = {"gravekeeper": {"old": "../../.local/boss-loading-mock/web/gravekeeper-old.webp", "text": "../../.local/boss-loading-mock/web/gravekeeper-text.webp", "dark-b1": "../../.local/boss-loading-mock/web/gravekeeper-dark-b1.webp", "dark-b2": "../../.local/boss-loading-mock/web/gravekeeper-dark-b2.webp", "dark-b3": "../../.local/boss-loading-mock/web/gravekeeper-dark-b3.webp", "bright-b1": "../../.local/boss-loading-mock/web/gravekeeper-bright-b1.webp", "bright-b2": "../../.local/boss-loading-mock/web/gravekeeper-bright-b2.webp", "bright-b3": "../../.local/boss-loading-mock/web/gravekeeper-bright-b3.webp"}, "ember_lord": {"old": "../../.local/boss-loading-mock/web/ember_lord-old.webp", "text": "../../.local/boss-loading-mock/web/ember_lord-text.webp", "dark-b1": "../../.local/boss-loading-mock/web/ember_lord-dark-b1.webp", "dark-b2": "../../.local/boss-loading-mock/web/ember_lord-dark-b2.webp", "dark-b3": "../../.local/boss-loading-mock/web/ember_lord-dark-b3.webp", "bright-b1": "../../.local/boss-loading-mock/web/ember_lord-bright-b1.webp", "bright-b2": "../../.local/boss-loading-mock/web/ember_lord-bright-b2.webp", "bright-b3": "../../.local/boss-loading-mock/web/ember_lord-bright-b3.webp"}, "void_hunter": {"old": "../../.local/boss-loading-mock/web/void_hunter-old.webp", "text": "../../.local/boss-loading-mock/web/void_hunter-text.webp", "dark-b1": "../../.local/boss-loading-mock/web/void_hunter-dark-b1.webp", "dark-b2": "../../.local/boss-loading-mock/web/void_hunter-dark-b2.webp", "dark-b3": "../../.local/boss-loading-mock/web/void_hunter-dark-b3.webp", "bright-b1": "../../.local/boss-loading-mock/web/void_hunter-bright-b1.webp", "bright-b2": "../../.local/boss-loading-mock/web/void_hunter-bright-b2.webp", "bright-b3": "../../.local/boss-loading-mock/web/void_hunter-bright-b3.webp"}};
+const BOSS = [["gravekeeper", "무덤지기"], ["ember_lord", "잿불 골렘"], ["void_hunter", "공허의 사냥꾼"]];
+const OPTS = {
+  bg: { title: "배경", list: [
+    { id: "old", name: "보스 색 그라데이션", old: true, desc: "지금 모습. 그림 없음" },
+    { id: "dark", name: "흐린 아레나, 실제 밝기", desc: "들어가서 보는 어두운 모습 그대로" },
+    { id: "bright", name: "흐린 아레나, 밝게", rec: true, desc: "벽과 바닥 색이 보이게 밝힌 뒤 글자 쪽만 어둡게" } ] },
+  blur: { title: "흐림 세기", list: [
+    { id: "b1", name: "약하게", desc: "벽과 바닥 무늬가 알아보임" },
+    { id: "b2", name: "보통", rec: true, desc: "어떤 곳인지는 알아보고 무늬는 뭉개짐" },
+    { id: "b3", name: "세게", desc: "색 덩어리만 남음" } ] },
+};
+const KEY = "pyundle-boss-loading-mock-1";
+let pick = { bg: "bright", blur: "b2" }, notes = {}, boss = 0;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+function paint() {
+  const [id, name] = BOSS[boss], old = pick.bg === "old", m = IMG[id];
+  el("bg").src = old ? m.old : m[pick.bg + "-" + pick.blur]; el("text").src = m.text; el("text").style.display = old ? "none" : "";
+  // darker edges and a dark band behind the words, so they stay readable on every arena
+  el("shade").style.background = old ? "none" : pick.bg === "bright"
+    ? "radial-gradient(ellipse 40% 26% at 50% 40%, rgba(5,5,6,.6), rgba(5,5,6,0)), radial-gradient(ellipse 78% 84% at 50% 50%, rgba(5,5,6,.12), rgba(5,5,6,.7))"
+    : "radial-gradient(ellipse 80% 85% at 50% 50%, rgba(5,5,6,0), rgba(5,5,6,.7))";
+  el("lbl").textContent = `${name} (${boss + 1}/3)`;
+  el("zones").innerHTML = `<div class="z clk" style="left:0;top:380px;width:1280px;height:340px"></div><div class="z cand" data-c="bg" style="left:0;top:0;width:1280px;height:210px"></div><div class="z cand" data-c="blur" style="left:0;top:215px;width:420px;height:160px"></div><div class="z cand" data-c="blur" style="left:860px;top:215px;width:420px;height:160px"></div>` + (old ? "" : '<div class="z new" style="left:4px;top:4px;width:1272px;height:712px"></div>');
+}
+el("zones").addEventListener("click", e => { if (e.shiftKey && !e.target.dataset.c) { boss = (boss + 1) % 3; paint(); } });
+
+/* ---- candidate tooltip: only while Shift is held; stays when the mouse moves onto it or Shift is let go */
+let shift = false, mouse = null, tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  if (!mouse) return;
+  const under = document.elementsFromPoint(...mouse); if (under.some(n => n.id === "ctip")) return;
+  const z = under.filter(n => n.dataset && n.dataset.c).sort((a, b) => a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight)[0];
+  if (!z || z.dataset.c === tipKey) return;
+  tipKey = z.dataset.c; tipHtml(); const t = el("ctip"); t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(mouse[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(mouse[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+function tipHtml() {
+  const it = OPTS[tipKey];
+  el("ctip").innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[tipKey] === o.id ? " cur" : ""}" data-k="${tipKey}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) { choose(o.dataset.k, o.dataset.id, false); tipHtml(); } });
+addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
+addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
+const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && (e.target.tagName !== "TEXTAREA" || (mouse && document.elementFromPoint(...mouse)?.closest(".game")))) setShift(true); });
+addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+addEventListener("blur", () => setShift(false));
+
+/* ---- side note */
+function choose(k, id, focus) {
+  pick[k] = id;
+  save(); paint();
+  renderNotes(); if (focus) { const a = document.querySelector(`textarea[data-k="${k}"][data-id="${id}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function grow(a) { a.style.height = "auto"; a.style.height = a.scrollHeight + 2 + "px"; }
+function renderNotes() {
+  let i = 0; const top = el("list").scrollTop;
+  el("list").innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${++i}. ${it.title}</h3>` + it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><span class="n">${o.name}</span>${badges(o)}<div class="d">${o.desc}</div><textarea rows="1" data-k="${k}" data-id="${o.id}" placeholder="추가 의견 (선택)"></textarea></div>`).join("") + "</div>").join("");
+  document.querySelectorAll(".orow textarea").forEach(a => { a.value = notes[a.dataset.k + "/" + a.dataset.id] || ""; if (a.offsetParent) grow(a); });
+  el("list").scrollTop = top;
+}
+el("list").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const o = e.target.closest(".orow"); if (o) choose(o.dataset.k, o.dataset.id, true);
+});
+el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.k + "/" + a.dataset.id] = a.value; grow(a); save(); });
+
+let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[보스 입장 화면 배경 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
+    return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+renderNotes(); paint();
+</script>
+</body>
+</html>
