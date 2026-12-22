@@ -146,7 +146,10 @@ const seconds = computed(() => {
       <span class="slot result">
         <img v-if="!broken[recipe.result.item]" :src="src(recipe.result.item)" alt="" @error="broken[recipe.result.item] = true" />
         <span v-else class="word">{{ nameOf(recipe.result.item) }}</span>
-        <span v-if="recipe.result.count > 1" class="count">{{ recipe.result.count }}</span>
+        <template v-if="recipe.result.count > 1">
+          <img v-if="!broken.count" class="count" :src="withBase(`/mc/count/${recipe.result.count}.png`)" :style="{ width: `${String(recipe.result.count).length * 12}px` }" alt="" @error="broken.count = true" />
+          <span v-else class="count">{{ recipe.result.count }}</span>
+        </template>
         <span class="tip">{{ nameOf(recipe.result.item) }}</span>
       </span>
     </div>
@@ -203,17 +206,18 @@ const seconds = computed(() => {
   justify-content: center;
 }
 .slot.result {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
 }
+/* margin, border and radius: undo the frame .vp-doc img gives to screenshots */
 .slot img {
   width: 32px;
   height: 32px;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   image-rendering: pixelated;
-}
-.slot.result img {
-  width: 40px;
-  height: 40px;
 }
 .slot .word {
   font-size: 9px;
@@ -223,12 +227,19 @@ const seconds = computed(() => {
   word-break: keep-all;
   overflow: hidden;
 }
-.count {
+/* like the game: the count's shadow ends one game pixel outside the 16x16 item */
+.slot .count {
   position: absolute;
-  right: 2px;
-  bottom: 0;
+  right: 6px;
+  bottom: 6px;
+}
+.slot img.count {
+  height: 16px;
+}
+.slot span.count {
   font-weight: 700;
   font-size: 14px;
+  line-height: 1;
   color: #fff;
   text-shadow: 2px 2px 0 #3f3f3f;
 }

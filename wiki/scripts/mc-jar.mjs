@@ -71,7 +71,8 @@ export function readZip(buffer) {
   }
 }
 
-// Minimal PNG decoder (8-bit gray/RGB/RGBA/gray-alpha, palette at 1-8 bits) to RGBA.
+// Minimal PNG decoder (8-bit RGB/RGBA/gray-alpha, gray and palette at 1-8 bits) to RGBA. tRNS holds the palette's
+// alpha, or for gray and RGB the one colour that is transparent (iron ingot and gunpowder are gray pictures).
 export function decodePng(data) {
   let at = 8
   let width, height, depth, type
@@ -131,13 +132,21 @@ export function decodePng(data) {
         pixels[o + 1] = palette[index * 3 + 1]
         pixels[o + 2] = palette[index * 3 + 2]
         pixels[o + 3] = alpha && index < alpha.length ? alpha[index] : 255
+      } else if (type === 0) {
+        const bit = x * depth
+        const max = (1 << depth) - 1
+        const value = (rows[r + (bit >> 3)] >> (8 - depth - (bit & 7))) & max
+        pixels[o] = pixels[o + 1] = pixels[o + 2] = Math.round((value * 255) / max)
+        pixels[o + 3] = alpha && alpha.readUInt16BE(0) === value ? 0 : 255
       } else {
         const s = r + x * channels
-        const gray = type === 0 || type === 4
+        const gray = type === 4
         pixels[o] = rows[s]
         pixels[o + 1] = gray ? rows[s] : rows[s + 1]
         pixels[o + 2] = gray ? rows[s] : rows[s + 2]
-        pixels[o + 3] = type === 6 ? rows[s + 3] : type === 4 ? rows[s + 1] : 255
+        const clear =
+          type === 2 && alpha && [0, 1, 2].every((k) => alpha.readUInt16BE(k * 2) === rows[s + k])
+        pixels[o + 3] = type === 6 ? rows[s + 3] : gray ? rows[s + 1] : clear ? 0 : 255
       }
     }
   }

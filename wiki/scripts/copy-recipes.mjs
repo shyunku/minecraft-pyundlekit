@@ -2,8 +2,9 @@
 //   docs/.vitepress/data/recipes.json  - the server's recipes (committed; our own data). Refreshed from the
 //                                        plugin's export (plugins/PyundleKit/recipes.json) when one is found.
 //   docs/.vitepress/data/mc-names.json - item names (Korean names of vanilla items come from the game files)
-//   docs/public/mc/<ns>/<id>.png       - item icons; block items drawn as a three-face cube
-// The two generated ones are not committed (the repo is public): vanilla art and names are read from the
+//   docs/public/mc/<ns>/<id>.png       - item icons; block items drawn from their model like in the inventory
+//   docs/public/mc/count/<n>.png       - stack counts in the game's font
+// The generated ones are not committed (the repo is public): vanilla art and names are read from the
 // official client jar and launcher assets at build time, like copy-icons.mjs does.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -67,13 +68,17 @@ function assets(jarRead) {
   }
 }
 
-// The model an item definition shows by default (no special context).
+// The model an item definition shows in the inventory.
 function pickModel(node) {
   if (!node) return null
   const type = (node.type || '').replace('minecraft:', '')
   if (type === 'model') return node.model
   if (type === 'condition') return pickModel(node.on_false)
-  if (type === 'select') return pickModel(node.fallback ?? node.cases?.[0]?.model)
+  if (type === 'select') {
+    // spears have their own flat picture for the inventory
+    const gui = (node.property || '').endsWith('display_context') && node.cases?.find((k) => [k.when].flat().includes('gui'))
+    return pickModel(gui ? gui.model : (node.fallback ?? node.cases?.[0]?.model))
+  }
   if (type === 'range_dispatch') return pickModel(node.fallback ?? node.entries?.[0]?.model)
   if (type === 'composite') return pickModel(node.models?.[0])
   if (type === 'special') return node.base
@@ -83,16 +88,18 @@ function pickModel(node) {
 function loadModel(read, ref) {
   const textures = {}
   let generated = false
-  let chain = []
+  let elements = null
+  let gui = null
   let current = ref
   for (let depth = 0; current && depth < 12; depth++) {
     const [ns, path] = split(current)
-    chain.push(`${ns}:${path}`)
     if (path === 'builtin/generated' || path === 'item/generated') generated = true
     const raw = read(ns, `models/${path}.json`)
     if (!raw) break
     const model = JSON.parse(raw.toString())
     for (const [k, v] of Object.entries(model.textures ?? {})) if (!(k in textures)) textures[k] = v
+    elements ??= model.elements ?? null
+    gui ??= model.display?.gui ?? null
     current = model.parent
   }
   const resolveTex = (key) => {
@@ -100,7 +107,7 @@ function loadModel(read, ref) {
     for (let i = 0; i < 8 && typeof v === 'string' && v.startsWith('#'); i++) v = textures[v.slice(1)]
     return typeof v === 'string' ? v : null
   }
-  return { generated, chain, tex: resolveTex, keys: Object.keys(textures) }
+  return { generated, elements, gui, tex: resolveTex }
 }
 
 function texture(read, ref) {
@@ -128,44 +135,84 @@ function over(base, top) {
   return { width: base.width, height: base.height, pixels: out }
 }
 
-// A block item as in the inventory: top, left (south) and right (east) faces of a cube, 32x32.
-function cube(top, left, right) {
+// A block item as in the inventory at GUI scale 2 (32x32): the model's faces under its "gui" display transform.
+// With the usual 30/225 degree view only the up, east (left) and north (right) faces can be seen.
+const FACES = {
+  // corner at uv (0,0), the ends of the u and v edges, default uv, brightness
+  up: { at: ([x, y, z], [X, Y, Z]) => [[x, Y, z], [X, Y, z], [x, Y, Z]], uv: ([x, , z], [X, , Z]) => [x, z, X, Z], shade: 1 },
+  east: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, Z], [X, Y, z], [X, y, Z]], uv: ([, y, z], [, Y, Z]) => [16 - Z, 16 - Y, 16 - z, 16 - y], shade: 0.8 },
+  north: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, z], [x, Y, z], [X, y, z]], uv: ([x, y], [X, Y]) => [16 - X, 16 - Y, 16 - x, 16 - y], shade: 0.62 },
+}
+
+function drawModel(read, model) {
   const S = 32
   const pixels = Buffer.alloc(S * S * 4)
-  const sample = (img, u, v, shade, o) => {
-    const x = Math.min(img.width - 1, Math.max(0, Math.floor(u * img.width)))
-    const y = Math.min(img.height - 1, Math.max(0, Math.floor(v * img.height)))
-    const i = (y * img.width + x) * 4
-    if (img.pixels[i + 3] === 0) return false
-    pixels[o] = Math.round(img.pixels[i] * shade)
-    pixels[o + 1] = Math.round(img.pixels[i + 1] * shade)
-    pixels[o + 2] = Math.round(img.pixels[i + 2] * shade)
-    pixels[o + 3] = img.pixels[i + 3]
-    return true
+  const depth = new Float64Array(S * S).fill(-Infinity)
+  const { rotation = [0, 0, 0], translation = [0, 0, 0], scale = [1, 1, 1] } = model.gui ?? {}
+  const [rx, ry, rz] = rotation.map((d) => (d * Math.PI) / 180)
+  const project = (point) => {
+    let [x, y, z] = point.map((v, k) => (v / 16 - 0.5) * scale[k])
+    ;[x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)]
+    ;[x, z] = [x * Math.cos(ry) + z * Math.sin(ry), z * Math.cos(ry) - x * Math.sin(ry)]
+    ;[y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)]
+    return [(x + translation[0] / 16 + 0.5) * S, (0.5 - y - translation[1] / 16) * S, z]
   }
-  for (let py = 0; py < S; py++) {
-    for (let px = 0; px < S; px++) {
-      const sx = (px + 0.5 - S / 2) / (S / 2) // -1..1
-      const sy = (py + 0.5) / (S / 4) // 0..4
-      const o = (py * S + px) * 4
-      // top face (y = 1): x - z = sx, x + z = sy
-      let x = (sx + sy) / 2
-      let z = (sy - sx) / 2
-      if (x >= 0 && x <= 1 && z >= 0 && z <= 1 && sample(top, x, z, 1, o)) continue
-      if (sx < 0) {
-        // left face (z = 1)
-        x = sx + 1
-        const y = 1 - (sy - (x + 1)) / 2
-        if (y >= 0 && y <= 1) sample(left, x, 1 - y, 0.8, o)
-      } else {
-        // right face (x = 1)
-        z = 1 - sx
-        const y = 1 - (sy - (1 + z)) / 2
-        if (y >= 0 && y <= 1) sample(right, 1 - z, 1 - y, 0.62, o)
+  for (const element of model.elements) {
+    for (const [side, { at, uv, shade }] of Object.entries(FACES)) {
+      const face = element.faces?.[side]
+      const image = face && texture(read, model.tex(face.texture.slice(1)))
+      if (!image) continue
+      if (element.rotation) console.warn(`[recipes] a turned model part is drawn straight (${face.texture})`)
+      // the texture turned clockwise on its face
+      const turn = { 90: (s, t) => [t, 1 - s], 180: (s, t) => [1 - s, 1 - t], 270: (s, t) => [1 - t, s] }[face.rotation] ?? ((s, t) => [s, t])
+      const [o, u, v] = at(element.from, element.to).map(project)
+      const [ux, uy, vx, vy] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]]
+      const area = ux * vy - uy * vx
+      if (Math.abs(area) < 1e-9) continue
+      const [u0, v0, u1, v1] = face.uv ?? uv(element.from, element.to)
+      for (let py = 0; py < S; py++) {
+        for (let px = 0; px < S; px++) {
+          const dx = px + 0.5 - o[0]
+          const dy = py + 0.5 - o[1]
+          const s = (dx * vy - dy * vx) / area
+          const t = (dy * ux - dx * uy) / area
+          if (s < 0 || s >= 1 || t < 0 || t >= 1) continue
+          const z = o[2] + s * (u[2] - o[2]) + t * (v[2] - o[2])
+          if (z <= depth[py * S + px]) continue
+          const [a, b] = turn(s, t)
+          const tx = Math.min(image.width - 1, Math.max(0, Math.floor(((u0 + a * (u1 - u0)) / 16) * image.width)))
+          const ty = Math.min(image.height - 1, Math.max(0, Math.floor(((v0 + b * (v1 - v0)) / 16) * image.height)))
+          const from = (ty * image.width + tx) * 4
+          if (image.pixels[from + 3] === 0) continue
+          depth[py * S + px] = z
+          const to = (py * S + px) * 4
+          for (let k = 0; k < 3; k++) pixels[to + k] = Math.round(image.pixels[from + k] * shade)
+          pixels[to + 3] = image.pixels[from + 3]
+        }
       }
     }
   }
   return { width: S, height: S, pixels }
+}
+
+// A stack count as the game draws it: white digits of the default font (6 pixels apart) with a dark shadow.
+function count(font, n) {
+  const text = String(n)
+  const width = text.length * 6
+  const height = 8
+  const pixels = Buffer.alloc(width * height * 4)
+  for (const [offset, color] of [[1, 0x3f], [0, 0xff]]) {
+    ;[...text].forEach((digit, i) => {
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < 5; x++) {
+          if (!font.pixels[((24 + y) * font.width + Number(digit) * 8 + x) * 4 + 3]) continue
+          pixels.fill(color, ((y + offset) * width + i * 6 + x + offset) * 4, ((y + offset) * width + i * 6 + x + offset) * 4 + 3)
+          pixels[((y + offset) * width + i * 6 + x + offset) * 4 + 3] = 255
+        }
+      }
+    })
+  }
+  return { width, height, pixels }
 }
 
 function icon(read, ref) {
@@ -188,18 +235,7 @@ function icon(read, ref) {
     }
     return img
   }
-  const pick = (...keys) => {
-    for (const k of keys) {
-      const t = texture(read, m.tex(k))
-      if (t) return t
-    }
-    return null
-  }
-  const top = pick('top', 'end', 'up', 'all', 'texture', 'particle')
-  const side = pick('side', 'north', 'south', 'all', 'texture', 'particle')
-  const front = pick('front', 'side', 'east', 'all', 'texture', 'particle')
-  if (top && side && front) return cube(top, side, front)
-  return pick('particle')
+  return m.elements ? drawModel(read, m) : texture(read, m.tex('particle'))
 }
 
 // ---- names ----
@@ -230,7 +266,7 @@ async function main() {
   writeFileSync(namesFile, JSON.stringify(names, null, 2) + '\n')
 
   rmSync(iconDir, { recursive: true, force: true })
-  let count = 0
+  let icons = 0
   const missing = []
   for (const ref of refs) {
     // ours with a vanilla look (boss materials) use that vanilla item's icon
@@ -249,10 +285,17 @@ async function main() {
     const [ns, id] = split(ref)
     mkdirSync(join(iconDir, ns), { recursive: true })
     writeFileSync(join(iconDir, ns, `${id}.png`), encodePng(img))
-    count++
+    icons++
+  }
+  const font = texture(read, 'minecraft:font/ascii')
+  if (font) {
+    mkdirSync(join(iconDir, 'count'), { recursive: true })
+    for (const n of new Set(Object.values(data.recipes).map((r) => r.result.count))) {
+      if (n > 1) writeFileSync(join(iconDir, 'count', `${n}.png`), encodePng(count(font, n)))
+    }
   }
   if (missing.length) console.warn(`[recipes] no icon for: ${missing.join(', ')}`)
-  console.log(`[recipes] ${Object.keys(data.recipes).length} recipes, ${count} icons, ${Object.keys(names).length} names`)
+  console.log(`[recipes] ${Object.keys(data.recipes).length} recipes, ${icons} icons, ${Object.keys(names).length} names`)
 }
 
 await main()
