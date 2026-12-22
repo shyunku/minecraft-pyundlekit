@@ -2,13 +2,13 @@
 
 플레이어가 편들 서버에 들어오는 데 필요한 클라이언트 모드 묶음과 배포 방법을 정리한다.
 
-## 구성 (0.8, 파일 버전 0.8.0)
+## 구성 (0.9, 파일 버전 0.9.0)
 
 | 모드 | 버전 | 받는 곳 | 라이선스 | 비고 |
 | --- | --- | --- | --- | --- |
 | Fabric Loader | 0.20.1 (MC 26.3) | Fabric meta | Apache-2.0 | 런처 프로필 버전 |
 | Fabric API | 0.169.4+26.3 | Modrinth | Apache-2.0 | |
-| 편들 클라 모드 (pyundlekit-client) | 0.8.0 | 키트·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.8.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`). 0.6부터는 막힐 때 키트를 켜서 자동 업데이트 |
+| 편들 클라 모드 (pyundlekit-client) | 0.9.0 | 키트·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 0.9.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`). 0.6부터는 막힐 때 키트를 켜서 자동 업데이트 |
 | Simple Voice Chat | fabric-2.6.28+26.3 (beta) | Modrinth | All Rights Reserved | 재배포 금지라 Modrinth에서 직접 받음. 26.3용은 아직 beta만 있음 |
 | Sodium | 0.9.4+mc26.3 | Modrinth | Polyform Shield 1.0.0 | 클라 전용 렌더링 최적화. 재배포 대신 Modrinth에서 받음 |
 | Lithium | 0.26.6+mc26.3 | Modrinth | LGPL-3.0 | 게임 로직 최적화 |
@@ -47,6 +47,27 @@
 보이스챗 말하기 키는 설치기가 정하지 않는다. 처음 서버에 들어가 V를 누르면 Simple Voice Chat 첫 설정 화면에서 누르고 말하기·자동 감지와 키를 고른다. 편들 메뉴는 0.4.1부터 Tab이라 Simple Voice Chat의 마이크 끄기 기본 키 M과 겹치지 않는다. 0.4.0이 K로 옮겨 둔 마이크 끄기는 0.4.1이 한 번 M으로 되돌린다.
 
 ## 공지 초안
+
+0.9 초안(#60, 디스코드 공지는 사용자가 올림):
+
+```
+편들 서버 0.9 업데이트 (업적 칭호)
+받는 곳: https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.9-beta
+위키: https://mc-pyundle.shyunku.com/info/changelog
+
+이번 업데이트도 필수인데 0.6 이상 깔았으면 자동임
+- 접속하면 "10초 뒤 자동 업데이트" 뜸 → 기다리면 게임 닫히고 키트가 업데이트 → 런처에서 플레이만 누르면 끝
+- 0.5 이하라면: 받아 둔 설치기 다시 실행하거나 위 링크에서 pyundle-kit-0.9.0.exe 받아서 실행
+
+0.9
+- 업적 칭호: 일부 업적은 칭호를 줌. Tab 메뉴 "칭호 및 업적"에서 고르면 내 이름 위에 뜸. 어떤 업적이 주는지는 직접 찾아보셈
+- 새 업적 35개
+- 게임 켜면 서버에 저절로 들어가던 거 없앰. 첫 화면 왼쪽 위 "편들 서버 접속" 버튼 누르면 됨
+- 훈연기 육포가 반만 걸리던 거 고침(이제 10초)
+- 위키에 아이템·몹 도감 생김: https://mc-pyundle.shyunku.com/dex/items
+
+Tab = 편들 메뉴
+```
 
 0.8 초안(#50, 2026-12-22 배포, 디스코드 공지는 사용자가 올림):
 
