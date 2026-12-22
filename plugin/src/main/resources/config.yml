@@ -38,7 +38,7 @@ clientMod:
   kickMessage: "편들 서버는 전용 모드팩이 필요합니다.\n디스코드 공지의 모드팩을 설치하고 다시 접속해 주세요."
   # Clients older than this are turned away ({version} = theirs, {min} = this value without a trailing .0).
   # 0.6+ mods then start the kit by themselves.
-  minVersion: "0.7.0"
+  minVersion: "0.8.0"
   outdatedMessage: "편들 모드가 예전 버전이라 접속할 수 없습니다. (필요한 버전: {min} 이상)\n예전에 받은 설치기를 다시 실행하면 자동으로 업데이트됩니다.\n설치기가 없다면 위키(mc-pyundle.shyunku.com)에서 '다운로드'로 새로 받으세요."
 
 # Text shown in the client menu.
