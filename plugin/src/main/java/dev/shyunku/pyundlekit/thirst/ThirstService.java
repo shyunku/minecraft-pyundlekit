@@ -153,13 +153,14 @@ public final class ThirstService implements Listener {
         this.customThirst = customThirst;
     }
 
-    /** Food sickness (#44): with this chance, the sick effect at level I, as in the water tier table. */
-    public void rollSick(Player player, double chance) {
+    /** Food sickness (#44): with this chance, the sick effect at level I, as in the water tier table. True when it hit. */
+    public boolean rollSick(Player player, double chance) {
         if (chance <= 0 || settings.sickEffect == null || !active(player) || ThreadLocalRandom.current().nextDouble() >= chance) {
-            return;
+            return false;
         }
         player.addPotionEffect(new PotionEffect(settings.sickEffect, settings.sickSeconds * 20, 0));
         player.sendActionBar(Component.text("배탈 (I)", NamedTextColor.YELLOW));
+        return true;
     }
 
     /** Seconds left of the starter half drain (갈증 완화). */

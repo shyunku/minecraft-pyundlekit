@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class AchievementDefs {
     public static final String ALL_ACHIEVEMENTS_ID = "all_achievements";
+    /** Only possible while a server event runs, so 명예의 전당 counts them neither as needed nor as done (#46). */
+    public static final Set<String> EVENT_ONLY_IDS = Set.of("meteor_1", "meteor_2");
 
     public static final Map<String, AchievementDef> DEFS = createDefinitions();
     private static final Map<String, List<AchievementDef>> BY_STAT = createStatIndex();
@@ -23,7 +26,7 @@ public final class AchievementDefs {
     }
 
     public static int getAllAchievementsRequiredCount() {
-        return (int) Math.ceil(getUnlockableCount() * 0.75D);
+        return (int) Math.ceil((getUnlockableCount() - EVENT_ONLY_IDS.size()) * 0.75D);
     }
 
     private static Map<String, List<AchievementDef>> createStatIndex() {
@@ -514,12 +517,12 @@ public final class AchievementDefs {
         add(defs, "thirst_oasis", "오아시스", "thirst_oasis", 1L, 300);
         add(defs, "thirst_rain", "하늘이 주신 선\"물\"", "thirst_rain", 50L, 200);
 
-        // 거래 (이름은 임시)
-        add(defs, "direct_trade_1", "첫 거래", "direct_trade", 1L, 50);
-        add(defs, "direct_trade_10", "단골 손님", "direct_trade", 10L, 300);
+        // 거래
+        add(defs, "direct_trade_1", "손에서 손으로", "direct_trade", 1L, 50);
+        add(defs, "direct_trade_10", "믿을 만한 거래처", "direct_trade", 10L, 300);
         add(defs, "market_sold_1", "첫 손님", "market_sold", 1L, 80);
         add(defs, "market_sold_10", "장사의 신", "market_sold", 10L, 400);
-        add(defs, "market_bought_1", "첫 구매", "market_bought", 1L, 50);
+        add(defs, "market_bought_1", "장 보러 왔어요", "market_bought", 1L, 50);
 
         // 평판
         add(defs, "rep_up_1", "추천 받는 사람", "rep_up_got", 1L, 50);
@@ -529,6 +532,45 @@ public final class AchievementDefs {
         add(defs, "rep_low_10", "블랙리스트", "rep_low", 10L, 10, true);
         add(defs, "rep_low_30", "공공의 적", "rep_low", 30L, 10, true);
         add(defs, "vote_cast_1", "한 표 행사", "vote_cast", 1L, 30);
+
+        // 새 광물 (#46)
+        add(defs, "adamantite_1", "용암 바다의 보물", "adamantite_mine", 1L, 300);
+        add(defs, "adamantite_2", "용암 밑 전세 냄", "adamantite_mine", 15L, 800);
+        add(defs, "adamantite_3", "풀셋 각", "adamantite_mine", 90L, 3500);
+        add(defs, "adamantite_4", "아다만티움 골격", "adamantite_mine", 200L, 12000);
+        add(defs, "meteor_1", "별을 주웠다", "meteor_mine", 1L, 300);
+        add(defs, "meteor_2", "운석 사냥꾼", "meteor_mine", 30L, 1500);
+        add(defs, "adamantite_ingot", "조각 모음", "adamantite_ingot", 1L, 200);
+        add(defs, "astrite_ingot", "별빛 제련", "astrite_ingot", 1L, 300);
+        add(defs, "adamantite_block", "81조각의 결실", "adamantite_block", 1L, 1000);
+        add(defs, "astrite_block", "별을 통째로", "astrite_block", 1L, 1500);
+        add(defs, "adamantite_tool", "네더라이트는 이제 안녕", "adamantite_tool", 1L, 800);
+        add(defs, "astrite_smith", "별의 대장장이", "astrite_smith", 1L, 800);
+        add(defs, "astrite_template_copy", "복사가 된다고", "astrite_template_copy", 1L, 400);
+        add(defs, "full_adamantite_armor", "절대 방어", "full_adamantite_armor", 1L, 2500);
+        add(defs, "full_astrite_armor", "우주복", "full_astrite_armor", 1L, 3500);
+        add(defs, "adamantite_guard", "간지럽지도 않아", "adamantite_guard", 100L, 400);
+        add(defs, "astrite_reflect_kill", "가만히 있었는데요", "astrite_reflect_kill", 10L, 400);
+        add(defs, "astrite_heal", "흡혈귀", "astrite_heal", 200L, 600);
+        add(defs, "astrite_fall", "별똥별", "astrite_fall", 1L, 300, true);
+        add(defs, "ore_no_drop", "헛수고", "ore_no_drop", 1L, 60, true);
+        add(defs, "lava_sea_death", "보물을 눈앞에 두고", "lava_sea_death", 1L, 150, true);
+
+        // 새 음식 (#46)
+        add(defs, "pot_place", "자취 시작", "pot_place", 1L, 30);
+        add(defs, "pot_dish_1", "라면 말고 요리", "pot_dish", 1L, 30);
+        add(defs, "pot_dish_2", "백반집 사장", "pot_dish", 64L, 200);
+        add(defs, "pot_dish_3", "냄비가 쉴 틈이 없다", "pot_dish", 500L, 800);
+        add(defs, "pot_dish_4", "미슐랭 3스타", "pot_dish", 2000L, 2500);
+        add(defs, "dish_8", "골고루 먹기", "unique_dish_eat", 8L, 300);
+        add(defs, "dish_all", "메뉴판 정복", "unique_dish_eat", 16L, 1500);
+        add(defs, "full_course", "풀코스", "full_course", 1L, 300);
+        add(defs, "pot_batch", "한 솥 가득", "pot_batch", 1L, 100);
+        add(defs, "jerky_eat", "질겅질겅", "jerky_eat", 200L, 120);
+        add(defs, "iced_water_hot", "얼음 동동", "iced_water_hot", 10L, 150);
+        add(defs, "hotpot_on_fire", "이열치열", "hotpot_on_fire", 1L, 120, true);
+        add(defs, "fish_soup_underwater", "산지직송", "fish_soup_underwater", 1L, 120, true);
+        add(defs, "cactus_sick", "몸에 좋다며", "cactus_sick", 1L, 60, true);
 
         // 장기 플레이
         add(defs, "days_30", "한 달 출석", "unique_days", 30L, 1000);

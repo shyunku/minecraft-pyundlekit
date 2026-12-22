@@ -127,6 +127,23 @@ public final class AchievementRules {
             : new long[] {vegetarian + 1L, 0L};
     }
 
+    /** True when one more may count: at most limit within the window. times holds when the counted ones happened. */
+    public static boolean allow(java.util.Deque<Long> times, long now, long windowMillis, int limit) {
+        while (!times.isEmpty() && now - times.peekFirst() >= windowMillis) {
+            times.removeFirst();
+        }
+        if (times.size() >= limit) {
+            return false;
+        }
+        times.addLast(now);
+        return true;
+    }
+
+    /** 풀코스: the dishes eaten on one day as bits; the first dish of a new day starts over. */
+    public static long nextCourse(long day, long mask, long today, int dish) {
+        return (day == today ? mask : 0L) | 1L << dish;
+    }
+
     /** True when (x, z) is at least the given distance from the world origin. */
     public static boolean isFarFromOrigin(double x, double z, double distance) {
         return x * x + z * z >= distance * distance;

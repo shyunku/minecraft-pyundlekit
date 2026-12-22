@@ -63,6 +63,8 @@ public final class AchievementListener implements Listener {
     private final PyundleKitPlugin plugin;
     private final AchievementService achievementService;
     private final PlacedBlocks placedBlocks;
+    /** Pots and smokers whose result slot was clicked this tick and is compared in the next one. */
+    private final java.util.Set<org.bukkit.inventory.Inventory> cookTakes = new java.util.HashSet<>();
 
     public AchievementListener(PyundleKitPlugin plugin, AchievementService achievementService, PlacedBlocks placedBlocks) {
         this.plugin = plugin;
@@ -95,38 +97,46 @@ public final class AchievementListener implements Listener {
     }
 
     /**
-     * Cooking by hand out of a cooking pot's result slot or jerky out of a smoker (#49 B6): the slot is compared a tick
-     * later, so every way of taking (click, shift, number key, double click) counts what actually left it. Hoppers do
-     * not click, so automation does not count (#46 decision 2).
+     * Cooking by hand out of a cooking pot's result slot or jerky out of a smoker (#49 B6): the slot is looked at before
+     * the click (LOWEST, since the pot moves shift-clicked items itself at HIGH) and compared a tick later, so every way
+     * of taking (click, shift, number key, drop, double click) counts what actually left it, once for all clicks of that
+     * tick. Hoppers do not click, so automation does not count (#46 decision 2).
      */
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onCookTake(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player) || !plugin.isAchievementEligible(player)) {
             return;
         }
         org.bukkit.inventory.Inventory top = event.getView().getTopInventory();
         int slot;
-        if (top.getHolder(false) instanceof dev.shyunku.pyundlekit.food.CookingPots.Pot) {
+        boolean pot = top.getHolder(false) instanceof dev.shyunku.pyundlekit.food.CookingPots.Pot;
+        if (pot) {
             slot = dev.shyunku.pyundlekit.food.CookingPots.RESULT;
         } else if (top.getType() == InventoryType.SMOKER) {
             slot = 2;
         } else {
             return;
         }
+        if (event.getRawSlot() != slot && event.getAction() != org.bukkit.event.inventory.InventoryAction.COLLECT_TO_CURSOR) {
+            return;
+        }
         org.bukkit.inventory.ItemStack before = top.getItem(slot);
         if (before == null || before.getType().isAir()) {
             return;
         }
-        // a pot's own dishes are not cooking; in the smoker only our jerky (vanilla results go by FurnaceExtractEvent)
-        String id = dev.shyunku.pyundlekit.ore.OreItems.id(before);
-        if (slot == 2 ? !"jerky".equals(id) : id != null) {
+        // in the smoker only our jerky (vanilla results go by FurnaceExtractEvent)
+        if (!pot && !"jerky".equals(dev.shyunku.pyundlekit.ore.OreItems.id(before))) {
+            return;
+        }
+        if (!cookTakes.add(top)) {
             return;
         }
         org.bukkit.inventory.ItemStack was = before.clone();
         Bukkit.getScheduler().runTask(plugin, () -> {
+            cookTakes.remove(top);
             org.bukkit.inventory.ItemStack after = top.getItem(slot);
             int left = after != null && after.isSimilar(was) ? after.getAmount() : 0;
-            achievementService.recordCookTaken(player, was, was.getAmount() - left);
+            achievementService.recordCookTaken(player, was, was.getAmount() - left, pot);
         });
     }
 

@@ -2,9 +2,16 @@ package dev.shyunku.pyundlekit.achievement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Checks the round-1 review result landed in the definitions. */
@@ -48,8 +55,9 @@ class AchievementDefsTest {
 
     @Test
     void newAchievementsUseTheOwnerNames() {
-        // 286 before the review, 13 removed, 155 added; then 4 thirst, 12 trade/reputation achievements and one_shot.
-        assertEquals(286 - 13 + 155 + 4 + 12 + 1, AchievementDefs.DEFS.size());
+        // 286 before the review, 13 removed, 155 added; then 4 thirst, 12 trade/reputation achievements, one_shot
+        // and 35 for the new ores and foods (#46).
+        assertEquals(286 - 13 + 155 + 4 + 12 + 1 + 35, AchievementDefs.DEFS.size());
         assertEquals("무겁네요..", AchievementDefs.DEFS.get("heavy_core").name());
         assertEquals("쉿, 정숙하세요", AchievementDefs.DEFS.get("ancient_city").name());
         assertEquals("THE END", AchievementDefs.DEFS.get("stronghold").name());
@@ -66,6 +74,53 @@ class AchievementDefsTest {
             .map(AchievementDef::threshold).sorted().toList());
         assertEquals(List.of(30L, 50L), AchievementDefs.getByStatKey("unique_biomes").stream()
             .map(AchievementDef::threshold).sorted().toList());
+    }
+
+    @Test
+    void eventOnlyAchievementsAreNotNeededForAll() {
+        for (String id : AchievementDefs.EVENT_ONLY_IDS) {
+            assertTrue(AchievementDefs.DEFS.containsKey(id), id);
+        }
+        // 479 without 명예의 전당 itself and without the two meteor achievements, 75% rounded up
+        assertEquals(479, AchievementDefs.getUnlockableCount());
+        assertEquals(358, AchievementDefs.getAllAchievementsRequiredCount());
+    }
+
+    @Test
+    void namesAreUnique() {
+        Map<String, String> seen = new HashMap<>();
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            String other = seen.put(definition.name(), definition.id());
+            assertNull(other, definition.name() + ": " + other + ", " + definition.id());
+        }
+    }
+
+    /** The menu shows how an unlocked achievement is earned from the last column of docs/achievement.md. */
+    @Test
+    void everyAchievementIsInTheDocument() throws IOException {
+        String doc = Files.readString(Path.of("../docs/achievement.md"));
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            String row = doc.lines().filter(l -> l.startsWith("| `" + definition.id() + "` |")).findFirst().orElse(null);
+            assertNotNull(row, definition.id());
+            String[] cells = row.split("\\|");
+            assertEquals("`" + definition.statKey() + "`", cells[2].trim(), definition.id());
+            assertEquals(definition.threshold(), Long.parseLong(cells[3].trim().replace(",", "")), definition.id());
+            assertEquals(definition.points(), Integer.parseInt(cells[4].trim().replace(",", "")), definition.id());
+        }
+    }
+
+    /** Different achievements never share an icon; steps of the same stat do. */
+    @Test
+    void newIconsAreNotShared() {
+        Map<String, String> stats = new HashMap<>();
+        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+            String icon = AchievementIcons.iconFor(definition);
+            if (icon.startsWith("pyundlekit:") || icon.equals("minecraft:magma_block")) {
+                String other = stats.putIfAbsent(icon, definition.statKey());
+                assertTrue(other == null || other.equals(definition.statKey()), icon + ": " + other + ", " + definition.statKey());
+            }
+        }
+        assertEquals(26 + 1, stats.size());
     }
 
     @Test

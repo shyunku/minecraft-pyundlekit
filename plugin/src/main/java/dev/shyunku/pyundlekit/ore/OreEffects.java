@@ -40,16 +40,31 @@ public final class OreEffects implements Listener {
     private static final NamespacedKey SET_SPEED = new NamespacedKey(OreItems.NS, "astrite_set_speed");
     private static final NamespacedKey SET_FALL = new NamespacedKey(OreItems.NS, "astrite_set_fall");
 
+    /** Told about the effects as they happen (the achievements, #46). */
+    public interface Watcher {
+        /** The Adamantite set stopped a hit of this mob or player completely. */
+        void guarded(Player player, LivingEntity attacker);
+
+        /** The damage thrown back by the Astrite set killed this mob. */
+        void reflectKill(Player wearer, LivingEntity mob);
+
+        /** An Astrite weapon gave this much health back (what was really gained). */
+        void healed(Player player, double health);
+    }
+
     private final Plugin plugin;
+    private final Watcher watcher;
     private final Tag<DamageType> bypassesArmor;
     private boolean reflecting;
 
-    public OreEffects(Plugin plugin) {
+    /** watcher: may be null. */
+    public OreEffects(Plugin plugin, Watcher watcher) {
         this.plugin = plugin;
+        this.watcher = watcher;
         this.bypassesArmor = RegistryAccess.registryAccess().getRegistry(RegistryKey.DAMAGE_TYPE).getTag(DamageTypeTagKeys.BYPASSES_ARMOR);
     }
 
-    static boolean fullSet(LivingEntity entity, OreItems.Mat mat) {
+    public static boolean fullSet(LivingEntity entity, OreItems.Mat mat) {
         if (entity.getEquipment() == null) {
             return false;
         }
@@ -117,6 +132,10 @@ public final class OreEffects implements Listener {
             event.setCancelled(true);
             if (real) {
                 player.getWorld().playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1f, 1f);
+                LivingEntity attacker = event instanceof EntityDamageByEntityEvent hit ? attacker(hit) : null;
+                if (watcher != null && attacker != null && attacker != player) {
+                    watcher.guarded(player, attacker);
+                }
             }
         } else {
             event.setDamage(after);
@@ -163,7 +182,11 @@ public final class OreEffects implements Listener {
                 double dealt = Math.min(event.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
                 AttributeInstance max = attacker.getAttribute(Attribute.MAX_HEALTH);
                 if (dealt > 0 && max != null) {
-                    attacker.setHealth(Math.min(max.getValue(), attacker.getHealth() + dealt * 0.03));
+                    double before = attacker.getHealth();
+                    attacker.setHealth(Math.min(max.getValue(), before + dealt * 0.03));
+                    if (watcher != null && attacker.getHealth() > before) {
+                        watcher.healed(attacker, attacker.getHealth() - before);
+                    }
                 }
             }
         }
@@ -171,17 +194,26 @@ public final class OreEffects implements Listener {
         if (reflecting || !(victim instanceof Player wearer) || !fullSet(wearer, OreItems.Mat.ASTRITE)) {
             return;
         }
-        LivingEntity source = event.getDamager() instanceof LivingEntity living ? living
-            : event.getDamager() instanceof Projectile p && p.getShooter() instanceof LivingEntity shooter ? shooter : null;
+        LivingEntity source = attacker(event);
         if (source == null || source == wearer || ThreadLocalRandom.current().nextDouble() >= 0.10) {
             return;
         }
+        boolean alive = !source.isDead();
         reflecting = true;
         try {
             source.damage(2.0, wearer);
         } finally {
             reflecting = false;
         }
+        if (watcher != null && alive && source.isDead() && !(source instanceof Player)) {
+            watcher.reflectKill(wearer, source);
+        }
+    }
+
+    /** The mob or player behind a hit: the damager itself or the shooter of a projectile. */
+    private static LivingEntity attacker(EntityDamageByEntityEvent event) {
+        return event.getDamager() instanceof LivingEntity living ? living
+            : event.getDamager() instanceof Projectile p && p.getShooter() instanceof LivingEntity shooter ? shooter : null;
     }
 
     static boolean isNight(World world) {

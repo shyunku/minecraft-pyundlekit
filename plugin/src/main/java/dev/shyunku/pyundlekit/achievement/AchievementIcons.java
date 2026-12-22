@@ -11,7 +11,7 @@ import java.util.Map;
  * Icon for each achievement tile in the client menu, keyed by the achievement's stat.
  * "minecraft:*" is a vanilla item rendered as an item; "pyundle:*" is one of the
  * client mod's own textures (assets/pyundlekit/textures/gui/achievement/*.png),
- * used only where no vanilla item fits.
+ * used only where no vanilla item fits; "pyundlekit:*" is one of our items, drawn with its item model.
  * Every achievement looks different: achievements whose stat has several thresholds share
  * one item and show a tier numeral (I, II, ...), everything else gets its own item through
  * an id override (docs/designs: achievement icon overlap review).
@@ -451,6 +451,34 @@ icons.put("trial_first", "minecraft:trial_key");
         icons.put("fortune_jackpot", "minecraft:diamond");
         icons.put("deep_block_break", "minecraft:iron_pickaxe");
         icons.put("netherite_tool", "minecraft:netherite_pickaxe");
+        // new ores and foods (#46): our own item models
+        icons.put("adamantite_mine", "pyundlekit:adamantite_ore");
+        icons.put("meteor_mine", "pyundlekit:meteor_block");
+        icons.put("adamantite_ingot", "pyundlekit:adamantite_ingot");
+        icons.put("astrite_ingot", "pyundlekit:astrite_ingot");
+        icons.put("adamantite_block", "pyundlekit:adamantite_block");
+        icons.put("astrite_block", "pyundlekit:astrite_block");
+        icons.put("adamantite_tool", "pyundlekit:adamantite_pickaxe");
+        icons.put("astrite_smith", "pyundlekit:astrite_sword");
+        icons.put("astrite_template_copy", "pyundlekit:astrite_upgrade_smithing_template");
+        icons.put("full_adamantite_armor", "pyundlekit:adamantite_chestplate");
+        icons.put("full_astrite_armor", "pyundlekit:astrite_chestplate");
+        icons.put("adamantite_guard", "pyundlekit:adamantite_helmet");
+        icons.put("astrite_reflect_kill", "pyundlekit:astrite_fragment");
+        icons.put("astrite_heal", "pyundlekit:astrite_axe");
+        icons.put("astrite_fall", "pyundlekit:astrite_boots");
+        icons.put("ore_no_drop", "pyundlekit:adamantite_fragment");
+        icons.put("lava_sea_death", "minecraft:magma_block");
+        icons.put("pot_place", "pyundlekit:cooking_pot");
+        icons.put("pot_dish", "pyundlekit:beef_stew");
+        icons.put("unique_dish_eat", "pyundlekit:honey_glazed_pork");
+        icons.put("full_course", "pyundlekit:omelette");
+        icons.put("pot_batch", "pyundlekit:vegetable_stew");
+        icons.put("jerky_eat", "pyundlekit:jerky");
+        icons.put("iced_water_hot", "pyundlekit:iced_water");
+        icons.put("hotpot_on_fire", "pyundlekit:nether_mushroom_hotpot");
+        icons.put("fish_soup_underwater", "pyundlekit:fish_soup");
+        icons.put("cactus_sick", "pyundlekit:cactus_juice");
         icons.put("pickaxe_break", "minecraft:wooden_pickaxe");
         icons.put("bedrock_touch", "minecraft:bedrock");
         icons.put("gravel_flint", "minecraft:flint");

@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.achievement;
 
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
+import dev.shyunku.pyundlekit.ore.OreEffects;
 import dev.shyunku.pyundlekit.ore.OreItems;
 import java.util.ArrayDeque;
 import java.sql.SQLException;
@@ -338,15 +339,23 @@ public final class AchievementService {
         addGameplayScore(player, session, 3, now);
     }
 
-    /** Cooked food taken out of a cooking pot or jerky out of a smoker by hand (#49 B6); dishes are not cooking. */
-    public void recordCookTaken(Player player, ItemStack taken, int amount) {
+    /**
+     * Taken by hand out of a cooking pot, or jerky out of a smoker (#49 B6). Baked food and jerky are cooking
+     * (cook_count); a pot's own dishes count separately (#46), a full stack in one go for "한 솥 가득".
+     */
+    public void recordCookTaken(Player player, ItemStack taken, int amount, boolean pot) {
         if (taken == null || amount <= 0) {
             return;
         }
-        if ("jerky".equals(dev.shyunku.pyundlekit.ore.OreItems.id(taken))) {
-            recordCook(player, amount);
-        } else if (dev.shyunku.pyundlekit.ore.OreItems.id(taken) == null) {
+        if (OreItems.id(taken) == null) {
             recordCook(player, taken.getType(), amount);
+        } else if (!pot) {
+            recordCook(player, amount);
+        } else {
+            addStat(player, "pot_dish", amount);
+            if (amount >= taken.getMaxStackSize()) {
+                markStat(player, "pot_batch");
+            }
         }
     }
 
@@ -1187,6 +1196,12 @@ public final class AchievementService {
         }
         if (fullNetherite) {
             setStatMax(player, session.playerKey, session.playerName, "full_netherite_armor", 1L, now);
+        }
+        if (OreEffects.fullSet(player, OreItems.Mat.ADAMANTITE)) {
+            setStatMax(player, session.playerKey, session.playerName, "full_adamantite_armor", 1L, now);
+        }
+        if (OreEffects.fullSet(player, OreItems.Mat.ASTRITE)) {
+            setStatMax(player, session.playerKey, session.playerName, "full_astrite_armor", 1L, now);
         }
         if (fullEnchantArmor) {
             setStatMax(player, session.playerKey, session.playerName, "full_enchant_armor", 1L, now);
@@ -2351,7 +2366,7 @@ public final class AchievementService {
                 plugin.getMenuChannel().menuChangedForAll();
             }
 
-            int unlockedCount = repository.getUnlockedCount(playerKey);
+            int unlockedCount = repository.getUnlockedCountForAll(playerKey);
             if (unlockedCount >= AchievementDefs.getAllAchievementsRequiredCount()) {
                 long allValue = repository.setStatMax(playerKey, "all_achievements", 1L, now);
                 if (!AchievementDefs.ALL_ACHIEVEMENTS_ID.equals(definition.id())) {

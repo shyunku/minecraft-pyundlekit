@@ -23,6 +23,7 @@ public final class OreService implements Listener {
     private final OreBlocks blocks = new OreBlocks();
     private final OreRecipes recipes;
     private final double chance;
+    private OreEffects.Watcher watcher;
 
     public OreService(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -36,6 +37,11 @@ public final class OreService implements Listener {
         return blocks;
     }
 
+    /** Before enable(): who is told about set and weapon effects. */
+    public void watchEffects(OreEffects.Watcher watcher) {
+        this.watcher = watcher;
+    }
+
     public void enable() {
         recipes.registerAll();
         var pm = Bukkit.getPluginManager();
@@ -43,7 +49,7 @@ public final class OreService implements Listener {
         pm.registerEvents(blocks, plugin);
         blocks.enable(plugin, plugin.getConfig().getBoolean("ores.legacyScan", true), legacyExclude());
         pm.registerEvents(new OreGuards(recipes.keys()), plugin);
-        OreEffects effects = new OreEffects(plugin);
+        OreEffects effects = new OreEffects(plugin, watcher);
         pm.registerEvents(effects, plugin);
         Bukkit.getOnlinePlayers().forEach(effects::refresh);
         Bukkit.getScheduler().runTaskTimer(plugin, blocks::tick, 1L, 1L);

@@ -35,7 +35,7 @@ public record MenuData(
     }
 
     /** state: 2 unlocked, 1 locked but discovered by someone, 0 hidden. */
-    /** icon: "minecraft:<item>" or "pyundle:<texture>"; empty for hidden ones. */
+    /** icon: "minecraft:<item>", "pyundlekit:<our item>" or "pyundle:<texture>"; empty for hidden ones. */
     /** order: 1-based unlock order on the server; at: unlock time (epoch ms); firstBy: first unlocker. */
     /** hidden: secret achievement (no icon, no progress). prog/goal: progress of counted achievements (goal 0 = none). */
     /** desc: how it is earned, sent only for unlocked ones. */

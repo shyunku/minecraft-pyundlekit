@@ -7,10 +7,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -84,7 +82,7 @@ public final class AchievementToast implements Toast {
         g.text(font, fit(font, name, width() - 30 - 6), 30, 18, 0xFFFFFFFF, false);
     }
 
-    /** Same icons as the achievements tab: our own textures ("pyundle:...") or an item id. */
+    /** Same icons as the achievements tab: our own textures ("pyundle:...") or an item. */
     private static void drawIcon(GuiGraphicsExtractor g, String icon, int x, int y) {
         if (icon.startsWith("pyundle:")) {
             Identifier texture = Identifier.fromNamespaceAndPath("pyundlekit",
@@ -92,10 +90,9 @@ public final class AchievementToast implements Toast {
             g.blit(texture, x, y, x + 16, y + 16, 0F, 1F, 0F, 1F);
             return;
         }
-        Identifier id = Identifier.tryParse(icon);
-        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-        if (item != null) {
-            g.item(new ItemStack(item), x, y);
+        ItemStack stack = AchievementIcon.stack(icon);
+        if (!stack.isEmpty()) {
+            g.item(stack, x, y);
         }
     }
 

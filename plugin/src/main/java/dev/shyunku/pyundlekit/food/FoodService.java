@@ -37,6 +37,7 @@ public final class FoodService implements Listener {
     private final FoodItems items;
     private final CookingPots pots;
     private final List<NamespacedKey> keys = new ArrayList<>();
+    private java.util.function.BiConsumer<Player, String> onSick;
 
     public FoodService(JavaPlugin plugin, ThirstService thirst, OreBlocks blocks) {
         this.plugin = plugin;
@@ -48,6 +49,11 @@ public final class FoodService implements Listener {
 
     public boolean enabled() {
         return settings.enabled;
+    }
+
+    /** Told who got sick from which of our foods (the achievements, #46). */
+    public void onSick(java.util.function.BiConsumer<Player, String> listener) {
+        this.onSick = listener;
     }
 
     public void enable() {
@@ -186,8 +192,8 @@ public final class FoodService implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        if (def.sick() > 0) {
-            thirst.rollSick(player, def.sick());
+        if (def.sick() > 0 && thirst.rollSick(player, def.sick()) && onSick != null) {
+            onSick.accept(player, def.id());
         }
         if (def.thirstRelief() > 0 && thirst.getRelief(player) < def.thirstRelief()) {
             thirst.setRelief(player, def.thirstRelief());

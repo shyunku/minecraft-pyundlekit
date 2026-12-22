@@ -2402,18 +2402,15 @@ public final class PyundleMenuScreen extends Screen {
             tierNumeral(g, achievement.tier(), x, y, unlocked);
             return;
         }
-        if (!icon.isEmpty()) {
-            Identifier id = Identifier.tryParse(icon);
-            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-            if (item != null) {
-                if (unlocked) {
-                    g.item(new ItemStack(item), x, y);
-                } else {
-                    Silhouette.item(g, new ItemStack(item), x, y);
-                }
-                tierNumeral(g, achievement.tier(), x, y, unlocked);
-                return;
+        ItemStack stack = AchievementIcon.stack(icon);
+        if (!stack.isEmpty()) {
+            if (unlocked) {
+                g.item(stack, x, y);
+            } else {
+                Silhouette.item(g, stack, x, y);
             }
+            tierNumeral(g, achievement.tier(), x, y, unlocked);
+            return;
         }
         g.fill(x + 2, y + 2, x + 14, y + 14, 0x22FFFFFF);
         g.centeredText(ui, "?", x + 8, y + 4, DIM);

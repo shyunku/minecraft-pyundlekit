@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.shyunku.pyundlekit.achievement.AchievementRules.FishingCatch;
 import dev.shyunku.pyundlekit.achievement.AchievementRules.FoodKind;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import org.junit.jupiter.api.Test;
 
 class AchievementRulesTest {
@@ -61,6 +63,30 @@ class AchievementRulesTest {
         assertTrue(AchievementRules.isMusicDisc("MUSIC_DISC_CAT"));
         assertTrue(AchievementRules.isFishItem("TROPICAL_FISH"));
         assertFalse(AchievementRules.isFishItem("KELP"));
+    }
+
+    @Test
+    void fiveAMinutePerAttacker() {
+        Deque<Long> times = new ArrayDeque<>();
+        for (int i = 0; i < 5; i++) {
+            assertTrue(AchievementRules.allow(times, i * 1_000L, 60_000L, 5));
+        }
+        assertFalse(AchievementRules.allow(times, 5_000L, 60_000L, 5));
+        assertFalse(AchievementRules.allow(times, 59_999L, 60_000L, 5));
+        assertTrue(AchievementRules.allow(times, 60_000L, 60_000L, 5));
+        assertFalse(AchievementRules.allow(times, 60_500L, 60_000L, 5));
+        assertTrue(AchievementRules.allow(times, 61_000L, 60_000L, 5));
+    }
+
+    @Test
+    void courseStartsOverEachDay() {
+        long mask = 0L;
+        for (int dish : new int[] {0, 3, 3, 15, 7}) {
+            mask = AchievementRules.nextCourse(20261222L, mask, 20261222L, dish);
+        }
+        assertEquals(4, Long.bitCount(mask));
+        assertEquals(5, Long.bitCount(AchievementRules.nextCourse(20261222L, mask, 20261222L, 8)));
+        assertEquals(1, Long.bitCount(AchievementRules.nextCourse(20261222L, mask, 20261223L, 8)));
     }
 
     @Test

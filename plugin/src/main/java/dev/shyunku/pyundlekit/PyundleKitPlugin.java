@@ -142,12 +142,15 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         ));
         initializeAchievements();
         getServer().getPluginManager().registerEvents(this, this);
+        dev.shyunku.pyundlekit.achievement.OreFoodAchievements oreFoodAchievements = null;
         if (achievementService != null) {
             PlacedBlocks placedBlocks = new PlacedBlocks(this);
             getServer().getPluginManager().registerEvents(placedBlocks, this);
             getServer().getPluginManager().registerEvents(new AchievementListener(this, achievementService, placedBlocks), this);
             ExtraAchievements extraAchievements = new ExtraAchievements(this, achievementService, placedBlocks);
             getServer().getPluginManager().registerEvents(extraAchievements, this);
+            oreFoodAchievements = new dev.shyunku.pyundlekit.achievement.OreFoodAchievements(this, achievementService, placedBlocks);
+            getServer().getPluginManager().registerEvents(oreFoodAchievements, this);
             Bukkit.getScheduler().runTaskTimer(this, extraAchievements::tick, 20L, 20L);
             VoiceChatAchievements.tryRegister(this, achievementService);
             Bukkit.getScheduler().runTaskTimer(this, achievementService::tickMinute, 20L * 60L, 20L * 60L);
@@ -163,8 +166,12 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(thirstService, this);
         thirstService.start();
         oreService = new dev.shyunku.pyundlekit.ore.OreService(this);
+        oreService.watchEffects(oreFoodAchievements);
         oreService.enable();
         foodService = new dev.shyunku.pyundlekit.food.FoodService(this, thirstService, oreService.blocks());
+        if (oreFoodAchievements != null) {
+            foodService.onSick(oreFoodAchievements::sick);
+        }
         foodService.enable();
         gunService = new dev.shyunku.pyundlekit.gun.GunService(this);
         gunService.enable();
@@ -1080,6 +1087,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     public PyundleItems items() {
         return items;
+    }
+
+    public dev.shyunku.pyundlekit.ore.OreService getOreService() {
+        return oreService;
     }
 
     public dev.shyunku.pyundlekit.food.FoodService getFoodService() {

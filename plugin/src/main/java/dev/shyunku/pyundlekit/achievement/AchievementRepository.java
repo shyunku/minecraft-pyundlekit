@@ -289,6 +289,23 @@ public final class AchievementRepository implements Closeable {
         }
     }
 
+    /** Unlocks that count towards 명예의 전당: event-only achievements are left out (#46). */
+    public synchronized int getUnlockedCountForAll(String playerKey) throws SQLException {
+        List<String> skipped = new ArrayList<>(AchievementDefs.EVENT_ONLY_IDS);
+        skipped.add(AchievementDefs.ALL_ACHIEVEMENTS_ID);
+        try (PreparedStatement statement = connection.prepareStatement(
+            "SELECT COUNT(*) FROM achievement_unlocks WHERE player_key = ? AND achievement_id NOT IN ("
+                + String.join(", ", java.util.Collections.nCopies(skipped.size(), "?")) + ")")) {
+            statement.setString(1, playerKey);
+            for (int i = 0; i < skipped.size(); i++) {
+                statement.setString(i + 2, skipped.get(i));
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getInt(1) : 0;
+            }
+        }
+    }
+
     public synchronized int applyBlockBreakScoreRebalance(Instant now) throws SQLException {
         List<String> playerKeys = new ArrayList<>();
 
