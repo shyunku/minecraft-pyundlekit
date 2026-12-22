@@ -70,6 +70,13 @@ public final class DragonBoost implements Listener {
     private record Laser(String id, Location from, Location to, long start, long end) {
     }
     private int laserShot;
+    /** The dive now: where from, onto which spot, and the tick it lands. */
+    private Dive dive;
+
+    private record Dive(Location from, Location spot, long start, long end) {
+    }
+
+    private static final int DIVE_TICKS = 30;
     private Location lastAt;
 
     public DragonBoost(JavaPlugin plugin) {
@@ -154,7 +161,13 @@ public final class DragonBoost implements Listener {
             regrew25 = true;
             regrow(world, 2);
         }
+        boolean busy = dive != null || !lasers.isEmpty();
+        diving(d, fighters);
         lasers(d, fighters);
+        if (busy && dive == null && lasers.isEmpty() && d.getPhase() == EnderDragon.Phase.HOVER) {
+            // hovering never ends by itself
+            d.setPhase(EnderDragon.Phase.CIRCLING);
+        }
         speed(d, share);
         if (share < 0.3 && tick % 100 == 0) {
             enrageEndermen(world, fighters);
@@ -171,22 +184,40 @@ public final class DragonBoost implements Listener {
         if (fighters.isEmpty() || tick < nextSkill) {
             return;
         }
+        use(SKILLS.get(ThreadLocalRandom.current().nextInt(share <= 0.5 ? 3 : 2)), d, fighters, share);
+    }
+
+    private static final List<String> SKILLS = List.of("dive", "rain", "laser");
+
+    private void use(String skill, EnderDragon d, List<Player> fighters, double share) {
         nextSkill = tick + 300 + ThreadLocalRandom.current().nextInt(200);
-        Player target = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size()));
-        int roll = ThreadLocalRandom.current().nextInt(share <= 0.5 ? 3 : 2);
-        switch (roll) {
-            case 0 -> dive(d, target);
-            case 1 -> fireballRain(world, fighters);
+        switch (skill) {
+            case "dive" -> dive(d, fighters.get(ThreadLocalRandom.current().nextInt(fighters.size())));
+            case "rain" -> fireballRain(d.getWorld(), fighters);
             default -> startLaser(d, fighters, share <= 0.25 ? 2 : 1);
         }
     }
 
+    /** Admin (/pyundle boss skill): uses this skill now. False without a dragon, a fighter or such a skill. */
+    boolean force(String skill) {
+        EnderDragon d = dragon();
+        List<Player> fighters = d == null ? List.of() : fighters(d.getWorld());
+        if (fighters.isEmpty() || !SKILLS.contains(skill)) {
+            return false;
+        }
+        use(skill, d, fighters, share(d));
+        return true;
+    }
+
     /**
      * Flies faster than vanilla: +25%, +50% when enraged under 25% (config bosses.dragon.speed / enragedSpeed). The
-     * dragon's flight is phase code, not an attribute, so each tick it is moved on by that share of its own step.
+     * dragon's flight is phase code, not an attribute, so each tick its place, heading and velocity go on by that share
+     * of what they just changed: the same path, only faster. Pushing the place alone made its turns too wide, and it
+     * drifted off the island.
      */
     private void speed(EnderDragon d, double share) {
-        Location now = d.getLocation();
+        Location now = place(d);
+        Vector velocity = d.getVelocity();
         EnderDragon.Phase phase = d.getPhase();
         boolean flying = phase == EnderDragon.Phase.CIRCLING || phase == EnderDragon.Phase.STRAFING
             || phase == EnderDragon.Phase.CHARGE_PLAYER || phase == EnderDragon.Phase.FLY_TO_PORTAL
@@ -194,14 +225,33 @@ public final class DragonBoost implements Listener {
         if (flying && lastAt != null && lastAt.getWorld() == now.getWorld()) {
             Vector step = now.toVector().subtract(lastAt.toVector());
             double bonus = share < 0.25 ? enragedSpeed : speedBonus;
-            if (bonus > 0 && step.lengthSquared() > 0.0001 && step.lengthSquared() < 9) {
+            // over the edge and going on outward: at its own speed, out of the ticking chunks it would hang still
+            boolean leaving = Math.hypot(now.getX(), now.getZ()) > ORBIT && now.getX() * step.getX() + now.getZ() * step.getZ() > 0;
+            if (bonus > 0 && !leaving && step.lengthSquared() > 0.0001 && step.lengthSquared() < 9) {
                 Location to = now.clone().add(step.multiply(bonus));
+                double turn = Math.IEEEremainder(now.getYaw() - lastAt.getYaw(), 360);
+                to.setYaw((float) (now.getYaw() + turn * bonus));
+                velocity.add(velocity.clone().subtract(lastVelocity).multiply(bonus));
+                // a teleport stops it, so its velocity goes back in: without that the dragon crawled
                 d.teleport(to);
+                d.setVelocity(velocity);
                 now = to;
+            }
+            if (Math.hypot(now.getX(), now.getZ()) > RIM && now.getX() * velocity.getX() + now.getZ() * velocity.getZ() > 0) {
+                // slower it turns sooner; after a skill it can come this far out
+                velocity.setX(velocity.getX() * 0.9).setZ(velocity.getZ() * 0.9);
+                d.setVelocity(velocity);
             }
         }
         lastAt = now;
+        lastVelocity = velocity;
     }
+
+    private Vector lastVelocity = new Vector();
+
+    /** The outer ring of the vanilla flight path. */
+    private static final double ORBIT = 70;
+    private static final double RIM = 90;
 
     private double speedBonus = 0.25;
     private double enragedSpeed = 0.5;
@@ -268,30 +318,53 @@ public final class DragonBoost implements Listener {
         }
     }
 
-    /** A purple circle under the target for 1.5 s, then the dragon dives and a shockwave throws everyone up. */
+    /**
+     * A purple circle under the target for 1.5 s while the dragon comes down on it, then a shockwave throws everyone up.
+     * The vanilla charge needs a target the API cannot set (it gives up at once), so the dragon is flown down here.
+     */
     private void dive(EnderDragon d, Player target) {
         Location spot = target.getLocation().clone();
         spot.setY(target.getWorld().getHighestBlockYAt(spot) + 1);
-        d.setPhase(EnderDragon.Phase.CHARGE_PLAYER);
-        for (int t = 0; t < 30; t += 3) {
-            int at = t;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> ring(spot, 6, Color.fromRGB(0xB04CFF), at / 30.0), t);
+        d.setPhase(EnderDragon.Phase.HOVER);
+        d.getWorld().playSound(d.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 5f, 1.2f);
+        dive = new Dive(d.getLocation(), spot, tick, tick + DIVE_TICKS);
+    }
+
+    private void diving(EnderDragon d, List<Player> fighters) {
+        if (dive == null) {
+            return;
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!d.isValid()) {
-                return;
+        Location spot = dive.spot();
+        double p = Math.min(1, (tick - dive.start()) / (double) (dive.end() - dive.start()));
+        if ((tick - dive.start()) % 3 == 0) {
+            ring(spot, 6, Color.fromRGB(0xB04CFF), p);
+        }
+        // slow at first, then down onto the spot; it stops just above the ground
+        Vector way = spot.toVector().setY(spot.getY() + 1.5).subtract(dive.from().toVector());
+        Location to = dive.from().clone().add(way.clone().multiply(p * p));
+        if (way.clone().setY(0).lengthSquared() > 0.01) {
+            // the dragon's head is on the side its yaw points away from
+            to.setDirection(way.clone().setY(0).multiply(-1));
+        }
+        to.setPitch(d.getLocation().getPitch());
+        // not by velocity: a hovering dragon does not move, it would all come out at once when it flies on
+        d.teleport(to);
+        if (p < 1) {
+            return;
+        }
+        dive = null;
+        World w = spot.getWorld();
+        w.playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
+        w.spawnParticle(Particle.EXPLOSION_EMITTER, spot, 2);
+        for (Player hurt : fighters) {
+            double dist = hurt.getLocation().distance(spot);
+            if (dist <= 6) {
+                // onDragonHits multiplies it like every other hit of the dragon
+                hurt.damage(14 * (1 - dist / 12), DamageSource.builder(DamageType.MOB_ATTACK).withDirectEntity(d).withCausingEntity(d).build());
+                Vector push = hurt.getLocation().toVector().subtract(spot.toVector()).setY(0);
+                hurt.setVelocity((push.lengthSquared() > 1e-4 ? push.normalize().multiply(0.6) : new Vector()).setY(1.1));
             }
-            World w = spot.getWorld();
-            w.playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
-            w.spawnParticle(Particle.EXPLOSION_EMITTER, spot, 2);
-            for (Player p : fighters(w)) {
-                double dist = p.getLocation().distance(spot);
-                if (dist <= 6) {
-                    p.damage(14 * DAMAGE * (1 - dist / 12), DamageSource.builder(DamageType.MOB_ATTACK).withDirectEntity(d).withCausingEntity(d).build());
-                    p.setVelocity(p.getLocation().toVector().subtract(spot.toVector()).setY(0).normalize().multiply(0.6).setY(1.1));
-                }
-            }
-        }, 30L);
+        }
     }
 
     /** 6-8 fireballs fall from the sky onto marked circles 1.5 s later; each leaves breath behind (vanilla). */
@@ -394,8 +467,15 @@ public final class DragonBoost implements Listener {
         }
     }
 
+    /** Where it is and which way it flies: getLocation() has the yaw of its head, which hardly ever changes. */
+    private static Location place(EnderDragon d) {
+        Location at = d.getLocation();
+        at.setYaw(d.getBodyYaw());
+        return at;
+    }
+
     private Location head(EnderDragon d) {
-        Vector dir = d.getLocation().getDirection().setY(0).normalize().multiply(-4.5);
+        Vector dir = place(d).getDirection().setY(0).normalize().multiply(-4.5);
         return d.getLocation().add(dir).add(0, 1.5, 0);
     }
 
@@ -447,12 +527,14 @@ public final class DragonBoost implements Listener {
                 if (hit != null && hit.getHitBlock() != null) {
                     continue;
                 }
-                pl.damage(2.5 * DAMAGE, DamageSource.builder(DamageType.MAGIC).withDirectEntity(d).withCausingEntity(d).build());
+                // onDragonHits multiplies it like every other hit of the dragon
+                pl.damage(2.5, DamageSource.builder(DamageType.MAGIC).withDirectEntity(d).withCausingEntity(d).build());
             }
         }
     }
 
     private void clearLasers() {
+        dive = null;
         lasers.clear();
     }
 

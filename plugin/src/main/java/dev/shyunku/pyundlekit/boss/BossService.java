@@ -122,11 +122,13 @@ public final class BossService implements Listener {
         }
     }
 
+    private DragonBoost dragon;
+
     public void enable() {
         arenaWorld.enable();
         blocks.enable();
         new SealRecipes(plugin).enable(settings.sealTempRecipes);
-        DragonBoost dragon = new DragonBoost(plugin);
+        dragon = new DragonBoost(plugin);
         dragon.speeds(settings.dragonSpeed, settings.dragonEnragedSpeed);
         dragon.enable();
         elites.enable();
@@ -1171,6 +1173,10 @@ public final class BossService implements Listener {
             }
             case "skill" -> {
                 String name = args.length >= 3 ? args[2] : "";
+                if (fights.isEmpty()) {
+                    sender.sendMessage(Component.text("엔더 드래곤: " + (dragon.force(name) ? name + " 씀" : "드래곤이나 싸우는 사람이 없거나 없는 스킬입니다 (dive, rain, laser)"),
+                        NamedTextColor.YELLOW));
+                }
                 for (BossFight fight : fights.values()) {
                     sender.sendMessage(Component.text(fight.kind.label() + ": " + (fight.brain().force(name) && endGrace(fight) ? name + " 다음에 씀" : "없는 스킬: " + name),
                         NamedTextColor.YELLOW));
@@ -1187,6 +1193,7 @@ public final class BossService implements Listener {
                 plugin.reloadConfig();
                 settings = BossSettings.load(plugin.getConfig());
                 rewards = loadRewards();
+                dragon.speeds(settings.dragonSpeed, settings.dragonEnragedSpeed);
                 sender.sendMessage(Component.text("보스 설정을 다시 불러왔습니다(진행 중인 전투는 다음 전투부터).", NamedTextColor.GREEN));
             }
             case "elite" -> {
