@@ -455,6 +455,9 @@ public final class BossArena {
 
     /** Nobody left who can fight: the run fails. */
     private void checkWipe() {
+        if (fight != null && fight.ended()) {
+            return; // the boss is already dead (its death animation is playing): the run is won, not failed
+        }
         for (Entry e : entries.values()) {
             if (e.lives > 0 && Bukkit.getPlayer(e.id) != null) {
                 return;
