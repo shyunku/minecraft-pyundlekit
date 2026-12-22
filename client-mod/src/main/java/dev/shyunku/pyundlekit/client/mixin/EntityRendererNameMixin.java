@@ -25,7 +25,8 @@ public class EntityRendererNameMixin {
         SocialHud.noteNameTag(entity.getUUID().toString());
         String name = SocialHud.nameOf(entity.getUUID().toString());
         if (name != null) {
-            cir.setReturnValue(Component.literal(name));
+            int party = dev.shyunku.pyundlekit.client.PartyHud.headColor(entity.getUUID().toString());
+            cir.setReturnValue(party < 0 ? Component.literal(name) : Component.literal(name).withColor(party));
         }
     }
 }

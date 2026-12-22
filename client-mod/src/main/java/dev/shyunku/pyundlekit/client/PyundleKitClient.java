@@ -38,6 +38,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         ThirstHud.register();
         ArmorOverHud.register();
         ArenaHud.register();
+        PartyHud.register();
         ItemIdTooltip.register();
         ArenaLeave.register();
         BossFx.register();
@@ -269,6 +270,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("event".equals(message.get("t").getAsString())) {
             EventMeteor.handle(message);
+            return;
+        }
+
+        if ("partyHud".equals(message.get("t").getAsString())) {
+            PartyHud.handle(message);
             return;
         }
 

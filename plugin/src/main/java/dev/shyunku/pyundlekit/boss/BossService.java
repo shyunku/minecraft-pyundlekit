@@ -354,6 +354,9 @@ public final class BossService implements Listener {
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 1f, 0.6f);
             return;
         }
+        if (parties != null) {
+            parties.used(player.getUniqueId());
+        }
         entry.ask(player, kind, entrants(player));
     }
 

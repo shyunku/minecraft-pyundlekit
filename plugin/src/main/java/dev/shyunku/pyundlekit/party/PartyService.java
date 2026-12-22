@@ -1,21 +1,25 @@
 package dev.shyunku.pyundlekit.party;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.boss.ArenaWorld;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -24,10 +28,12 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 /**
  * Parties for the boss arenas (#36 plan 3): invite, accept or decline, leave, kick, hand over the lead. Kept in memory
- * only (a restart breaks every party). The party leader enters an arena for the whole party. Only friends can be
+ * only (a restart breaks every party). Who disconnects leaves the party, and a party without a change of members or a boss
+ * entry for some minutes breaks up (#67). Members of a party of two or more get "partyHud" twice a second. The party leader enters an arena for the whole party. Only friends can be
  * invited (arena mock round 1). Command: /파티 (/party); the menu's party tab sends the same actions.
  */
 public final class PartyService implements Listener {
@@ -38,6 +44,8 @@ public final class PartyService implements Listener {
     public static final class Party {
         private UUID leader;
         private final Set<UUID> members = new LinkedHashSet<>();
+        /** The last change of the party or boss entry; too long ago breaks it up. */
+        private long usedAt = System.currentTimeMillis();
 
         public UUID leader() {
             return leader;
@@ -71,6 +79,10 @@ public final class PartyService implements Listener {
     };
     /** Whether two players are friends (the social service); everyone is until it is set. */
     private BiPredicate<UUID, UUID> friends = (a, b) -> true;
+    private double idleMinutes = 5;
+    private BukkitTask task;
+    /** Players whose mod shows the party panel now. */
+    private final Set<UUID> shown = new HashSet<>();
 
     public PartyService(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -78,6 +90,8 @@ public final class PartyService implements Listener {
 
     public void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        idleMinutes = plugin.getConfig().getDouble("party.idleMinutes", 5);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
         Command command = new Command("파티", "파티 초대·수락·나가기", "/파티 <초대|수락|거절|나가기|내보내기|넘기기> [이름]", List.of("party")) {
             @Override
             public boolean execute(CommandSender sender, String label, String[] args) {
@@ -112,6 +126,9 @@ public final class PartyService implements Listener {
 
     public void disable() {
         HandlerList.unregisterAll(this);
+        if (task != null) {
+            task.cancel();
+        }
     }
 
     /** Called after any party change (the menu refreshes). */
@@ -167,6 +184,7 @@ public final class PartyService implements Listener {
             tell(from, "파티는 " + MAX_SIZE + "명까지입니다.", NamedTextColor.RED);
             return;
         }
+        party.usedAt = System.currentTimeMillis();
         UUID partyId = idOf(party);
         List<Invite> list = invites.computeIfAbsent(to.getUniqueId(), k -> new ArrayList<>());
         list.removeIf(i -> i.party.equals(partyId));
@@ -206,6 +224,7 @@ public final class PartyService implements Listener {
         }
         invites.remove(player.getUniqueId());
         party.members.add(player.getUniqueId());
+        party.usedAt = System.currentTimeMillis();
         byPlayer.put(player.getUniqueId(), party);
         tellParty(party, player.getName() + "님이 파티에 들어왔습니다.", NamedTextColor.GREEN);
         onChange.run();
@@ -398,25 +417,113 @@ public final class PartyService implements Listener {
 
     // ---- keeping it tidy ----
 
-    /** The leader leaves the game: the lead passes to the next member who is online. */
+    /** Leaving the game is leaving the party (owner 2026-12-23, #67). */
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        shown.remove(id);
         Party party = byPlayer.get(id);
-        if (party == null || !party.leader.equals(id)) {
+        if (party == null) {
             return;
         }
-        for (UUID m : party.members) {
-            if (!m.equals(id) && Bukkit.getPlayer(m) != null) {
-                setLeader(party, m);
-                tellParty(party, nameOf(m) + "님이 파티장이 되었습니다(파티장이 나감).", NamedTextColor.YELLOW);
-                onChange.run();
-                return;
-            }
+        tellParty(party, event.getPlayer().getName() + "님이 접속을 끊어 파티에서 나갔습니다.", NamedTextColor.GRAY);
+        remove(party, id);
+        onChange.run();
+    }
+
+    /** A boss is about to be entered: the party counts as used. */
+    public void used(UUID player) {
+        Party party = byPlayer.get(player);
+        if (party != null) {
+            party.usedAt = System.currentTimeMillis();
         }
     }
 
+    /** Whether a party last used then is broken up now; 0 minutes = never. */
+    static boolean idle(long usedAt, long now, double minutes) {
+        return minutes > 0 && now - usedAt >= minutes * 60_000;
+    }
+
+    /** The party as one member sees it: themselves first, then the others in the party's order. */
+    static List<UUID> seenBy(List<UUID> members, UUID viewer) {
+        List<UUID> list = new ArrayList<>(members);
+        if (list.remove(viewer)) {
+            list.add(0, viewer);
+        }
+        return list;
+    }
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        for (Party party : new ArrayList<>(byId.values())) {
+            List<Player> online = party.online();
+            if (online.stream().anyMatch(p -> ArenaWorld.is(p.getWorld()))) {
+                party.usedAt = now; // the time starts when the arena is over
+            } else if (idle(party.usedAt, now, idleMinutes)) {
+                tellParty(party, "한동안 파티원 변경이나 보스 입장이 없어 파티가 해산되었습니다.", NamedTextColor.GRAY);
+                party.members.forEach(byPlayer::remove);
+                party.members.clear();
+                byId.values().removeIf(p -> p == party);
+                changed = true;
+            }
+        }
+        if (changed) {
+            onChange.run();
+        }
+        sendHud();
+    }
+
+    /** The party panel and the red names of the mod: everybody's health, and the world of those who are elsewhere. */
+    private void sendHud() {
+        if (!(plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit) || kit.getMenuChannel() == null) {
+            return;
+        }
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            Party party = byPlayer.get(viewer.getUniqueId());
+            boolean show = party != null && party.members.size() > 1 && kit.getMenuChannel().hasMod(viewer);
+            if (!show && !shown.remove(viewer.getUniqueId())) {
+                continue;
+            }
+            JsonArray rows = new JsonArray();
+            if (show) {
+                shown.add(viewer.getUniqueId());
+                for (UUID id : seenBy(party.members(), viewer.getUniqueId())) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p == null) {
+                        continue;
+                    }
+                    JsonObject row = new JsonObject();
+                    row.addProperty("u", id.toString());
+                    row.addProperty("n", p.getName());
+                    row.addProperty("hp", p.isDead() ? 0 : p.getHealth());
+                    row.addProperty("maxHp", p.getAttribute(Attribute.MAX_HEALTH).getValue());
+                    if (!p.getWorld().equals(viewer.getWorld())) {
+                        row.addProperty("w", worldName(p.getWorld()));
+                    }
+                    rows.add(row);
+                }
+            }
+            JsonObject m = new JsonObject();
+            m.addProperty("t", "partyHud");
+            m.add("party", rows);
+            kit.getMenuChannel().sendRaw(viewer, m);
+        }
+    }
+
+    private static String worldName(World world) {
+        if (ArenaWorld.is(world)) {
+            return "보스 아레나";
+        }
+        return switch (world.getEnvironment()) {
+            case NETHER -> "네더";
+            case THE_END -> "엔드";
+            default -> "오버월드";
+        };
+    }
+
     private void remove(Party party, UUID who) {
+        party.usedAt = System.currentTimeMillis();
         party.members.remove(who);
         byPlayer.remove(who);
         if (party.members.size() <= 1) {
@@ -447,6 +554,7 @@ public final class PartyService implements Listener {
 
     private void setLeader(Party party, UUID leader) {
         party.leader = leader;
+        party.usedAt = System.currentTimeMillis();
         // the leader is listed first
         List<UUID> rest = new ArrayList<>(party.members);
         rest.remove(leader);

@@ -538,3 +538,6 @@ bosses:
         common: ["diamond 4-6", "ender_pearl 8", "shulker_shell 2", "experience_bottle 16-32", "pyundlekit:adamantite_ingot 1", "golden_carrot 16"]
         rare: ["netherite_ingot 1", "totem_of_undying 1", "enchanted_golden_apple 1", "book:mending=1,protection=4,sharpness=5,infinity=1 1"]
         legendary: ["netherite_ingot 3", "netherite_upgrade_smithing_template 2", "elytra 1"]
+
+party:
+  idleMinutes: 5               # a party without a change of members or a boss entry for this long breaks up (0 = never)

@@ -395,7 +395,7 @@ public final class SocialHud {
             InkMetrics.box(g, left - 2, boxTop, lw + 4, 7, alpha(0x70 / 255.0));
             lastMarkerBox = new double[] {left - 2, boxTop, lw + 4, 7};
             double emTop = InkMetrics.drawY(person.name() + dist, 6, boxTop, 7) - ASCENT * 6 + TTF_BASELINE;
-            textF(g, font, person.name(), NAME, left + nameW / 2.0, emTop, a | 0xFFFFFF);
+            textF(g, font, person.name(), NAME, left + nameW / 2.0, emTop, a | (PartyHud.nameColor(person.uuid(), 0xFFFFFF) & 0xFFFFFF));
             textF(g, font, dist, NAME, left + nameW + 2 + distW / 2.0, emTop, a | (color & 0xFFFFFF));
             // the dot only while they can't be seen
             if (fade > 0) {
@@ -521,7 +521,7 @@ public final class SocialHud {
         return STRIP_TOP + BH + 2;
     }
 
-    private record Tag(double x, String label, String dist, int color, double w, boolean nav) {
+    private record Tag(double x, String label, String dist, int color, double w, boolean nav, int nameColor) {
     }
 
     private static void strip(GuiGraphicsExtractor g, Minecraft client, Vec3 eye) {
@@ -581,14 +581,14 @@ public final class SocialHud {
             Person person = groupFirst.get(i);
             String label = person.name() + (groupMore.get(i)[0] > 0 ? " 외 " + groupMore.get(i)[0] : "");
             String dist = distance(dist(person, eye)) + "m";
-            tags.add(new Tag(groupX.get(i)[0], label, dist, colorOf(person.uuid()), tagWidth(font, label, dist), false));
+            tags.add(new Tag(groupX.get(i)[0], label, dist, colorOf(person.uuid()), tagWidth(font, label, dist), false, PartyHud.nameColor(person.uuid(), colorOf(person.uuid()))));
         }
         boolean showNav = nav != null && ClientSettings.get().navFlag;
         if (showNav) {
             double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
             if (Math.abs(rel) <= NAME_VIEW) {
                 String dist = distance(new Vec3(nav.x(), nav.y(), nav.z()).distanceTo(eye)) + "m";
-                tags.add(new Tag(center + rel * k, nav.name(), dist, NAV_COLOR, tagWidth(font, nav.name(), dist), true));
+                tags.add(new Tag(center + rel * k, nav.name(), dist, NAV_COLOR, tagWidth(font, nav.name(), dist), true, NAV_COLOR));
             }
         }
 
@@ -693,7 +693,7 @@ public final class SocialHud {
         double x = tag.x() - tag.w() / 2;
         for (String piece : new String[] {tag.label(), "·", tag.dist()}) {
             int pw = font.width(styled(piece, NAME));
-            textF(g, font, piece, NAME, x + pw / 2.0, y, 0xFF000000 | tag.color());
+            textF(g, font, piece, NAME, x + pw / 2.0, y, 0xFF000000 | (piece.equals(tag.label()) ? tag.nameColor() : tag.color()));
             x += pw + 1;
         }
     }

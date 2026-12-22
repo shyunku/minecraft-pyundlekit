@@ -120,6 +120,11 @@ public final class ArenaHud {
         return -1;
     }
 
+    /** In this arena run together with others (their names are the party's red, #67). */
+    static boolean has(String uuid) {
+        return party.size() > 1 && inArena() && party.stream().anyMatch(m -> m.uuid().equals(uuid));
+    }
+
     /** Members still in the run: online with a life left. */
     static int partyLeft() {
         int n = 0;
@@ -237,10 +242,15 @@ public final class ArenaHud {
         int top = (g.guiHeight() - h) / 2;
         g.fill(0, top, w, top + h, 0xB3121416);
         int y = top + 2;
-        for (Member m : party) {
+        // the player first and in green, as in the panel outside the arenas (#67)
+        Minecraft client = Minecraft.getInstance();
+        String me = client.player == null ? "" : client.player.getUUID().toString();
+        List<Member> rows = new ArrayList<>(party);
+        rows.sort(java.util.Comparator.comparing(m -> !m.uuid().equals(me)));
+        for (Member m : rows) {
             boolean out = m.off() || m.lives() <= 0;
             int x = padX;
-            g.text(font, styled(m.name(), HUD), x, y + 1, out ? 0xFF878F97 : 0xFFE9ECEF, false);
+            g.text(font, styled(m.name(), HUD), x, y + 1, out ? 0xFF878F97 : m.uuid().equals(me) ? PartyHud.OWN_GREEN : 0xFFE9ECEF, false);
             x += nameW + 4;
             String full = "♥".repeat(Math.max(0, Math.min(maxLives, m.lives())));
             String lost = "♥".repeat(Math.max(0, maxLives - Math.max(0, m.lives())));
