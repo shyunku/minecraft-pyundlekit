@@ -134,6 +134,7 @@ public final class BossService implements Listener {
         elites.enable();
         new WitherBoost(plugin).enable();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        ModelResend.register(plugin);
         // rewards that did not fit go in as soon as there is room
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) {
