@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+import { searchBox } from './searchBox'
 
 // Base path. "/" when the wiki is served at the root of its own domain.
 // For a subpath build, set WIKI_BASE, e.g. WIKI_BASE=/wiki/ pnpm build.
@@ -7,6 +9,18 @@ const base = process.env.WIKI_BASE || '/'
 // Sidebar labels start with a Minecraft item icon (docs/public/icons, see scripts/copy-icons.mjs).
 const mc = (icon: string, text: string) =>
   `<img class="mc" src="${base}icons/${icon}.png" alt="" aria-hidden="true" width="16" height="16">${text}`
+
+// Heading ids. VitePress takes Korean letters apart (NFKD) in its own ids, so links such as /play/ores#만들기, typed the
+// usual way, found no heading. The same rules, put back together at the end.
+const slugify = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036F\u0000-\u001f]/g, '')
+    .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/^(\d)/, '_$1')
+    .toLowerCase()
+    .normalize('NFC')
 
 export default defineConfig({
   lang: 'ko-KR',
@@ -18,7 +32,12 @@ export default defineConfig({
   head: [
     ['meta', { name: 'theme-color', content: '#3b82f6' }],
   ],
+  vite: {
+    plugins: [searchBox],
+    resolve: { alias: { '@dex-search': fileURLToPath(new URL('./theme/dexSearch.ts', import.meta.url)) } },
+  },
   markdown: {
+    anchor: { slugify },
     container: {
       tipLabel: '팁',
       infoLabel: '안내',
@@ -53,6 +72,14 @@ export default defineConfig({
           { text: mc('knowledge_book', '업적'), link: '/play/achievements' },
           { text: mc('adamantite_ingot', '새 광물'), link: '/play/ores' },
           { text: mc('pistol', '권총'), link: '/play/gun' },
+        ],
+      },
+      {
+        // Every page of this group is made by scripts/make-dex.mjs.
+        text: '도감',
+        items: [
+          { text: mc('iron_golem_spawn_egg', '몹 도감'), link: '/dex/mobs' },
+          { text: mc('diamond', '아이템 도감'), link: '/dex/items' },
         ],
       },
       {
@@ -107,6 +134,13 @@ export default defineConfig({
         // Korean has no spaces inside words; match on prefixes so "갈증" finds "갈증이" too.
         miniSearch: {
           searchOptions: { prefix: true, fuzzy: 0.1 },
+        },
+        // Item and mob pages are found by name (and the names of their colours), not by every word on them.
+        _render(src, env, md) {
+          const html = md.render(src, env)
+          const { dex, title, words, search } = env.frontmatter ?? {}
+          if (search === false) return ''
+          return dex ? `<h1>${title}<a href="#"></a></h1><p>${(words ?? []).join(' ')} </p>` : html
         },
       },
     },

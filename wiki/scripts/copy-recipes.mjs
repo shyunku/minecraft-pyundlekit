@@ -10,6 +10,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { drawCount } from './dex/count.mjs'
 import { VERSION, decodePng, downloadJar, encodePng, findJar, koLang, potion, readZip } from './mc-jar.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -196,26 +197,6 @@ function drawModel(read, model) {
   return { width: S, height: S, pixels }
 }
 
-// A stack count as the game draws it: white digits of the default font (6 pixels apart) with a dark shadow.
-function count(font, n) {
-  const text = String(n)
-  const width = text.length * 6
-  const height = 8
-  const pixels = Buffer.alloc(width * height * 4)
-  for (const [offset, color] of [[1, 0x3f], [0, 0xff]]) {
-    ;[...text].forEach((digit, i) => {
-      for (let y = 0; y < 7; y++) {
-        for (let x = 0; x < 5; x++) {
-          if (!font.pixels[((24 + y) * font.width + Number(digit) * 8 + x) * 4 + 3]) continue
-          pixels.fill(color, ((y + offset) * width + i * 6 + x + offset) * 4, ((y + offset) * width + i * 6 + x + offset) * 4 + 3)
-          pixels[((y + offset) * width + i * 6 + x + offset) * 4 + 3] = 255
-        }
-      }
-    })
-  }
-  return { width, height, pixels }
-}
-
 function icon(read, ref) {
   if (POTION_TINT[ref] !== undefined) {
     const overlay = texture(read, 'minecraft:item/potion_overlay')
@@ -292,7 +273,7 @@ async function main() {
   if (font) {
     mkdirSync(join(iconDir, 'count'), { recursive: true })
     for (const n of new Set(Object.values(data.recipes).map((r) => r.result.count))) {
-      if (n > 1) writeFileSync(join(iconDir, 'count', `${n}.png`), encodePng(count(font, n)))
+      if (n > 1) writeFileSync(join(iconDir, 'count', `${n}.png`), encodePng(drawCount(font, n)))
     }
   }
   const flame = texture(read, 'minecraft:gui/sprites/container/furnace/lit_progress')

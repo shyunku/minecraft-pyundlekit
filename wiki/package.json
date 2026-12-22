@@ -6,8 +6,9 @@
     "shots": "node scripts/copy-shots.mjs",
     "icons": "node scripts/copy-icons.mjs",
     "recipes": "node scripts/copy-recipes.mjs",
-    "dev": "node scripts/copy-shots.mjs && node scripts/copy-icons.mjs && node scripts/copy-recipes.mjs && vitepress dev docs",
-    "build": "node scripts/copy-shots.mjs && node scripts/copy-icons.mjs && node scripts/copy-recipes.mjs && vitepress build docs",
+    "dex": "node scripts/make-dex.mjs",
+    "dev": "node scripts/copy-shots.mjs && node scripts/copy-icons.mjs && node scripts/copy-recipes.mjs && node scripts/make-dex.mjs && vitepress dev docs",
+    "build": "node scripts/copy-shots.mjs && node scripts/copy-icons.mjs && node scripts/copy-recipes.mjs && node scripts/make-dex.mjs && vitepress build docs",
     "preview": "vitepress preview docs"
   },
   "devDependencies": {

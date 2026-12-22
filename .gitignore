@@ -29,6 +29,9 @@ wiki/docs/public/shots
 wiki/docs/public/icons
 wiki/docs/public/mc
 wiki/docs/.vitepress/data/mc-names.json
+wiki/docs/dex
+wiki/docs/public/dex
+wiki/docs/.vitepress/data/dex-*.json
 
 scripts/kit/bin/
 scripts/kit/obj/

@@ -62,13 +62,15 @@ export function readZip(buffer) {
     entries.set(name, { method, size, local })
     at += 46 + nameLength + extraLength + commentLength
   }
-  return (name) => {
+  const read = (name) => {
     const entry = entries.get(name)
     if (!entry) return null
     const start = entry.local + 30 + buffer.readUInt16LE(entry.local + 26) + buffer.readUInt16LE(entry.local + 28)
     const raw = buffer.subarray(start, start + entry.size)
     return entry.method === 0 ? Buffer.from(raw) : inflateRawSync(raw)
   }
+  read.names = [...entries.keys()]
+  return read
 }
 
 // Minimal PNG decoder (8-bit RGB/RGBA/gray-alpha, gray and palette at 1-8 bits) to RGBA. tRNS holds the palette's

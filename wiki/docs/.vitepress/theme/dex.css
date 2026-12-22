@@ -1,0 +1,146 @@
+/* The 도감 pages (scripts/make-dex.mjs). Class names are short because every page repeats them often. */
+
+/* Icons cut from one sheet: items 40 in a row at 32px, mobs 10 in a row at 80px. */
+.it,
+.mb {
+  --s: 32px;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  background: url('/dex/items.png') calc(var(--x) * var(--s) * -1) calc(var(--y) * var(--s) * -1) / calc(40 * var(--s)) auto no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.it[data-s='16'] { --s: 16px; }
+.it[data-s='48'] { --s: 48px; }
+.it[data-s='64'] { --s: 64px; }
+.it[data-s='96'] { --s: 96px; }
+.mb {
+  --s: 28px;
+  background-image: url('/dex/mobs.png');
+  background-size: calc(10 * var(--s)) auto;
+  image-rendering: auto;
+}
+
+/* pictures on these pages are icons, not screenshots */
+.dex .vp-doc img { margin: 0; border: 0; border-radius: 0; }
+
+.dex .crumb { margin: -28px 0 4px; font-size: 13px; line-height: 24px; color: var(--vp-c-text-2); }
+.dex .vp-doc .crumb a { font-weight: 400; color: inherit; text-decoration: none; }
+.dex .vp-doc .crumb a:hover { color: var(--vp-c-brand-1); }
+.dex .vp-doc h1 .it { margin-right: 10px; vertical-align: -5px; }
+
+/* what it is at a glance */
+.dex .inf { display: flex; gap: 24px; align-items: center; margin: 20px 0; border: 1px solid var(--vp-c-divider); border-radius: 8px; font-size: 14px; line-height: 24px; }
+.dex .inf .pic { display: flex; flex: none; align-items: center; justify-content: center; align-self: stretch; width: 168px; min-height: 136px; border-radius: 7px 0 0 7px; background: var(--vp-c-bg-soft); }
+.dex .inf .pic img { max-width: 152px; height: 116px; object-fit: contain; }
+.dex .inf .pics { display: grid; grid-template-columns: repeat(2, 48px); gap: 8px; }
+.dex .inf dl { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 16px 16px 16px 0; }
+.dex .inf dt { font-size: 13px; line-height: 18px; color: var(--vp-c-text-2); }
+.dex .inf dd { margin: 0; }
+.dex .hp { display: inline-flex; align-items: center; gap: 6px; }
+.dex .vp-doc .hp img { width: 18px; height: 18px; image-rendering: pixelated; }
+
+/* a vanilla value that the server changed: grey and struck out, clear on hover with a note */
+.dex .van { position: relative; margin-right: 2px; color: var(--vp-c-text-3); text-decoration: line-through; cursor: help; }
+.dex .van:hover,
+.dex .van:focus { outline: 0; text-decoration: none; }
+.dex .t { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 10; transform: translateX(-50%); padding: 3px 7px; border: 2px solid #2d0a63; border-radius: 3px; background: rgba(16, 0, 16, 0.94); color: #fff; font-size: 13px; font-weight: 400; line-height: 20px; white-space: nowrap; pointer-events: none; }
+.dex .van:hover .t,
+.dex .van:focus .t,
+.dex .slot:hover .t { display: block; }
+
+/* an icon with its name */
+.dex .cell { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+.dex .cell + .cell { margin-left: 12px; }
+.dex .tr .cell { gap: 6px; margin: 0 2px; }
+.dex .kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0; font-size: 14px; line-height: 24px; }
+.dex .kinds .cell + .cell { margin-left: 0; }
+.dex .drops { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.dex .drops .cell { gap: 6px; margin-left: 0; }
+.dex .nw { white-space: nowrap; }
+
+/* recipes, drawn like Recipe.vue */
+.dex .rc { display: inline-flex; flex-direction: column; gap: 6px; margin: 8px 12px 8px 0; vertical-align: top; }
+.dex .rc .nm { font-size: 13px; line-height: 24px; color: var(--vp-c-text-2); }
+.dex .panel { display: flex; align-items: center; align-self: flex-start; gap: 14px; padding: 10px 12px; border: 2px solid; border-color: #fff #555 #555 #fff; border-radius: 3px; background: #c6c6c6; box-shadow: 0 0 0 2px #000; }
+.dex .grid { display: grid; grid-template-columns: repeat(3, 36px); grid-auto-rows: 36px; }
+.dex .cook { display: grid; grid-template-rows: repeat(3, 36px); place-items: center; }
+.dex .smith { display: flex; }
+.dex .slot { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; border: 2px solid; border-color: #373737 #fff #fff #373737; background: #8b8b8b; }
+.dex .slot:hover { background: #a7a7a7; }
+.dex .slot.res { width: 52px; height: 52px; }
+.dex .slot a { display: flex; }
+.dex .slot .count { position: absolute; right: -2px; bottom: -2px; height: 16px; max-width: none; image-rendering: pixelated; pointer-events: none; }
+.dex .slot.res .count { right: 6px; bottom: 6px; }
+.dex .vp-doc .flame { width: 28px; height: 28px; image-rendering: pixelated; }
+.dex .arrow { flex: none; width: 44px; height: 30px; background: #8b8b8b; clip-path: polygon(0 12px, 28px 12px, 28px 0, 30px 0, 30px 2px, 32px 2px, 32px 4px, 34px 4px, 34px 6px, 36px 6px, 36px 8px, 38px 8px, 38px 10px, 40px 10px, 40px 12px, 42px 12px, 42px 14px, 44px 14px, 44px 16px, 42px 16px, 42px 18px, 40px 18px, 40px 20px, 38px 20px, 38px 22px, 36px 22px, 36px 24px, 34px 24px, 34px 26px, 32px 26px, 32px 28px, 30px 28px, 30px 30px, 28px 30px, 28px 18px, 0 18px); }
+
+/* building a golem in the world */
+.dex .build { display: inline-grid; grid-template-columns: repeat(3, 76px); grid-auto-rows: 76px; gap: 4px; padding: 14px; border: 1px solid var(--vp-c-divider); border-radius: 8px; background: var(--vp-c-bg-soft); }
+.dex .build.one { grid-template-columns: 76px; }
+.dex .build > span { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--vp-c-divider); border-radius: 4px; }
+.dex .build > .f { border-style: solid; background: var(--vp-c-bg); }
+
+/* links to what it makes */
+.dex .use { margin: 14px 0 4px; font-size: 14px; font-weight: 600; line-height: 24px; }
+.dex .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.dex .use + .chips { margin-top: 0; }
+.dex .vp-doc .chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border: 1px solid var(--vp-c-divider); border-radius: 8px; color: inherit; font-size: 14px; font-weight: 400; line-height: 24px; text-decoration: none; }
+.dex .vp-doc .chip:hover { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
+
+.dex .magic { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.dex .magic span { padding: 3px 10px; border: 1px solid var(--vp-c-divider); border-radius: 8px; font-size: 14px; line-height: 24px; }
+.dex .magic .curse { color: var(--vp-c-danger-1); }
+
+.dex .vp-doc td.n,
+.dex .vp-doc th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.dex .vp-doc details.box { margin: 16px 0; padding: 16px 16px 8px; border-radius: 8px; background: var(--vp-c-default-soft); font-size: 14px; line-height: 24px; }
+.dex .vp-doc details.box summary { margin: 0 0 8px; font-weight: 700; cursor: pointer; }
+.dex .vp-doc details.box table { margin: 8px 0; }
+.dex .vp-doc .src { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--vp-c-divider); font-size: 13px; line-height: 24px; color: var(--vp-c-text-2); }
+
+/* the two lists */
+.dex .VPDoc:not(.has-aside) .content { max-width: 960px; }
+.dex .find { width: 100%; height: 42px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--vp-c-divider); border-radius: 8px; background: var(--vp-c-bg-alt); font-size: 14px; }
+.dex .find:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: -1px; }
+.dex .vp-doc h2 > span { margin-left: 6px; color: var(--vp-c-text-3); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.dex .vp-doc table.full { display: table; width: 100%; table-layout: fixed; }
+.dex .vp-doc table.full th:nth-child(1) { width: 330px; }
+.dex .vp-doc table.full.mob th:nth-child(1) { width: 230px; }
+.dex .vp-doc table.full th:nth-child(2) { width: 130px; }
+.dex .vp-doc table.full td { padding: 5px 16px; }
+.dex .vp-doc table.full tbody tr { cursor: pointer; }
+.dex .vp-doc table.full tbody tr:hover td { color: var(--vp-c-brand-1); }
+.dex .vp-doc table.full td a.cell { color: inherit; font-weight: 400; text-decoration: none; }
+.dex table.full .mb { --s: 40px; }
+.dex .void { margin: 24px 0; padding: 40px; border: 1px dashed var(--vp-c-text-3); border-radius: 8px; color: var(--vp-c-text-2); text-align: center; }
+
+@media (max-width: 959px) {
+  .dex .crumb { margin-top: -12px; }
+}
+@media (max-width: 640px) {
+  .dex .inf { flex-direction: column; gap: 0; align-items: stretch; }
+  .dex .inf .pic { width: auto; border-radius: 7px 7px 0 0; }
+  .dex .inf dl { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 16px; }
+  .dex .vp-doc table.full th:nth-child(1) { width: 44%; }
+  .dex .vp-doc table.full.mob th:nth-child(1) { width: 42%; }
+  .dex .vp-doc table.full th:nth-child(2) { width: 22%; }
+  .dex .vp-doc table.full th,
+  .dex .vp-doc table.full td { min-width: 0; padding: 5px 8px; }
+  .dex .build { grid-template-columns: repeat(3, 64px); grid-auto-rows: 64px; }
+  .dex .build .it { --s: 48px; }
+}
+
+/* search results: guides first, then the 도감 */
+.VPLocalSearchBox .group { margin: 6px 2px 0; color: var(--vp-c-text-2); font-size: 13px; font-weight: 600; line-height: 20px; }
+.VPLocalSearchBox .result .titles { align-items: center; }
+.VPLocalSearchBox .result.dex > div { margin: 6px 12px; }
+.VPLocalSearchBox .result.dex .titles { gap: 10px; }
+.VPLocalSearchBox .result .titles em { margin-left: auto; color: var(--vp-c-text-2); font-size: 13px; font-style: normal; }
+.VPLocalSearchBox .result .titles > img.mc { margin: 0 4px 0 0; }
+
+/* the left menu marks the list that a mob or item page belongs to */
+.dex-mob .VPSidebarItem .link[href$='/dex/mobs.html'] .text,
+.dex-item .VPSidebarItem .link[href$='/dex/items.html'] .text { color: var(--vp-c-brand-1); }
