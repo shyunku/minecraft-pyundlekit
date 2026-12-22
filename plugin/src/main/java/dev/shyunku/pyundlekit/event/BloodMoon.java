@@ -11,6 +11,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
 import org.bukkit.Statistic;
@@ -20,12 +21,13 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.SpawnCategory;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
@@ -33,7 +35,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Blood moon (#39.4, owner 2026-12-20 / 12-22): some nights of the overworld, dusk to dawn. Elites are more common
- * (see {@link #eliteFactor}), more monsters spawn (#66), hostile mobs hit harder and give more XP, and nobody can sleep. None before someone has
+ * (see {@link #eliteFactor}), monsters spawn faster (#66, up to the usual number), hostile mobs hit harder and give more XP, and nobody can sleep. None before someone has
  * been to the Nether; then the chance starts at 4% and rises 2% with every night without one. A day with a meteor has
  * no blood moon, but the chance still rises. The red sky, the moon and the timer are drawn by the client mod.
  */
@@ -52,6 +54,8 @@ final class BloodMoon implements Listener {
     private final Map<UUID, Integer> fought = new HashMap<>();
     /** Damage players did to hostile mobs this night. */
     private final Map<UUID, Double> dealt = new HashMap<>();
+    /** While our own extra monsters appear, so that they do not bring more. */
+    private boolean adding;
 
     BloodMoon(PyundleKitPlugin plugin, EventService service, EventSettings settings, EventState state) {
         this.plugin = plugin;
@@ -70,27 +74,6 @@ final class BloodMoon implements Listener {
 
     boolean unlocked() {
         return service.world().getPersistentDataContainer().has(NETHER);
-    }
-
-    /** After the saved state is loaded: a blood moon that was up when the server stopped goes on. */
-    void enable() {
-        crowd(state.bloodActive);
-    }
-
-    void disable() {
-        crowd(false);
-    }
-
-    /** Raises how many monsters may be around each player tonight, or puts the usual limit back (#66). */
-    private void crowd(boolean on) {
-        World world = service.world();
-        world.setSpawnLimit(SpawnCategory.MONSTER, -1); // back to the server's own setting
-        int usual = world.getSpawnLimit(SpawnCategory.MONSTER);
-        int now = on ? EventRules.spawnLimit(usual, settings.spawnFactor()) : usual;
-        if (now != usual) {
-            world.setSpawnLimit(SpawnCategory.MONSTER, now);
-            plugin.getLogger().info("blood moon: monster limit " + usual + " -> " + now);
-        }
     }
 
     /** Every second: draws the night at dusk, and ends a blood moon at dawn. */
@@ -128,7 +111,6 @@ final class BloodMoon implements Listener {
             return;
         }
         state.bloodActive = true;
-        crowd(true);
         World world = service.world();
         // a clear sky, so the moon can be seen
         world.setStorm(false);
@@ -156,7 +138,6 @@ final class BloodMoon implements Listener {
             return;
         }
         state.bloodActive = false;
-        crowd(false);
         dealt.clear();
         Bukkit.broadcast(Component.text("[시스템] 날이 밝아 블러드문이 졌습니다.", NamedTextColor.GRAY));
         service.syncBlood();
@@ -175,6 +156,36 @@ final class BloodMoon implements Listener {
 
     private static boolean hostile(Entity e) {
         return e instanceof Enemy && !(e instanceof Boss);
+    }
+
+    /**
+     * The higher spawn rate (#66, owner 2026-12-23): a monster that spawned naturally brings another of its kind to the same
+     * place a tick later. It counts as a natural spawn, so the usual limit per player holds and it can become an elite.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent event) {
+        if (adding || event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL || !active(event.getEntity().getWorld()) || !hostile(event.getEntity())) {
+            return;
+        }
+        int more = EventRules.extraSpawns(settings.spawnFactor(), ThreadLocalRandom.current().nextDouble());
+        if (more <= 0) {
+            return;
+        }
+        Location at = event.getLocation();
+        EntityType type = event.getEntityType();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!active(at.getWorld()) || !at.isChunkLoaded()) {
+                return;
+            }
+            adding = true;
+            try {
+                for (int i = 0; i < more; i++) {
+                    at.getWorld().spawnEntity(at, type, CreatureSpawnEvent.SpawnReason.NATURAL);
+                }
+            } finally {
+                adding = false;
+            }
+        });
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

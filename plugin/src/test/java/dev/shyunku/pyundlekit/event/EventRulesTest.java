@@ -28,12 +28,14 @@ class EventRulesTest {
     }
 
     @Test
-    void bloodMoonRaisesTheMonsterLimit() {
-        assertEquals(140, EventRules.spawnLimit(70, 2));
-        assertEquals(105, EventRules.spawnLimit(70, 1.5));
-        assertEquals(70, EventRules.spawnLimit(70, 1));
-        assertEquals(70, EventRules.spawnLimit(70, 0.5));
-        assertEquals(0, EventRules.spawnLimit(0, 2));
+    void bloodMoonSpawnRate() {
+        assertEquals(1, EventRules.extraSpawns(2, 0.99));
+        assertEquals(0, EventRules.extraSpawns(1, 0));
+        assertEquals(0, EventRules.extraSpawns(0.5, 0));
+        assertEquals(1, EventRules.extraSpawns(1.5, 0.49));
+        assertEquals(0, EventRules.extraSpawns(1.5, 0.5));
+        assertEquals(3, EventRules.extraSpawns(3.5, 0.1));
+        assertEquals(2, EventRules.extraSpawns(3.5, 0.9));
     }
 
     @Test
