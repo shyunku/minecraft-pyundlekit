@@ -10,6 +10,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
+    /** An awkward name for the layout checks; the wiki pictures use a plain one. */
+    static String longName = "똠햏돌쇠";
+
     private static final List<String> TABS = List.of(
         "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats", "titles",
         "settings", "settings:hud", "settings:alerts", "settings:voice", "admin"
@@ -185,7 +188,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             boolean hidden = i % 11 == 10;
             long goal = !hidden && state != 2 && index % 3 == 0 ? (index + 1) * 500L : 0L;
             achievements.add(new MenuData.Achievement(state, names[index], points[index], first, hidden && state != 2 ? "" : ICONS[index],
-                order, at, first ? "" : "똠햏돌쇠", hidden ? 0 : index % 4 == 1 ? 1 + i % 7 : 0, hidden, goal * (i % 5) / 5 + (i % 5 == 3 ? 370 : 0), goal,
+                order, at, first ? "" : longName, hidden ? 0 : index % 4 == 1 ? 1 + i % 7 : 0, hidden, goal * (i % 5) / 5 + (i % 5 == 3 ? 370 : 0), goal,
                 state == 2 ? "블록을 1,000개 파괴하면 달성." : ""));
         }
 
@@ -211,7 +214,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
 
         List<MenuData.OnlinePlayer> online = List.of(
             new MenuData.OnlinePlayer("테스터", "Player0", selfUuid, 2, 18420, "오버월드", 20, 20),
-            new MenuData.OnlinePlayer("똠햏돌쇠", "Dolsoe_", "00000000-0000-0000-0000-000000000001", 1, 24310, "네더", 14, 20),
+            new MenuData.OnlinePlayer(longName, "Dolsoe_", "00000000-0000-0000-0000-000000000001", 1, 24310, "네더", 14, 20),
             new MenuData.OnlinePlayer("마당쇠", "Madang", "00000000-0000-0000-0000-000000000002", 4, 9120, "오버월드", 20, 20),
             new MenuData.OnlinePlayer("길동", "Gildong", "00000000-0000-0000-0000-000000000003", 3, 12050, "엔드", 8, 20)
         );
@@ -234,7 +237,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             offline,
             7,
             List.of(
-                new MenuData.RankEntry(1, "똠햏돌쇠", "00000000-0000-0000-0000-000000000001", 24310, 21),
+                new MenuData.RankEntry(1, longName, "00000000-0000-0000-0000-000000000001", 24310, 21),
                 new MenuData.RankEntry(2, "테스터", selfUuid, 18420, 14),
                 new MenuData.RankEntry(3, "길동", "00000000-0000-0000-0000-000000000003", 12050, 11),
                 new MenuData.RankEntry(4, "마당쇠", "00000000-0000-0000-0000-000000000002", 9120, 6)
@@ -308,7 +311,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         return o;
     }
 
-    private static void toast(String icon, String title, String body, String tab) {
+    static void toast(String icon, String title, String body, String tab) {
         com.google.gson.JsonObject message = new com.google.gson.JsonObject();
         message.addProperty("t", "toast");
         message.addProperty("icon", icon);
@@ -324,7 +327,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
 
     private static MenuData.Social social(long now) {
         List<MenuData.Person> friends = List.of(
-            new MenuData.Person("00000000-0000-0000-0000-000000000001", "똠햏돌쇠", 12, now - 5 * 86400_000L, true, "오버월드", 0, 0, false, ""),
+            new MenuData.Person("00000000-0000-0000-0000-000000000001", longName, 12, now - 5 * 86400_000L, true, "오버월드", 0, 0, false, ""),
             new MenuData.Person("00000000-0000-0000-0000-000000000003", "길동", 1234, now - 3 * 86400_000L, true, "네더", 0, now + 4 * 86400_000L, true, ""),
             new MenuData.Person("00000000-0000-0000-0000-000000000004", "춘향", -3, now - 86400_000L, false, "", now - 3 * 3600_000L, 0, false, "")
         );
@@ -347,7 +350,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
 
     private static MenuData.Market market(long now) {
         List<MenuData.Offer> offers = List.of(
-            new MenuData.Offer(11, "open", now - 600_000L, "똠햏돌쇠", false, true, "", List.of(item("diamond", 3)), List.of(item("iron_ingot", 20))),
+            new MenuData.Offer(11, "open", now - 600_000L, longName, false, true, "", List.of(item("diamond", 3)), List.of(item("iron_ingot", 20))),
             new MenuData.Offer(12, "open", now - 3600_000L, "익명", false, false, "", List.of(item("oak_log", 64), item("oak_log", 64)), List.of(item("emerald", 4))),
             new MenuData.Offer(13, "open", now - 7200_000L, "나", true, false, "", List.of(item("bread", 16)), List.of(item("coal", 8), item("torch", 16)))
         );
