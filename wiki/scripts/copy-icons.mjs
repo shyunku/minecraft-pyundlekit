@@ -55,6 +55,23 @@ const COPY = {
 // Icon name -> our own texture in the client mod (committed, so copied even without a jar).
 const OWN = {
   adamantite_ingot: 'item/adamantite_ingot.png',
+  beef_stew: 'item/beef_stew.png',
+  cactus_juice: 'item/cactus_juice.png',
+  chicken_soup: 'item/chicken_soup.png',
+  field_ration: 'item/field_ration.png',
+  fish_soup: 'item/fish_soup.png',
+  fruit_juice: 'item/fruit_juice.png',
+  honey_glazed_pork: 'item/honey_glazed_pork.png',
+  hot_chocolate: 'item/hot_chocolate.png',
+  iced_water: 'item/iced_water.png',
+  jerky: 'item/jerky.png',
+  mushroom_cream_soup: 'item/mushroom_cream_soup.png',
+  nether_mushroom_hotpot: 'item/nether_mushroom_hotpot.png',
+  omelette: 'item/omelette.png',
+  pistol: 'item/pistol.png',
+  pumpkin_soup: 'item/pumpkin_soup.png',
+  sandwich: 'item/sandwich.png',
+  vegetable_stew: 'item/vegetable_stew.png',
 }
 const ownDir = resolve(here, '../../client-mod/src/main/resources/assets/pyundlekit/textures')
 

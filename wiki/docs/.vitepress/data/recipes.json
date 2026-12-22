@@ -646,29 +646,6 @@
         "count": 1
       }
     },
-    "seal_ember_lord_temp": {
-      "type": "crafting_shaped",
-      "pattern": [
-        "abc",
-        "def",
-        "ghi"
-      ],
-      "key": {
-        "a": "minecraft:gold_block",
-        "b": "minecraft:diamond",
-        "c": "minecraft:gold_block",
-        "d": "minecraft:diamond",
-        "e": "pyundlekit:dragon_scale",
-        "f": "minecraft:diamond",
-        "g": "minecraft:gold_block",
-        "h": "minecraft:magma_block",
-        "i": "minecraft:gold_block"
-      },
-      "result": {
-        "item": "pyundlekit:ember_lord_seal",
-        "count": 1
-      }
-    },
     "seal_gravekeeper": {
       "type": "crafting_shaped",
       "pattern": [
@@ -692,29 +669,6 @@
         "count": 1
       }
     },
-    "seal_gravekeeper_temp": {
-      "type": "crafting_shaped",
-      "pattern": [
-        "abc",
-        "def",
-        "ghi"
-      ],
-      "key": {
-        "a": "minecraft:golden_apple",
-        "b": "minecraft:diamond",
-        "c": "minecraft:golden_apple",
-        "d": "minecraft:diamond",
-        "e": "pyundlekit:dragon_scale",
-        "f": "minecraft:diamond",
-        "g": "minecraft:golden_apple",
-        "h": "minecraft:soul_soil",
-        "i": "minecraft:golden_apple"
-      },
-      "result": {
-        "item": "pyundlekit:gravekeeper_seal",
-        "count": 1
-      }
-    },
     "seal_void_hunter": {
       "type": "crafting_shaped",
       "pattern": [
@@ -732,29 +686,6 @@
         "g": "pyundlekit:deep_scale",
         "h": "pyundlekit:dragon_scale",
         "i": "pyundlekit:deep_scale"
-      },
-      "result": {
-        "item": "pyundlekit:void_hunter_seal",
-        "count": 1
-      }
-    },
-    "seal_void_hunter_temp": {
-      "type": "crafting_shaped",
-      "pattern": [
-        "abc",
-        "def",
-        "ghi"
-      ],
-      "key": {
-        "a": "minecraft:nautilus_shell",
-        "b": "minecraft:shulker_shell",
-        "c": "minecraft:nautilus_shell",
-        "d": "minecraft:shulker_shell",
-        "e": "pyundlekit:dragon_scale",
-        "f": "minecraft:shulker_shell",
-        "g": "minecraft:nautilus_shell",
-        "h": "pyundlekit:dragon_scale",
-        "i": "minecraft:nautilus_shell"
       },
       "result": {
         "item": "pyundlekit:void_hunter_seal",
@@ -920,17 +851,17 @@
     },
     "pyundlekit:deep_scale": {
       "name": "심해 비늘",
-      "model": "minecraft:prismarine_shard",
+      "model": "pyundlekit:deep_scale",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:dragon_scale": {
       "name": "드래곤 비늘",
-      "model": "minecraft:phantom_membrane",
+      "model": "pyundlekit:dragon_scale",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:ember_lord_seal": {
       "name": "잿불 골렘 소환 인장",
-      "model": "minecraft:magma_cream",
+      "model": "pyundlekit:ember_lord_seal",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:field_ration": {
@@ -940,12 +871,12 @@
     },
     "pyundlekit:glowing_rod": {
       "name": "백열 막대",
-      "model": "minecraft:blaze_rod",
+      "model": "pyundlekit:glowing_rod",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:gravekeeper_seal": {
       "name": "무덤지기 소환 인장",
-      "model": "minecraft:echo_shard",
+      "model": "pyundlekit:gravekeeper_seal",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:iced_water": {
@@ -960,7 +891,7 @@
     },
     "pyundlekit:marksman_feather": {
       "name": "명사수의 깃",
-      "model": "minecraft:feather",
+      "model": "pyundlekit:marksman_feather",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:meteor_block": {
@@ -985,7 +916,7 @@
     },
     "pyundlekit:rotten_heart": {
       "name": "썩은 심장",
-      "model": "minecraft:rotten_flesh",
+      "model": "pyundlekit:rotten_heart",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:sandwich": {
@@ -995,17 +926,17 @@
     },
     "pyundlekit:tough_web": {
       "name": "질긴 거미줄",
-      "model": "minecraft:string",
+      "model": "pyundlekit:tough_web",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:unstable_gunpowder": {
       "name": "불안정한 화약",
-      "model": "minecraft:gunpowder",
+      "model": "pyundlekit:unstable_gunpowder",
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:void_hunter_seal": {
       "name": "공허의 사냥꾼 소환 인장",
-      "model": "minecraft:ender_eye",
+      "model": "pyundlekit:void_hunter_seal",
       "base": "minecraft:netherite_scrap"
     }
   }

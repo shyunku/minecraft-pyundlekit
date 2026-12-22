@@ -5,7 +5,7 @@
 ## 설치하기 (Windows, 공식 런처)
 
 1. 마인크래프트 런처를 **완전히 끕니다.**
-2. 키트(0.7) [pyundle-kit-0.7.0.exe](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.7-beta/pyundle-kit-0.7.0.exe)를 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.7-beta))
+2. 키트(0.8) [pyundle-kit-0.8.0.exe](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.8-beta/pyundle-kit-0.8.0.exe)를 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.8-beta))
    - 키트는 켜자마자 더 새 버전이 있는지 확인하고 있으면 알아서 받아 오므로, 이 링크가 최신이 아니어도 괜찮습니다.
    - 코드 서명을 하지 않은 파일이라 경고가 뜰 수 있습니다. 아래 [키트가 막힐 때](#키트가-막힐-때)를 보세요.
 3. 키트 창에서 **설치**를 누릅니다. 원래 마인크래프트의 설정(소리, 그래픽, 키)을 가져올지 체크로 고를 수 있습니다.

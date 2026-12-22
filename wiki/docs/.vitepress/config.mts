@@ -49,8 +49,10 @@ export default defineConfig({
         items: [
           { text: mc('iron_sword', '생존 규칙'), link: '/play/survival' },
           { text: mc('water_bottle', '갈증'), link: '/play/thirst' },
+          { text: mc('beef_stew', '음식·조리 냄비'), link: '/play/food' },
           { text: mc('knowledge_book', '업적'), link: '/play/achievements' },
           { text: mc('adamantite_ingot', '새 광물'), link: '/play/ores' },
+          { text: mc('pistol', '권총'), link: '/play/gun' },
         ],
       },
       {
@@ -109,7 +111,7 @@ export default defineConfig({
       },
     },
     footer: {
-      message: '편들 클라 모드·서버 플러그인 0.7 기준',
+      message: '편들 클라 모드·서버 플러그인 0.8 기준',
     },
   },
 })
