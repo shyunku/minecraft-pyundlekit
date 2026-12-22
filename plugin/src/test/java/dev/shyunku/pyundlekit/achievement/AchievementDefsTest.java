@@ -48,8 +48,8 @@ class AchievementDefsTest {
 
     @Test
     void newAchievementsUseTheOwnerNames() {
-        // 286 before the review, 13 removed, 155 added; then 4 thirst and 12 trade/reputation achievements.
-        assertEquals(286 - 13 + 155 + 4 + 12, AchievementDefs.DEFS.size());
+        // 286 before the review, 13 removed, 155 added; then 4 thirst, 12 trade/reputation achievements and one_shot.
+        assertEquals(286 - 13 + 155 + 4 + 12 + 1, AchievementDefs.DEFS.size());
         assertEquals("무겁네요..", AchievementDefs.DEFS.get("heavy_core").name());
         assertEquals("쉿, 정숙하세요", AchievementDefs.DEFS.get("ancient_city").name());
         assertEquals("THE END", AchievementDefs.DEFS.get("stronghold").name());
