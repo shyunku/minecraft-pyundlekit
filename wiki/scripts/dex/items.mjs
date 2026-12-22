@@ -508,7 +508,7 @@ add({
   melon_seeds: { intro: '수박을 키우는 씨앗입니다.', use: ['경작지에 심으면 줄기가 자라고, 옆 칸에 [[melon]]이 열립니다.'] },
   torchflower_seeds: { intro: '[[mob:sniffer]]가 땅에서 파내는 옛 씨앗입니다.', use: ['경작지에 심으면 [[torchflower]]이 핍니다.'] },
   pitcher_pod: { intro: '[[mob:sniffer]]가 땅에서 파내는 옛 꼬투리입니다.', use: ['경작지에 심으면 [[pitcher_plant]]이 자랍니다.'] },
-  cocoa_beans: { intro: '정글나무 옆면에 열리는 콩입니다. 쿠키를 만듭니다.', use: ['정글나무 원목 옆면에 우클릭하면 심어집니다.'] },
+  cocoa_beans: { intro: '정글나무 옆면에 열리는 콩입니다. 쿠키를 만듭니다.', use: ['정글나무 원목 옆면에 우클릭하면 심어집니다.'], ways: ['캐기'] },
   snow_block: { intro: '눈덩이 네 개를 뭉친 블록입니다.', use: ['두 개를 쌓고 [[carved_pumpkin]]을 올리면 [[mob:snow_golem]]이 됩니다.'] },
   end_stone: { intro: '엔드의 땅을 이루는 돌입니다.', use: ['[[chorus_flower]]을 심는 땅입니다.'] },
   basalt: { intro: '네더에서 볼 수 있는 기둥 무늬 돌입니다.' },
