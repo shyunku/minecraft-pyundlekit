@@ -35,6 +35,11 @@ public final class EventRules {
         return players <= 0 ? 0 : Math.min(max, players * perPlayer);
     }
 
+    /** The per-player monster limit of a blood moon night. */
+    public static int spawnLimit(int usual, double factor) {
+        return usual <= 0 ? usual : (int) Math.round(usual * Math.max(1, factor));
+    }
+
     /** How many more monsters a natural spawn brings, so that the spawn rate is factor times as high. roll: 0..1. */
     public static int extraSpawns(double factor, double roll) {
         double more = Math.max(0, factor - 1);

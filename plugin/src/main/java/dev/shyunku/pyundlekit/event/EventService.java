@@ -55,12 +55,14 @@ public final class EventService implements Listener {
         pm.registerEvents(bloodMoon, plugin);
         pm.registerEvents(meteors, plugin);
         meteors.enable();
+        bloodMoon.enable();
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, meteors::effects, 20L, 4L);
     }
 
     public void disable() {
         meteors.disable();
+        bloodMoon.disable();
         state.save();
     }
 
