@@ -59,6 +59,7 @@ public final class EventMeteor {
     private static final int PUFF_TICKS = 300;
     private static final float PUFF_EVERY = 4.6f;
     private static final double RISE = 125;
+    private static final double PUFF_SIZE = 0.8;
     private static final double SOUND_PER_TICK = 17;
     /** Closer than this the sounds are sharp, further away dull. */
     private static final double NEAR = 300;
@@ -278,7 +279,7 @@ public final class EventMeteor {
                 continue;
             }
             Vec3 at = new Vec3(s.x + (hash(id, i, 1) - 0.5) * 4 + p * (4 + 6 * hash(id, i, 2)), s.y + 2 + RISE * p, s.z + (hash(id, i, 3) - 0.5) * 4 + p * (27 + 5 * hash(id, i, 4)));
-            float size = (float) ((3.4 + 9 * p + 1.6 * hash(id, i, 5)) * (0.55 + 0.45 * strong));
+            float size = (float) (PUFF_SIZE * (3.4 + 9 * p + 1.6 * hash(id, i, 5)) * (0.55 + 0.45 * strong));
             double close = Math.clamp((at.distanceTo(cam) - 5) / 8, 0, 1); // not in the face of whoever stands in the crater
             double alpha = (225 - 85 * p) * Math.min(1, (1 - p) * 6) * Math.min(1, p * 25) * Math.min(1, strong * 1.6) * seen * close;
             int grey = (int) ((0x84 + 0x20 * hash(id, i, 6)) * Math.clamp(0.25 + light * 0.75, 0, 1));
