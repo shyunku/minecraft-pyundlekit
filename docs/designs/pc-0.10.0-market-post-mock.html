@@ -5,8 +5,8 @@
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="62">
 <meta name="doc-state" content="open">
-<title>자유시장 제안 올리기 시안 3차</title>
-<meta name="claude:search" content="Interactive mock of a window for posting a trade offer in a game client. The reader picks up, splits, drags and shift-clicks items between an inventory and an offer box, chooses wanted items from a searchable list, sets their counts, confirms it in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
+<title>자유시장 제안 올리기 시안 4차</title>
+<meta name="claude:search" content="Interactive mock of a window for posting a trade offer in a game client. The reader picks up, splits, drags and shift-clicks items between an inventory and an offer box, chooses wanted items from a searchable list, sets their counts, compares item orders of the list in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
 <meta name="viewport" content="width=device-width">
 <style>
   /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
@@ -54,7 +54,7 @@
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>내놓는 물건과 인벤토리는 상자와 똑같이 됩니다: 좌·우클릭, 드래그, Shift+클릭, 더블클릭, Shift+더블클릭, 숫자키, Q, Ctrl+Q, 창 밖에 버리기. Shift를 누르고 있으면 누를 수 있는 곳이 점선으로 보입니다.</p>
+    <p>내놓는 물건과 인벤토리는 상자와 똑같이 됩니다: 좌·우클릭, 드래그, Shift+클릭, 더블클릭, Shift+더블클릭, 숫자키, Q, Ctrl+Q, 창 밖에 버리기. 목록은 네더라이트 검 자리에서 시작합니다(실제로는 맨 위부터). Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
   </div>
   <div class="manual" id="manual">자동 복사가 막혀 있습니다. 아래 글이 선택되어 있으니 Ctrl+C를 누르세요.<textarea id="manualText" readonly></textarea></div>
   <div class="note-list" id="noteList"></div>
@@ -67,16 +67,25 @@
 <script>
 const IMG = "../../.local/market-mock/img/";
 const ITEMS = window.ITEMS || [["diamond", "다이아몬드"], ["iron_ingot", "철 주괴"], ["oak_log", "참나무 원목"], ["cobblestone", "조약돌"], ["bread", "빵"]];
+const ORDER = window.ORDER || { game: ITEMS.map((e, i) => i), creative: ITEMS.map((e, i) => i) }, HARD = new Set(window.HARD || []);
 const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), nameOf = id => (ITEMS[INDEX[id]] || [id, id])[1], ours = id => id.startsWith("pyundlekit:");
 const maxOf = id => /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|_boat|_raft|_bucket|_bed|_horse_armor|minecart|pistol|cooking_pot|shulker_box|_smithing_template)$|^(bow|crossbow|shield|elytra|trident|mace|shears|fishing_rod|flint_and_steel|potion|music_disc.*|totem_of_undying|saddle|cake)$/.test(id) ? 1 : /^(ender_pearl|snowball|egg|bucket|honey_bottle|armor_stand)$|_sign$|_banner$/.test(id) ? 16 : 64;
 const OPTS = {
+  order: { title: "물건 목록 순서 (편들 아이템은 둘 다 제자리에 끼움)", list: [
+    { id: "game", name: "게임 내부 순서", old: true, desc: "지금 검색 결과가 나오는 순서. 도구는 네더라이트 검, 아스트라이트 칼, 아다만타이트 칼, 네더라이트 삽처럼 이어짐" },
+    { id: "creative", name: "크리에이티브 창 순서", rec: true, desc: "건축, 색 블록, 자연, 기능, 레드스톤, 도구, 전투, 음식, 재료 차례. 검은 검끼리, 갑옷은 갑옷끼리 모임" },
+  ]},
+  hard: { title: "생존에서 못 얻는 물건", list: [
+    { id: "show", name: "다 보여 줌", old: true, desc: "생성 알, 명령 블록, 기반암처럼 아무도 줄 수 없는 것도 나옴" },
+    { id: "hide", name: "목록에서 뺌", rec: true, desc: "생성 알 등 121가지를 뺌" },
+  ]},
   all: { title: "시안 전체", list: [
     { id: "go", name: "이대로 확정", desc: "이 모습으로 만들기 시작함" },
     { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
   ]},
 };
-const KEY = "pyundle-market-mock-3";
-let pick = {}, notes = {};
+const KEY = "pyundle-market-mock-4";
+let pick = { order: "creative", hard: "hide" }, notes = {};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes; } } catch (e) {}
 const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
 
@@ -189,7 +198,12 @@ function slot(a, i, x, y, pv) {
   if (s && !held && over(x, y, 18, 18)) tip = [[nameOf(s.id)]].concat(s.kept ? [[s.out ? "누르면 그대로 둠" : "올려 둔 물건. 누르면 뺌", "#A0A0A0"], ["고치기를 눌러야 돌아옴", "#A0A0A0"]] : []);
 }
 let view = [];
-function filtered() { const q = box.value.trim().toLowerCase(); return q ? ITEMS.filter(e => e[1].toLowerCase().includes(q) || e[0].includes(q)) : ITEMS; }
+const other = n => n.replace(/[검칼]$/, c => c === "검" ? "칼" : "검"); // vanilla swords end in 검, ours in 칼: either finds both
+function filtered() {
+  const q = box.value.trim().toLowerCase(), all = ORDER[pick.order].filter(i => pick.hard === "show" || !HARD.has(i)).map(i => ITEMS[i]);
+  return q ? all.filter(e => e[1].toLowerCase().includes(q) || other(e[1]).includes(q) || e[0].includes(q)) : all;
+}
+function toSword() { box.value = ""; scroll = Math.max(0, (filtered().findIndex(e => e[0] === "netherite_sword") / 9 | 0) - 4); }
 function searchBox(x, y, w) {
   field(x, y, w, 12, focus === "search");
   Object.assign(box.style, { display: "block", left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px" }); hits.push({ x, y, w, h: 12 });
@@ -236,7 +250,7 @@ function drawPost() {
   for (const i of NINE) slot("inv", i, x + 7 + i * 18, iy + 69, pv);
   hits.push({ x: x + 7, y: iy + 11, w: 162, h: 54 }, { x: x + 7, y: iy + 69, w: 162, h: 18 });
   const lx = x + W + 4; panel(lx, y, 188, H); text("물건 목록", lx + 8, y + 6, INK);
-  searchBox(lx + 7, y + 18, 175); grid(lx + 7, y + 34, 10); fresh(lx - 1, y - 1, 190, H + 2);
+  searchBox(lx + 7, y + 18, 175); cand("order", lx, y, 94, 32); cand("hard", lx + 94, y, 94, 32); grid(lx + 7, y + 34, 10); fresh(lx - 1, y - 1, 190, H + 2);
   if (held) { const n = pv ? pv.left : held.n; if (n > 0) item(st(held.id, n), mouse[0] - 8, mouse[1] - 8); }
 }
 function drawMenu() {
@@ -371,7 +385,7 @@ function tipAt() {
 }
 el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; choose(o.dataset.k, o.dataset.id); hideTip(); });
 document.addEventListener("mousedown", e => { if (!e.target.closest(".ctip") && !e.target.closest(".game")) hideTip(); });
-function choose(k, id) { pick[k] = id; page = "post"; save(); draw(); renderNotes(); }
+function choose(k, id) { pick[k] = id; page = "post"; if (k !== "all") toSword(); save(); draw(); renderNotes(); }
 
 /* ---- side note */
 const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
@@ -389,7 +403,7 @@ el("noteList").addEventListener("input", e => { notes[e.target.dataset.key] = e.
 let flashT; function flash(s) { el("toast").textContent = s; el("toast").classList.add("show"); clearTimeout(flashT); flashT = setTimeout(() => el("toast").classList.remove("show"), 1700); }
 function oldCopy(s) { const t = document.createElement("textarea"); t.value = s; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok; }
 el("copy").addEventListener("click", async () => {
-  const out = ["[자유시장 제안 올리기 시안 3차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = o && notes[k + ":" + o.id]; return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  const out = ["[자유시장 제안 올리기 시안 4차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = o && notes[k + ":" + o.id]; return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
   let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
   el("manual").style.display = ok ? "none" : "block";
   if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
@@ -397,7 +411,7 @@ el("copy").addEventListener("click", async () => {
 el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
 
 for (const [n, f] of [["blank", "blank.jpg"], ["market-blank", "market-blank.jpg"], ["mine-blank", "mine-blank.jpg"], ["atlas", "atlas.png"], ["ascii", "ascii.png"]]) { img[n] = new Image(); img[n].onload = draw; img[n].src = IMG + f; }
-renderNotes(); draw();
+toSword(); renderNotes(); draw();
 Promise.all(['17px "Oxanium PK"', '17px "Noto PK"', '14px "Noto PK"'].map(f => document.fonts.load(f, "제안 A1"))).then(draw, draw);
 </script>
 </body>
