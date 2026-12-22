@@ -23,14 +23,16 @@ import org.bukkit.World;
 public record BossKind(String id, String label, String sound, double footSpeed, double moveSpeed, BossBar.Color color,
         String sealLook, Function<Location, String> place, Function<BossFight, BossBrain> brain) {
 
+    // Lambdas, not GravekeeperBrain::new: a constructor reference links the brain (and BetterModel's classes) as soon as
+    // this class is read, which crashed servers without BetterModel on "/pyundle give" suggestions.
     public static final BossKind GRAVEKEEPER = new BossKind("gravekeeper", "무덤지기", "gk", 0.39, 1.2, BossBar.Color.BLUE,
-        "minecraft:echo_shard", BossKind::gravekeeperPlace, GravekeeperBrain::new);
+        "minecraft:echo_shard", BossKind::gravekeeperPlace, fight -> new GravekeeperBrain(fight));
     public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 골렘", "el", 0.26, 0.9, BossBar.Color.RED,
         "minecraft:magma_cream", BossKind::emberPlace,
-        EmberLordBrain::new);
+        fight -> new EmberLordBrain(fight));
     public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
         "minecraft:ender_eye", BossKind::voidPlace,
-        VoidHunterBrain::new);
+        fight -> new VoidHunterBrain(fight));
 
     public static final List<BossKind> ALL = List.of(GRAVEKEEPER, EMBER_LORD, VOID_HUNTER);
 
