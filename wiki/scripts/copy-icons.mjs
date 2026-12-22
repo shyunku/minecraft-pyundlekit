@@ -70,6 +70,7 @@ const OWN = {
   hot_chocolate: 'item/hot_chocolate.png',
   iced_water: 'item/iced_water.png',
   jerky: 'item/jerky.png',
+  meteor_core: 'block/meteor_core.png',
   mushroom_cream_soup: 'item/mushroom_cream_soup.png',
   nether_mushroom_hotpot: 'item/nether_mushroom_hotpot.png',
   omelette: 'item/omelette.png',

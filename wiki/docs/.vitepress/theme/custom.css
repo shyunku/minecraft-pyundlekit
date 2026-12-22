@@ -265,7 +265,8 @@ img.mc,
 
 /* pictures of the elite mobs and bosses (/play/bosses) */
 .mob-shots,
-.boss-shots {
+.boss-shots,
+.event-shots {
   display: grid;
   gap: 12px;
   margin: 16px 0;
@@ -276,8 +277,12 @@ img.mc,
 .boss-shots {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
+.event-shots {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
 .mob-shots figure,
-.boss-shots figure {
+.boss-shots figure,
+.event-shots figure {
   margin: 0;
   padding: 10px;
   border-radius: 8px;
@@ -290,12 +295,14 @@ img.mc,
   object-fit: contain;
   border: 0;
 }
-.boss-shots img {
+.boss-shots img,
+.event-shots img {
   width: 100%;
   border-radius: 4px;
 }
 .mob-shots figcaption,
-.boss-shots figcaption {
+.boss-shots figcaption,
+.event-shots figcaption {
   margin-top: 8px;
   font-size: 14px;
   font-weight: 600;
