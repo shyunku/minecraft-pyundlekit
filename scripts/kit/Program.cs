@@ -51,7 +51,13 @@ namespace PyundleKit
                     // Another kit window is already open (e.g. the mod started one while the player opened another).
                     return 2;
                 }
-                if (!first) single.WaitOne(TimeSpan.FromSeconds(15));
+                if (!first)
+                {
+                    // The old kit ends without giving the lock back; when that happens while this one waits, the wait
+                    // throws, but the lock is ours.
+                    try { single.WaitOne(TimeSpan.FromSeconds(15)); }
+                    catch (AbandonedMutexException) { }
+                }
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 Installer installer;
                 try { installer = new Installer { Auto = options.Auto }; }
