@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.11v",
+            List.of(
+                "§f생김새와 특징이 다른 강화 몹 6종이 드물게 나옵니다.",
+                "§f새 보스 3종: 소환 인장을 만들어 파티와 함께 전용 아레나에서 싸웁니다. 목숨은 한 사람당 3개입니다.",
+                "§f편들 메뉴의 파티 탭을 쓸 수 있습니다. 보스 아레나에는 파티장이 인장을 써서 들어갑니다.",
+                "§f엔더 드래곤과 위더가 더 강해졌습니다. 엔더 드래곤은 드래곤 비늘을 떨어뜨립니다."
+            )
+        ),
+        new VersionNote(
             "0.10v",
             List.of(
                 "§f자유시장 '제안 올리기'가 상자처럼 물건을 옮기는 큰 창으로 바뀌었습니다.",
