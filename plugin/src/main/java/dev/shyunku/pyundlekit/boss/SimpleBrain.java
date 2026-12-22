@@ -1,5 +1,6 @@
 package dev.shyunku.pyundlekit.boss;
 
+import java.util.concurrent.ThreadLocalRandom;
 import kr.toxicity.model.api.animation.AnimationIterator;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -25,6 +26,8 @@ public class SimpleBrain implements BossBrain {
     private java.util.List<Location> path;
     private int pathIndex;
     private Location lastSpot;
+    private int walkingSince;
+    private int stepsHeard;
 
     /**
      * @param attack   animation name
@@ -171,6 +174,34 @@ public class SimpleBrain implements BossBrain {
         lastSpot = from;
         boolean moving = last != null && horizontalSq(from, last) > 0.0004;
         loop(moving || last == null ? "walk" : "idle");
+        footsteps();
+    }
+
+    /** A footstep each time a foot of the walk animation comes down (#36.10). The Void Hunter floats: no steps. */
+    private void footsteps() {
+        double seconds = switch (fight.kind.id()) {
+            case "gravekeeper" -> 2.13;
+            case "ember_lord" -> 2.67;
+            default -> 0;
+        };
+        if (seconds <= 0 || !"walk".equals(looping)) {
+            return;
+        }
+        int steps = stepsBy(fight.ticks() - walkingSince, seconds * 20 / walkRate());
+        if (steps > stepsHeard) {
+            stepsHeard = steps;
+            fight.playSound("step", fight.entity().getLocation(), 0.9f + ThreadLocalRandom.current().nextFloat() * 0.2f, 1.5f);
+        }
+    }
+
+    /** Feet come down at 1/4 and 3/4 of the walk cycle: how many times by this many ticks into the walk. */
+    static int stepsBy(int ticks, double cycleTicks) {
+        return (int) Math.floor(2 * ticks / cycleTicks + 0.5);
+    }
+
+    /** How fast the walk animation plays so the feet match the real speed. */
+    private float walkRate() {
+        return (float) (fight.kind.moveSpeed() / fight.kind.footSpeed());
     }
 
     private static double horizontalSq(Location a, Location b) {
@@ -192,9 +223,10 @@ public class SimpleBrain implements BossBrain {
             return;
         }
         stopLoop();
-        float speed = name.equals("walk") ? (float) (fight.kind.moveSpeed() / fight.kind.footSpeed()) : 1f;
-        fight.animate(name, AnimationIterator.Type.LOOP, speed);
+        fight.animate(name, AnimationIterator.Type.LOOP, name.equals("walk") ? walkRate() : 1f);
         looping = name;
+        walkingSince = fight.ticks();
+        stepsHeard = 0;
     }
 
     protected void stopLoop() {
