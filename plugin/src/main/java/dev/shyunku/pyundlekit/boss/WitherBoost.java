@@ -11,6 +11,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -35,6 +36,7 @@ public final class WitherBoost implements Listener {
     private static final double HEALTH = 600;
     private static final double PER_PLAYER = 0.5;
     private static final double RADIUS = 64;
+    private static final double DASH_REACH = 24;
 
     private final JavaPlugin plugin;
     private final Map<UUID, State> withers = new HashMap<>();
@@ -68,6 +70,10 @@ public final class WitherBoost implements Listener {
             max.setBaseValue(HEALTH);
             w.setHealth(HEALTH);
         }
+        watch(w);
+    }
+
+    private void watch(Wither w) {
         State st = new State();
         st.nextCall = tick + 200;
         st.nextDash = tick + 240;
@@ -76,6 +82,17 @@ public final class WitherBoost implements Listener {
 
     private void tick() {
         tick++;
+        if (tick % 40 == 0) {
+            // one that was here before a restart, or came back with its chunk
+            for (World world : Bukkit.getWorlds()) {
+                for (Wither w : world.getEntitiesByClass(Wither.class)) {
+                    var max = w.getAttribute(Attribute.MAX_HEALTH);
+                    if (!withers.containsKey(w.getUniqueId()) && !w.isDead() && max != null && max.getBaseValue() >= HEALTH) {
+                        watch(w);
+                    }
+                }
+            }
+        }
         var it = withers.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
@@ -100,7 +117,8 @@ public final class WitherBoost implements Listener {
                 st.nextCall = tick + 400;
                 call(w);
             }
-            if (st.dashTarget == null && tick >= st.nextDash && w.getTarget() instanceof Player target) {
+            Player target = st.dashTarget == null && tick >= st.nextDash ? dashTarget(w) : null;
+            if (target != null) {
                 st.nextDash = tick + 240;
                 st.dashTarget = target;
                 st.dashUntil = tick + 30;
@@ -122,6 +140,23 @@ public final class WitherBoost implements Listener {
             w.getWorld().spawn(at, WitherSkeleton.class, s -> s.addScoreboardTag("pyundle_wither_call"));
             w.getWorld().spawnParticle(Particle.SMOKE, at, 20, 0.3, 0.8, 0.3, 0.02);
         }
+    }
+
+    /** The player it is after, or the nearest one in reach: with animals around, its main head often follows those. */
+    private static Player dashTarget(Wither w) {
+        if (w.getTarget() instanceof Player p) {
+            return p;
+        }
+        Player near = null;
+        double best = DASH_REACH * DASH_REACH;
+        for (Player p : w.getWorld().getPlayers()) {
+            double ds = p.getLocation().distanceSquared(w.getLocation());
+            if ((p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE) && !p.isDead() && ds < best) {
+                best = ds;
+                near = p;
+            }
+        }
+        return near;
     }
 
     /** Flies straight at the target for up to 1.5 s; touching it hits for 15 and ends the dash. */
