@@ -371,7 +371,6 @@ guns:
   enabled: true
   pvpMultiplier: 1.0          # damage to players x this
   bossMultiplier: 1.0         # wither, ender dragon
-  respawnProtectSeconds: 10   # no gun damage right after respawning (ends when they attack)
   underwaterRange: 4
   ammo:
     perCraft: 4               # copper ingot + gunpowder + paper -> bullets (one round each, stacks of 64)

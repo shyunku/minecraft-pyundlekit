@@ -58,7 +58,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -86,7 +85,6 @@ public final class GunService implements Listener {
 
     private final Set<UUID> triggerDown = new HashSet<>();
     private final Map<UUID, State> states = new HashMap<>();
-    private final Map<UUID, Integer> protectedUntil = new HashMap<>();
     /** True while our own shot deals its damage, so the melee guard leaves it alone. */
     private boolean shooting;
 
@@ -492,7 +490,6 @@ public final class GunService implements Listener {
         st.streak = now - st.lastShotTick <= settings.perShotResetTicks ? st.streak + 1 : 1;
         st.lastShotTick = now;
         st.nextShotTick = now + settings.cooldownTicks;
-        protectedUntil.remove(player.getUniqueId());
 
         shoot(player, spread, fired);
         if (loaded - 1 <= 0 && bulletsIn(inv) > 0) {
@@ -644,11 +641,7 @@ public final class GunService implements Listener {
         if (head) {
             amount *= settings.headshotMultiplier;
         }
-        if (target instanceof Player victim) {
-            Integer until = protectedUntil.get(victim.getUniqueId());
-            if (until != null && Bukkit.getCurrentTick() < until) {
-                return false;
-            }
+        if (target instanceof Player) {
             amount *= settings.pvpMultiplier;
         }
         // vanilla bosses and ours (#49.4: the same boss tag as the astrite bonus and the achievements)
@@ -797,26 +790,10 @@ public final class GunService implements Listener {
     }
 
     @EventHandler
-    public void onRespawn(PlayerRespawnEvent event) {
-        protectedUntil.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick() + settings.respawnProtectTicks);
-    }
-
-    /** Whoever hits someone first gives up their respawn protection. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onAttack(EntityDamageByEntityEvent event) {
-        Entity d = event.getDamager();
-        Entity source = d instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity s ? s : d;
-        if (source instanceof Player p) {
-            protectedUntil.remove(p.getUniqueId());
-        }
-    }
-
-    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         triggerDown.remove(id);
         states.remove(id);
-        protectedUntil.remove(id);
     }
 
     // ---------------------------------------------------------------- command

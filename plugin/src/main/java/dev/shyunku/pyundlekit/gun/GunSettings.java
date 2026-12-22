@@ -12,7 +12,6 @@ public final class GunSettings {
     public boolean debug;
     public double pvpMultiplier = 1.0;
     public double bossMultiplier = 1.0;
-    public int respawnProtectTicks = 200;
     public double underwaterRange = 4;
     public int bulletsPerCraft = 4;
 
@@ -65,7 +64,6 @@ public final class GunSettings {
         s.debug = g.getBoolean("debug", false);
         s.pvpMultiplier = g.getDouble("pvpMultiplier", s.pvpMultiplier);
         s.bossMultiplier = g.getDouble("bossMultiplier", s.bossMultiplier);
-        s.respawnProtectTicks = (int) Math.round(g.getDouble("respawnProtectSeconds", s.respawnProtectTicks / 20.0) * 20);
         s.underwaterRange = g.getDouble("underwaterRange", s.underwaterRange);
         s.bulletsPerCraft = Math.max(1, g.getInt("ammo.perCraft", s.bulletsPerCraft));
         ConfigurationSection p = g.getConfigurationSection("pistol");
