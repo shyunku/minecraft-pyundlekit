@@ -1,0 +1,1 @@
+{"textures":{"0":"bettermodel:item/ember_lord_ember_lord","particle":"bettermodel:item/ember_lord_ember_lord"},"elements":[{"light_emission":15,"from":[1.0,-6.0,0.9699998],"to":[15.0,9.0,0.9699998],"faces":{"north":{"uv":[0.0,0.0,0.4375,0.46875],"tintindex":0,"texture":"#0"}}}]}
