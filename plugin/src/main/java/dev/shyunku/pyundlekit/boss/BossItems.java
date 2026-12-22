@@ -28,8 +28,8 @@ public final class BossItems {
         stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
         stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.setData(DataComponentTypes.LORE, lore(
-            "땅에 대고 우클릭하면 5초 뒤 " + kind.subject() + " 나타납니다.",
-            "혼자 잡기는 어렵습니다. 여럿이 모여서 부르세요."));
+            "우클릭하면 " + kind.subject() + " 있는 아레나로 들어갑니다.",
+            "혼자 잡기는 어렵습니다. 파티를 맺고 파티장이 쓰세요."));
         return stack;
     }
 

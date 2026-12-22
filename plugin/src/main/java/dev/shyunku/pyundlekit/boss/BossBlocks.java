@@ -40,7 +40,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * The boss uniques that do something (#36.11, owner 2026-12-21):
  * <ul>
  * <li>무덤지기 등불: placed, natural hostile spawns within 32 blocks are halved (several lanterns count once)</li>
- * <li>잿불 화로: a furnace that burns without fuel at vanilla speed</li>
+ * <li>잿불 화로: a furnace that needs no fuel, as fast as a blast furnace or smoker, and cooks what those cook too</li>
  * <li>공허 진주: an ender pearl that stays in the hand, 15 s cooldown</li>
  * </ul>
  * Placed lanterns and furnaces are kept in the chunk's data, so breaking one gives the boss item back.
