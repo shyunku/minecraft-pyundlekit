@@ -165,7 +165,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
         }
     }
 
-    private static MenuData syntheticData(String selfUuid) {
+    static MenuData syntheticData(String selfUuid) {
         String[] names = {
             "첫 걸음", "나무 캐기", "돌 시대", "철 장인", "다이아몬드!", "네더 입성", "엔드 도착", "드래곤 처치",
             "위더 처치", "워든 처치", "요리사", "농부", "낚시꾼", "탐험가", "건축가", "광부",
