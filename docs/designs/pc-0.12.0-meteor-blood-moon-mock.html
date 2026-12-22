@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="39">
+<meta name="doc-state" content="open">
+<title>운석·블러드문 시안 1차</title>
+<meta name="claude:search" content="Interactive mock of two world events in a game client: a meteor falling with smoke and a crater, and a blood moon night. The reader compares sky strengths, moon sizes, notices and HUD timers on real game captures, leaves comments in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
+<meta name="viewport" content="width=device-width">
+<style>
+  /* every picture is a capture of the real client (1280x720, GUI 2), kept in .local */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; user-select: none; }
+  .game img, .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+  .game img.off { display: none; }
+  #bg { width: 1280px; height: 720px; }
+  #title { transition: opacity .5s; } #title.fade { opacity: 0; }
+  .lbl { position: absolute; right: 6px; bottom: 6px; z-index: 5; font: 12px "Malgun Gothic", sans-serif; color: #fff; background: rgba(0,0,0,.62); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+  .z { position: absolute; }
+  .z.clk { cursor: pointer; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: -1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; pointer-events: none; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 350px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .sec { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; font-weight: 700; color: #ffcf4d; cursor: pointer; background: #22252b; border: 1px solid transparent; }
+  .sec:hover { border-color: #4a4f58; } .sec.on { border-color: #ffcf4d; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="bg" width="1280" height="720"></canvas>
+  <img id="hud" alt=""><img id="mark" alt="" class="off"><img id="bar" alt="" class="off"><img id="icon" alt="" class="off">
+  <img id="chat" alt="" class="off"><img id="action" alt="" class="off"><img id="title" alt="" class="off">
+  <div id="zones"></div>
+  <div class="lbl" id="lbl"></div>
+</div>
+
+<div class="note">
+  <div class="note-top"><button id="copy">결과 복사</button>
+    <p>노란 제목을 누르면 그 장면으로 넘어감. Shift를 누르고 있으면 누를 수 있는 곳(파랑)과 후보가 있는 곳(주황)이 보임.</p></div>
+  <div class="manual" id="manual">자동 복사가 막혔습니다. 아래 글을 직접 복사해 주세요 (Ctrl+C).<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="list"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</div>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = "../../.local/event-mock/web/";
+const SCENES = [
+  { id: "fall", name: "운석이 떨어질 때" },
+  { id: "crater", name: "떨어진 자리 (구덩이)" },
+  { id: "blood", name: "블러드문이 뜬 밤" },
+];
+const OPTS = {
+  look: { scene: "fall", title: "떨어지는 모습", list: [
+    { id: "none", name: "소리만", old: 1, desc: "하늘에는 아무것도 안 보이고 떨어지는 소리만 들림" },
+    { id: "light", name: "불덩이", desc: "불꼬리만 보임. 멀리서는 별똥별처럼 보임" },
+    { id: "rock", name: "운석 덩어리 + 불꼬리", rec: 1, desc: "검은 바위가 불꼬리를 달고 떨어짐. 가까우면 바위가 보임" },
+  ]},
+  clue: { scene: "fall", title: "떨어진 곳을 찾는 단서", list: [
+    { id: "none", name: "없음", old: 1, desc: "떨어지는 걸 직접 못 봤으면 찾기가 거의 불가능함 (최대 1,500블록 밖)" },
+    { id: "smoke", name: "연기 기둥", rec: 1, desc: "떨어진 자리에서 연기가 높이 올라옴. 근처까지 가야 보임" },
+    { id: "compass", name: "나침반 띠에 방향 표시", desc: "위쪽 나침반 띠에 운석 쪽 방향만 찍힘. 거리와 좌표는 안 나옴" },
+    { id: "both", name: "연기 기둥 + 나침반 방향", desc: "방향을 보고 가다가 연기로 자리를 찾음. 제일 쉬움" },
+  ]},
+  chat: { scene: "fall", title: "떨어진 뒤 채팅", list: [
+    { id: "none", name: "안 띄움", old: 1, desc: "소리를 들은 사람만 알게 됨" },
+    { id: "plain", name: "떨어졌다는 것만", rec: 1, desc: "\"어딘가에 운석이 떨어졌습니다.\"" },
+    { id: "dir", name: "방향까지", desc: "\"동쪽 어딘가에 운석이 떨어졌습니다.\" 방향은 받는 사람이 있는 곳 기준" },
+  ]},
+  core: { scene: "crater", title: "운석 핵 그림 (구덩이 한가운데 솟은 블록)", list: [
+    { id: "same", name: "운석 블록과 같은 그림", old: 1, desc: "어느 게 핵인지 위치로만 알 수 있음" },
+    { id: "own", name: "전용 그림", rec: 1, desc: "한눈에 핵인 걸 알 수 있음. 지금 보이는 건 우는 흑요석 대역이고 실제 그림은 제미나이로 뽑음" },
+  ]},
+  hot: { scene: "crater", title: "못 캐는 2분 동안 (뜨거울 때)", list: [
+    { id: "none", name: "표시 없음", old: 1, desc: "아무 표시 없이 안 캐지기만 함" },
+    { id: "fire", name: "불꽃과 연기만", desc: "식으면 불꽃이 꺼짐" },
+    { id: "action", name: "불꽃 + 캐려고 하면 남은 시간", rec: 1, desc: "캐려고 때리면 핫바 위에 남은 시간이 뜸. 핵을 눌러 보면 나옴" },
+    { id: "float", name: "불꽃 + 핵 위에 남은 시간", desc: "핵 위에 남은 시간이 계속 떠 있음" },
+  ]},
+  sky: { scene: "blood", title: "하늘과 땅 색", list: [
+    { id: "0", name: "보통 밤 그대로", old: 1, desc: "하늘색은 안 바뀜" },
+    { id: "1", name: "은은하게", desc: "검붉은 기운만 살짝 돎. 보통 밤과 거의 같은 밝기" },
+    { id: "2", name: "진하게", rec: 1, desc: "하늘이 확실히 붉고 땅도 붉게 물듦" },
+    { id: "3", name: "새빨갛게", desc: "하늘 전체가 빨강. 별이 안 보이고 9분 내내 보면 눈이 피곤할 수 있음" },
+  ]},
+  moon: { scene: "blood", title: "달", list: [
+    { id: "old", name: "보통 달 그대로", old: 1, desc: "흰 달, 원래 크기" },
+    { id: "x1", name: "붉은 달, 원래 크기", desc: "색만 붉게 바뀜" },
+    { id: "x15", name: "붉은 달, 1.5배", rec: 1, desc: "평소와 다르다는 게 바로 보임" },
+    { id: "x2", name: "붉은 달, 2배", desc: "아주 크게 보임" },
+  ]},
+  start: { scene: "blood", title: "시작 알림", list: [
+    { id: "none", name: "알림 없음", old: 1, desc: "하늘을 봐야 알 수 있음" },
+    { id: "chat", name: "채팅만", desc: "채팅 한 줄. 동굴 안에 있으면 놓치기 쉬움" },
+    { id: "full", name: "큰 글자 + 채팅 + 소리", rec: 1, desc: "화면 가운데 큰 글자가 몇 초 떴다가 사라지고 소리가 남" },
+  ]},
+  hud: { scene: "blood", title: "떠 있는 동안 화면 표시", list: [
+    { id: "none", name: "없음", old: 1, desc: "하늘색으로만 알 수 있음" },
+    { id: "icon", name: "오른쪽 위 아이콘 + 남은 시간", rec: 1, desc: "효과 아이콘 자리에 붉은 달과 아침까지 남은 시간이 나옴" },
+    { id: "bar", name: "위쪽 막대", desc: "보스 체력바처럼 막대가 줄어듦. 보스전과 겹치면 막대가 두 줄이 됨" },
+  ]},
+  all: { title: "시안 전체", list: [
+    { id: "ok", name: "이대로 확정", desc: "고른 대로 구현을 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
+  ]},
+};
+const KEY = "pyundle-event-mock-1";
+let pick = { look: "rock", clue: "smoke", chat: "plain", core: "own", hot: "action", sky: "2", moon: "x15", start: "full", hud: "icon" }, notes = {};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+const num = i => String(i).padStart(2, "0");
+
+/* ---- pictures */
+const FALL = 23, SMOKE = 16, cache = {}, g = el("bg").getContext("2d");
+function pic(name) {
+  if (!cache[name]) { const i = cache[name] = new Image(); i.onload = () => { i.ok = true; }; i.src = IMG + name; }
+  return cache[name];
+}
+let shown = null;
+function paint(name) { const i = pic(name); if (i.ok && shown !== name) { g.drawImage(i, 0, 0, 1280, 720); shown = name; } }
+function layer(id, file) { const e = el(id); e.classList.toggle("off", !file); if (file && e.dataset.f !== file) { e.dataset.f = file; e.src = IMG + file; } }
+
+/* ---- scenes: one clock per scene, started again when the scene or one of its options changes */
+let scene = "fall", t0 = performance.now(), hit = 0, zkey = "", bed = 0, ended = false;
+const FRAME = 100, LAND = 20;
+function go(id) { if (scene !== id) ended = false; scene = id; restart(); renderSecs(); }
+function restart() { t0 = performance.now(); hit = 0; bed = 0; shown = null; el("title").classList.remove("fade"); }
+function tick() {
+  const now = performance.now(), t = now - t0;
+  let chat = null, action = null, title = null, icon = null, bar = null, mark = null, lbl = "";
+  if (scene === "fall") {
+    const loop = t % 13000, f = Math.floor((loop - 700) / FRAME), smoke = pick.clue === "smoke" || pick.clue === "both", landed = f >= LAND;
+    if (f < 0 || (pick.look === "none" && !landed)) paint("gx-none.webp");
+    else if (!landed || (f < FALL && smoke && pick.look !== "none")) paint(`gx${pick.look === "rock" ? "a" : "b"}-${num(Math.min(f, FALL - 1))}.webp`);
+    else if (smoke) paint(`gxs-${num(Math.min(SMOKE - 1, Math.floor((f - LAND) / 5)))}.webp`);
+    else paint("gx-none.webp");
+    if (landed && pick.chat !== "none") chat = pick.chat === "dir" ? "c_metd.webp" : "c_met.webp";
+    if (landed && (pick.clue === "compass" || pick.clue === "both")) mark = "mark.webp";
+    lbl = landed ? "떨어진 뒤 (약 150블록 거리에서 본 모습)" : "떨어지는 중";
+  } else if (scene === "crater") {
+    const hot = t % 14000 < 9000, h = pick.hot;
+    paint(`cr-${pick.core}-${!hot || h === "none" ? "cool" : h === "float" ? "hott" : "hot"}.webp`);
+    if (hot && h === "action" && now - hit < 2500) action = "a_hot.webp";
+    lbl = hot ? "떨어지고 2분 동안: 뜨거워서 못 캠 (핵을 눌러 보기)" : "2분 뒤: 식어서 캘 수 있음";
+  } else if (ended) {
+    paint("dawn.webp"); if (pick.start !== "none") chat = "c_end.webp"; lbl = "아침: 블러드문이 짐 (누르면 다시 밤)";
+  } else {
+    paint(`blood-${pick.sky}-${pick.moon}.webp`);
+    if (pick.start !== "none") chat = "c_blood.webp";
+    if (pick.start === "full" && t < 5000) title = "t_blood.webp";
+    el("title").classList.toggle("fade", t > 4400);
+    if (now - bed < 2500) action = "a_bed.webp";
+    if (pick.hud === "icon") icon = "icon.webp"; if (pick.hud === "bar") bar = "bar.webp";
+    lbl = "블러드문이 막 떴을 때 (침대를 누르면 잠 막힘, 강을 누르면 아침)";
+  }
+  layer("chat", chat); layer("action", action); layer("title", title); layer("icon", icon); layer("bar", bar); layer("mark", mark);
+  layer("hud", "hud.webp"); el("lbl").textContent = lbl;
+  zones(); requestAnimationFrame(tick);
+}
+
+/* ---- zones: c = candidates of that option, a = click, n = newly added part. x, y, w, h in screen pixels */
+const ZONES = {
+  fall: () => {
+    const look = { x: 180, y: 80, w: 370, h: 390 }, smoke = { x: 556, y: 50, w: 104, h: 420 }, strip = { x: 430, y: 4, w: 420, h: 44 }, chat = { x: 0, y: 622, w: 672, h: 32 };
+    return [{ c: "look", ...look }, { c: "clue", ...smoke }, { c: "clue", ...strip }, { c: "chat", ...chat }, { a: "crater", x: 566, y: 440, w: 90, h: 44 },
+      { n: pick.look !== "none", ...look }, { n: pick.clue === "smoke" || pick.clue === "both", ...smoke }, { n: pick.clue === "compass" || pick.clue === "both", ...strip }, { n: pick.chat !== "none", ...chat }];
+  },
+  crater: () => [
+    { c: "hot", x: 420, y: 232, w: 440, h: 270 }, { c: "core", x: 596, y: 318, w: 92, h: 108 }, { a: "mine", x: 612, y: 334, w: 60, h: 76 },
+    { n: true, x: 180, y: 200, w: 940, h: 420 },
+  ],
+  blood: () => {
+    const chat = { x: 0, y: 622, w: 672, h: 32 }, title = { x: 430, y: 280, w: 420, h: 140 }, icon = { x: 1226, y: 50, w: 54, h: 72 }, bar = { x: 440, y: 50, w: 400, h: 44 }, sky = { x: 0, y: 100, w: 1220, h: 320 };
+    if (ended) return [{ a: "restart", x: 0, y: 0, w: 1280, h: 560 }, { n: pick.start !== "none", ...chat }];
+    return [{ c: "sky", ...sky }, { c: "moon", x: 570, y: 130, w: 140, h: 134 }, { c: "start", ...title }, { c: "start", ...chat }, { c: "hud", ...icon }, { c: "hud", ...bar },
+      { a: "bed", x: 146, y: 486, w: 294, h: 130 }, { a: "dawn", x: 700, y: 440, w: 400, h: 130 },
+      { n: pick.sky !== "0" || pick.moon !== "old", ...sky }, { n: pick.start !== "none", ...chat }, { n: pick.start === "full", ...title }, { n: pick.hud === "icon", ...icon }, { n: pick.hud === "bar", ...bar }];
+  },
+};
+function zones() {
+  const key = scene + ended + JSON.stringify(pick); if (key === zkey) return; zkey = key;
+  el("zones").innerHTML = ZONES[scene]().filter(z => z.n !== false).map(z => `<div class="z ${z.c ? "cand" : z.a ? "clk" : "new"}" ${z.c ? `data-c="${z.c}"` : ""} ${z.a ? `data-a="${z.a}"` : ""} style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px"></div>`).join("");
+}
+el("zones").addEventListener("click", e => {
+  const a = e.target.dataset.a; if (!a) return;
+  if (a === "crater") go("crater");
+  else if (a === "mine") { if ((performance.now() - t0) % 14000 < 9000) { hit = performance.now(); if (pick.hot !== "action") flash("아직 안 캐짐"); } else flash("캐짐: 아스트라이트 형판 1개"); }
+  else if (a === "bed") bed = performance.now();
+  else if (a === "dawn") { ended = true; shown = null; }
+  else if (a === "restart") { ended = false; restart(); }
+});
+
+/* ---- candidate tooltip: only while Shift is held; stays when the mouse moves onto it or Shift is let go */
+let shift = false, mouse = null, tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  if (!mouse) return;
+  const under = document.elementsFromPoint(...mouse); if (under.some(n => n.id === "ctip")) return;
+  const z = under.filter(n => n.dataset && n.dataset.c).sort((a, b) => a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight)[0];
+  if (!z || z.dataset.c === tipKey) return;
+  tipKey = z.dataset.c; tipHtml(); const t = el("ctip"); t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(mouse[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(mouse[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+function tipHtml() {
+  const it = OPTS[tipKey];
+  el("ctip").innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[tipKey] === o.id ? " cur" : ""}" data-k="${tipKey}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) { choose(o.dataset.k, o.dataset.id, false); tipHtml(); } });
+addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
+addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
+const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && e.target.tagName !== "TEXTAREA") setShift(true); });
+addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+addEventListener("blur", () => setShift(false));
+
+/* ---- side note */
+function choose(k, id, focus) {
+  const same = pick[k] === id; pick[k] = id; save();
+  if (OPTS[k].scene && OPTS[k].scene !== scene) go(OPTS[k].scene); else if (!same && ["look", "clue", "chat", "start", "hot"].includes(k)) restart(); else shown = null;
+  if (ended) { ended = false; restart(); }
+  renderNotes(); if (focus) { const a = document.querySelector(`textarea[data-k="${k}"][data-id="${id}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function grow(a) { a.style.height = "auto"; a.style.height = a.scrollHeight + 2 + "px"; }
+function renderSecs() { document.querySelectorAll(".sec").forEach(s => s.classList.toggle("on", s.dataset.s === scene)); }
+function renderNotes() {
+  let last = null, i = 0;
+  const top = el("list").scrollTop;
+  el("list").innerHTML = Object.entries(OPTS).map(([k, it]) => {
+    let head = ""; if (it.scene && it.scene !== last) { last = it.scene; head = `<div class="sec" data-s="${last}">${SCENES.find(s => s.id === last).name}</div>`; }
+    return head + `<div class="item"><h3>${++i}. ${it.title}</h3>` + it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><span class="n">${o.name}</span>${badges(o)}<div class="d">${o.desc}</div><textarea rows="1" data-k="${k}" data-id="${o.id}" placeholder="추가 의견 (선택)"></textarea></div>`).join("") + "</div>";
+  }).join("");
+  document.querySelectorAll(".orow textarea").forEach(a => { a.value = notes[a.dataset.k + "/" + a.dataset.id] || ""; if (a.offsetParent) grow(a); });
+  el("list").scrollTop = top; renderSecs();
+}
+el("list").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const s = e.target.closest(".sec"); if (s) { go(s.dataset.s); return; }
+  const o = e.target.closest(".orow"); if (o) choose(o.dataset.k, o.dataset.id, true);
+});
+el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.k + "/" + a.dataset.id] = a.value; grow(a); save(); });
+
+let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[운석·블러드문 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
+    return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+/* load the first scene first, then the rest, so that switching does not flash */
+["gx-none.webp"].concat([...Array(FALL)].map((_, i) => `gxa-${num(i)}.webp`), [...Array(SMOKE)].map((_, i) => `gxs-${num(i)}.webp`)).forEach(pic);
+setTimeout(() => {
+  for (let i = 0; i < FALL; i++) pic(`gxb-${num(i)}.webp`);
+  for (const c of ["same", "own"]) for (const h of ["cool", "hot", "hott"]) pic(`cr-${c}-${h}.webp`);
+  for (const s of "0123") for (const m of ["old", "x1", "x15", "x2"]) pic(`blood-${s}-${m}.webp`);
+  ["dawn", "c_met", "c_metd", "c_blood", "c_end", "a_hot", "a_bed", "t_blood", "icon", "bar", "mark"].forEach(n => pic(n + ".webp"));
+}, 400);
+renderNotes(); tick();
+</script>
+</body>
+</html>
