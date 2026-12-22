@@ -30,17 +30,12 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.AbstractVillager;
-import org.bukkit.entity.Allay;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Hanging;
-import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Snowman;
-import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
@@ -520,7 +515,6 @@ public final class GunService implements Listener {
             .normalize();
     }
 
-    /** Shootable: takes the shot. Skipped ones (villagers, pets, named mobs, made golems) let it pass behind them. */
     /** What one shot meets: living targets in order (Piercing lets it go on), where each was hit, where it stopped. */
     record Trace(List<LivingEntity> targets, List<Vector> hitAt, Vector end, RayTraceResult last) {
     }
@@ -579,23 +573,8 @@ public final class GunService implements Listener {
         if (e instanceof ArmorStand || e instanceof Hanging || e instanceof Vehicle) {
             return true; // blocks the shot, takes nothing
         }
-        if (!(e instanceof LivingEntity)) {
-            return false;
-        }
-        return !skipped(e);
-    }
-
-    private static boolean skipped(Entity e) {
-        if (e instanceof AbstractVillager || e instanceof Allay || e instanceof Snowman) {
-            return true;
-        }
-        if (e instanceof Tameable t && t.isTamed()) {
-            return true;
-        }
-        if (e instanceof IronGolem g && g.isPlayerCreated()) {
-            return true;
-        }
-        return e.customName() != null && !(e instanceof Boss);
+        // like a vanilla arrow: villagers, pets, golems and named mobs are hit too (owner 2026-12-20)
+        return e instanceof LivingEntity;
     }
 
     private void shoot(Player player, double spread, ItemStack gun) {

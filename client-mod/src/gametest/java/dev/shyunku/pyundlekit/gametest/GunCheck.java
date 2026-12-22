@@ -19,8 +19,8 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.AABB;
 
 /**
- * #35 pistol, server side and input: reload with R, left click fires (tap and hold), hits pass villagers,
- * stop at armor stands, no mining with the pistol, aiming is item use, empty magazine reloads by itself.
+ * #35 pistol, server side and input: reload with R, left click fires (tap and hold), shots hit villagers
+ * and pets like arrows do, stop at armor stands, no mining with the pistol, aiming is item use, empty magazine reloads by itself.
  * Runs only when PYUNDLE_GUN_CHECK (host:port) is set. Prints "[GunCheck] PASS/FAIL ..." lines.
  */
 public final class GunCheck implements FabricClientGameTest {
@@ -96,7 +96,7 @@ public final class GunCheck implements FabricClientGameTest {
         cmd(context, "kill @e[type=cow]");
         context.waitTicks(20);
 
-        // a villager in front of a cow: the shot passes the villager and hits the cow
+        // a villager in front of a cow: the shot hits the villager, like an arrow, and stops there
         cmd(context, "kill @e[type=item]");
         cmd(context, "summon villager 110.5 -60 113.5 {NoAI:1b}");
         cmd(context, "summon cow 110.5 -60 117.5 {NoAI:1b}");
@@ -105,9 +105,21 @@ public final class GunCheck implements FabricClientGameTest {
         context.waitTicks(15);
         tap(context);
         context.waitTicks(10);
-        check("villager untouched (" + health(context, 110.5, 113.5) + "), cow behind it hit (" + health(context, 110.5, 117.5) + ")",
-            health(context, 110.5, 113.5) >= 20 && Math.abs(health(context, 110.5, 117.5) - 4) < 0.01);
+        float villager = health(context, 110.5, 113.5);
+        check("villager hit (" + villager + "), cow behind it not (" + health(context, 110.5, 117.5) + ")",
+            villager > 0 && villager < 20 && health(context, 110.5, 117.5) >= 10);
         cmd(context, "kill @e[type=villager]");
+        cmd(context, "kill @e[type=cow]");
+        // a tamed wolf with a name tag is hit as well (somebody else's pet)
+        cmd(context, "summon wolf 110.5 -60 115.5 {NoAI:1b,Owner:[I;1,2,3,4],CustomName:\"pet\"}");
+        cmd(context, "tp @s 110.5 -60 110.5 facing 110.5 -61.1 115.5");
+        context.waitTicks(15);
+        float wolf0 = health(context, 110.5, 115.5);
+        tap(context);
+        context.waitTicks(10);
+        float wolf = health(context, 110.5, 115.5);
+        check("named pet hit (" + wolf0 + " -> " + wolf + ")", wolf0 > 0 && wolf < wolf0);
+        cmd(context, "kill @e[type=wolf]");
 
         // an armor stand stops the shot and is not broken
         cmd(context, "kill @e[type=cow]");
