@@ -21,7 +21,7 @@ import net.minecraft.world.item.Items;
 /**
  * The boss arena's own screens (#36 arena mock round 2): the small entry window in the menu style (the leader's
  * [취소] [입장], then every member's [준비] with a shared 20 second limit) and the loading screen shown while the
- * arena is built and the party is moved (the boss's colour, its name and a bar).
+ * arena is built and the party is moved (a blurred picture of that arena, the boss's name and a bar).
  */
 public final class ArenaScreens {
     private static final int PANEL = 0xF7121416;
@@ -329,10 +329,13 @@ public final class ArenaScreens {
     // ---------------------------------------------------------------- loading screen
 
     public static final class Loading extends Screen {
+        private static final int PICTURE_W = 640;
+        private static final int PICTURE_H = 360;
         private final Font ui = MenuFont.menu();
         private final String name;
         private final int color;
         private final int seconds;
+        private final net.minecraft.resources.Identifier picture;
         private final long start = System.currentTimeMillis();
 
         Loading(JsonObject m) {
@@ -340,6 +343,16 @@ public final class ArenaScreens {
             name = str(m, "name", "");
             color = num(m, "color", 0x5FE3E0);
             seconds = Math.max(1, num(m, "seconds", 5));
+            picture = picture(str(m, "boss", ""));
+        }
+
+        /** The arena's picture (textures/gui/arena/<boss>.png), or null when there is none for this boss. */
+        private static net.minecraft.resources.Identifier picture(String boss) {
+            if (!boss.matches("[a-z0-9_]+")) {
+                return null;
+            }
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("pyundlekit", "textures/gui/arena/" + boss + ".png");
+            return Minecraft.getInstance().getResourceManager().getResource(id).isPresent() ? id : null;
         }
 
         @Override
@@ -378,7 +391,16 @@ public final class ArenaScreens {
 
         @Override
         public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-            // the boss's colour glowing out of black: dark edges, a tinted middle band
+            if (picture != null) {
+                // the blurred arena over the whole screen, cut to the window's shape; dark edges are in the picture
+                float scale = Math.min(PICTURE_W / (float) width, PICTURE_H / (float) height);
+                int w = Math.max(1, Math.round(width * scale));
+                int h = Math.max(1, Math.round(height * scale));
+                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, picture, 0, 0, (PICTURE_W - w) / 2F, (PICTURE_H - h) / 2F,
+                    width, height, w, h, PICTURE_W, PICTURE_H);
+                return;
+            }
+            // no picture: the boss's colour glowing out of black: dark edges, a tinted middle band
             int black = 0x050506;
             int glow = mix(black, color, 0.30F) & 0xFFFFFF;
             int mid = height * 45 / 100;

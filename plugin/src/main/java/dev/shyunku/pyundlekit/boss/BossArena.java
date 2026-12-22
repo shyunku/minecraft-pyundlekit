@@ -107,7 +107,7 @@ public final class BossArena {
     }
 
     /**
-     * The loading screen of players with the client mod (arena mock round 2): the boss's colour, its name and a bar
+     * The loading screen of players with the client mod (arena mock round 2): the arena's blurred picture, the boss's name and a bar
      * over the countdown; the client keeps it up until it stands in the arena. on false takes it down (nobody goes).
      */
     private void loading(Player p, boolean on) {
