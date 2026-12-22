@@ -105,9 +105,9 @@ public final class BossBlocks implements Listener {
             if (Bukkit.getRecipe(k) != null) {
                 continue;
             }
-            // furnace times are twice the blasting / smoking times; the ember furnace runs at double speed
+            // blasting and smoking recipes hold furnace times (26.3); the ember furnace runs at double speed like those two
             org.bukkit.inventory.FurnaceRecipe copy = new org.bukkit.inventory.FurnaceRecipe(k, r.getResult(),
-                r.getInputChoice(), r.getExperience(), r.getCookingTime() * 2);
+                r.getInputChoice(), r.getExperience(), r.getCookingTime());
             Bukkit.addRecipe(copy);
             added++;
         }

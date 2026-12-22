@@ -129,7 +129,8 @@ public final class FoodService implements Listener {
                 case SMOKER -> {
                     RecipeChoice in = choice(def.ingredients().get(0));
                     int ticks = (int) Math.max(1, Math.round(def.seconds() * 20));
-                    add(new SmokingRecipe(key(def.id() + "_smoking"), out, in, def.xp(), ticks));
+                    // since 26.3 a smoker cooks at double speed, so its recipe holds the furnace time
+                    add(new SmokingRecipe(key(def.id() + "_smoking"), out, in, def.xp(), ticks * 2));
                     add(new FurnaceRecipe(key(def.id() + "_smelting"), out, in, def.xp(), ticks * 2));
                     add(new CampfireRecipe(key(def.id() + "_campfire"), out, in, def.xp(), ticks * 6));
                 }

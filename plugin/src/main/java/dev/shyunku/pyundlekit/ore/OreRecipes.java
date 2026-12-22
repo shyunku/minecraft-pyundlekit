@@ -61,8 +61,8 @@ public final class OreRecipes {
     }
 
     public void registerAll() {
-        // Astrite
-        add(new BlastingRecipe(key("astrite_fragment_from_blasting"), item("astrite_fragment", 1), ours("meteor_block"), 2f, 100));
+        // Astrite: 200 ticks = 5 s, a blast furnace cooks at double speed since 26.3
+        add(new BlastingRecipe(key("astrite_fragment_from_blasting"), item("astrite_fragment", 1), ours("meteor_block"), 2f, 200));
         ShapelessRecipe ingot = new ShapelessRecipe(key("astrite_ingot"), item("astrite_ingot", 1));
         for (int i = 0; i < 3; i++) {
             ingot.addIngredient(ours("astrite_fragment"));

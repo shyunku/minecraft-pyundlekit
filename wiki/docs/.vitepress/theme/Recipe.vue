@@ -100,7 +100,9 @@ const kind = computed(() => {
 })
 
 const seconds = computed(() => {
-  const t = recipe.value?.cookTime
+  // since 26.3 smokers and blast furnaces cook at double speed: their recipes hold the furnace time
+  const fast = ['smoking', 'blasting'].includes(recipe.value?.type ?? '')
+  const t = (recipe.value?.cookTime ?? 0) / (fast ? 2 : 1)
   return t ? `${Math.round((t / 20) * 10) / 10}초` : ''
 })
 </script>

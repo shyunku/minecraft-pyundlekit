@@ -292,7 +292,7 @@
     "astrite_fragment_from_blasting": {
       "type": "blasting",
       "input": "pyundlekit:meteor_block",
-      "cookTime": 100,
+      "cookTime": 200,
       "result": {
         "item": "pyundlekit:astrite_fragment",
         "count": 1
@@ -540,7 +540,7 @@
         "minecraft:cooked_porkchop",
         "minecraft:cooked_rabbit"
       ],
-      "cookTime": 200,
+      "cookTime": 400,
       "result": {
         "item": "pyundlekit:jerky",
         "count": 3
