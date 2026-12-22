@@ -415,6 +415,10 @@ public final class BossService implements Listener {
         return fight;
     }
 
+    public EliteMobs elites() {
+        return elites;
+    }
+
     /** /boss leave, /보스 나가기 and the client's arenaLeave: out of the arena run the player is in. */
     public void leaveArena(Player p, boolean confirmed) {
         BossArena arena = arenaOf(p);

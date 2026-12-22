@@ -95,6 +95,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.ore.OreService oreService;
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
+    private dev.shyunku.pyundlekit.event.EventService eventService;
     private ServerSettingsService serverSettingsService;
     private dev.shyunku.pyundlekit.server.EmptyServerPause emptyServerPause;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
@@ -146,8 +147,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         initializeAchievements();
         getServer().getPluginManager().registerEvents(this, this);
         dev.shyunku.pyundlekit.achievement.OreFoodAchievements oreFoodAchievements = null;
+        PlacedBlocks placedBlocks = null;
         if (achievementService != null) {
-            PlacedBlocks placedBlocks = new PlacedBlocks(this);
+            placedBlocks = new PlacedBlocks(this);
             getServer().getPluginManager().registerEvents(placedBlocks, this);
             getServer().getPluginManager().registerEvents(new AchievementListener(this, achievementService, placedBlocks), this);
             ExtraAchievements extraAchievements = new ExtraAchievements(this, achievementService, placedBlocks);
@@ -183,6 +185,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         initializeSocial();
         enableBossTest();
         enableBosses();
+        eventService = new dev.shyunku.pyundlekit.event.EventService(this, oreService.blocks(), achievementService, placedBlocks);
+        eventService.enable();
+        if (bossService != null) {
+            bossService.elites().often(eventService::eliteFactor);
+        }
         if (backendApiClient.isEnabled()) {
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingServerActions, 20L, 10L);
@@ -287,6 +294,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (eventService != null) {
+            eventService.disable();
+        }
         if (bossService != null) {
             bossService.disable();
         }
@@ -625,6 +635,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("ore") && oreService != null) {
             return oreService.command(sender, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("event") && eventService != null) {
+            return eventService.command(sender, args);
         }
 
         if (args.length >= 3 && args[0].equalsIgnoreCase("title") && titleService != null) {

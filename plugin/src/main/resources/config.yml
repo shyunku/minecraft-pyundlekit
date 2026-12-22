@@ -153,6 +153,39 @@ ores:
   # blocks placed before that (all-faces-off mushroom blocks), except positions in ore-legacy-exclude.txt.
   legacyScan: true
 
+# Server events (#39). Players count while they are in survival and did something in the last afkMinutes.
+events:
+  afkMinutes: 5
+  # Once per game day (20 minutes): chancePerPlayer for each player, at most chanceMax, at a random time of that day,
+  # minDistance to maxDistance blocks from one of the players. For hotSeconds the crater burns, cannot be mined and
+  # hurts whoever is in it (hotDamage a second, 2 is one heart; armour and fire resistance help). It smokes for smokeMinutes (fading after smokeFullMinutes), seen from smokeRange blocks.
+  meteor:
+    enabled: true
+    chancePerPlayer: 0.15
+    chanceMax: 0.6
+    minDistance: 100
+    maxDistance: 1500
+    blocksMin: 10
+    blocksMax: 14
+    craterRadius: 7
+    craterDepth: 4
+    hotSeconds: 120
+    hotDamage: 2
+    # chances for 1, 2 and 3 upgrade templates from the core
+    templates: [60, 30, 10]
+    smokeFullMinutes: 10
+    smokeMinutes: 20
+    smokeRange: 500
+  # Once somebody has been to the Nether: chanceStart per night, chanceStep more after every night without one.
+  # A day with a meteor has none. Elites eliteFactor times as often, hostile mobs hit damageFactor as hard.
+  bloodMoon:
+    enabled: true
+    chanceStart: 0.04
+    chanceStep: 0.02
+    eliteFactor: 3
+    damageFactor: 1.2
+    xpFactor: 1.5
+
 # New food and the cooking pot (#44). Every value can be changed here; restart the server to apply.
 # ingredients: item ids; "name*2" = two of it, "#tag" = any item of a tag below,
 #   "pyundlekit:<id>" = one of our items, "boiled_water" = the boiled water bottle.

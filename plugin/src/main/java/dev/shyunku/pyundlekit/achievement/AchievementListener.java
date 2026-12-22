@@ -442,8 +442,8 @@ public final class AchievementListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBedEnter(PlayerBedEnterEvent event) {
-        if (!plugin.isAchievementEligible(event.getPlayer())) {
-            return;
+        if (!plugin.isAchievementEligible(event.getPlayer()) || event.useBed() == org.bukkit.event.Event.Result.DENY) {
+            return; // DENY: another feature refused the bed (blood moon), so it was neither used nor too early
         }
 
         if (event.getBedEnterResult() == PlayerBedEnterEvent.BedEnterResult.NOT_POSSIBLE_NOW) {

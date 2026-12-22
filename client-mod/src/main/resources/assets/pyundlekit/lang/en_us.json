@@ -65,5 +65,12 @@
   "subtitles.pyundlekit.gun.shot": "Pistol fires",
   "subtitles.pyundlekit.gun.reload": "Pistol reloads",
   "pyundlekit.arena.giveup.tooltip": "Give up this boss raid and escape.",
-  "pyundlekit.arena.leave.tooltip": "Leave the arena right away."
+  "pyundlekit.arena.leave.tooltip": "Leave the arena right away.",
+  "subtitles.pyundlekit.event.meteor_fall": "Meteor falls",
+  "subtitles.pyundlekit.event.meteor_hit": "Meteor strikes",
+  "subtitles.pyundlekit.event.meteor_hit_far": "Distant meteor strike",
+  "subtitles.pyundlekit.event.blood_moon": "Blood moon rises",
+  "subtitles.pyundlekit.event.meteor_hot": "Meteor burns",
+  "subtitles.pyundlekit.event.meteor_cool": "Meteor cools",
+  "subtitles.pyundlekit.event.meteor_core_break": "Meteor core breaks"
 }

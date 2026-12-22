@@ -121,6 +121,13 @@ public final class EliteMobs implements Listener {
     private record Breaking(UUID zombie, long start, long length, int id, Vector from) {
     }
 
+    /** How many times more often elites appear in a world now (blood moon, #39). */
+    private java.util.function.ToDoubleFunction<World> often = w -> 1;
+
+    public void often(java.util.function.ToDoubleFunction<World> factor) {
+        this.often = factor;
+    }
+
     public EliteMobs(JavaPlugin plugin) {
         this.plugin = plugin;
         this.kindKey = new NamespacedKey(OreItems.NS, "elite");
@@ -212,6 +219,7 @@ public final class EliteMobs implements Listener {
         Location l = event.getLocation();
         ChunkSpot spot = new ChunkSpot(l.getWorld().getUID(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
         double chance = farmUntil.getOrDefault(spot, 0L) > tick ? CHANCE * FARM_FACTOR : CHANCE;
+        chance *= often.applyAsDouble(l.getWorld());
         if (kind == null || ThreadLocalRandom.current().nextDouble() >= chance) {
             return;
         }

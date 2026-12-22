@@ -46,6 +46,26 @@ public final class PlacedBlocks implements Listener {
         return Arrays.binarySearch(values, pack(block.getX(), block.getY(), block.getZ())) >= 0;
     }
 
+    /** How many player-placed blocks are within r blocks of this column (sideways), at minY or higher? Counts loaded chunks only. */
+    public int countNear(org.bukkit.World world, int x, int z, int r, int minY) {
+        int count = 0;
+        for (int cx = x - r >> 4; cx <= x + r >> 4; cx++) {
+            for (int cz = z - r >> 4; cz <= z + r >> 4; cz++) {
+                if (!world.isChunkLoaded(cx, cz)) {
+                    continue;
+                }
+                for (int packed : read(world.getChunkAt(cx, cz))) {
+                    int bx = (cx << 4) + (packed >> 4 & 15);
+                    int bz = (cz << 4) + (packed & 15);
+                    if ((packed >> 8) - 2048 >= minY && Math.abs(bx - x) <= r && Math.abs(bz - z) <= r) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
     public void markPlaced(Block block) {
         Chunk chunk = block.getChunk();
         int[] values = read(chunk);

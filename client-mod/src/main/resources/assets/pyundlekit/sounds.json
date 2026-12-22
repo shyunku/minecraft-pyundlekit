@@ -3279,5 +3279,82 @@
       "pyundlekit:gun/reload_2",
       "pyundlekit:gun/reload_3"
     ]
+  },
+  "event.meteor_fall": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_fall",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_fall"
+      }
+    ]
+  },
+  "event.meteor_fall_far": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_fall",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_fall_far"
+      }
+    ]
+  },
+  "event.meteor_hit": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_hit",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_hit_1"
+      },
+      {
+        "name": "pyundlekit:event/meteor_hit_2"
+      },
+      {
+        "name": "pyundlekit:event/meteor_hit_3"
+      }
+    ]
+  },
+  "event.meteor_hit_far": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_hit_far",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_hit_far"
+      }
+    ]
+  },
+  "event.blood_moon": {
+    "subtitle": "subtitles.pyundlekit.event.blood_moon",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/blood_moon"
+      }
+    ]
+  },
+  "event.meteor_hot": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_hot",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_hot",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "event.meteor_cool": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_cool",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_cool",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "event.meteor_core_break": {
+    "subtitle": "subtitles.pyundlekit.event.meteor_core_break",
+    "sounds": [
+      {
+        "name": "pyundlekit:event/meteor_core_break_1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "pyundlekit:event/meteor_core_break_2",
+        "attenuation_distance": 24
+      }
+    ]
   }
 }

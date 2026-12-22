@@ -65,5 +65,12 @@
   "subtitles.pyundlekit.gun.shot": "권총 발사",
   "subtitles.pyundlekit.gun.reload": "권총 장전",
   "pyundlekit.arena.giveup.tooltip": "현재 보스 레이드를 포기하고 탈출합니다.",
-  "pyundlekit.arena.leave.tooltip": "아레나에서 바로 탈출합니다."
+  "pyundlekit.arena.leave.tooltip": "아레나에서 바로 탈출합니다.",
+  "subtitles.pyundlekit.event.meteor_fall": "운석 떨어짐",
+  "subtitles.pyundlekit.event.meteor_hit": "운석 충돌",
+  "subtitles.pyundlekit.event.meteor_hit_far": "먼 곳에 운석 충돌",
+  "subtitles.pyundlekit.event.blood_moon": "블러드문이 뜸",
+  "subtitles.pyundlekit.event.meteor_hot": "운석 타오름",
+  "subtitles.pyundlekit.event.meteor_cool": "운석 식음",
+  "subtitles.pyundlekit.event.meteor_core_break": "운석 핵 부서짐"
 }

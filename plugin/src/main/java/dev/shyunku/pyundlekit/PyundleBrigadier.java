@@ -42,6 +42,9 @@ final class PyundleBrigadier {
         "relief <player> <seconds>",
         "name <player> <display...>",
         "title <player> <title>",
+        "event status",
+        "event bloodmoon start", "event bloodmoon stop", "event bloodmoon chance <percent>",
+        "event meteor now <target> <z>", "event meteor list", "event meteor age <id> <seconds>",
         "reload");
 
     private PyundleBrigadier() {

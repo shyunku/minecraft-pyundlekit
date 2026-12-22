@@ -5,7 +5,33 @@
         "model": "minecraft:block/red_mushroom_block"
       },
       "when": {
-        "north": "true"
+        "AND": [
+          {
+            "north": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -15,7 +41,33 @@
         "y": 90
       },
       "when": {
-        "east": "true"
+        "AND": [
+          {
+            "east": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -25,7 +77,33 @@
         "y": 180
       },
       "when": {
-        "south": "true"
+        "AND": [
+          {
+            "south": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -35,7 +113,33 @@
         "y": 270
       },
       "when": {
-        "west": "true"
+        "AND": [
+          {
+            "west": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -45,7 +149,33 @@
         "x": 270
       },
       "when": {
-        "up": "true"
+        "AND": [
+          {
+            "up": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -55,7 +185,33 @@
         "x": 90
       },
       "when": {
-        "down": "true"
+        "AND": [
+          {
+            "down": "true"
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -83,6 +239,28 @@
               },
               {
                 "down": "true"
+              }
+            ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
               }
             ]
           }
@@ -117,6 +295,28 @@
                 "down": "true"
               }
             ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
           }
         ]
       }
@@ -147,6 +347,28 @@
               },
               {
                 "down": "true"
+              }
+            ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
               }
             ]
           }
@@ -181,6 +403,28 @@
                 "down": "true"
               }
             ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
           }
         ]
       }
@@ -211,6 +455,28 @@
               },
               {
                 "down": "true"
+              }
+            ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
               }
             ]
           }
@@ -245,6 +511,28 @@
                 "up": "true"
               }
             ]
+          },
+          {
+            "OR": [
+              {
+                "north": "false"
+              },
+              {
+                "east": "true"
+              },
+              {
+                "south": "true"
+              },
+              {
+                "west": "true"
+              },
+              {
+                "up": "true"
+              },
+              {
+                "down": "false"
+              }
+            ]
           }
         ]
       }
@@ -260,6 +548,19 @@
         "west": "false",
         "up": "false",
         "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "pyundlekit:block/meteor_core"
+      },
+      "when": {
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "up": "false",
+        "down": "true"
       }
     }
   ]

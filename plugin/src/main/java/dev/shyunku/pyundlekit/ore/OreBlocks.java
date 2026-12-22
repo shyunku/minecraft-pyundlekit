@@ -63,6 +63,8 @@ public final class OreBlocks implements Listener {
     }
 
     private static final NamespacedKey SPEED_KEY = new NamespacedKey(OreItems.NS, "custom_block_speed");
+    /** The heart of a fallen meteor (#39): one to three templates, netherite pickaxe or better. */
+    public static final String CORE = "meteor_core";
     private static final BlockData REFERENCE = Material.OBSIDIAN.createBlockData(); // a plain pickaxe block
     private static final Set<Material> MUSHROOMS = EnumSet.of(Material.MUSHROOM_STEM, Material.BROWN_MUSHROOM_BLOCK, Material.RED_MUSHROOM_BLOCK);
     private static final BlockFace[] FACES = {BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
@@ -74,6 +76,8 @@ public final class OreBlocks implements Listener {
     private Plugin plugin;
     private boolean legacyScan;
     private Set<String> legacyExclude = new HashSet<>();
+    private java.util.function.Predicate<Block> locked = b -> false;
+    private java.util.function.IntSupplier coreDrops = () -> 1;
 
     /** How many items an ore drops (uniform, inclusive); Fortune does not change it. */
     public void setOreDrops(int min, int max) {
@@ -87,6 +91,33 @@ public final class OreBlocks implements Listener {
         add(new Spec("astrite_block", Bukkit.createBlockData("minecraft:mushroom_stem" + off), 50f, 3, "astrite_block", false));
         add(new Spec("adamantite_block", Bukkit.createBlockData("minecraft:brown_mushroom_block" + off), 50f, 3, "adamantite_block", false));
         add(new Spec("meteor_block", Bukkit.createBlockData("minecraft:red_mushroom_block" + off), 12f, 4, "meteor_block", false));
+        add(new Spec(CORE, Bukkit.createBlockData("minecraft:red_mushroom_block[north=true,east=false,south=false,west=false,up=false,down=true]"),
+            50f, 4, "astrite_upgrade_smithing_template", false));
+    }
+
+    /** Blocks of ours that cannot be mined for now (a meteor that is still too hot, #39). */
+    public void lock(java.util.function.Predicate<Block> locked) {
+        this.locked = locked;
+    }
+
+    /** How many templates a meteor core gives. */
+    public void coreDrops(java.util.function.IntSupplier drops) {
+        this.coreDrops = drops;
+    }
+
+    /**
+     * Is the meteor core still here? Puts its block state back if a neighbour changed it (a vanilla mushroom block
+     * moved next to it turns one face off).
+     */
+    public boolean keepCore(Block block) {
+        if (block.getType() != Material.RED_MUSHROOM_BLOCK || !OreRegistry.has(block)) {
+            return false;
+        }
+        BlockData core = byId.get(CORE).carrier();
+        if (!block.getBlockData().equals(core)) {
+            block.setBlockData(core, false);
+        }
+        return true;
     }
 
     private void add(Spec spec) {
@@ -169,15 +200,15 @@ public final class OreBlocks implements Listener {
 
     // ---------- vanilla mushroom blocks ----------
 
-    /** A vanilla mushroom block with every face off looks like ours; turn one face back on. */
+    /** A vanilla mushroom block with every face off (or the two faces of the meteor core) looks like ours; turn one more face on. */
     private void fixVanilla(Block block) {
         if (!MUSHROOMS.contains(block.getType()) || !(block.getBlockData() instanceof MultipleFacing facing)
-            || !facing.getFaces().isEmpty() || OreRegistry.has(block)) {
+            || !facing.getFaces().isEmpty() && !facing.equals(byId.get(CORE).carrier()) || OreRegistry.has(block)) {
             return;
         }
         BlockFace pick = BlockFace.UP;
         for (BlockFace face : FACES) {
-            if (block.getRelative(face).getType() != block.getType()) {
+            if (!facing.hasFace(face) && block.getRelative(face).getType() != block.getType()) {
                 pick = face;
                 break;
             }
@@ -283,8 +314,8 @@ public final class OreBlocks implements Listener {
         int found = 0;
         int excluded = 0;
         for (Spec spec : byId.values()) {
-            if (!MUSHROOMS.contains(spec.carrier().getMaterial()) || !chunk.contains(spec.carrier())) {
-                continue;
+            if (!MUSHROOMS.contains(spec.carrier().getMaterial()) || spec.id().equals(CORE) || !chunk.contains(spec.carrier())) {
+                continue; // there was no core before the registry, only vanilla blocks in that state
             }
             ChunkSnapshot snap = chunk.getChunkSnapshot(false, false, false);
             org.bukkit.World world = chunk.getWorld();
@@ -329,7 +360,7 @@ public final class OreBlocks implements Listener {
                 Block target = player.getTargetBlockExact((int) Math.ceil(reach == null ? 4.5 : reach.getValue()));
                 Spec spec = target == null ? null : at(target);
                 if (spec != null) {
-                    mult = multiplier(player, spec);
+                    mult = locked.test(target) ? 0 : multiplier(player, spec);
                 }
             }
             apply(player, mult);
@@ -387,16 +418,26 @@ public final class OreBlocks implements Listener {
         if (spec == null) {
             return;
         }
+        Player player = event.getPlayer();
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            String no = locked.test(event.getBlock()) ? "아직 너무 뜨거워서 캘 수 없습니다"
+                : spec.id().equals(CORE) && OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) < spec.minTier()
+                    ? "네더라이트 곡괭이 이상으로만 캘 수 있습니다" : null; // never lost to a wrong tool
+            if (no != null) {
+                event.setCancelled(true);
+                player.sendActionBar(net.kyori.adventure.text.Component.text(no, net.kyori.adventure.text.format.NamedTextColor.RED));
+                return;
+            }
+        }
         event.setDropItems(false);
         event.setExpToDrop(0);
-        Player player = event.getPlayer();
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
         }
         if (spec.drop() != null && OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) >= spec.minTier()) {
             Block block = event.getBlock();
             block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), OreItems.create(spec.drop(), spec.ore()
-                ? java.util.concurrent.ThreadLocalRandom.current().nextInt(oreDropMin, oreDropMax + 1) : 1));
+                ? java.util.concurrent.ThreadLocalRandom.current().nextInt(oreDropMin, oreDropMax + 1) : spec.id().equals(CORE) ? coreDrops.getAsInt() : 1));
         }
     }
 

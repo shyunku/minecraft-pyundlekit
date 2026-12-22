@@ -56,6 +56,8 @@ public final class PyundleKitClient implements ClientModInitializer {
             Pings.clear();
             Toasts.clear();
             Elites.clear();
+            EventSky.clear();
+            EventMeteor.clear();
         });
         ClientTickEvents.START_CLIENT_TICK.register(SocialHud::tick);
         // the trade chest opens as a plain chest screen; show it in the trade layout instead
@@ -84,6 +86,8 @@ public final class PyundleKitClient implements ClientModInitializer {
         GunHud.register();
         BossRays.register();
         BossLaser.register();
+        EventSky.register();
+        EventMeteor.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             fixOldDefaultKey(client);
             moveMenuKeyToTab(client);
@@ -260,6 +264,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("bossFx".equals(message.get("t").getAsString())) {
             BossFx.handle(message);
+            return;
+        }
+
+        if ("event".equals(message.get("t").getAsString())) {
+            EventMeteor.handle(message);
             return;
         }
 
