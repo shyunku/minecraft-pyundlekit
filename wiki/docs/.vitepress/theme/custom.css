@@ -12,6 +12,55 @@
   --vp-c-brand-3: #4aa3e0;
 }
 
+/* Scrollbars: dark in both themes, narrow, without arrow buttons. The page bar is 10px, inner areas
+   (sidebar, tables, code, search results) 8px. Chromium ignores these rules on elements that set
+   scrollbar-color or scrollbar-width, so those two are for browsers without ::-webkit-scrollbar only. */
+:root {
+  --scrollbar-track: #1b1b1f;
+  --scrollbar-thumb: #474e5a;
+  --scrollbar-thumb-hover: #5d6673;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+/* Chromium takes the page bar from body first, then html. */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: var(--scrollbar-thumb);
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+  }
+}
+
 /* Korean wraps between words everywhere (hero, cards, sidebar, tables), never between syllables.
    break-word rather than anywhere: anywhere lets table columns shrink to one syllable wide. */
 html,
