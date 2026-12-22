@@ -28,6 +28,15 @@ class EventRulesTest {
     }
 
     @Test
+    void bloodMoonRaisesTheMonsterLimit() {
+        assertEquals(140, EventRules.spawnLimit(70, 2));
+        assertEquals(105, EventRules.spawnLimit(70, 1.5));
+        assertEquals(70, EventRules.spawnLimit(70, 1));
+        assertEquals(70, EventRules.spawnLimit(70, 0.5));
+        assertEquals(0, EventRules.spawnLimit(0, 2));
+    }
+
+    @Test
     void nightWindow() {
         assertFalse(EventRules.night(11999));
         assertTrue(EventRules.night(24000 * 5 + 12000));

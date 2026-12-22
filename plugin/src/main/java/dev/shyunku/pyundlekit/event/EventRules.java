@@ -35,6 +35,11 @@ public final class EventRules {
         return players <= 0 ? 0 : Math.min(max, players * perPlayer);
     }
 
+    /** The per-player monster limit of a blood moon night. */
+    public static int spawnLimit(int usual, double factor) {
+        return usual <= 0 ? usual : (int) Math.round(usual * Math.max(1, factor));
+    }
+
     /** The chance of the next night after a night with or without a blood moon. */
     public static double nextBloodChance(double now, boolean happened, double base, double step) {
         return happened ? base : Math.min(1, now + step);

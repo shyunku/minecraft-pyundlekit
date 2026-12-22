@@ -22,6 +22,7 @@ import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.SpawnCategory;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -32,7 +33,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Blood moon (#39.4, owner 2026-12-20 / 12-22): some nights of the overworld, dusk to dawn. Elites are more common
- * (see {@link #eliteFactor}), hostile mobs hit harder and give more XP, and nobody can sleep. None before someone has
+ * (see {@link #eliteFactor}), more monsters spawn (#66), hostile mobs hit harder and give more XP, and nobody can sleep. None before someone has
  * been to the Nether; then the chance starts at 4% and rises 2% with every night without one. A day with a meteor has
  * no blood moon, but the chance still rises. The red sky, the moon and the timer are drawn by the client mod.
  */
@@ -71,6 +72,27 @@ final class BloodMoon implements Listener {
         return service.world().getPersistentDataContainer().has(NETHER);
     }
 
+    /** After the saved state is loaded: a blood moon that was up when the server stopped goes on. */
+    void enable() {
+        crowd(state.bloodActive);
+    }
+
+    void disable() {
+        crowd(false);
+    }
+
+    /** Raises how many monsters may be around each player tonight, or puts the usual limit back (#66). */
+    private void crowd(boolean on) {
+        World world = service.world();
+        world.setSpawnLimit(SpawnCategory.MONSTER, -1); // back to the server's own setting
+        int usual = world.getSpawnLimit(SpawnCategory.MONSTER);
+        int now = on ? EventRules.spawnLimit(usual, settings.spawnFactor()) : usual;
+        if (now != usual) {
+            world.setSpawnLimit(SpawnCategory.MONSTER, now);
+            plugin.getLogger().info("blood moon: monster limit " + usual + " -> " + now);
+        }
+    }
+
     /** Every second: draws the night at dusk, and ends a blood moon at dawn. */
     void second() {
         World world = service.world();
@@ -106,6 +128,7 @@ final class BloodMoon implements Listener {
             return;
         }
         state.bloodActive = true;
+        crowd(true);
         World world = service.world();
         // a clear sky, so the moon can be seen
         world.setStorm(false);
@@ -133,6 +156,7 @@ final class BloodMoon implements Listener {
             return;
         }
         state.bloodActive = false;
+        crowd(false);
         dealt.clear();
         Bukkit.broadcast(Component.text("[시스템] 날이 밝아 블러드문이 졌습니다.", NamedTextColor.GRAY));
         service.syncBlood();

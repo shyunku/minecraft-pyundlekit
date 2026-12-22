@@ -7,7 +7,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 public record EventSettings(boolean meteor, double meteorPerPlayer, double meteorMax, int meteorMinDistance, int meteorMaxDistance,
                             int blocksMin, int blocksMax, int craterRadius, int craterDepth, long hotTicks, double hotDamage, List<Double> templates,
                             long smokeFullTicks, long smokeTicks, int smokeRange, int afkMinutes,
-                            boolean bloodMoon, double bloodBase, double bloodStep, double eliteFactor, double damageFactor, double xpFactor) {
+                            boolean bloodMoon, double bloodBase, double bloodStep, double eliteFactor, double damageFactor, double xpFactor,
+                            double spawnFactor) {
     public static EventSettings load(FileConfiguration c) {
         String m = "events.meteor.";
         String b = "events.bloodMoon.";
@@ -35,6 +36,7 @@ public record EventSettings(boolean meteor, double meteorPerPlayer, double meteo
             c.getDouble(b + "chanceStep", 0.02),
             c.getDouble(b + "eliteFactor", 3),
             c.getDouble(b + "damageFactor", 1.2),
-            c.getDouble(b + "xpFactor", 1.5));
+            c.getDouble(b + "xpFactor", 1.5),
+            Math.clamp(c.getDouble(b + "spawnFactor", 2), 1, 4));
     }
 }

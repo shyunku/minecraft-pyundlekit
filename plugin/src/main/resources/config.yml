@@ -185,6 +185,7 @@ events:
     eliteFactor: 3
     damageFactor: 1.2
     xpFactor: 1.5
+    spawnFactor: 2           # how many times more monsters may be around each player (1 = as usual, up to 4)
 
 # New food and the cooking pot (#44). Every value can be changed here; restart the server to apply.
 # ingredients: item ids; "name*2" = two of it, "#tag" = any item of a tag below,
