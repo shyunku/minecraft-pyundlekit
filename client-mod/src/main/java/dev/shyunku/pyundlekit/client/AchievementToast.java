@@ -18,19 +18,26 @@ import net.minecraft.world.item.ItemStack;
 public final class AchievementToast implements Toast {
     private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("toast/advancement");
     private static final long DISPLAY_MS = 5000L;
+    /** Height of the vanilla card picture. */
+    private static final int CARD_H = 32;
 
     private final String icon;
     private final String name;
     private final String order;
+    /** The title this achievement gives, or empty: one more line on the card. */
+    private final String title;
+    private final int titleColor;
     private Visibility visibility = Visibility.SHOW;
 
-    private AchievementToast(String icon, String name, String order) {
+    private AchievementToast(String icon, String name, String order, String title, int titleColor) {
         this.icon = icon;
         this.name = name;
         this.order = order;
+        this.title = title;
+        this.titleColor = titleColor;
     }
 
-    /** Server message {"t":"achievement", icon, name, order, first}. Falls back to a chat line when turned off. */
+    /** Server message {"t":"achievement", icon, name, order, first, title?, titleColor?}. Falls back to a chat line when turned off. */
     public static void handle(JsonObject message) {
         Minecraft client = Minecraft.getInstance();
         String icon = message.has("icon") ? message.get("icon").getAsString() : "";
@@ -38,6 +45,8 @@ public final class AchievementToast implements Toast {
         boolean first = message.has("first") && message.get("first").getAsBoolean();
         int n = message.has("order") ? message.get("order").getAsInt() : 0;
         String order = first ? "최초 달성" : n > 0 ? "서버 " + n + "번째" : "";
+        String title = message.has("title") ? message.get("title").getAsString() : "";
+        int titleColor = message.has("titleColor") ? message.get("titleColor").getAsInt() : 0xFFFFFF;
         if (!ClientSettings.get().achievementToast) {
             if (client.player != null) {
                 client.player.sendSystemMessage(Component.literal("[")
@@ -46,10 +55,14 @@ public final class AchievementToast implements Toast {
                     .append(first ? Component.literal("최초").withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD)
                         : Component.literal(n + "번째"))
                     .append("로 달성했습니다!"));
+                if (!title.isEmpty()) {
+                    client.player.sendSystemMessage(Component.literal("칭호 획득: ").withStyle(net.minecraft.ChatFormatting.GRAY)
+                        .append(Component.literal(title).withColor(titleColor)));
+                }
             }
             return;
         }
-        client.gui.toastManager().addToast(new AchievementToast(icon, name, order));
+        client.gui.toastManager().addToast(new AchievementToast(icon, name, order, title, titleColor));
         shown++;
     }
 
@@ -58,6 +71,11 @@ public final class AchievementToast implements Toast {
     /** Tests: cards added since the game started. */
     public static int testShown() {
         return shown;
+    }
+
+    @Override
+    public int height() {
+        return title.isEmpty() ? CARD_H : CARD_H + 11;
     }
 
     @Override
@@ -73,13 +91,28 @@ public final class AchievementToast implements Toast {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, Font vanilla, long time) {
         Font font = MenuFont.menu();
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, 0, 0, width(), height());
+        if (title.isEmpty()) {
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, 0, 0, width(), height());
+        } else {
+            // the vanilla card, one plain row of it repeated to make room for the title line
+            int cut = CARD_H - 6;
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, width(), CARD_H, 0, 0, 0, 0, width(), cut);
+            for (int row = cut; row < height() - 6; row++) {
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, width(), CARD_H, 0, cut - 1, 0, row, width(), 1);
+            }
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, width(), CARD_H, 0, cut, 0, height() - 6, width(), 6);
+        }
         drawIcon(g, icon, 8, 8);
         g.text(font, "업적 달성!", 30, 7, 0xFFFFFF00, false);
         if (!order.isEmpty()) {
             g.text(font, order, width() - 7 - font.width(order), 7, order.startsWith("최초") ? 0xFFFFCF4D : 0xFFA0A0A0, false);
         }
         g.text(font, fit(font, name, width() - 30 - 6), 30, 18, 0xFFFFFFFF, false);
+        if (!title.isEmpty()) {
+            g.text(font, "칭호 획득:", 30, 29, 0xFFA0A0A0, false);
+            int titleX = 30 + font.width("칭호 획득:") + 3;
+            g.text(font, fit(font, title, width() - titleX - 6), titleX, 29, 0xFF000000 | titleColor, false);
+        }
     }
 
     /** Same icons as the achievements tab: our own textures ("pyundle:...") or an item. */

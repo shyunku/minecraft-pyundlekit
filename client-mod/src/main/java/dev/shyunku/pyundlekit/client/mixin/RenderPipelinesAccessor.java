@@ -13,6 +13,11 @@ public interface RenderPipelinesAccessor {
         throw new AssertionError();
     }
 
+    @Accessor("TEXT_SNIPPET")
+    static RenderPipeline.Snippet pyundlekit$textSnippet() {
+        throw new AssertionError();
+    }
+
     @Invoker("register")
     static RenderPipeline pyundlekit$register(RenderPipeline pipeline) {
         throw new AssertionError();

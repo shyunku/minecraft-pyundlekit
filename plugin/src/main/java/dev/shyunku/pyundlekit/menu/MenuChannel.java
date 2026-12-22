@@ -280,6 +280,12 @@ public final class MenuChannel implements PluginMessageListener {
             case "admin" -> handleAdmin(player, payload);
             case "friend", "vote", "hide", "wp", "trade", "market", "inbox" -> handleSocial(player, payload);
             case "prefs" -> handlePrefs(player, payload);
+            case "title" -> {
+                if (plugin.getTitleService() != null && plugin.isRegisteredPlayer(player)) {
+                    plugin.getTitleService().handle(player, payload);
+                    sendMenu(player, null, true);
+                }
+            }
             case "arena" -> {
                 if (plugin.getBossService() != null) {
                     plugin.getBossService().answerEntry(player, payload);
@@ -438,7 +444,14 @@ public final class MenuChannel implements PluginMessageListener {
         root.addProperty("admin", plugin.isAdminPlayer(player));
         root.add("me", buildMe(player, playerKey, board.get(playerKey)));
         root.addProperty("notice", plugin.getConfig().getString("menu.notice", ""));
-        root.add("achievements", buildAchievements(playerKey));
+        Map<String, UnlockedAchievementEntry> unlocked = new HashMap<>();
+        for (UnlockedAchievementEntry entry : repository.getUnlockedAchievements(playerKey)) {
+            unlocked.put(entry.achievementId(), entry);
+        }
+        root.add("achievements", buildAchievements(playerKey, unlocked));
+        if (plugin.getTitleService() != null) {
+            root.add("titles", plugin.getTitleService().buildSnapshot(player, unlocked.keySet()));
+        }
         root.add("stats", buildStats(player, playerKey));
         root.add("online", buildOnline(board));
         root.add("ranking", buildRanking(ranking));
@@ -485,11 +498,7 @@ public final class MenuChannel implements PluginMessageListener {
      * locked ones that someone on the server already found show their name;
      * the rest stay hidden ("???"), as on the original server.
      */
-    private JsonArray buildAchievements(String playerKey) throws SQLException {
-        Map<String, UnlockedAchievementEntry> unlocked = new HashMap<>();
-        for (UnlockedAchievementEntry entry : repository.getUnlockedAchievements(playerKey)) {
-            unlocked.put(entry.achievementId(), entry);
-        }
+    private JsonArray buildAchievements(String playerKey, Map<String, UnlockedAchievementEntry> unlocked) throws SQLException {
         Set<String> discovered = new HashSet<>();
         for (VisibleAchievementEntry entry : repository.getVisibleLockedAchievements(playerKey)) {
             discovered.add(entry.achievementId());

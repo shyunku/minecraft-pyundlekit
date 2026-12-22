@@ -1,9 +1,15 @@
 package dev.shyunku.pyundlekit.client;
 
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.shyunku.pyundlekit.client.mixin.RenderPipelinesAccessor;
+import dev.shyunku.pyundlekit.client.mixin.RenderTypeInvoker;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -18,6 +24,7 @@ public final class SmoothText {
     private static final int LOAD_TARGET_MASK = 0xF0000;
 
     private static RenderPipeline pipeline;
+    private static RenderPipeline seeThroughPipeline;
     private static final Set<Long> FACES = ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<Boolean> LOADING_OWN = ThreadLocal.withInitial(() -> false);
 
@@ -32,6 +39,24 @@ public final class SmoothText {
                 .build());
         }
         return pipeline;
+    }
+
+    /**
+     * The see-through layer of name tags for a glyph sheet of ours. The game (26.3) draws this layer without blending
+     * for ttf fonts, which leaves dark letters behind the real ones.
+     */
+    public static synchronized RenderType seeThrough(Identifier texture) {
+        if (seeThroughPipeline == null) {
+            seeThroughPipeline = RenderPipelinesAccessor.pyundlekit$register(RenderPipeline.builder(RenderPipelinesAccessor.pyundlekit$textSnippet())
+                .withLocation(Identifier.fromNamespaceAndPath("pyundlekit", "pipeline/text_smooth_see_through"))
+                .withShaderDefine("IS_SEE_THROUGH")
+                .withFragmentShader(Identifier.fromNamespaceAndPath("pyundlekit", "core/smooth_text"))
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withDepthStencilState(Optional.empty())
+                .build());
+        }
+        return RenderTypeInvoker.pyundlekit$create("pyundlekit_text_see_through",
+            RenderSetup.builder(seeThroughPipeline).withTexture("Sampler0", texture).useLightmap().createRenderSetup());
     }
 
     public static boolean ownTexture(Identifier texture) {

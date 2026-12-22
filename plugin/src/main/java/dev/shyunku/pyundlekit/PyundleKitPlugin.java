@@ -9,6 +9,8 @@ import dev.shyunku.pyundlekit.achievement.VoiceChatAchievements;
 import dev.shyunku.pyundlekit.achievement.AchievementRepository;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import dev.shyunku.pyundlekit.achievement.LeaderboardService;
+import dev.shyunku.pyundlekit.achievement.TitleDefs;
+import dev.shyunku.pyundlekit.achievement.TitleService;
 import dev.shyunku.pyundlekit.backend.BackendApiClient;
 import dev.shyunku.pyundlekit.backend.BackendApiClient.OnlinePlayerPayload;
 import dev.shyunku.pyundlekit.backend.BackendApiClient.ServerActionResponse;
@@ -78,6 +80,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private MemberDirectory memberDirectory;
     private AchievementRepository achievementRepository;
     private AchievementService achievementService;
+    private TitleService titleService;
     private LeaderboardService leaderboardService;
     private InitialSpawnService initialSpawnService;
     private MenuChannel menuChannel;
@@ -358,6 +361,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (leaderboardService != null) {
             leaderboardService.clear(player);
         }
+        if (titleService != null) {
+            titleService.quit(player);
+        }
         scheduleOnlinePlayerSnapshotSync(2L);
     }
 
@@ -551,6 +557,39 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
+    /** By account name: joined before, or on the whitelist but never joined (not in the name cache yet). */
+    private static OfflinePlayer knownPlayer(String name) {
+        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
+        return cached != null ? cached : Bukkit.getWhitelistedPlayers().stream()
+            .filter(candidate -> name.equalsIgnoreCase(candidate.getName()))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /** /pyundle title &lt;player&gt; &lt;id|none&gt;: takes a title off or puts one on; one the player does not own comes off at the next join. */
+    private boolean titleCommand(CommandSender sender, String name, String id) {
+        TitleDefs.Title title = TitleDefs.of(id);
+        if (title == null && !id.equalsIgnoreCase("none")) {
+            sender.sendMessage(Component.text("없는 칭호: " + id, NamedTextColor.RED));
+            return true;
+        }
+        OfflinePlayer target = knownPlayer(name);
+        try {
+            if (target == null || !titleService.force(target.getUniqueId().toString(), target.getPlayer(), title)) {
+                sender.sendMessage(Component.text("접속 기록이 없는 플레이어입니다: " + name, NamedTextColor.RED));
+                return true;
+            }
+        } catch (SQLException exception) {
+            sender.sendMessage(Component.text("칭호를 바꾸지 못했습니다: " + exception.getMessage(), NamedTextColor.RED));
+            return true;
+        }
+        if (menuChannel != null) {
+            menuChannel.menuChanged(target.getPlayer());
+        }
+        sender.sendMessage(Component.text(name + (title == null ? "의 칭호를 뗐습니다." : "의 칭호: " + title.name()), NamedTextColor.GREEN));
+        return true;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
@@ -583,6 +622,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return oreService.command(sender, args);
         }
 
+        if (args.length >= 3 && args[0].equalsIgnoreCase("title") && titleService != null) {
+            return titleCommand(sender, args[1], args[2]);
+        }
+
         if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
             memberDirectory.reload();
             for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
@@ -593,14 +636,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
 
         if (args.length >= 3 && args[0].equalsIgnoreCase("name")) {
-            OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[1]);
-            if (target == null) {
-                // A player added to the whitelist but never joined is not in the name cache yet.
-                target = Bukkit.getWhitelistedPlayers().stream()
-                    .filter(candidate -> args[1].equalsIgnoreCase(candidate.getName()))
-                    .findFirst()
-                    .orElse(null);
-            }
+            OfflinePlayer target = knownPlayer(args[1]);
             if (target == null) {
                 sender.sendMessage(Component.text("접속 기록이 없는 플레이어입니다: " + args[1], NamedTextColor.RED));
                 return true;
@@ -661,6 +697,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         sender.sendMessage(Component.text("/" + label + " name <플레이어> <표시 이름|reset>", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " relief <플레이어> [초]", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " thirst <플레이어> [0~20]", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("/" + label + " title <플레이어> <칭호 id|none>", NamedTextColor.YELLOW));
         sender.sendMessage(Component.text("/" + label + " reload", NamedTextColor.YELLOW));
         return true;
     }
@@ -670,6 +707,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         syncAdministrativeState(player);
         if (achievementService != null) {
             achievementService.handleAuthenticatedJoin(player);
+        }
+        if (titleService != null) {
+            titleService.join(player);
         }
         scheduleInitialSpawnAssignment(player);
         grantRegisteredPlayerUtilities(player);
@@ -1075,6 +1115,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         return memberDirectory;
     }
 
+    public TitleService getTitleService() {
+        return titleService;
+    }
+
     public AchievementService getAchievementService() {
         return achievementService;
     }
@@ -1167,6 +1211,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             achievementRepository = new AchievementRepository(databasePath);
             achievementService = new AchievementService(this, achievementRepository, zoneId);
             leaderboardService = new LeaderboardService(this, achievementRepository);
+            titleService = new TitleService(this, achievementRepository);
             serverSettingsService = new ServerSettingsService(this);
             lastServerStateSnapshot = serverSettingsService.snapshot();
             menuChannel = new MenuChannel(this, achievementRepository, zoneId);

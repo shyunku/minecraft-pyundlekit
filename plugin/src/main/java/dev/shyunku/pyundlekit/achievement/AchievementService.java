@@ -2380,6 +2380,7 @@ public final class AchievementService {
         Component achievementName = Component.text(result.definition().name(), NamedTextColor.GREEN);
         dev.shyunku.pyundlekit.menu.MenuChannel menu = plugin.getMenuChannel();
         boolean toast = menu != null && menu.showsAchievementToast(player);
+        TitleDefs.Title title = TitleDefs.of(result.definition().id());
 
         if (result.firstUnlock()) {
             Component playerName = Component.text(plugin.getTrackedPlayerName(player), NamedTextColor.GOLD);
@@ -2408,6 +2409,10 @@ public final class AchievementService {
             payload.addProperty("name", result.definition().name());
             payload.addProperty("order", result.order());
             payload.addProperty("first", result.firstUnlock());
+            if (title != null) {
+                payload.addProperty("title", title.name());
+                payload.addProperty("titleColor", title.color());
+            }
             menu.sendRaw(player, payload);
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, result.firstUnlock() ? 1.2F : 1.0F);
             return;
@@ -2423,6 +2428,10 @@ public final class AchievementService {
             .append(Component.text("] 업적을 서버에서 ", NamedTextColor.WHITE))
             .append(order)
             .append(Component.text("로 달성했습니다!", NamedTextColor.WHITE)));
+        if (title != null) {
+            player.sendMessage(Component.text("칭호 획득: ", NamedTextColor.GRAY)
+                .append(Component.text(title.name(), net.kyori.adventure.text.format.TextColor.color(title.color()))));
+        }
 
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, result.firstUnlock() ? 1.2F : 1.0F);
     }

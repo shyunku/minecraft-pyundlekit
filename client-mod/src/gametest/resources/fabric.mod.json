@@ -6,7 +6,9 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "dev.shyunku.pyundlekit.gametest.MenuScreenshotTest",
+      "dev.shyunku.pyundlekit.gametest.TitleCheck",
       "dev.shyunku.pyundlekit.gametest.LiveServerTest",
+      "dev.shyunku.pyundlekit.gametest.TitleLiveTest",
       "dev.shyunku.pyundlekit.gametest.OreLiveTest",
       "dev.shyunku.pyundlekit.gametest.FoodLiveTest",
       "dev.shyunku.pyundlekit.gametest.PotQaTest",

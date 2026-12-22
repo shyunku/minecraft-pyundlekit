@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /** Opens every menu tab with synthetic data and saves a screenshot of each. */
 public final class MenuScreenshotTest implements FabricClientGameTest {
     private static final List<String> TABS = List.of(
-        "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats",
+        "home", "friends", "coords", "trade", "trade:mine", "trade:inbox", "achievements", "stats", "titles",
         "settings", "settings:hud", "settings:alerts", "settings:voice", "admin"
     );
 
@@ -247,7 +247,13 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             List.of("편들 서버는 HARD 난이도 야생 서버입니다.", "사람마다 다른 곳에서 시작하고, 업적으로 점수를 모읍니다.", "가까이 있는 사람과 음성 대화를 할 수 있습니다 (Simple Voice Chat)."),
             new MenuData.Server(1234, 72, -2210, "오버월드", "HARD"),
             social(now),
-            market(now)
+            market(now),
+            new MenuData.Titles("block_break_6", 30, List.of(
+                new MenuData.Title("block_break_6", "산을 옮긴 사람", 0xC9A06B, "(업적 이름 1)"),
+                new MenuData.Title("trade_count_6", "큰 손", 0x5FD08A, "(업적 이름 2)"),
+                new MenuData.Title("mob_kill_7", "밤을 걷는 자", 0xA99BFF, "(업적 이름 3)"),
+                new MenuData.Title("bow_2", "천리안", 0x9BE37A, "(업적 이름 4)"),
+                new MenuData.Title("elytra_10k", "구름 위 산책", 0xA9C8FF, "(업적 이름 5)")))
         );
     }
 

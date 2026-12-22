@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
+import dev.shyunku.pyundlekit.achievement.TitleDefs;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -743,6 +744,11 @@ public final class SocialService implements Listener {
             JsonObject item = new JsonObject();
             item.addProperty("u", ko);
             item.addProperty("n", plugin.getTrackedPlayerName(other));
+            TitleDefs.Title title = plugin.getTitleService() == null ? null : plugin.getTitleService().worn(other);
+            if (title != null) {
+                item.addProperty("title", title.name());
+                item.addProperty("titleColor", title.color());
+            }
             boolean friend = friends.contains(ko);
             item.addProperty("rel", friend ? "friend" : met.containsKey(ko) ? "met" : "none");
             item.addProperty("rep", reputation.getOrDefault(ko, 0));

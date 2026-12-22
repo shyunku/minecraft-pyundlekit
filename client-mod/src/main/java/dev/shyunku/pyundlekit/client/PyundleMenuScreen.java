@@ -65,7 +65,7 @@ public final class PyundleMenuScreen extends Screen {
         new Tab("party", "파티", new ItemStack(Items.TOTEM_OF_UNDYING)),
         new Tab("coords", "좌표", new ItemStack(Items.COMPASS)),
         new Tab("trade", "거래", new ItemStack(Items.EMERALD)),
-        new Tab("achievements", "업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
+        new Tab("achievements", "칭호 및 업적", new ItemStack(Items.KNOWLEDGE_BOOK)),
         new Tab("settings", "설정", new ItemStack(Items.COMPARATOR)),
         new Tab("admin", "관리자", new ItemStack(Items.COMMAND_BLOCK))
     );
@@ -87,6 +87,10 @@ public final class PyundleMenuScreen extends Screen {
     private static final String STATS_BUTTON = "내 통계 ▸";
     // Stats sub-page inside the achievements tab.
     private boolean statsPage;
+    // Titles sub-page inside the achievements tab (0.9): pick one of my titles.
+    private boolean titlesPage;
+    private static final net.minecraft.network.chat.FontDescription SMALL_TEXT =
+        new net.minecraft.network.chat.FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", "hud"));
     private static final String BACK_BUTTON = "◂ 업적";
     private double scroll;
     private int contentHeight;
@@ -123,6 +127,7 @@ public final class PyundleMenuScreen extends Screen {
             tab = "trade";
         }
         statsPage = "stats".equals(tab);
+        titlesPage = "titles".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
@@ -273,10 +278,12 @@ public final class PyundleMenuScreen extends Screen {
             tab = "trade";
         }
         boolean stats = "stats".equals(tab);
+        boolean titles = "titles".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             switchTab(tab);
             statsPage = stats;
+            titlesPage = titles;
         } else {
             rebuildWidgets();
         }
@@ -738,7 +745,8 @@ public final class PyundleMenuScreen extends Screen {
         hits.clear();
         dialogHits.clear();
         int bottom = switch (tab) {
-            case "achievements" -> statsPage ? drawStatsPage(g, cx, top, cw) : rankingPage ? drawRanking(g, cx, top, cw)
+            case "achievements" -> titlesPage ? drawTitles(g, cx, top, cw, mouseX, mouseY, cy, ch)
+                : statsPage ? drawStatsPage(g, cx, top, cw) : rankingPage ? drawRanking(g, cx, top, cw)
                 : drawAchievements(g, cx, top, cw, mouseX, mouseY, cy, ch);
             case "coords" -> drawWaypoints(g, cx, top, cw, mouseX, mouseY);
             case "trade" -> drawTrade(g, cx, top, cw, mouseX, mouseY);
@@ -789,6 +797,14 @@ public final class PyundleMenuScreen extends Screen {
         bar(g, x + 44, y + 30, Math.max(20, unlockedX - 6 - (x + 44)), 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
         g.text(ui, unlocked, unlockedX, y + 27, MUTED, false);
         String rank = me.rank() > 0 ? me.rank() + "위" : "-";
+        MenuData.Title title = data.titles().current();
+        if (title != null) {
+            int titleX = x + 44 + ui.width(me.name()) + (me.profile().equals(me.name()) ? 7 : 4 + ui.width(me.profile()) + 7);
+            int room = x + w - 8 - ui.width(rank) - 6 - titleX;
+            if (room >= 24) {
+                g.text(ui, fit(title.name(), room), titleX, y + 7, 0xFF000000 | title.color(), false);
+            }
+        }
         g.text(ui, rank, x + w - 8 - ui.width(rank), y + 7, GOLD, false);
         String score = number(me.score()) + "점";
         g.text(ui, score, x + w - 8 - ui.width(score), y + 18, TEXT, false);
@@ -843,7 +859,9 @@ public final class PyundleMenuScreen extends Screen {
         g.text(ui, me.unlocked() + " / " + me.total(), x + ui.width("업적") + 6, y, MUTED, false);
         int rankX = x + w - smallButtonWidth(RANKING_BUTTON);
         smallButton(g, RANKING_BUTTON, rankX, y - 2, mouseX, mouseY);
-        smallButton(g, STATS_BUTTON, rankX - 4 - smallButtonWidth(STATS_BUTTON), y - 2, mouseX, mouseY);
+        int statsX = rankX - 4 - smallButtonWidth(STATS_BUTTON);
+        smallButton(g, STATS_BUTTON, statsX, y - 2, mouseX, mouseY);
+        titleButton(g, x, y, w, x + ui.width("업적") + 6 + ui.width(me.unlocked() + " / " + me.total()) + 6, statsX - 4, mouseX, mouseY);
         y += 13;
 
         String[] filters = {"전체", "달성", "미달성"};
@@ -950,6 +968,103 @@ public final class PyundleMenuScreen extends Screen {
         }
         int rows = (shown.size() + cols - 1) / cols;
         return y + rows * (tileH + gap);
+    }
+
+    /**
+     * "칭호: (mine) ▸" left of the stats button. Too little room there: without my title, then on the filter row.
+     */
+    private void titleButton(GuiGraphicsExtractor g, int x, int y, int w, int left, int right, int mouseX, int mouseY) {
+        MenuData.Title mine = data.titles().current();
+        String head = mine == null ? "칭호" : "칭호: ";
+        String name = mine == null ? "" : mine.name();
+        int bw = smallButtonWidth(head + name + " ▸");
+        if (mine != null && right - left < bw) {
+            head = "칭호";
+            name = "";
+            bw = smallButtonWidth(head + " ▸");
+        }
+        int bx = right - bw;
+        int by = y - 2;
+        if (bx < left) {
+            bx = x + w - bw;
+            by = y + 13;
+        }
+        g.fill(bx, by, bx + bw, by + 12, inside(mouseX, mouseY, bx, by, bw, 12) ? 0x47FFFFFF : 0x24FFFFFF);
+        g.text(ui, head, bx + 5, by + 2, TEXT, false);
+        if (!name.isEmpty()) {
+            g.text(ui, name, bx + 5 + ui.width(head), by + 2, 0xFF000000 | mine.color(), false);
+        }
+        g.text(ui, "▸", bx + bw - 5 - ui.width("▸"), by + 2, TEXT, false);
+        hits.add(new Hit(bx, by, bw, 12, event -> {
+            titlesPage = true;
+            scroll = 0;
+        }));
+    }
+
+    /** Titles page: mine in their colours, one click wears it; the rest are "???" without a hint. */
+    private int drawTitles(GuiGraphicsExtractor g, int x, int y, int w, int mouseX, int mouseY, int clipTop, int clipH) {
+        MenuData.Titles titles = data.titles();
+        MenuData.Title mine = titles.current();
+        smallButton(g, BACK_BUTTON, x, y - 2, mouseX, mouseY);
+        int titleX = x + smallButtonWidth(BACK_BUTTON) + 6;
+        g.text(ui, "칭호", titleX, y, TEXT, false);
+        if (mine == null) {
+            g.text(ui, "칭호 없음", x + w - ui.width("칭호 없음"), y, DIM, false);
+        } else {
+            int nameX = x + w - ui.width(mine.name());
+            g.text(ui, mine.name(), nameX, y, 0xFF000000 | mine.color(), false);
+            if (nameX - 5 - ui.width("지금") > titleX + ui.width("칭호") + 6) {
+                g.text(ui, "지금", nameX - 5 - ui.width("지금"), y, MUTED, false);
+            }
+        }
+        y += 15;
+
+        int cols = Math.max(2, w / 100);
+        int gap = 4;
+        int tileW = (w - gap * (cols - 1)) / cols;
+        int tileH = 20;
+        Component using = Component.literal("사용 중").withStyle(style -> style.withFont(SMALL_TEXT));
+        int cells = 1 + Math.max(titles.total(), titles.list().size());
+        MenuData.Title hovered = null;
+        for (int i = 0; i < cells; i++) {
+            int tx = x + (i % cols) * (tileW + gap);
+            int ty = y + (i / cols) * (tileH + gap);
+            if (ty + tileH < clipTop || ty > clipTop + clipH) {
+                continue;
+            }
+            MenuData.Title title = i > 0 && i <= titles.list().size() ? titles.list().get(i - 1) : null;
+            boolean locked = i > titles.list().size();
+            boolean on = !locked && title == mine;
+            boolean hover = !locked && inside(mouseX, mouseY, tx, ty, tileW, tileH) && mouseY >= clipTop && mouseY < clipTop + clipH;
+            int color = title == null ? MUTED : 0xFF000000 | title.color();
+            g.fill(tx, ty, tx + tileW, ty + tileH, locked ? 0x0DFFFFFF : hover ? 0x38FFFFFF : 0x1FFFFFFF);
+            g.fill(tx, ty, tx + 2, ty + tileH, locked ? 0x33FFFFFF : color);
+            int room = tileW - 12;
+            if (on) {
+                g.outline(tx, ty, tileW, tileH, 0xCCFFCF4D);
+                room -= ui.width(using) + 6;
+                g.text(ui, using, tx + tileW - 6 - ui.width(using), ty + 6, GOLD, false);
+            }
+            g.text(ui, locked ? "???" : fit(title == null ? "칭호 없음" : title.name(), room), tx + 8, ty + 6, locked ? LOCKED_TEXT : color, false);
+            if (!locked) {
+                hits.add(new Hit(tx, ty, tileW, tileH, event -> wearTitle(title == null ? "" : title.id())));
+            }
+            if (hover) {
+                hovered = title;
+            }
+        }
+        if (hovered != null) {
+            g.setTooltipForNextFrame(ui, Component.literal("\"" + hovered.from() + "\" 업적 달성"), mouseX, mouseY);
+        }
+        return y + (cells + cols - 1) / cols * (tileH + gap);
+    }
+
+    /** The server checks that I own it and answers with a fresh menu. */
+    private static void wearTitle(String id) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "title");
+        message.addProperty("id", id);
+        PyundleKitClient.send(message);
     }
 
     /** Ranking page: every member by points, then unlocked count; my row is highlighted. */
@@ -2169,10 +2284,11 @@ public final class PyundleMenuScreen extends Screen {
             ty += tabH + 2;
         }
 
-        if ("achievements".equals(tab) && (rankingPage || statsPage)) {
+        if ("achievements".equals(tab) && (rankingPage || statsPage || titlesPage)) {
             if (inside(mx, my, contentX(), contentY() - (int) scroll - 2, smallButtonWidth(BACK_BUTTON), 12)) {
                 rankingPage = false;
                 statsPage = false;
+                titlesPage = false;
                 scroll = 0;
                 return true;
             }
@@ -2238,9 +2354,10 @@ public final class PyundleMenuScreen extends Screen {
             return true;
         }
         // Esc on the ranking page goes back to the achievements list first.
-        if ("achievements".equals(tab) && (rankingPage || statsPage) && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+        if ("achievements".equals(tab) && (rankingPage || statsPage || titlesPage) && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
             rankingPage = false;
             statsPage = false;
+            titlesPage = false;
             scroll = 0;
             return true;
         }
@@ -2258,6 +2375,7 @@ public final class PyundleMenuScreen extends Screen {
         dialog = null;
         rankingPage = Boolean.getBoolean("pyundlekit.test.rankingPage");
         statsPage = false;
+        titlesPage = false;
         rebuildWidgets();
     }
 
@@ -2290,7 +2408,7 @@ public final class PyundleMenuScreen extends Screen {
         if ("voice".equals(id)) {
             return "settings";
         }
-        if ("stats".equals(id)) {
+        if ("stats".equals(id) || "titles".equals(id)) {
             return "achievements";
         }
         return "rules".equals(id) || "updates".equals(id) || "intro".equals(id) ? "home" : id;

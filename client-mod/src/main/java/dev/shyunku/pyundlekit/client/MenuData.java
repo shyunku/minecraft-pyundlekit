@@ -24,8 +24,22 @@ public record MenuData(
     List<String> intro,
     Server server,
     Social social,
-    Market market
+    Market market,
+    Titles titles
 ) {
+    /** A title I own. from: the achievement that gave it. color: 0xRRGGBB. */
+    public record Title(String id, String name, int color, String from) {
+    }
+
+    /** worn: id of the title I wear or empty. list: owned ones only; total counts the rest too. */
+    public record Titles(String worn, int total, List<Title> list) {
+        static final Titles EMPTY = new Titles("", 0, List.of());
+
+        public Title current() {
+            return list.stream().filter(title -> title.id().equals(worn)).findFirst().orElse(null);
+        }
+    }
+
     /** rank and score: achievement points, shown only inside the menu. */
     public record Me(String name, String profile, String uuid, int rank, long score, int unlocked, int total,
                      long playtimeMinutes, String world, List<Recent> recent) {
@@ -180,8 +194,18 @@ public record MenuData(
             strings(root, "intro"),
             new Server(integer(server, "x"), integer(server, "y"), integer(server, "z"), str(server, "world"), str(server, "difficulty")),
             root.has("social") ? parseSocial(root.getAsJsonObject("social")) : Social.EMPTY,
-            root.has("market") ? parseMarket(root.getAsJsonObject("market")) : Market.EMPTY
+            root.has("market") ? parseMarket(root.getAsJsonObject("market")) : Market.EMPTY,
+            root.has("titles") ? parseTitles(root.getAsJsonObject("titles")) : Titles.EMPTY
         );
+    }
+
+    private static Titles parseTitles(JsonObject titles) {
+        List<Title> list = new ArrayList<>();
+        for (JsonElement element : array(titles, "list")) {
+            JsonObject item = element.getAsJsonObject();
+            list.add(new Title(str(item, "id"), str(item, "n"), integer(item, "c"), str(item, "a")));
+        }
+        return new Titles(str(titles, "worn"), integer(titles, "total"), list);
     }
 
     private static Social parseSocial(JsonObject social) {

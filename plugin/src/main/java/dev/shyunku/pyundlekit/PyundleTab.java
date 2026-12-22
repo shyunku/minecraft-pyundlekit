@@ -29,7 +29,7 @@ final class PyundleTab {
         int n = a.length;
         String last = n == 0 ? "" : a[n - 1];
         if (n <= 1) {
-            return filter(List.of("give", "recipes", "boss", "gun", "ore", "food", "thirst", "relief", "name", "reload"), last);
+            return filter(List.of("give", "recipes", "boss", "gun", "ore", "food", "thirst", "relief", "name", "title", "reload"), last);
         }
         String top = a[0].toLowerCase(Locale.ROOT);
         String sub = a[1].toLowerCase(Locale.ROOT);
@@ -53,6 +53,8 @@ final class PyundleTab {
             case "thirst" -> n == 2 ? players() : n == 3 ? List.of("0", "10", "20") : List.of();
             case "relief" -> n == 2 ? players() : n == 3 ? List.of("60", "300", "600") : List.of();
             case "name" -> n == 2 ? players() : n == 3 ? List.of("reset") : List.of();
+            case "title" -> n == 2 ? players()
+                : n == 3 ? with(dev.shyunku.pyundlekit.achievement.TitleDefs.all().stream().map(t -> t.id()).toList(), "none") : List.of();
             default -> List.of();
         };
         return filter(options, last);

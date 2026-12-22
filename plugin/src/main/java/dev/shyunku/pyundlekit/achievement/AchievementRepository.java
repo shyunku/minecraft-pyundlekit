@@ -616,6 +616,24 @@ public final class AchievementRepository implements Closeable {
         }
     }
 
+    /** The achievement id of the worn title, or null. */
+    public synchronized String getEquippedTitle(String playerKey) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT equipped_title FROM player_profiles WHERE player_key = ?")) {
+            statement.setString(1, playerKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getString(1) : null;
+            }
+        }
+    }
+
+    public synchronized void setEquippedTitle(String playerKey, String titleId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("UPDATE player_profiles SET equipped_title = ? WHERE player_key = ?")) {
+            statement.setString(1, titleId);
+            statement.setString(2, playerKey);
+            statement.executeUpdate();
+        }
+    }
+
     /**
      * Moves unlocks of achievements that no longer exist into achievement_unlocks_retired,
      * so they leave the list, the scores and the ranking but the records are kept.
@@ -690,6 +708,7 @@ public final class AchievementRepository implements Closeable {
             ensureColumn(statement, "player_profiles", "last_death_x", "INTEGER");
             ensureColumn(statement, "player_profiles", "last_death_y", "INTEGER");
             ensureColumn(statement, "player_profiles", "last_death_z", "INTEGER");
+            ensureColumn(statement, "player_profiles", "equipped_title", "TEXT");
 
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS player_stats (

@@ -41,6 +41,9 @@ public final class SocialHud {
 
     private static List<Person> people = List.of();
     private static List<Person> drawn = List.of();
+    /** uuid -> the title that player wears, in its colour and the bold title font. */
+    private static java.util.Map<String, net.minecraft.network.chat.Component> titles = java.util.Map.of();
+    private static final net.minecraft.network.chat.FontDescription TITLE_FONT = FontScale.fixed("title", 4);
     /** Last two pushed positions per player, to glide between pushes: uuid -> {x0,y0,z0,x1,y1,z1,t1}. */
     private static final java.util.Map<String, double[]> track = new java.util.HashMap<>();
     private static final double PUSH_MILLIS = 500;
@@ -96,6 +99,11 @@ public final class SocialHud {
         return null;
     }
 
+    /** The title a player wears, ready for the name tag; null if none. */
+    public static net.minecraft.network.chat.Component titleOf(String uuid) {
+        return titles.get(uuid);
+    }
+
     /** The guided waypoint, or null when no guide is on. */
     public static Nav nav() {
         return nav;
@@ -107,20 +115,28 @@ public final class SocialHud {
 
     public static void clear() {
         people = List.of();
+        titles = java.util.Map.of();
         nav = null;
     }
 
     public static void handle(JsonObject message) {
         List<Person> list = new ArrayList<>();
+        java.util.Map<String, net.minecraft.network.chat.Component> worn = new java.util.HashMap<>();
         if (message.has("list")) {
             for (JsonElement element : message.getAsJsonArray("list")) {
                 JsonObject item = element.getAsJsonObject();
+                if (!str(item, "title").isEmpty()) {
+                    int color = item.has("titleColor") ? item.get("titleColor").getAsInt() : 0xFFFFFF;
+                    worn.put(str(item, "u"), net.minecraft.network.chat.Component.literal(str(item, "title"))
+                        .withStyle(style -> style.withFont(TITLE_FONT).withColor(color)));
+                }
                 boolean pos = item.has("x");
                 list.add(new Person(str(item, "u"), str(item, "n"), str(item, "rel"), item.has("rep") ? item.get("rep").getAsInt() : 0,
                     str(item, "req"), item.has("hide") && item.get("hide").getAsBoolean(), pos,
                     pos ? item.get("x").getAsDouble() + 0.5 : 0, pos ? item.get("y").getAsDouble() : 0, pos ? item.get("z").getAsDouble() + 0.5 : 0));
             }
         }
+        titles = worn;
         long now = System.currentTimeMillis();
         for (Person person : list) {
             if (!person.hasPos()) {

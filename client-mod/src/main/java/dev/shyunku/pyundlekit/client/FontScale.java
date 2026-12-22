@@ -32,6 +32,13 @@ public final class FontScale {
         return Math.round(value * scale) / (double) scale;
     }
 
+    /** One fixed variant, for text drawn in the world, where the GUI scale says nothing about its size on screen. */
+    public static FontDescription fixed(String name, int oversample) {
+        FontDescription.Resource variant = new FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", name + "_s" + oversample));
+        GENERATED.add(variant.id());
+        return variant;
+    }
+
     public static FontDescription scaled(FontDescription description) {
         if (!(description instanceof FontDescription.Resource resource) || !"pyundlekit".equals(resource.id().getNamespace())
             || GENERATED.contains(resource.id())) {

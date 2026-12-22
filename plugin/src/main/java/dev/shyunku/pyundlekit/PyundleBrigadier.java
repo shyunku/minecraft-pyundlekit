@@ -41,6 +41,7 @@ final class PyundleBrigadier {
         "thirst <player> <thirst>",
         "relief <player> <seconds>",
         "name <player> <display...>",
+        "title <player> <title>",
         "reload");
 
     private PyundleBrigadier() {
