@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>업적 칭호 시안: 이름표·칭호 화면·친구 탭·달성 카드</title>
-<meta name="claude:search" content="Interactive mock of a title feature for a game client menu. The reader walks through a world view with name tags, a title picker, a friends tab and an achievement card, picks an option for each open question in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
+<title>업적 칭호 시안 2차: 문구·이름표 크기</title>
+<meta name="claude:search" content="Interactive mock of a title feature for a game client menu. The reader walks through a world view with name tags, a title picker with tooltips and an achievement card, rewrites the wording of each title in the side note, picks a text size and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
 <meta name="viewport" content="width=device-width">
 <style>
   /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
@@ -37,6 +37,11 @@
   .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
   .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
   .orow.sel textarea { display: block; }
+  .wrow { display: grid; grid-template-columns: 150px 1fr; gap: 0 10px; align-items: center; padding: 4px 6px; border-radius: 5px; }
+  .wrow:focus-within { background: #22303c; } .wrow.changed { background: #2f3524; }
+  .wrow input { width: 100%; background: #111317; border: 1px solid #333; border-radius: 4px; padding: 5px 7px; font: inherit; font-size: 13px; font-weight: 700; }
+  .wrow .h { font-size: 12px; color: #9aa3ab; line-height: 1.35; } .wrow .h b { display: block; color: #e9ecef; font-weight: 600; }
+  .hintline { margin: 0 6px 6px; font-size: 12px; color: #9aa3ab; }
   .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
   .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
   .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
@@ -49,7 +54,7 @@
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>실제 메뉴처럼 눌러 보세요(왼쪽 탭, 칭호 ▸, 칭호 고르기, ✕는 닫기, 게임 화면을 누르면 메뉴 열기). Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
+    <p>문구는 아래 칸에서 바로 고치면 화면에 반영됩니다. 메뉴는 실제처럼 눌러 볼 수 있고(게임 화면을 누르면 열림), Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
   </div>
   <div class="manual" id="manual">자동 복사가 막혀 있습니다. 아래 글이 선택되어 있으니 Ctrl+C를 누르세요.<textarea id="manualText" readonly></textarea></div>
   <div class="note-list" id="noteList"></div>
@@ -61,54 +66,20 @@
 <script src="../../.local/title-mock/titles.js" onerror="void 0"></script>
 <script>
 const IMG = "../../.local/title-mock/img/";
-const SAMPLE = [["산을 옮긴 사람", "#C9A06B", "#ACEA8B"], ["구름 위 산책", "#A9C8FF", "#9999F0"], ["밤을 걷는 자", "#A99BFF", "#E88CD3"]];
-const ALL = window.TITLES || SAMPLE;
+// [title, colour, achievement, how to get it]
+const ALL = (window.TITLES || [["산을 옮긴 사람", "#C9A06B"], ["구름 위 산책", "#A9C8FF"], ["밤을 걷는 자", "#A99BFF"]]).map(t => ({ was: t[0], name: t[0], color: t[1], from: t[2] || "(업적 이름)", how: t[3] || "" }));
 const OPTS = {
-  words: { title: "칭호 문구 30개", page: "titles", all: true, list: [
-    { id: "ok", name: "이대로", rec: true, desc: "화면에 30개를 전부 가진 모습으로 보여 줌. 어느 업적인지는 채팅의 표 참고" },
-    { id: "edit", name: "몇 개 고침", desc: "고칠 칭호와 새 문구를 아래 칸에 적기" },
-  ]},
-  color: { title: "칭호 색", page: "titles", all: true, list: [
-    { id: "hand", name: "손으로 고른 색", rec: true, desc: "뜻에 맞춰 하나씩 고름(황금빛은 금색, 숲은 연두)" },
-    { id: "seed", name: "이름에서 뽑은 색", desc: "글자로 색을 자동 계산. 칭호를 늘려도 손이 안 가지만 뜻과 안 맞는 색이 나옴" },
-  ]},
-  tag: { title: "머리 위 칭호 글씨", page: "world", list: [
-    { id: "menu4", name: "메뉴 글꼴로 작게", rec: true, desc: "멀리서도 획이 안 빠져 읽힘. 이름과 글꼴이 달라 칭호로 구분됨" },
-    { id: "game", name: "게임 글꼴로 작게", desc: "이름과 같은 글꼴. 조금만 떨어져도 획이 빠져 뭉개짐" },
-    { id: "same", name: "게임 글꼴로 이름과 같은 크기", desc: "가까이선 잘 보이지만 이름보다 넓어지고 멀면 역시 뭉개짐" },
-    { id: "none", name: "기능 없음", old: true, desc: "지금 모습: 이름만" },
-  ]},
-  layout: { title: "칭호 고르는 화면", page: "titles", list: [
-    { id: "tiles", name: "세 칸 타일", rec: true, desc: "업적 탭과 같은 모양. 한눈에 많이 보이고 누르면 바로 달림" },
-    { id: "rows", name: "한 줄에 하나씩", desc: "랭킹 화면과 같은 모양. 오른쪽 버튼으로 달고 뗌, 스크롤이 길어짐" },
-    { id: "none", name: "기능 없음", old: true, desc: "칭호 화면을 만들지 않음" },
-  ]},
-  unowned: { title: "아직 없는 칭호", page: "titles", list: [
-    { id: "q", name: "??? 칸으로 보임", rec: true, desc: "더 있다는 것만 알려 줌. 이름·조건은 안 보임(업적 탭과 같음)" },
-    { id: "hide", name: "안 보임", desc: "가진 것만 나옴. 몇 개나 남았는지도 모름" },
-  ]},
-  friend: { title: "친구 탭에서 남의 칭호", page: "friends", list: [
-    { id: "side", name: "이름 옆 작은 글씨", rec: true, desc: "줄 높이 그대로. 평판·상태 칸이 오른쪽으로 조금 밀림" },
-    { id: "above", name: "이름 위 작은 글씨", desc: "머리 위 이름표와 같은 모양. 줄이 높아져 한 화면에 적게 보임" },
-    { id: "none", name: "기능 없음", old: true, desc: "지금 모습: 이름만" },
-  ]},
-  mine: { title: "내 칭호가 보이는 곳", page: "home", list: [
-    { id: "both", name: "홈 카드와 업적 탭 버튼", rec: true, desc: "홈은 이름 옆, 업적 탭은 버튼 글자에 지금 칭호가 나옴" },
-    { id: "home", name: "홈 카드에만", desc: "업적 탭 버튼은 '칭호 ▸'로만 나옴" },
-    { id: "btn", name: "업적 탭 버튼에만", desc: "홈 화면은 지금 그대로" },
-    { id: "none", name: "기능 없음", old: true, desc: "칭호 고르는 화면에서만 확인" },
-  ]},
-  card: { title: "업적 달성 카드에서 칭호 알림", page: "world", list: [
-    { id: "line", name: "같은 카드에 한 줄 추가", rec: true, desc: "카드가 한 줄만큼 길어짐" },
-    { id: "second", name: "카드 하나 더", desc: "아래에 칭호 카드가 따로 뜸. 더 눈에 띄지만 오른쪽 위를 두 배로 차지" },
-    { id: "none", name: "기능 없음", old: true, desc: "지금 모습: 칭호가 생겨도 따로 안 알림" },
+  tag: { title: "머리 위 칭호 크기 (굵은 글꼴)", page: "world", list: [
+    { id: "t70", name: "이름의 70%", desc: "멀리서 가장 잘 읽힘. 칭호가 길면 이름보다 넓음" },
+    { id: "t62", name: "이름의 62%", rec: true, desc: "가까이선 또렷하고 8칸 거리에서도 읽힘" },
+    { id: "t55", name: "이름의 55%", desc: "가장 얌전함. 멀어지면 읽기 어려움" },
   ]},
 };
-const KEY = "pyundle-title-mock";
-let pick = { words: "ok", color: "hand", tag: "menu4", layout: "tiles", unowned: "q", friend: "side", mine: "both", card: "line" };
-let notes = {}, page = "world", all = false, worn = "산을 옮긴 사람", scroll = 0, mouse = [-1, -1], hits = [], cands = [], bottom = 0;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes; } } catch (e) {}
-const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const KEY = "pyundle-title-mock-2";
+let pick = { tag: "t62" };
+let notes = {}, page = "world", all = false, worn = 0, scroll = 0, mouse = [-1, -1], hits = [], cands = [], fresh = [], bottom = 0, editing = null;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes; for (const t of ALL) t.name = s.names[t.was] || t.name; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes, names: Object.fromEntries(ALL.filter(t => t.name !== t.was).map(t => [t.was, t.name])) })); } catch (e) {} };
 
 /* ---- drawing in GUI units (GUI scale 2), the same numbers as PyundleMenuScreen */
 const cv = el("cv"), DPR = Math.max(1, Math.ceil(devicePixelRatio || 1)), g = cv.getContext("2d");
@@ -129,7 +100,7 @@ const card = (x, y, w, h) => { fill(x, y, x + w, y + h, CARD); outline(x, y, w, 
 const over = (x, y, w, h) => mouse[0] >= x && mouse[0] < x + w && mouse[1] >= y && mouse[1] < y + h;
 const hit = (x, y, w, h, run) => hits.push({ x, y, w, h, run });
 const cand = (k, x, y, w, h) => cands.push({ k, x, y, w, h });
-const colorOf = t => { const a = ALL.find(e => e[0] === t); return a ? a[pick.color === "seed" ? 2 : 1] : TEXT; };
+const mine = () => worn === null ? null : ALL[worn];
 const img = {};
 const back = name => { const i = img[name]; if (i && i.complete && i.naturalWidth) g.drawImage(i, 0, 0, 1280, 720); };
 function button(label, x, y, h, run, o = {}) {
@@ -139,131 +110,83 @@ function button(label, x, y, h, run, o = {}) {
 }
 
 function tabs(on) {
-  ["home", "friends", null, null, null, "achievements"].forEach((id, i) => { if (id) hit(PX + 4, PY + 22 + i * 16, 78, 14, () => go(id)); });
+  text("칭호 및 업적", 108, 150, on ? "#FFF" : "#C9CFD6");
+  hit(PX + 4, PY + 22, 78, 14, () => go("home")); hit(PX + 4, PY + 102, 78, 14, () => go("achievements"));
   hit(PX + PW - 16, PY + 3, 12, 12, () => go("world"));
 }
 
 function drawWorld() {
-  const look = pick.tag === "none" ? "tag-none-hand" : `tag-${pick.tag}-${pick.color}`;
-  back(look);
+  back("tag-" + pick.tag);
   hit(0, 40, 640, 290, () => go("home"));
-  cand("tag", 267, 100, 79, 40); cand("tag", 415, 117, 54, 30); cand("tag", 190, 136, 66, 21);
-  const t = img.toast, line = pick.card === "line", tall = line ? 43 : 32, x = 480, name = "천리안";
+  cand("tag", 270, 104, 74, 37); cand("tag", 413, 120, 54, 27); cand("tag", 190, 139, 66, 18);
+  const t = img.toast, x = 480, h = 43, got = ALL.find(e => e.was === "천리안") || ALL[0];
   g.imageSmoothingEnabled = false;
-  const plate = (y, h) => { g.drawImage(t, 0, 0, 320, 52, x * 2, y * 2, 320, 52); g.drawImage(t, 0, 50, 320, 2, x * 2, y * 2 + 52, 320, (h - 32) * 2); g.drawImage(t, 0, 52, 320, 12, x * 2, (y + h) * 2 - 12, 320, 12); };
-  if (t.complete && t.naturalWidth) { plate(0, tall); if (pick.card === "second") plate(32, 32); }
+  if (t.complete && t.naturalWidth) { g.drawImage(t, 0, 0, 320, 52, x * 2, 0, 320, 52); g.drawImage(t, 0, 50, 320, 2, x * 2, 52, 320, (h - 32) * 2); g.drawImage(t, 0, 52, 320, 12, x * 2, h * 2 - 12, 320, 12); }
   g.imageSmoothingEnabled = true;
   text("업적 달성!", x + 30, 7, "#FFFF00"); right("서버 3번째", x + 153, 7, "#A0A0A0"); text("(달성한 업적 이름)", x + 30, 18, "#FFF");
-  if (line) { text("칭호 획득:", x + 30, 29, "#A0A0A0"); text(name, x + 30 + width("칭호 획득:") + 3, 29, colorOf(name)); }
-  if (pick.card === "second") { text("칭호 획득!", x + 30, 39, "#FFFF00"); text(name, x + 30, 50, colorOf(name)); }
-  cand("card", x, 0, 160, pick.card === "second" ? 64 : tall);
+  text("칭호 획득:", x + 30, 29, "#A0A0A0"); text(got.name, x + 30 + width("칭호 획득:") + 3, 29, got.color);
+  fresh.push({ x, y: 27, w: 160, h: 14 }, { x: 270, y: 104, w: 74, h: 17 }, { x: 413, y: 120, w: 54, h: 13 }, { x: 200, y: 139, w: 46, h: 9 });
 }
 
 function drawHome() {
-  back("menu-home"); tabs();
-  if (pick.mine === "both" || pick.mine === "home") {
-    const x = X + 48 + width("테스터") + width("Player0") + 7;
-    if (worn) text(worn, x, Y + 21, colorOf(worn));
-  }
-  cand("mine", X + 40, Y + 17, 190, 13);
+  back("menu-home"); tabs(false);
+  const t = mine(), x = X + 48 + width("테스터") + width("Player0") + 7;
+  if (t) { text(t.name, x, Y + 21, t.color); fresh.push({ x: x - 2, y: Y + 19, w: width(t.name) + 4, h: 12 }); }
 }
 
 function drawAchievements() {
-  back("menu-achievements"); tabs();
-  if (pick.layout === "none") { cand("layout", X + 200, Y - 2, 92, 12); return; }
-  const shows = worn && (pick.mine === "both" || pick.mine === "btn");
-  const w = (shows ? width("칭호: ") + width(worn) + 1 : width("칭호")) + 7 + 10, x = 471 - 4 - w; // 471: left edge of the stats button in the capture
+  back("menu-achievements"); tabs(true);
+  const t = mine(), w = (t ? width("칭호: ") + width(t.name) + 1 : width("칭호")) + 7 + 10, x = 471 - 4 - w; // 471: left edge of the stats button in the capture
   fill(x, Y - 2, x + w, Y + 10, wh(over(x, Y - 2, w, 12) ? 0x47 : 0x24));
-  if (shows) { text("칭호:", x + 5, Y, TEXT); text(worn, x + 5 + width("칭호: ") + 1, Y, colorOf(worn)); } else text("칭호", x + 5, Y, TEXT);
+  if (t) { text("칭호:", x + 5, Y, TEXT); text(t.name, x + 5 + width("칭호: ") + 1, Y, t.color); } else text("칭호", x + 5, Y, TEXT);
   arrow(x + w - 8, Y + 2.5, 1);
   hit(x, Y - 2, w, 12, () => { all = false; go("titles"); });
-  cand("mine", x, Y - 2, w, 12);
+  fresh.push({ x, y: Y - 2, w, h: 12 });
 }
 
+const FEW = ["산을 옮긴 사람", "구름 위 산책", "밤을 걷는 자", "천리안", "우리 집이 최고", "큰손", "저승 단골"];
 function drawTitles() {
-  back("menu-achievements-blank"); tabs();
-  if (pick.layout === "none") { text("칭호 화면 없음", X, Y, DIM); cand("layout", X - 2, Y - 4, W, 20); return; }
-  const top = Y - 2, end = Y + H;
+  back("menu-achievements-blank"); tabs(true);
+  const top = Y - 2, end = Y + H; let tip = null;
   g.save(); g.beginPath(); g.rect((X - 2) * 2, top * 2, (W + 4) * 2, (end - top) * 2); g.clip();
   let y = Y - scroll;
   const bw = button("   업적", X, y - 2, 12, () => go("achievements"), { bg: 0x24 }); arrow(X + 6, y + 2.5, -1);
   text("칭호", X + bw + 6, y, TEXT);
-  cand("color", X + bw + 2, y - 3, width("칭호") + 8, 13);
-  if (worn) { const r = right(worn, X + W, y, colorOf(worn)); right("지금", r - 5, y, MUTED); } else right("칭호 없음", X + W, y, DIM);
+  const t = mine();
+  if (t) { const r = right(t.name, X + W, y, t.color); right("지금", r - 5, y, MUTED); } else right("칭호 없음", X + W, y, DIM);
   y += 15;
-  const own = all ? ALL : ALL.filter((e, i) => ["산을 옮긴 사람", "구름 위 산책", "밤을 걷는 자", "천리안", "우리 집이 최고", "큰손", "저승 단골"].includes(e[0]));
-  const lock = !all && pick.unowned === "q" ? 30 - own.length : 0;
-  const cells = [[null], ...own, ...Array(lock).fill(["???"])], tiles = pick.layout === "tiles", first = 1 + own.length;
-  const cols = tiles ? 3 : 1, gap = tiles ? 4 : 2, cw = (W - gap * (cols - 1)) / cols | 0, ch = tiles ? 20 : 16, y0 = y;
-  cells.forEach((e, i) => {
-    const x = X + (i % cols) * (cw + gap), ty = y0 + (i / cols | 0) * (ch + gap), locked = e[0] === "???", on = !locked && e[0] === worn, c = e[0] ? colorOf(e[0]) : MUTED;
+  const own = ALL.map((e, i) => i).filter(i => all || FEW.includes(ALL[i].was)), cells = [null, ...own, ...Array(all ? 0 : 30 - own.length).fill(-1)];
+  const gap = 4, cw = (W - gap * 2) / 3 | 0, ch = 20, y0 = y;
+  cells.forEach((id, i) => {
+    const x = X + (i % 3) * (cw + gap), ty = y0 + (i / 3 | 0) * (ch + gap), locked = id === -1, e = id === null || locked ? null : ALL[id], on = !locked && id === worn, c = e ? e.color : MUTED;
     bottom = ty + ch + gap;
     if (ty + ch < top || ty > end) return;
     const hot = !locked && over(x, ty, cw, ch) && mouse[1] < end;
-    fill(x, ty, x + cw, ty + ch, wh(locked ? 0x0D : hot ? 0x38 : 0x1F));
-    fill(x, ty, x + 2, ty + ch, locked ? wh(0x33) : c);
-    if (on) outline(x, ty, cw, ch, "rgba(255,207,77,.8)");
-    text(locked ? "???" : e[0] || "칭호 없음", x + 8, ty + (ch - 8) / 2, locked ? LOCKED : c);
-    if (on) right("사용 중", x + cw - 6, ty + (ch - 8) / 2, GOLD, tiles ? 7 : 8.5);
-    else if (!tiles && !locked) right(e[0] ? "달기" : "떼기", x + cw - 6, ty + 4, hot ? TEXT : DIM);
-    if (!locked) hits.push({ x, y: Math.max(ty, top), w: cw, h: Math.min(ty + ch, end) - Math.max(ty, top), run: () => { worn = e[0]; draw(); } });
+    fill(x, ty, x + cw, ty + ch, wh(locked ? 0x0D : hot ? 0x38 : 0x1F)); fill(x, ty, x + 2, ty + ch, locked ? wh(0x33) : c);
+    if (on || id === editing && id !== null) outline(x, ty, cw, ch, id === editing && id !== null ? "#6CC4FF" : "rgba(255,207,77,.8)");
+    text(locked ? "???" : e ? e.name : "칭호 없음", x + 8, ty + 6, locked ? LOCKED : c);
+    if (on) right("사용 중", x + cw - 6, ty + 6, GOLD, 7);
+    if (hot && e) tip = `"${e.from}" 업적 달성`;
+    if (!locked) hits.push({ x, y: Math.max(ty, top), w: cw, h: Math.min(ty + ch, end) - Math.max(ty, top), run: () => { worn = id; draw(); } });
   });
-  if (!lock && !all && pick.unowned === "hide") { text("업적을 달성하면 칭호가 늘어날 수 있습니다.", X, bottom + 3, DIM); bottom += 14; }
   g.restore();
-  const lines = Math.ceil(first / cols), split = y0 + lines * (ch + gap);
-  cand("layout", X - 2, y0 - 1, W + 4, Math.min(split, end) - y0 + 1);
-  if (split < end) cand("unowned", X - 2, split + 1, W + 4, Math.max(18, Math.min(bottom, end) - split - 2));
-  if (all) cand("words", X + 60, top, 120, 13);
+  fresh.push({ x: X - 2, y: top - 1, w: W + 4, h: H + 1 });
   const total = bottom + scroll - Y; maxScroll = Math.max(0, total - H);
   if (total > H) { const th = Math.max(12, H * H / total | 0), at = Y + ((H - th) * (scroll / maxScroll) | 0); fill(PX + PW - 4, at, PX + PW - 2, at + th, wh(0x40)); }
+  if (tip) { // vanilla tooltip box with the menu font, like the vote buttons
+    const w = width(tip), x = Math.min(mouse[0] + 12, 640 - w - 6), ty = Math.max(6, mouse[1] - 12);
+    fill(x - 3, ty - 4, x + w + 3, ty + 12, "rgba(16,0,16,.94)"); fill(x - 4, ty - 3, x + w + 4, ty + 11, "rgba(16,0,16,.94)"); outline(x - 3, ty - 3, w + 6, 14, "rgba(80,0,255,.4)");
+    text(tip, x, ty, TEXT);
+  }
 }
 let maxScroll = 0;
 
-const THUMB = ["...##...", "...##...", "..###...", "##.#####", "##.#####", "##.####.", "##.####."];
-const thumb = (x, y, up, c) => THUMB.forEach((_, r) => [...THUMB[up ? r : 6 - r]].forEach((p, i) => p === "#" && fill(x + i, y + r, x + i + 1, y + r + 1, c)));
-const PEOPLE = [
-  ["똠햏돌쇠", 1, "+12", "접속 중 · 오버월드", "산을 옮긴 사람", [["위치 보임"], ["끊기"]], 1],
-  ["길동", 1, "999+", "접속 중 · 네더", "", [["위치 숨김", DIM], ["끊기"]], 0],
-  ["춘향", 0, "-3", "3시간 전 접속", "구름 위 산책", [["위치 보임"], ["끊기"]], 1],
-  ["마당쇠", 1, "+4", "12.22 처음 만남", "밤을 걷는 자", [["수락", GREEN], ["거절", RED]], 1, ["요청 받음", GOLD]],
-  ["몽룡", 0, "0", "12.22 처음 만남", "", [], 1, ["요청 보냄 · 대기", MUTED]],
-  ["방자", 0, "-999", "12.20 처음 만남", "저승 단골", [], 1, ["거절됨 · 내일 다시 요청 가능", DIM]],
-  ["향단", 1, "+7", "12.18 처음 만남", "큰손", [["친구 추가 요청"]], 1]];
-function drawFriends() {
-  back("menu-friends-blank"); tabs();
-  let y = Y;
-  text("친구", X, y, TEXT); text("3명", X + width("친구") + 6, y, MUTED); right("오늘 남은 싫어요 3", X + W, y, MUTED); y += 14;
-  PEOPLE.forEach((p, i) => {
-    if (i === 3) { y += 6; text("만난 사람", X, y, MUTED); text("4명", X + width("만난 사람") + 6, y, DIM); y += 13; }
-    const [name, on, rep, state, title, btns, vote, note] = p, above = pick.friend === "above", side = pick.friend === "side", h = above ? 28 : 20, c = (h - 20) / 2;
-    card(X, y, W, h);
-    fill(X + 4, y + c + 8, X + 8, y + c + 12, on ? GREEN : DIM); fill(X + 11, y + c + 5, X + 21, y + c + 15, wh(0x33));
-    const two = above && title;
-    if (two) text(title, X + 24, y + 3, colorOf(title), 7);
-    text(name, X + 24, y + (two ? 14 : c + 6), TEXT);
-    if (side && title) text(fit(title, 116 - width(name) - 6, 7), X + 24 + width(name) + 5, y + 6, colorOf(title), 7);
-    cand("friend", X + 22, y + 1, side ? 118 : 66, h - 2);
-    let x = X + 24 + (side ? 118 : 62) + 4;
-    const bw = width("평판 -999") + 8, col = rep[0] === "-" ? RED : rep === "0" ? TEXT : GREEN;
-    fill(x, y + c + 3, x + bw, y + c + 17, rep[0] === "-" ? "rgba(255,138,138,.15)" : rep === "0" ? wh(0x1A) : "rgba(126,224,143,.15)");
-    text("평판", x + 4, y + c + 6, MUTED); right(rep, x + bw - 4, y + c + 6, col); x += bw + 3;
-    [1, 0].forEach((up, k) => { const bx = x + k * 15; fill(bx, y + c + 3, bx + 14, y + c + 17, wh(vote ? 0x26 : 0x12)); thumb(bx + 3, y + c + 6, up, !vote ? DIM : up ? GREEN : RED); }); x += 33;
-    let r = X + W - 4;
-    [...btns].reverse().forEach(([label, color]) => { const w = width(label) + 10; r -= w; fill(r, y + c + 3, r + w, y + c + 17, wh(0x26)); if (color) outline(r, y + c + 3, w, 14, color); text(label, r + 5, y + c + 6, color || TEXT); r -= 3; });
-    r += btns.length ? 3 : 0;
-    if (note) r = right(note[0], btns.length ? r - 4 : X + W - 6, y + c + 6, note[1]);
-    if (r - x > 20) text(fit(state, r - x - 4), x, y + c + 6, DIM);
-    y += h + 2;
-  });
-  if (y + 30 < Y + H) { y += 4; text("친구를 끊어도 만난 사람으로 남고 서로 위치 표시·좌표 보내기가 바로 멈춥니다. 평판은 서버가 막지 않고", X, y, DIM); text("보여 주기만 합니다.", X, y + 11, DIM); }
-}
-
-const DRAW = { world: drawWorld, home: drawHome, achievements: drawAchievements, titles: drawTitles, friends: drawFriends };
+const DRAW = { world: drawWorld, home: drawHome, achievements: drawAchievements, titles: drawTitles };
 function draw() {
-  g.setTransform(DPR, 0, 0, DPR, 0, 0); hits = []; cands = [];
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); hits = []; cands = []; fresh = [];
   DRAW[page]();
   const box = (z, c) => `<div class="z ${c}" style="left:${z.x * 2}px;top:${z.y * 2}px;width:${z.w * 2}px;height:${z.h * 2}px"></div>`;
-  el("zones").innerHTML = hits.map(h => box(h, "clk")).join("") + cands.map(c => box(c, "cand")).join("") + cands.filter(c => !["color", "words", "unowned"].includes(c.k)).map(c => box(c, "new")).join("");
+  el("zones").innerHTML = hits.map(h => box(h, "clk")).join("") + cands.map(c => box(c, "cand")).join("") + fresh.map(c => box(c, "new")).join("");
 }
 function go(to) { if (page !== to) { page = to; scroll = 0; } hideTip(); draw(); }
 
@@ -280,7 +203,7 @@ el("game").addEventListener("mouseleave", () => { mouse = [-1, -1]; draw(); });
 el("game").addEventListener("click", () => { const h = at(hits, ...mouse); if (h) h.run(); else hideTip(); });
 el("game").addEventListener("wheel", e => { if (page !== "titles") return; e.preventDefault(); scroll = Math.max(0, Math.min(maxScroll, scroll + Math.sign(e.deltaY) * 16)); draw(); }, { passive: false });
 addEventListener("keydown", e => {
-  const typing = e.target.tagName === "TEXTAREA";
+  const typing = /TEXTAREA|INPUT/.test(e.target.tagName) && e.target.type !== "checkbox";
   if (e.key === "Shift" && !shift && (!typing || mouse[0] >= 0)) { shift = true; document.body.classList.add("shift"); tipAt(); }
   if (typing) return;
   if (e.code === "KeyM") go(page === "world" ? "home" : "world");
@@ -306,22 +229,31 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
 function renderNotes() {
   const list = el("noteList"), y = list.scrollTop;
-  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" id="n-${k}-${o.id}" data-key="${k}:${o.id}" aria-label="${it.title} 의견" placeholder="의견 (선택)">${esc(notes[k + ":" + o.id] || "")}</textarea></div>`).join("")}</div>`).join("");
+  const words = `<div class="item"><h3>칭호 문구</h3><p class="hintline">왼쪽 칸이 칭호, 오른쪽이 얻는 업적과 조건. 비우면 원래 문구로 돌아갑니다.</p>${ALL.map((t, i) => `<div class="wrow${t.name !== t.was ? " changed" : ""}"><input id="w-${i}" data-i="${i}" maxlength="16" value="${esc(t.name === t.was ? t.was : t.name)}" style="color:${t.color}" aria-label="${esc(t.was)} 문구"><div class="h"><b>${esc(t.from)}</b>${esc(t.how)}</div></div>`).join("")}</div>`;
+  list.innerHTML = words + Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" id="n-${k}-${o.id}" data-key="${k}:${o.id}" aria-label="${it.title} 의견" placeholder="의견 (선택)">${esc(notes[k + ":" + o.id] || "")}</textarea></div>`).join("")}</div>`).join("");
   list.querySelectorAll("textarea").forEach(grow); list.scrollTop = y;
 }
 el("noteList").addEventListener("click", e => {
   const r = e.target.closest(".orow"); if (!r || e.target.tagName === "TEXTAREA") return;
   const k = r.dataset.k, it = OPTS[k]; pick[k] = r.dataset.id; save();
-  if (it.page === "titles") all = !!it.all;
-  const stay = (k === "mine" && page === "achievements") || (k === "color" && page !== "titles"); if (!stay && page !== it.page) { page = it.page; scroll = 0; }
-  scroll = Math.min(scroll, it.page === "titles" ? scroll : 0); hideTip(); draw(); renderNotes(); el(`n-${k}-${r.dataset.id}`)?.focus();
+  if (page !== it.page) { page = it.page; scroll = 0; }
+  hideTip(); draw(); renderNotes(); el(`n-${k}-${r.dataset.id}`)?.focus();
 });
-el("noteList").addEventListener("input", e => { notes[e.target.dataset.key] = e.target.value; grow(e.target); save(); });
+el("noteList").addEventListener("focusin", e => {
+  if (e.target.dataset.i === undefined) return;
+  editing = +e.target.dataset.i; page = "titles"; all = true; draw();
+  const ty = 15 + ((editing + 1) / 3 | 0) * 24; scroll = Math.max(0, Math.min(maxScroll, ty - H / 2)); draw();
+});
+el("noteList").addEventListener("focusout", e => { if (e.target.dataset.i === undefined) return; const t = ALL[e.target.dataset.i]; e.target.value = t.name; editing = null; draw(); });
+el("noteList").addEventListener("input", e => {
+  if (e.target.dataset.i !== undefined) { const t = ALL[e.target.dataset.i]; t.name = e.target.value.trim() || t.was; e.target.closest(".wrow").classList.toggle("changed", t.name !== t.was); save(); draw(); return; }
+  notes[e.target.dataset.key] = e.target.value; grow(e.target); save(); });
 
 /* copy: some frames refuse the clipboard API, so try the old way first and show the text if both fail */
 function oldCopy(s) { const t = document.createElement("textarea"); t.value = s; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok; }
 el("copy").addEventListener("click", async () => {
-  const out = ["[업적 칭호 시안]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = notes[k + ":" + o.id]; return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  const fixed = ALL.filter(t => t.name !== t.was);
+  const out = ["[업적 칭호 시안 2차]", "- 칭호 문구: " + (fixed.length ? fixed.map(t => `${t.was} → ${t.name}`).join(", ") : "이대로")].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = notes[k + ":" + o.id]; return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
   let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
   el("manual").style.display = ok ? "none" : "block";
   if (ok) { el("toast").textContent = "복사했습니다"; el("toast").classList.add("show"); setTimeout(() => el("toast").classList.remove("show"), 1200); }
@@ -329,7 +261,7 @@ el("copy").addEventListener("click", async () => {
 });
 el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
 
-for (const n of ["menu-home", "menu-friends-blank", "menu-achievements", "menu-achievements-blank", "tag-none-hand", ...["menu4", "game", "same"].flatMap(l => [`tag-${l}-hand`, `tag-${l}-seed`])]) { img[n] = new Image(); img[n].onload = draw; img[n].src = IMG + n + ".jpg"; }
+for (const n of ["menu-home", "menu-achievements", "menu-achievements-blank", "tag-t70", "tag-t62", "tag-t55"]) { img[n] = new Image(); img[n].onload = draw; img[n].src = IMG + n + ".jpg"; }
 img.toast = new Image(); img.toast.onload = draw; img.toast.src = IMG + "toast.png";
 renderNotes(); draw();
 Promise.all(['17px "Oxanium PK"', '17px "Noto PK"'].map(f => document.fonts.load(f, "칭호 A1"))).then(draw, draw);
