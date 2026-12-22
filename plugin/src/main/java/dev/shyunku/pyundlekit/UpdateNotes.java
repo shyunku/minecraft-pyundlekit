@@ -5,6 +5,16 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.12v",
+            List.of(
+                "§f가끔 하늘에서 운석이 떨어집니다. 좌표는 알려 주지 않으니 떨어지는 모습과 연기를 보고 찾아가세요.",
+                "§f운석 블록과 핵은 먼저 캔 사람이 갖습니다. 핵은 네더라이트 곡괭이 이상으로만 캘 수 있고, 아스트라이트 강화 형판이 나옵니다.",
+                "§f막 떨어진 운석은 뜨거워서 2분 동안 캘 수 없고, 구덩이 안에 있으면 피해를 입습니다.",
+                "§f블러드문: 가끔 붉은 달이 뜨는 밤이 옵니다. 아침까지 잠들 수 없고, 몹이 더 강하고 강화 몹이 자주 나옵니다.",
+                "§f보스 아레나로 들어갈 때 화면에 그 아레나가 보입니다."
+            )
+        ),
+        new VersionNote(
             "0.11v",
             List.of(
                 "§f생김새와 특징이 다른 강화 몹 6종이 드물게 나옵니다.",
