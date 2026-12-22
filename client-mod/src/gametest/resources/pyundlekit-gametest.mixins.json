@@ -3,7 +3,8 @@
   "package": "dev.shyunku.pyundlekit.gametest.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "TestWindowPlacementMixin"
+    "TestWindowPlacementMixin",
+    "TestRecorderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -18,6 +18,8 @@
       "dev.shyunku.pyundlekit.gametest.GunCheck",
       "dev.shyunku.pyundlekit.gametest.RecentCheck",
       "dev.shyunku.pyundlekit.gametest.ArenaCheck",
+      "dev.shyunku.pyundlekit.gametest.BossRewardCheck",
+      "dev.shyunku.pyundlekit.gametest.VanillaBossCheck",
       "dev.shyunku.pyundlekit.gametest.EliteMockCapture",
       "dev.shyunku.pyundlekit.gametest.EliteSkinCapture",
       "dev.shyunku.pyundlekit.gametest.BugfixCheck",

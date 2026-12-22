@@ -36,7 +36,8 @@ import org.joml.Vector3f;
 
 /**
  * Wiki material (#61): every living mob drawn alone on black and on white (for a transparent picture) and its default
- * attributes in wiki-mobs.json. Runs only when PYUNDLE_WIKI_MOBS (output folder) is set.
+ * attributes in wiki-mobs.json. Runs only when PYUNDLE_WIKI_MOBS (output folder) is set. With PYUNDLE_WIKI_PARTS=elites
+ * only our six elite mobs (#36), in their own skins.
  */
 public final class WikiMobCapture implements FabricClientGameTest {
     private static final Map<String, Holder<Attribute>> ATTRIBUTES = new LinkedHashMap<>();
@@ -69,6 +70,10 @@ public final class WikiMobCapture implements FabricClientGameTest {
         JsonObject items = new JsonObject();
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
+            if ("elites".equals(System.getenv("PYUNDLE_WIKI_PARTS"))) {
+                elites(context);
+                return;
+            }
             for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
                 String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
                 if (!DefaultAttributes.hasSupplier(type) || id.equals("player")) {
@@ -117,6 +122,32 @@ public final class WikiMobCapture implements FabricClientGameTest {
             throw new AssertionError(exception);
         }
         System.out.println("[WikiMobCapture] done, " + all.size() + " mobs");
+    }
+
+    private static void elites(ClientGameTestContext context) {
+        Map<String, EntityType<?>> kinds = new LinkedHashMap<>();
+        for (String[] e : new String[][] {{"berserker_zombie", "zombie"}, {"blast_creeper", "creeper"}, {"marksman_skeleton", "skeleton"},
+            {"leaping_spider", "spider"}, {"deep_drowned", "drowned"}, {"frenzy_blaze", "blaze"}}) {
+            kinds.put(e[0], BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(e[1])));
+        }
+        kinds.forEach((kind, type) -> {
+            Mob screen = context.computeOnClient(client -> {
+                // state() draws entity 1: the server's "this one is an elite" message for it
+                JsonObject elite = new JsonObject();
+                elite.addProperty("id", 1);
+                elite.addProperty("k", kind);
+                dev.shyunku.pyundlekit.client.Elites.handle(elite);
+                return new Mob(state(client, type));
+            });
+            context.setScreen(() -> screen);
+            for (int bg : new int[] {0xFF000000, 0xFFFFFFFF}) {
+                screen.background = bg;
+                context.waitTicks(1);
+                context.takeScreenshot("wikielite-" + kind + (bg == 0xFF000000 ? "-black" : "-white"));
+            }
+        });
+        context.setScreen(() -> null);
+        System.out.println("[WikiMobCapture] done, " + kinds.size() + " elites");
     }
 
     @SuppressWarnings("unchecked")
