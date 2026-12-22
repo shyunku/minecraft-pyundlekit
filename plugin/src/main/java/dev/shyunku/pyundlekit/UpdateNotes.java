@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.10v",
+            List.of(
+                "§f자유시장 '제안 올리기'가 상자처럼 물건을 옮기는 큰 창으로 바뀌었습니다.",
+                "§f원하는 물건은 오른쪽 전체 목록에서 고르거나 이름으로 검색합니다. 편들 아이템도 고를 수 있습니다.",
+                "§f원하는 개수는 1~64개로, 숫자를 직접 적을 수 있습니다.",
+                "§f올린 제안도 같은 창에서 수정합니다. 내놓은 물건을 빼거나 더할 수 있습니다."
+            )
+        ),
+        new VersionNote(
             "0.9v",
             List.of(
                 "§f업적 칭호: 일부 업적은 칭호를 줍니다. 메뉴의 '칭호 및 업적' 탭에서 고르면 내 이름 위에 보입니다.",

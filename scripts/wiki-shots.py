@@ -2,6 +2,9 @@
 
 The wiki build copies that folder (wiki/scripts/copy-shots.mjs); the pictures are not committed.
 
+trade-post.png is not made here: that window needs a server, so it is cropped by hand from the
+market-window picture of MarketWindowLiveTest, box (256, 122, 1024, 598).
+
 Run the test first (in client-mod, with PYUNDLE_WIKI_SHOTS=1): gradlew runClientGameTest
 Usage: python scripts/wiki-shots.py [folder with the screenshots]
 """
@@ -24,7 +27,6 @@ CROPS = {
     "achievements-header": ("achievements", (283, 82, 1248, 172)),
     "trade-market": ("trade-market", (0, 0, 1280, 490)),
     "trade-inbox": ("trade-inbox", (0, 0, 1280, 420)),
-    "trade-post": ("trade-post", (0, 0, 1280, 720)),
     "thirst-hud": ("thirst-hud", (584, 872, 1336, 1080)),
     "toast": ("toast", (1130, 862, 1920, 1062)),
 }
