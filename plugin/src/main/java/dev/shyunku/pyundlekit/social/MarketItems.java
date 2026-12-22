@@ -16,10 +16,11 @@ import org.bukkit.inventory.ItemStack;
 /**
  * Our items in the market window's item list. The client lists the vanilla items in the order of the
  * creative tabs; each of ours comes right after the vanilla item it belongs to (owner 2026-12-22).
- * Boss and elite materials are left out while those are off on the live server.
+ * Boss and elite items are left out on a server where that part is off (no BetterModel).
  */
 final class MarketItems {
     private static final Map<String, List<String>> AFTER = new LinkedHashMap<>();
+    private static final Map<String, List<String>> BOSS_AFTER = new LinkedHashMap<>();
 
     static {
         AFTER.put("netherite_block", both("block"));
@@ -41,6 +42,19 @@ final class MarketItems {
         AFTER.put("suspicious_stew", List.of("beef_stew", "chicken_soup", "fish_soup", "vegetable_stew", "pumpkin_soup",
             "mushroom_cream_soup", "nether_mushroom_hotpot", "field_ration"));
         AFTER.put("honey_bottle", List.of("hot_chocolate", "fruit_juice", "cactus_juice", "iced_water", "boiled_water"));
+
+        BOSS_AFTER.put("rotten_flesh", List.of("rotten_heart"));
+        BOSS_AFTER.put("gunpowder", List.of("unstable_gunpowder"));
+        BOSS_AFTER.put("feather", List.of("marksman_feather"));
+        BOSS_AFTER.put("string", List.of("tough_web"));
+        BOSS_AFTER.put("prismarine_shard", List.of("deep_scale"));
+        BOSS_AFTER.put("blaze_rod", List.of("glowing_rod"));
+        BOSS_AFTER.put("phantom_membrane", List.of("dragon_scale"));
+        BOSS_AFTER.put("nether_star", List.of("gravekeeper_seal", "ember_lord_seal", "void_hunter_seal"));
+        BOSS_AFTER.put("soul_lantern", List.of("gravekeeper_lantern"));
+        BOSS_AFTER.put("furnace", List.of("ember_furnace"));
+        BOSS_AFTER.put("ender_pearl", List.of("void_pearl"));
+        BOSS_AFTER.put("dragon_head", List.of("gravekeeper_trophy", "ember_lord_trophy", "void_hunter_trophy"));
     }
 
     private final PyundleKitPlugin plugin;
@@ -68,6 +82,9 @@ final class MarketItems {
             placed.add(id);
             add(list, anchor, id);
         }));
+        if (plugin.getBossService() != null) {
+            BOSS_AFTER.forEach((anchor, ids) -> ids.forEach(id -> add(list, anchor, id)));
+        }
         if (plugin.getFoodService() != null) {
             // a food added in the config only: with the other dishes
             plugin.getFoodService().foodIds().stream().filter(id -> !placed.contains(id)).forEach(id -> add(list, "suspicious_stew", id));

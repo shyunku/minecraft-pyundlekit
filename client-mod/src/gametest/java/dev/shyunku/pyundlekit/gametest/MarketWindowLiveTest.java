@@ -41,6 +41,17 @@ import net.minecraft.world.phys.Vec3;
  * (host:port); PYUNDLE_MARKET_PART picks one part; "stop" stops the server with items in the window. The test account must be an operator.
  */
 public final class MarketWindowLiveTest implements FabricClientGameTest {
+    /** Elite and boss items (#36), added to the list of the mock later: item -> the one right before it. */
+    private static final java.util.Map<String, String> BOSS_ITEMS = java.util.Map.ofEntries(
+        java.util.Map.entry("pyundlekit:rotten_heart", "minecraft:rotten_flesh"), java.util.Map.entry("pyundlekit:unstable_gunpowder", "minecraft:gunpowder"),
+        java.util.Map.entry("pyundlekit:marksman_feather", "minecraft:feather"), java.util.Map.entry("pyundlekit:tough_web", "minecraft:string"),
+        java.util.Map.entry("pyundlekit:deep_scale", "minecraft:prismarine_shard"), java.util.Map.entry("pyundlekit:glowing_rod", "minecraft:blaze_rod"),
+        java.util.Map.entry("pyundlekit:dragon_scale", "minecraft:phantom_membrane"), java.util.Map.entry("pyundlekit:gravekeeper_seal", "minecraft:nether_star"),
+        java.util.Map.entry("pyundlekit:ember_lord_seal", "pyundlekit:gravekeeper_seal"), java.util.Map.entry("pyundlekit:void_hunter_seal", "pyundlekit:ember_lord_seal"),
+        java.util.Map.entry("pyundlekit:gravekeeper_lantern", "minecraft:soul_lantern"), java.util.Map.entry("pyundlekit:ember_furnace", "minecraft:furnace"),
+        java.util.Map.entry("pyundlekit:void_pearl", "minecraft:ender_pearl"), java.util.Map.entry("pyundlekit:gravekeeper_trophy", "minecraft:dragon_head"),
+        java.util.Map.entry("pyundlekit:ember_lord_trophy", "pyundlekit:gravekeeper_trophy"), java.util.Map.entry("pyundlekit:void_hunter_trophy", "pyundlekit:ember_lord_trophy"));
+
     private static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
     private static final int RIGHT = InputConstants.MOUSE_BUTTON_RIGHT;
     private static final int SHIFT = 1;
@@ -326,11 +337,13 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
                         System.out.println("[MarketWindowLiveTest] list differs at " + i + ": mock " + agreed.get(i) + " / game " + list.get(i));
                     }
                 }
-                check(ids(agreed).equals(ids(list)), "the list has the " + agreed.size() + " items of the mock, in its order");
+                List<String> without = ids(list).stream().filter(id -> !BOSS_ITEMS.containsKey(id)).toList();
+                check(ids(agreed).equals(without), "the list has the " + agreed.size() + " items of the mock, in its order");
             } catch (java.io.IOException exception) {
                 throw new AssertionError(exception);
             }
         }
+        BOSS_ITEMS.forEach((id, before) -> check(ids(list).indexOf(id) == ids(list).indexOf(before) + 1 && ids(list).contains(before), id + " follows " + before));
         int sword = ids(list).indexOf("minecraft:netherite_sword");
         check(ids(list).subList(sword + 1, sword + 3).equals(List.of("pyundlekit:astrite_sword", "pyundlekit:adamantite_sword")), "our swords follow the netherite one");
 
