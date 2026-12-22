@@ -1,5 +1,3 @@
-import { BarChart3 } from "lucide-react";
-import { BackLink } from "../../components/navigation/BackLink";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import type { MemberStatisticsCategory, MemberStatisticsItem, MemberStatisticsOverview } from "../../types";
 import { formatPercentage } from "../achievements/formatters";
@@ -92,36 +90,14 @@ function StatisticCategoryCard({
 
 export function MemberStatisticsView({
   data,
-  loading,
-  onBack,
-  embedded = false
+  loading
 }: {
   data: MemberStatisticsOverview | null;
   loading: boolean;
-  onBack: () => void;
-  embedded?: boolean;
 }) {
   return (
     <div className="space-y-4">
-      {embedded ? null : <BackLink onClick={onBack} />}
-
-      {embedded ? null : (
-      <div className="px-1 pt-2">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-amber-500/10 p-3 text-amber-600">
-            <BarChart3 className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-              {data?.memberName ?? "플레이어"} 통계
-            </h1>
-            <p className="text-sm text-muted-foreground">관리자용 상세 통계</p>
-          </div>
-        </div>
-      </div>
-      )}
-
-      <div className={`grid gap-4 ${embedded ? "grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4"}`}>
+      <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardContent className="space-y-1 p-4">
             <p className="text-sm text-muted-foreground">총점</p>
@@ -169,7 +145,7 @@ export function MemberStatisticsView({
         </Card>
       ) : null}
 
-      <div className={`grid gap-4 ${embedded ? "" : "xl:grid-cols-2"}`}>
+      <div className="grid gap-4">
         {data?.categories.map((category) => (
           <StatisticCategoryCard key={category.id} category={category} />
         ))}

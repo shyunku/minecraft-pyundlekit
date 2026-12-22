@@ -1,6 +1,4 @@
 import { Medal } from "lucide-react";
-import { BackLink } from "../../components/navigation/BackLink";
-import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import type { MemberAchievementOverview } from "../../types";
 import { formatPercentage } from "./formatters";
@@ -24,38 +22,14 @@ function ProgressBar({
 export function MemberAchievementView({
   data,
   loading,
-  onBack,
-  onOpenDetail,
-  onReset,
-  embedded = false
+  onOpenDetail
 }: {
   data: MemberAchievementOverview | null;
   loading: boolean;
-  onBack: () => void;
   onOpenDetail: (achievementId: string) => void;
-  onReset?: () => void;
-  embedded?: boolean;
 }) {
   return (
     <div className="space-y-4">
-      {embedded ? null : <BackLink onClick={onBack} />}
-
-      {embedded ? null : (
-      <div className="px-1 pt-2">
-        <div className="flex items-center gap-3">
-          <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
-            <Medal className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-              {data?.memberName ?? "플레이어"} 업적
-            </h1>
-            <p className="text-sm text-muted-foreground">달성한 업적 목록</p>
-          </div>
-        </div>
-      </div>
-      )}
-
       <Card>
         <CardHeader>
           <CardTitle>요약</CardTitle>
@@ -84,17 +58,6 @@ export function MemberAchievementView({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>업적 목록</CardTitle>
-          {onReset ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={onReset}
-              disabled={loading || !data}
-            >
-              업적 초기화
-            </Button>
-          ) : null}
         </CardHeader>
         <CardContent className="space-y-3">
           {loading && !data ? (

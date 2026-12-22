@@ -524,10 +524,6 @@ app.post("/api/server/gamerules/:key", (request, response) => {
   });
 });
 
-app.get("/api/achievements/summary", (_request, response) => {
-  response.json(getAchievementSummary());
-});
-
 app.get("/api/achievements", (_request, response) => {
   response.json({
     summary: getAchievementSummary(),

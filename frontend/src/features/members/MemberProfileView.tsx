@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { BackLink } from "../../components/navigation/BackLink";
-import { PlayerAvatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { fetchMemberReputation } from "../../api";
 import type { MemberReputation, RosterMemberDetail } from "../../types";
-import { formatCoordinateTriplet, formatDate, formatScore, memberLabel } from "./formatters";
+import { formatCoordinateTriplet, formatDate, formatScore } from "./formatters";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -19,20 +17,16 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function MemberProfileView({
   member,
-  onBack,
   onRename,
   onToggleOperator,
   onOpenAchievements,
-  onOpenStatistics,
-  embedded = false
+  onOpenStatistics
 }: {
   member: RosterMemberDetail | null;
-  onBack: () => void;
   onRename: (displayName: string) => Promise<void>;
   onToggleOperator: (operator: boolean) => Promise<void>;
   onOpenAchievements: () => void;
   onOpenStatistics: () => void;
-  embedded?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,13 +38,11 @@ export function MemberProfileView({
   if (!member) {
     return (
       <div>
-        {embedded ? null : <BackLink onClick={onBack} />}
         <p className="py-10 text-center text-sm text-muted-foreground">불러오는 중…</p>
       </div>
     );
   }
 
-  const label = memberLabel(member);
   const changed = draft.trim() !== (member.displayName ?? "");
 
   async function run(action: () => Promise<void>) {
@@ -63,23 +55,7 @@ export function MemberProfileView({
   }
 
   return (
-    <div className={embedded ? "" : "max-w-3xl"}>
-      {embedded ? null : <BackLink onClick={onBack} />}
-      {embedded ? null : (
-      <div className="mb-4 flex items-center gap-3">
-        <PlayerAvatar uuid={member.uuid} label={label} size={40} />
-        <div>
-          <h1 className="text-xl font-bold">{label}</h1>
-          <p className="text-sm text-muted-foreground">{member.name}</p>
-        </div>
-        <span className={`ml-auto text-sm font-semibold ${member.online ? "text-green-600" : "text-muted-foreground"}`}>
-          {member.online
-            ? `접속 중${member.health !== null ? ` · ❤ ${Math.ceil(member.health)} · 🍗 ${member.foodLevel ?? "-"}` : ""}`
-            : "오프라인"}
-        </span>
-      </div>
-      )}
-
+    <div>
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="px-4 py-1">
           <Row label="현재·마지막 위치">{formatCoordinateTriplet(member.location)}</Row>
