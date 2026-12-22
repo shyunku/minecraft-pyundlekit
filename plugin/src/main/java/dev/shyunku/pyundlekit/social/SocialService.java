@@ -679,7 +679,8 @@ public final class SocialService implements Listener {
         int boxed = 0;
         long now = System.currentTimeMillis();
         for (ItemStack stack : stacks) {
-            if (player != null && fits(player, stack)) {
+            // not into a dying player's inventory: it is emptied right after the death event
+            if (player != null && !player.isDead() && fits(player, stack)) {
                 player.getInventory().addItem(stack);
                 continue;
             }

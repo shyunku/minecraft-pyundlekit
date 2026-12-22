@@ -61,6 +61,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         // the trade chest opens as a plain chest screen; show it in the trade layout instead
         ClientTickEvents.START_CLIENT_TICK.register(TradeScreen::swapIn);
         ClientTickEvents.START_CLIENT_TICK.register(PotScreen::swapIn);
+        ClientTickEvents.START_CLIENT_TICK.register(MarketPostScreen::swapIn);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (Boolean.getBoolean("pyundlekit.test.skipHello")) {
                 // Test only: act like a client without the mod.
@@ -300,6 +301,11 @@ public final class PyundleKitClient implements ClientModInitializer {
 
         if ("elite".equals(message.get("t").getAsString())) {
             Elites.handle(message);
+            return;
+        }
+
+        if ("marketPost".equals(message.get("t").getAsString())) {
+            MarketPostScreen.handle(message);
             return;
         }
 

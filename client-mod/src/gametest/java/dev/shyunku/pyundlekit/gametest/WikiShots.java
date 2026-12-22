@@ -44,10 +44,7 @@ public final class WikiShots implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("wiki-" + shot);
             });
-            context.setScreen(() -> new PyundleMenuScreen(data, "trade"));
-            context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testOpenDialog("post"));
-            context.waitTicks(3);
-            context.takeScreenshot("wiki-trade-post");
+            // the market window needs the server: MarketWindowLiveTest takes its picture
             context.setScreen(() -> null);
 
             // the thirst bar and a notification card, larger than life

@@ -205,8 +205,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             marketService = new dev.shyunku.pyundlekit.social.MarketService(this, socialService);
             getServer().getPluginManager().registerEvents(socialService, this);
             getServer().getPluginManager().registerEvents(tradeService, this);
+            getServer().getPluginManager().registerEvents(marketService.window(), this);
             socialService.start();
             tradeService.start();
+            marketService.start();
         } catch (SQLException exception) {
             getLogger().warning("Failed to initialize social repository: " + exception.getMessage());
         }
@@ -299,6 +301,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
         if (tradeService != null) {
             tradeService.shutdown();
+        }
+        if (marketService != null) {
+            marketService.window().shutdown();
         }
         if (socialRepository != null) {
             socialRepository.close();

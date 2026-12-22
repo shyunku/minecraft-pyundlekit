@@ -123,7 +123,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
                 context.takeScreenshot("pyundle-menu-home-" + (at > 1000 ? "end" : "mid"));
             }
             // dialogs over the trade tab
-            for (String which : List.of("post", "buy:11")) {
+            for (String which : List.of("buy:11")) {
                 context.setScreen(() -> new PyundleMenuScreen(data, "trade"));
                 context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testOpenDialog(which));
                 context.waitTicks(3);

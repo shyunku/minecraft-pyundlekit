@@ -14,10 +14,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.util.FormattedCharSequence;
@@ -171,21 +169,9 @@ public final class PyundleMenuScreen extends Screen {
         return "trade".equals(tab) ? "trade:" + tradeView : tab;
     }
 
-    /** Tests: open a dialog (post, buy:<id>, send:<id>, ...) as if its button was pressed. */
+    /** Tests: open a dialog (buy:<id>, send:<id>, ...) as if its button was pressed. */
     public void testOpenDialog(String which) {
-        if ("post".equals(which)) {
-            openPost();
-            return;
-        }
         openDialog(which);
-    }
-
-    /** Tests: in the post dialog, put inventory slots up and add a wanted item. */
-    public void testFillPost(List<Integer> slots, String wantId, int wantCount) {
-        postSlots.clear();
-        postSlots.addAll(slots);
-        postWant.clear();
-        postWant.add(new String[] {wantId, String.valueOf(wantCount)});
     }
 
     /** Tests: the trade tab view (market, mine, inbox). */
@@ -227,7 +213,6 @@ public final class PyundleMenuScreen extends Screen {
         String focus = focused == null ? null
             : focused == nameBox ? "name"
             : focused == searchBox ? "search"
-            : focused == wantBox ? "want"
             : focused == noticeBox ? "notice" : null;
         rebuildWidgets();
         scroll = keep;
@@ -237,7 +222,6 @@ public final class PyundleMenuScreen extends Screen {
         EditBox again = focus == null ? null : switch (focus) {
             case "name" -> nameBox;
             case "search" -> searchBox;
-            case "want" -> wantBox;
             default -> noticeBox;
         };
         if (again != null) {
@@ -1234,20 +1218,12 @@ public final class PyundleMenuScreen extends Screen {
     /** Clickable areas drawn this frame: content (scrolls), dialog (on top), mouse wheel in dialogs. */
     private final List<Hit> hits = new ArrayList<>();
     private final List<Hit> dialogHits = new ArrayList<>();
-    private final List<Hit> wheelHits = new ArrayList<>();
-    private double wheelDelta;
-    /** Open dialog: buy:<id>, send:<waypoint id>, unfriend:<uuid>, post, edit:<id>, delete:<id>, wpdel:<id>. */
+    /** Open dialog: buy:<id>, send:<waypoint id>, unfriend:<uuid>, delete:<id>, wpdel:<id>. */
     private String dialog;
     private String tradeView = "market";
     private EditBox searchBox;
     private String searchDraft = "";
     private EditBox nameBox;
-    private EditBox wantBox;
-    private String wantQuery = "";
-    // post/edit dialog state
-    private final List<Integer> postSlots = new ArrayList<>();
-    private final List<Boolean> keepGive = new ArrayList<>();
-    private final List<String[]> postWant = new ArrayList<>();
 
     private void initWaypoints(int cx, int cy, int cw) {
         int boxW = Math.min(120, cw - 140);
@@ -1261,7 +1237,6 @@ public final class PyundleMenuScreen extends Screen {
 
     private void initTrade(int cx, int cy, int cw) {
         searchBox = null;
-        wantBox = null;
         if ("market".equals(tradeView)) {
             searchBox = new EditBox(ui, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
             searchBox.setHint(Component.literal("물건 이름 검색"));
@@ -1270,16 +1245,6 @@ public final class PyundleMenuScreen extends Screen {
             searchBox.visible = dialog == null;
             addRenderableWidget(searchBox);
             scrollingWidgets.put(searchBox, cy + 32);
-        }
-        if (dialog != null && (dialog.equals("post") || dialog.startsWith("edit:"))) {
-            int[] box = dialogBox(300, 210);
-            wantBox = new EditBox(ui, box[0] + 158, box[1] + 92, 134, 14, Component.literal("원하는 물건 찾기"));
-            wantBox.setHint(Component.literal("원하는 물건 이름"));
-            wantBox.setValue(wantQuery);
-            wantBox.setResponder(value -> wantQuery = value);
-            // drawn after the dialog background (see drawDialog), so not a renderable
-            addWidget(wantBox);
-            setFocused(wantBox);
         }
     }
 
@@ -1830,12 +1795,11 @@ public final class PyundleMenuScreen extends Screen {
     // ----- items
 
     private static ItemStack stackOf(MenuData.ItemView view) {
-        Identifier id = Identifier.tryParse(view.id());
-        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-        if (item == null) {
-            return ItemStack.EMPTY;
+        ItemStack stack = ItemIds.stack(view.id());
+        if (stack.isEmpty()) {
+            return stack;
         }
-        ItemStack stack = new ItemStack(item, Math.max(1, Math.min(99, view.n())));
+        stack.setCount(Math.max(1, Math.min(99, view.n())));
         if (view.ench()) {
             stack.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         }
@@ -1874,7 +1838,7 @@ public final class PyundleMenuScreen extends Screen {
         var inventory = minecraft.player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(id)) {
+            if (!stack.isEmpty() && ItemIds.of(stack).equals(id)) {
                 count += stack.getCount();
             }
         }
@@ -1889,26 +1853,13 @@ public final class PyundleMenuScreen extends Screen {
         return new int[] {px + (pw - dw) / 2, py + (ph - dh) / 2 + 6, dw, dh};
     }
 
+    /** The server opens the window for it (MarketPostScreen). */
     private void openPost() {
-        postSlots.clear();
-        keepGive.clear();
-        postWant.clear();
-        wantQuery = "";
-        dialog = "post";
-        rebuildWidgets();
+        sendAction("market", "open", null, null, null);
     }
 
     private void openEdit(MenuData.Offer offer) {
-        postSlots.clear();
-        keepGive.clear();
-        postWant.clear();
-        offer.give().forEach(item -> keepGive.add(true));
-        for (MenuData.ItemView item : offer.want()) {
-            postWant.add(new String[] {item.id(), String.valueOf(item.n())});
-        }
-        wantQuery = "";
-        dialog = "edit:" + offer.id();
-        rebuildWidgets();
+        sendAction("market", "open", "id", offer.id(), null);
     }
 
     private void openDialog(String which) {
@@ -1922,7 +1873,6 @@ public final class PyundleMenuScreen extends Screen {
     }
 
     private void drawDialog(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        wheelHits.clear();
         if (dialog == null) {
             return;
         }
@@ -1966,12 +1916,6 @@ public final class PyundleMenuScreen extends Screen {
                 confirmButtons(g, box, mouseX, mouseY, "친구 끊기", RED, () -> friendAction("remove", arg));
             }
             case "send" -> drawSendDialog(g, Long.parseLong(arg), mouseX, mouseY);
-            case "post", "edit" -> {
-                drawPostDialog(g, kind.equals("edit") ? Long.parseLong(arg) : 0L, mouseX, mouseY);
-                if (wantBox != null) {
-                    wantBox.extractRenderState(g, mouseX, mouseY, 0F);
-                }
-            }
             default -> dialog = null;
         }
     }
@@ -2022,201 +1966,6 @@ public final class PyundleMenuScreen extends Screen {
             y += 18;
         }
         button(g, "닫기", box[0] + box[2] - 10 - buttonWidth("닫기"), box[1] + box[3] - 20, mouseX, mouseY, true, 0, true, this::closeDialog);
-    }
-
-    /** Post or edit an offer: up to 9 stacks from my inventory against up to 9 wanted items. */
-    private void drawPostDialog(GuiGraphicsExtractor g, long editId, int mouseX, int mouseY) {
-        MenuData.Offer editing = editId == 0 ? null : findOffer(editId);
-        int[] box = dialogBox(300, 210);
-        int bx = box[0];
-        int by = box[1];
-        g.fill(bx, by, bx + box[2], by + box[3], 0xF0181B20);
-        g.outline(bx, by, box[2], box[3], BORDER);
-        g.text(ui, editing == null ? "제안 올리기" : "제안 고치기", bx + 8, by + 6, TEXT, false);
-
-        // give side: kept stacks of the offer, then picked inventory slots
-        g.text(ui, "내놓는 물건", bx + 8, by + 20, MUTED, false);
-        var inventory = minecraft.player == null ? null : minecraft.player.getInventory();
-        int used = 0;
-        for (int i = 0; i < 9; i++) {
-            int sx = bx + 8 + (i % 3) * 19;
-            int sy = by + 31 + (i / 3) * 19;
-            g.fill(sx, sy, sx + 18, sy + 18, 0x1AFFFFFF);
-        }
-        if (editing != null) {
-            for (int i = 0; i < editing.give().size(); i++) {
-                if (!keepGive.get(i)) {
-                    continue;
-                }
-                int sx = bx + 8 + (used % 3) * 19;
-                int sy = by + 31 + (used / 3) * 19;
-                itemSlot(g, editing.give().get(i), sx + 1, sy + 1, 0, mouseX, mouseY);
-                int index = i;
-                dialogHits.add(new Hit(sx, sy, 18, 18, event -> keepGive.set(index, false)));
-                used++;
-            }
-        }
-        for (int slot : List.copyOf(postSlots)) {
-            if (inventory == null) {
-                break;
-            }
-            int sx = bx + 8 + (used % 3) * 19;
-            int sy = by + 31 + (used / 3) * 19;
-            ItemStack stack = inventory.getItem(slot);
-            g.item(stack, sx + 1, sy + 1);
-            g.itemDecorations(ui, stack, sx + 1, sy + 1);
-            dialogHits.add(new Hit(sx, sy, 18, 18, event -> postSlots.remove(Integer.valueOf(slot))));
-            used++;
-        }
-        g.text(ui, "인벤토리", bx + 70, by + 20, DIM, false);
-        if (inventory != null) {
-            for (int slot = 0; slot < 36; slot++) {
-                int col = slot % 9;
-                int row = slot < 9 ? 3 : slot / 9 - 1;
-                int sx = bx + 70 + col * 9;
-                int sy = by + 31 + row * 9;
-                ItemStack stack = inventory.getItem(slot);
-                boolean picked = postSlots.contains(slot);
-                g.fill(sx, sy, sx + 8, sy + 8, picked ? 0x667EE08F : 0x1AFFFFFF);
-                if (!stack.isEmpty() && !picked) {
-                    g.pose().pushMatrix();
-                    g.pose().translate(sx, sy);
-                    g.pose().scale(0.5F, 0.5F);
-                    g.item(stack, 0, 0);
-                    g.pose().popMatrix();
-                    int fslot = slot;
-                    int count = used;
-                    if (count < 9) {
-                        dialogHits.add(new Hit(sx, sy, 8, 8, event -> postSlots.add(fslot)));
-                    }
-                    if (inside(mouseX, mouseY, sx, sy, 8, 8)) {
-                        g.setTooltipForNextFrame(ui, Component.literal(stack.getHoverName().getString() + " ×" + stack.getCount()), mouseX, mouseY);
-                    }
-                }
-            }
-        }
-
-        // want side
-        int wx = bx + 158;
-        g.text(ui, "원하는 물건", wx, by + 20, MUTED, false);
-        for (int i = 0; i < 9; i++) {
-            int sx = wx + (i % 3) * 19;
-            int sy = by + 31 + (i / 3) * 19;
-            g.fill(sx, sy, sx + 18, sy + 18, 0x1AFFFFFF);
-            if (i < postWant.size()) {
-                String[] want = postWant.get(i);
-                itemSlot(g, new MenuData.ItemView(want[0], Integer.parseInt(want[1]), "", false, "", 0L), sx + 1, sy + 1, 0, mouseX, mouseY);
-                int index = i;
-                dialogHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, event.button() == 1 ? -1 : event.hasShiftDown() ? 16 : 1)));
-                wheelHits.add(new Hit(sx, sy, 18, 18, event -> changeWant(index, wheelDelta > 0 ? 1 : -1)));
-            }
-        }
-        g.text(ui, fit("원하는 칸: 누르면 +1, Shift +16, 우클릭 -1, 휠. 0개면 빠짐", box[2] - 16), bx + 8, by + box[3] - 34, DIM, false);
-        // search results under the search box (placed in initTrade at wx, by + 92)
-        String query = wantQuery.trim().toLowerCase(Locale.ROOT);
-        if (!query.isEmpty() && postWant.size() < 9) {
-            int ry = by + 110;
-            int found = 0;
-            for (Item item : BuiltInRegistries.ITEM) {
-                if (item == Items.AIR) {
-                    continue;
-                }
-                ItemStack stack = new ItemStack(item);
-                String name = stack.getHoverName().getString();
-                String id = BuiltInRegistries.ITEM.getKey(item).toString();
-                if (!name.toLowerCase(Locale.ROOT).contains(query) && !id.contains(query)) {
-                    continue;
-                }
-                int sx = wx + (found % 7) * 19;
-                int sy = ry + (found / 7) * 19;
-                g.fill(sx, sy, sx + 18, sy + 18, inside(mouseX, mouseY, sx, sy, 18, 18) ? 0x47FFFFFF : 0x1AFFFFFF);
-                g.item(stack, sx + 1, sy + 1);
-                if (inside(mouseX, mouseY, sx, sy, 18, 18)) {
-                    g.setTooltipForNextFrame(ui, Component.literal(name), mouseX, mouseY);
-                }
-                dialogHits.add(new Hit(sx, sy, 18, 18, event -> addWant(id)));
-                if (++found >= 21) {
-                    break;
-                }
-            }
-        }
-
-        int give = used;
-        boolean ok = give > 0 && !postWant.isEmpty();
-        int buttonY = by + box[3] - 20;
-        button(g, "취소", bx + box[2] - 10 - buttonWidth("취소"), buttonY, mouseX, mouseY, true, 0, true, this::closeDialog);
-        String label = editing == null ? "올리기" : "고치기";
-        button(g, label, bx + box[2] - 14 - buttonWidth("취소") - buttonWidth(label), buttonY, mouseX, mouseY, ok, GREEN, true, () -> submitPost(editing));
-        g.text(ui, fit("올린 물건은 서버가 맡아 둡니다. 지우면 돌려받아요.", box[2] - 120), bx + 8, buttonY + 3, DIM, false);
-    }
-
-    private void changeWant(int index, int delta) {
-        String[] want = postWant.get(index);
-        int count = Integer.parseInt(want[1]) + delta;
-        if (count <= 0) {
-            postWant.remove(index);
-        } else {
-            want[1] = String.valueOf(Math.min(64 * 36, count));
-        }
-    }
-
-    private void addWant(String id) {
-        for (String[] want : postWant) {
-            if (want[0].equals(id)) {
-                want[1] = String.valueOf(Integer.parseInt(want[1]) + 1);
-                return;
-            }
-        }
-        if (postWant.size() < 9) {
-            postWant.add(new String[] {id, "1"});
-        }
-    }
-
-    private void submitPost(MenuData.Offer editing) {
-        var inventory = minecraft.player == null ? null : minecraft.player.getInventory();
-        if (inventory == null) {
-            return;
-        }
-        com.google.gson.JsonArray give = new com.google.gson.JsonArray();
-        for (int slot : postSlots) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            JsonObject item = new JsonObject();
-            item.addProperty("slot", slot);
-            item.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-            item.addProperty("n", stack.getCount());
-            give.add(item);
-        }
-        com.google.gson.JsonArray want = new com.google.gson.JsonArray();
-        for (String[] entry : postWant) {
-            JsonObject item = new JsonObject();
-            item.addProperty("id", entry[0]);
-            item.addProperty("n", Integer.parseInt(entry[1]));
-            want.add(item);
-        }
-        JsonObject message = new JsonObject();
-        message.addProperty("t", "market");
-        message.add("want", want);
-        message.addProperty("refresh", "trade");
-        if (editing == null) {
-            message.addProperty("a", "post");
-            message.add("give", give);
-        } else {
-            message.addProperty("a", "edit");
-            message.addProperty("id", editing.id());
-            com.google.gson.JsonArray keep = new com.google.gson.JsonArray();
-            for (int i = 0; i < keepGive.size(); i++) {
-                if (keepGive.get(i)) {
-                    keep.add(i);
-                }
-            }
-            message.add("keep", keep);
-            message.add("add", give);
-        }
-        PyundleKitClient.send(message);
-        closeDialog();
     }
 
     private MenuData.Offer findOffer(long id) {
@@ -2326,13 +2075,6 @@ public final class PyundleMenuScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (dialog != null) {
-            for (Hit hit : List.copyOf(wheelHits)) {
-                if (inside(mouseX, mouseY, hit.x(), hit.y(), hit.w(), hit.h())) {
-                    wheelDelta = scrollY;
-                    hit.action().accept(null);
-                    return true;
-                }
-            }
             return true;
         }
         if (mouseX < px + tabW + 8) {

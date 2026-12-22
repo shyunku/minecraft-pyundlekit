@@ -1,0 +1,99 @@
+package dev.shyunku.pyundlekit.social;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.PyundleKitPlugin;
+import dev.shyunku.pyundlekit.ore.OreItems;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * Our items in the market window's item list. The client lists the vanilla items in the order of the
+ * creative tabs; each of ours comes right after the vanilla item it belongs to (owner 2026-12-22).
+ * Boss and elite materials are left out while those are off on the live server.
+ */
+final class MarketItems {
+    private static final Map<String, List<String>> AFTER = new LinkedHashMap<>();
+
+    static {
+        AFTER.put("netherite_block", both("block"));
+        AFTER.put("ancient_debris", List.of("meteor_block"));
+        AFTER.put("netherite_hoe", both("shovel", "pickaxe", "axe", "hoe"));
+        AFTER.put("netherite_sword", both("sword"));
+        AFTER.put("netherite_spear", both("spear"));
+        AFTER.put("netherite_boots", both("helmet", "chestplate", "leggings", "boots"));
+        AFTER.put("netherite_scrap", both("fragment"));
+        AFTER.put("netherite_ingot", List.of("astrite_ingot", "adamantite_ingot", "pistol_part", "pistol_cylinder"));
+        AFTER.put("netherite_upgrade_smithing_template", List.of("astrite_upgrade_smithing_template"));
+        AFTER.put("cauldron", List.of("cooking_pot"));
+        AFTER.put("crossbow", List.of("pistol"));
+        AFTER.put("tipped_arrow", List.of("bullet"));
+        AFTER.put("cooked_beef", List.of("jerky"));
+        AFTER.put("cooked_porkchop", List.of("honey_glazed_pork"));
+        AFTER.put("bread", List.of("sandwich"));
+        AFTER.put("pumpkin_pie", List.of("omelette"));
+        AFTER.put("suspicious_stew", List.of("beef_stew", "chicken_soup", "fish_soup", "vegetable_stew", "pumpkin_soup",
+            "mushroom_cream_soup", "nether_mushroom_hotpot", "field_ration"));
+        AFTER.put("honey_bottle", List.of("hot_chocolate", "fruit_juice", "cactus_juice", "iced_water", "boiled_water"));
+    }
+
+    private final PyundleKitPlugin plugin;
+
+    MarketItems(PyundleKitPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /** The parts of astrite, then those of adamantite. */
+    private static List<String> both(String... parts) {
+        List<String> ids = new ArrayList<>();
+        for (String word : List.of("astrite", "adamantite")) {
+            for (String part : parts) {
+                ids.add(word + "_" + part);
+            }
+        }
+        return ids;
+    }
+
+    /** [{a: vanilla item it follows, id, n: name}] of the items this server has. */
+    JsonArray list() {
+        JsonArray list = new JsonArray();
+        Set<String> placed = new HashSet<>();
+        AFTER.forEach((anchor, ids) -> ids.forEach(id -> {
+            placed.add(id);
+            add(list, anchor, id);
+        }));
+        if (plugin.getFoodService() != null) {
+            // a food added in the config only: with the other dishes
+            plugin.getFoodService().foodIds().stream().filter(id -> !placed.contains(id)).forEach(id -> add(list, "suspicious_stew", id));
+        }
+        return list;
+    }
+
+    private void add(JsonArray list, String anchor, String id) {
+        String name = name(id);
+        if (name != null) {
+            JsonObject item = new JsonObject();
+            item.addProperty("a", anchor);
+            item.addProperty("id", id);
+            item.addProperty("n", name);
+            list.add(item);
+        }
+    }
+
+    /** The name of one of our items ("pyundlekit:jerky" or "jerky"), or null if the server has none. */
+    String name(String id) {
+        ItemStack stack = plugin.items().one(id.startsWith(OreItems.NS + ":") ? id.substring(OreItems.NS.length() + 1) : id, 1);
+        return stack == null ? null : PlainTextComponentSerializer.plainText().serialize(stack.effectiveName());
+    }
+
+    /** Whether an item id of a wanted item exists: any vanilla item (already checked), or one of ours. */
+    boolean known(String id) {
+        return !id.startsWith(OreItems.NS + ":") || name(id) != null;
+    }
+}

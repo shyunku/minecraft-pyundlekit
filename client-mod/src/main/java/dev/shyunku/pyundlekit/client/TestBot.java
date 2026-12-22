@@ -19,6 +19,9 @@ public final class TestBot {
     private static int ticks;
     private static boolean placed;
     private static boolean posted;
+    /** What to post: an item id, "" for the first stack, null for nothing. */
+    private static String postItem;
+    private static String postWant;
     private static String tradeFrom;
     private static final boolean AUTO_CONFIRM = Boolean.getBoolean("pyundlekit.test.bot.autoconfirm");
     private static boolean confirmAsked;
@@ -62,31 +65,9 @@ public final class TestBot {
                 PyundleKitClient.send(vote);
             }
             // "!시장" in chat: the bot posts its dirt as a free market offer (to test live menu refreshes)
-            if (message.getString().contains("!시장") && Minecraft.getInstance().player != null) {
-                var inventory = Minecraft.getInstance().player.getInventory();
-                for (int slot = 0; slot < 36; slot++) {
-                    var stack = inventory.getItem(slot);
-                    if (stack.is(net.minecraft.world.item.Items.DIRT)) {
-                        JsonObject post = new JsonObject();
-                        post.addProperty("t", "market");
-                        post.addProperty("a", "post");
-                        com.google.gson.JsonArray give = new com.google.gson.JsonArray();
-                        JsonObject item = new JsonObject();
-                        item.addProperty("slot", slot);
-                        item.addProperty("id", "minecraft:dirt");
-                        item.addProperty("n", stack.getCount());
-                        give.add(item);
-                        post.add("give", give);
-                        com.google.gson.JsonArray want = new com.google.gson.JsonArray();
-                        JsonObject wanted = new JsonObject();
-                        wanted.addProperty("id", "minecraft:apple");
-                        wanted.addProperty("n", 1);
-                        want.add(wanted);
-                        post.add("want", want);
-                        PyundleKitClient.send(post);
-                        break;
-                    }
-                }
+            if (message.getString().contains("!시장")) {
+                postItem = "minecraft:dirt";
+                postWant = "minecraft:apple";
             }
         });
     }
@@ -127,30 +108,12 @@ public final class TestBot {
         confirmAsked = false;
         if (!posted && ticks > 400) {
             // put the first stack on the market for one dirt, so the market has someone else's offer
-            for (int slot = 0; slot < 36; slot++) {
-                ItemStack stack = client.player.getInventory().getItem(slot);
-                if (!stack.isEmpty()) {
-                    com.google.gson.JsonArray give = new com.google.gson.JsonArray();
-                    JsonObject item = new JsonObject();
-                    item.addProperty("slot", slot);
-                    item.addProperty("id", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-                    item.addProperty("n", stack.getCount());
-                    give.add(item);
-                    com.google.gson.JsonArray want = new com.google.gson.JsonArray();
-                    JsonObject dirt = new JsonObject();
-                    dirt.addProperty("id", "minecraft:dirt");
-                    dirt.addProperty("n", 1);
-                    want.add(dirt);
-                    JsonObject message = new JsonObject();
-                    message.addProperty("t", "market");
-                    message.addProperty("a", "post");
-                    message.add("give", give);
-                    message.add("want", want);
-                    PyundleKitClient.send(message);
-                    posted = true;
-                    break;
-                }
-            }
+            posted = true;
+            postItem = "";
+            postWant = "minecraft:dirt";
+        }
+        if (postItem != null) {
+            post(client);
         }
         for (SocialHud.Person person : SocialHud.people()) {
             if ("in".equals(person.req())) {
@@ -169,6 +132,36 @@ public final class TestBot {
                 PyundleKitClient.send(message);
             }
         }
+    }
+
+    /** Opens the market window, then puts the stack in and posts it. */
+    private static void post(Minecraft client) {
+        if (!(client.gui.screen() instanceof MarketPostScreen screen)) {
+            JsonObject open = new JsonObject();
+            open.addProperty("t", "market");
+            open.addProperty("a", "open");
+            PyundleKitClient.send(open);
+            return;
+        }
+        var menu = screen.getMenu();
+        for (int slot = 9; slot < menu.slots.size(); slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && (postItem.isEmpty() || ItemIds.of(stack).equals(postItem))) {
+                client.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, client.player);
+                JsonObject wanted = new JsonObject();
+                wanted.addProperty("id", postWant);
+                wanted.addProperty("n", 1);
+                com.google.gson.JsonArray want = new com.google.gson.JsonArray();
+                want.add(wanted);
+                JsonObject submit = new JsonObject();
+                submit.addProperty("t", "market");
+                submit.addProperty("a", "submit");
+                submit.add("want", want);
+                PyundleKitClient.send(submit);
+                break;
+            }
+        }
+        postItem = null;
     }
 
     private static boolean isLime(ItemStack stack) {

@@ -12,10 +12,8 @@ import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 
 /**
  * The market: an offer holds the items it gives (taken from the poster and kept by the server)
@@ -25,13 +23,36 @@ import org.bukkit.inventory.PlayerInventory;
 public final class MarketService {
     public static final int MAX_STACKS = 9;
     public static final int MAX_OPEN_PER_PLAYER = 10;
+    private static final int MAX_WANT = 64;
 
     private final PyundleKitPlugin plugin;
     private final SocialService social;
+    private final MarketItems items;
+    private final MarketWindow window;
 
     public MarketService(PyundleKitPlugin plugin, SocialService social) {
         this.plugin = plugin;
         this.social = social;
+        this.items = new MarketItems(plugin);
+        this.window = new MarketWindow(plugin, social, items);
+    }
+
+    public MarketWindow window() {
+        return window;
+    }
+
+    /** Offers posted before 0.10 name our items by their vanilla base; writes their pictures again. */
+    public void start() {
+        try {
+            for (SocialRepository.Offer offer : repo().offers("status = 'open'")) {
+                String view = ItemCodec.views(decode(offer.give())).toString();
+                if (!view.equals(offer.giveView())) {
+                    repo().updateOffer(offer.id(), offer.give(), view, offer.want());
+                }
+            }
+        } catch (SQLException | RuntimeException exception) {
+            plugin.getLogger().warning("Market offers could not be refreshed: " + exception);
+        }
     }
 
     private SocialRepository repo() {
@@ -41,8 +62,8 @@ public final class MarketService {
     public void handle(Player player, JsonObject payload) {
         try {
             switch (SocialService.string(payload, "a")) {
-                case "post" -> post(player, payload);
-                case "edit" -> edit(player, payload);
+                case "open" -> open(player, payload);
+                case "submit" -> submit(player, payload);
                 case "delete" -> delete(player, payload.get("id").getAsLong());
                 case "buy" -> buy(player, payload.get("id").getAsLong());
                 default -> {
@@ -56,68 +77,132 @@ public final class MarketService {
 
     // ---------------------------------------------------------------- post / edit / delete
 
-    /**
-     * give: [{slot, id, n}] inventory slots the client showed; each must still hold that item and count.
-     * want: [{id, n}].
-     */
-    private void post(Player player, JsonObject payload) throws SQLException {
+    /** Opens the window for a new offer, or for the player's own open offer when id is given. */
+    private void open(Player player, JsonObject payload) throws SQLException {
         String me = SocialService.key(player);
-        long open = repo().offers("owner = ? AND status = 'open'", me).size();
-        if (open >= MAX_OPEN_PER_PLAYER) {
-            player.sendActionBar(Component.text("올려 둔 제안은 " + MAX_OPEN_PER_PLAYER + "개까지예요", NamedTextColor.RED));
+        if (player.isDead()) {
             return;
         }
-        List<ItemCodec.Want> wants = ItemCodec.parseWant(array(payload, "want"));
-        List<Integer> slots = checkSlots(player, array(payload, "give"));
-        if (slots == null) {
+        if (!payload.has("id")) {
+            if (repo().offers("owner = ? AND status = 'open'", me).size() >= MAX_OPEN_PER_PLAYER) {
+                player.sendActionBar(Component.text("올려 둔 제안은 " + MAX_OPEN_PER_PLAYER + "개까지예요", NamedTextColor.RED));
+                return;
+            }
+            window.open(player, 0L, List.of(), new JsonArray());
             return;
         }
-        if (slots.isEmpty() || wants.isEmpty()) {
+        SocialRepository.Offer offer = myOpenOffer(player, payload.get("id").getAsLong());
+        if (offer != null) {
+            window.open(player, offer.id(), decode(offer.give()), JsonParser.parseString(offer.want()).getAsJsonArray());
+        }
+    }
+
+    private SocialRepository.Offer myOpenOffer(Player player, long id) throws SQLException {
+        SocialRepository.Offer offer = repo().offer(id);
+        if (offer == null || !offer.owner().equals(SocialService.key(player)) || !"open".equals(offer.status())) {
+            player.sendActionBar(Component.text("이미 끝난 제안이에요", NamedTextColor.RED));
+            return null;
+        }
+        return offer;
+    }
+
+    /**
+     * Posts or changes the offer from the player's open window. want: [{id, n}]; out: which of the offer's
+     * current stacks to take back. The offer is stored first and the window emptied after, so a failed save
+     * leaves every item in the window.
+     */
+    private void submit(Player player, JsonObject payload) throws SQLException {
+        MarketWindow.Session session = window.session(player);
+        if (session == null) {
+            return;
+        }
+        String me = SocialService.key(player);
+        SocialRepository.Offer offer = null;
+        if (session.offerId() != 0L) {
+            offer = myOpenOffer(player, session.offerId());
+            if (offer == null) {
+                closeToMine(player);
+                return;
+            }
+        }
+        List<ItemStack> give = new ArrayList<>();
+        List<ItemStack> removed = new ArrayList<>();
+        if (offer != null) {
+            Set<Integer> out = new java.util.HashSet<>();
+            array(payload, "out").forEach(element -> out.add(element.getAsInt()));
+            List<ItemStack> current = decode(offer.give());
+            for (int i = 0; i < current.size(); i++) {
+                (out.contains(i) ? removed : give).add(current.get(i));
+            }
+        }
+        List<ItemStack> added = session.added();
+        if (added.stream().anyMatch(plugin::isMenuItemPublic)) {
+            return;
+        }
+        give.addAll(added);
+        List<ItemCodec.Want> wants = wants(array(payload, "want"), offer);
+        if (give.isEmpty() || wants.isEmpty()) {
             player.sendActionBar(Component.text("내놓는 물건과 원하는 물건을 하나 이상 넣어 주세요", NamedTextColor.RED));
             return;
         }
-        if (wants.size() > MAX_STACKS) {
+        if (give.size() > MAX_STACKS || wants.size() > MAX_STACKS) {
             return;
         }
-        List<ItemStack> give = takeSlots(player, slots);
-        long id = repo().addOffer(me, encode(give), ItemCodec.views(give).toString(), ItemCodec.wantJson(wants).toString(), System.currentTimeMillis());
-        repo().logTrade("market", System.currentTimeMillis(), me, plugin.getTrackedPlayerName(player), ItemCodec.views(give).toString(),
-            null, null, ItemCodec.wantJson(wants).toString(), "pending", null, "자유시장", id);
-        player.sendActionBar(Component.text("제안을 올렸어요", NamedTextColor.GREEN));
+        String giveView = ItemCodec.views(give).toString();
+        String want = ItemCodec.wantJson(wants, items::name).toString();
+        long now = System.currentTimeMillis();
+        if (offer == null) {
+            long id = repo().addOffer(me, encode(give), giveView, want, now);
+            session.taken();
+            log(() -> repo().logTrade("market", now, me, plugin.getTrackedPlayerName(player), giveView, null, null, want, "pending", null, "자유시장", id));
+        } else {
+            long id = offer.id();
+            if (!repo().updateOffer(id, encode(give), giveView, want)) {
+                return;
+            }
+            session.taken();
+            social.give(me, removed, "market:edit");
+            log(() -> repo().updateMarketLogItems(id, giveView, want));
+        }
+        closeToMine(player);
+        player.sendActionBar(Component.text(offer == null ? "제안을 올렸어요" : "제안을 고쳤어요", NamedTextColor.GREEN));
     }
 
-    /** keep: indexes of the offer's current give stacks to keep; add: inventory slots to add. */
-    private void edit(Player player, JsonObject payload) throws SQLException {
-        String me = SocialService.key(player);
-        SocialRepository.Offer offer = repo().offer(payload.get("id").getAsLong());
-        if (offer == null || !offer.owner().equals(me) || !"open".equals(offer.status())) {
-            player.sendActionBar(Component.text("이미 끝난 제안이에요", NamedTextColor.RED));
-            return;
+    private void closeToMine(Player player) {
+        player.closeInventory();
+        if (plugin.getMenuChannel() != null) {
+            plugin.getMenuChannel().sendMenu(player, "trade:mine");
         }
-        List<ItemStack> current = decode(offer.give());
-        List<ItemCodec.Want> wants = ItemCodec.parseWant(array(payload, "want"));
-        List<Integer> slots = checkSlots(player, array(payload, "add"));
-        if (slots == null || wants.isEmpty() || wants.size() > MAX_STACKS) {
-            return;
+    }
+
+    /**
+     * The wanted items the client sent: known ones, 1 to 64 of each. A larger count from before 0.10 stays
+     * while it is left as it was.
+     */
+    private List<ItemCodec.Want> wants(JsonArray sent, SocialRepository.Offer offer) {
+        List<ItemCodec.Want> before = offer == null ? List.of() : ItemCodec.parseWant(JsonParser.parseString(offer.want()).getAsJsonArray());
+        List<ItemCodec.Want> wants = new ArrayList<>();
+        for (ItemCodec.Want want : ItemCodec.parseWant(sent)) {
+            if (before.contains(want)) {
+                wants.add(want);
+            } else if (items.known(want.id())) {
+                wants.add(new ItemCodec.Want(want.id(), Math.min(want.count(), MAX_WANT)));
+            }
         }
-        List<ItemStack> kept = new ArrayList<>();
-        List<ItemStack> removed = new ArrayList<>();
-        Set<Integer> keep = new java.util.HashSet<>();
-        for (JsonElement element : array(payload, "keep")) {
-            keep.add(element.getAsInt());
+        return wants;
+    }
+
+    private interface Sql {
+        void run() throws SQLException;
+    }
+
+    /** The trade log is a record only: when it fails the offer still stands. */
+    private void log(Sql write) {
+        try {
+            write.run();
+        } catch (SQLException exception) {
+            plugin.getLogger().warning("Market log failed: " + exception.getMessage());
         }
-        for (int i = 0; i < current.size(); i++) {
-            (keep.contains(i) ? kept : removed).add(current.get(i));
-        }
-        if (kept.size() + slots.size() == 0 || kept.size() + slots.size() > MAX_STACKS) {
-            player.sendActionBar(Component.text("내놓는 물건은 1~" + MAX_STACKS + "칸이에요", NamedTextColor.RED));
-            return;
-        }
-        kept.addAll(takeSlots(player, slots));
-        repo().updateOffer(offer.id(), encode(kept), ItemCodec.views(kept).toString(), ItemCodec.wantJson(wants).toString());
-        repo().updateMarketLogItems(offer.id(), ItemCodec.views(kept).toString(), ItemCodec.wantJson(wants).toString());
-        social.give(me, removed, "market:edit");
-        player.sendActionBar(Component.text("제안을 고쳤어요", NamedTextColor.GREEN));
     }
 
     private void delete(Player player, long id) throws SQLException {
@@ -266,43 +351,6 @@ public final class MarketService {
     }
 
     // ---------------------------------------------------------------- helpers
-
-    /** Validates [{slot, id, n}] against the inventory; null (and a message) if anything changed. */
-    private List<Integer> checkSlots(Player player, JsonArray give) {
-        List<Integer> slots = new ArrayList<>();
-        PlayerInventory inventory = player.getInventory();
-        for (JsonElement element : give) {
-            JsonObject item = element.getAsJsonObject();
-            int slot = item.get("slot").getAsInt();
-            if (slot < 0 || slot >= 36 || slots.contains(slot)) {
-                return null;
-            }
-            ItemStack stack = inventory.getItem(slot);
-            Material expected = Material.matchMaterial(SocialService.string(item, "id"));
-            if (stack == null || stack.getType() != expected || stack.getAmount() != item.get("n").getAsInt()
-                || plugin.isMenuItemPublic(stack)) {
-                player.sendActionBar(Component.text("인벤토리가 바뀌었어요. 다시 골라 주세요", NamedTextColor.RED));
-                return null;
-            }
-            slots.add(slot);
-        }
-        if (slots.size() > MAX_STACKS) {
-            return null;
-        }
-        return slots;
-    }
-
-    private static List<ItemStack> takeSlots(Player player, List<Integer> slots) {
-        List<ItemStack> taken = new ArrayList<>();
-        for (int slot : slots) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack != null) {
-                taken.add(stack.clone());
-                player.getInventory().setItem(slot, null);
-            }
-        }
-        return taken;
-    }
 
     private static String encode(List<ItemStack> stacks) {
         JsonArray array = new JsonArray();

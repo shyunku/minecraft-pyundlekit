@@ -16,7 +16,10 @@ import net.minecraft.resources.Identifier;
 public final class MenuFont {
     public static final FontDescription MENU = new FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", "menu"));
 
+    private static final FontDescription SEARCH = new FontDescription.Resource(Identifier.fromNamespaceAndPath("pyundlekit", "search"));
+
     private static Font menu;
+    private static Font search;
     private static Font base;
 
     private MenuFont() {
@@ -24,12 +27,23 @@ public final class MenuFont {
 
     /** The menu font: the game font with its default face swapped for the menu face. */
     public static Font menu() {
+        load();
+        return menu;
+    }
+
+    /** The menu font a little smaller, for the search box of the market window. */
+    public static Font search() {
+        load();
+        return search;
+    }
+
+    private static void load() {
         Font game = Minecraft.getInstance().font;
         if (menu == null || base != game) {
             base = game;
             menu = swapDefault(game, MENU);
+            search = swapDefault(game, SEARCH);
         }
-        return menu;
     }
 
     private static Font swapDefault(Font game, FontDescription face) {

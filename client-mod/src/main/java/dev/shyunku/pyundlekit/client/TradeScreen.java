@@ -37,10 +37,10 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
     private static final Set<Integer> THEIRS_SET = Set.of(15, 16, 17, 24, 25, 26, 33, 34, 35);
     private static final Set<Integer> ITEM_SLOTS = Set.of(9, 10, 11, 18, 19, 20, 27, 28, 29, 15, 16, 17, 24, 25, 26, 33, 34, 35);
 
-    private static final int PANEL = 0xFFC6C6C6;
-    private static final int LABEL = 0xFF404040;
+    static final int PANEL = 0xFFC6C6C6;
+    static final int LABEL = 0xFF404040;
     private static final int OK = 0xFF2F7D3A;
-    private static final int WAIT = 0xFF6A6A6A;
+    static final int WAIT = 0xFF6A6A6A;
 
     private final String other;
 
@@ -80,13 +80,7 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
         super.extractBackground(g, mouseX, mouseY, partial);
         int x = leftPos;
         int y = topPos;
-        // vanilla-like panel: light top-left edge, dark bottom-right edge, black outline
-        g.fill(x - 1, y - 1, x + imageWidth + 1, y + imageHeight + 1, 0xFF000000);
-        g.fill(x, y, x + imageWidth, y + imageHeight, PANEL);
-        g.fill(x, y, x + imageWidth - 1, y + 1, 0xFFFFFFFF);
-        g.fill(x, y, x + 1, y + imageHeight - 1, 0xFFFFFFFF);
-        g.fill(x + 1, y + imageHeight - 1, x + imageWidth, y + imageHeight, 0xFF555555);
-        g.fill(x + imageWidth - 1, y + 1, x + imageWidth, y + imageHeight, 0xFF555555);
+        panel(g, x, y, imageWidth, imageHeight);
         for (Slot slot : menu.slots) {
             if (functional(slot)) {
                 slotFrame(g, x + slot.x - 1, y + slot.y - 1);
@@ -94,12 +88,27 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
         }
     }
 
-    private static void slotFrame(GuiGraphicsExtractor g, int x, int y) {
-        g.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
-        g.fill(x, y, x + 17, y + 1, 0xFF373737);
-        g.fill(x, y, x + 1, y + 17, 0xFF373737);
-        g.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
-        g.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
+    /** vanilla-like panel: light top-left edge, dark bottom-right edge, black outline */
+    static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+        g.fill(x, y, x + w, y + h, PANEL);
+        g.fill(x, y, x + w - 1, y + 1, 0xFFFFFFFF);
+        g.fill(x, y, x + 1, y + h - 1, 0xFFFFFFFF);
+        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFF555555);
+        g.fill(x + w - 1, y + 1, x + w, y + h, 0xFF555555);
+    }
+
+    static void slotFrame(GuiGraphicsExtractor g, int x, int y) {
+        inset(g, x, y, 18, 18, 0xFF8B8B8B);
+    }
+
+    /** A sunken field, like a slot. */
+    static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + h, color);
+        g.fill(x, y, x + w - 1, y + 1, 0xFF373737);
+        g.fill(x, y, x + 1, y + h - 1, 0xFF373737);
+        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFFFFFFFF);
+        g.fill(x + w - 1, y + 1, x + w, y + h, 0xFFFFFFFF);
     }
 
     @Override
@@ -188,8 +197,11 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
     }
 
     private void button(GuiGraphicsExtractor g, String label, int bx, int by, boolean off, int mouseX, int mouseY) {
-        int w = 54;
-        int h = 18;
+        button(g, ui, label, bx, by, 54, 18, off, mouseX, mouseY);
+    }
+
+    static void button(GuiGraphicsExtractor g, net.minecraft.client.gui.Font ui, String label, int bx, int by, int w, int h, boolean off,
+                       int mouseX, int mouseY) {
         boolean hover = !off && mouseX >= bx && mouseX < bx + w && mouseY >= by && mouseY < by + h;
         g.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, hover ? 0xFFFFFFFF : 0xFF000000);
         if (off) {
@@ -201,6 +213,6 @@ public final class TradeScreen extends AbstractContainerScreen<ChestMenu> {
             g.fill(bx, by + h - 1, bx + w, by + h, hover ? 0xFF4E5A86 : 0xFF555555);
             g.fill(bx + w - 1, by, bx + w, by + h, hover ? 0xFF4E5A86 : 0xFF555555);
         }
-        g.text(ui, label, bx + (w - ui.width(label)) / 2, by + 5, off ? 0xFFA0A0A0 : 0xFFFFFFFF, !off);
+        g.text(ui, label, bx + (w - ui.width(label)) / 2, by + (h - 8) / 2, off ? 0xFFA0A0A0 : 0xFFFFFFFF, !off);
     }
 }

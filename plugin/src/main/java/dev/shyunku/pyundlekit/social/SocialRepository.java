@@ -419,14 +419,15 @@ public final class SocialRepository implements Closeable {
         }
     }
 
-    public synchronized void updateOffer(long id, String give, String giveView, String want) throws SQLException {
+    /** Rewrites an open offer; false if it was no longer open. */
+    public synchronized boolean updateOffer(long id, String give, String giveView, String want) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
             "UPDATE market_offers SET give = ?, give_view = ?, want = ? WHERE id = ? AND status = 'open'")) {
             statement.setString(1, give);
             statement.setString(2, giveView);
             statement.setString(3, want);
             statement.setLong(4, id);
-            statement.executeUpdate();
+            return statement.executeUpdate() > 0;
         }
     }
 
