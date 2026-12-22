@@ -25,7 +25,7 @@
 | <Mc i="player_head" />친구 | 친구 목록과 만난 사람 목록, 친구 요청, 평판 평가, 위치 숨기기 ([친구](/social/friends)) |
 | <Mc i="filled_map" />좌표 | 지금 위치 저장, 저장한 좌표, 받은 좌표, 길 안내 ([좌표](/social/waypoints)) |
 | <Mc i="emerald" />거래 | 자유시장, 내 제안, 받을 물건함 ([거래](/social/trade)) |
-| <Mc i="knowledge_book" />업적 | 업적 목록, 랭킹, 내 통계 ([업적](/play/achievements)) |
+| <Mc i="knowledge_book" />칭호 및 업적 | 업적 목록, 칭호 고르기, 랭킹, 내 통계 ([업적](/play/achievements)) |
 | <Mc i="comparator" />설정 | 일반, 화면 표시, 알림, 음성 (아래 참고) |
 
 **파티** 탭은 앞으로 나올 보스 때 쓸 자리라 아직 쓸 수 없습니다. 관리자에게는 관리자 탭이 하나 더 보입니다.
@@ -51,4 +51,4 @@
 | <kbd>Tab</kbd> | 편들 메뉴 열기·닫기. 알림 카드가 떠 있으면 그 알림의 탭 열기 |
 | <kbd>Shift</kbd> 누른 채 다른 사람 바라보기 | [조준 메뉴](/social/aim-menu) |
 | 조준 메뉴에서 우클릭 | 고른 항목 실행 |
-| <kbd>Esc</kbd> | 메뉴 닫기, 랭킹·통계에서 업적으로 돌아가기 |
+| <kbd>Esc</kbd> | 메뉴 닫기, 칭호·랭킹·통계에서 업적으로 돌아가기 |
