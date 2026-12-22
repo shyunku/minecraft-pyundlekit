@@ -59,7 +59,7 @@ public final class EventMeteor {
     private static final int PUFF_TICKS = 300;
     private static final float PUFF_EVERY = 4.6f;
     private static final double RISE = 125;
-    private static final double PUFF_SIZE = 0.8;
+    private static final double PUFF_SIZE = 0.72;
     private static final double SOUND_PER_TICK = 17;
     /** Closer than this the sounds are sharp, further away dull. */
     private static final double NEAR = 300;
