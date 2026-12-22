@@ -189,6 +189,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         eventService.enable();
         if (bossService != null) {
             bossService.elites().often(eventService::eliteFactor);
+            bossService.elites().easeFarmGuard(eventService::bloodMoonIn);
         }
         if (backendApiClient.isEnabled()) {
             Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollPendingPlayerActions, 20L, 10L);

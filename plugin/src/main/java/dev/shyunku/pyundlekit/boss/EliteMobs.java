@@ -78,16 +78,7 @@ public final class EliteMobs implements Listener {
     public static final String FRENZY = "frenzy_blaze";
 
     private static final double CHANCE = 0.04;
-    /**
-     * Mob-farm guard (owner 2026-12-22): for 5 minutes after an elite appears, the 3x3 chunks around it make elites
-     * 10x less often. Another one inside renews the 5 minutes; kept in memory only.
-     */
-    private static final long FARM_TICKS = 5 * 60 * 20;
-    private static final double FARM_FACTOR = 0.1;
-    private final Map<ChunkSpot, Long> farmUntil = new HashMap<>();
-
-    private record ChunkSpot(UUID world, int x, int z) {
-    }
+    private final FarmGuard farmGuard = new FarmGuard();
     /** Share of the marksman's draws dropped (0: the vanilla rate; owner 2026-12-21 wanted elites faster). */
     private static final double SKIP_SHOT = 0;
     /** The longer rest after a frenzy volley (off since owner 2026-12-21 wanted elites faster). */
@@ -126,6 +117,13 @@ public final class EliteMobs implements Listener {
 
     public void often(java.util.function.ToDoubleFunction<World> factor) {
         this.often = factor;
+    }
+
+    /** Where the mob-farm guard is weaker now (blood moon, #70). */
+    private java.util.function.Predicate<World> easedGuard = w -> false;
+
+    public void easeFarmGuard(java.util.function.Predicate<World> when) {
+        this.easedGuard = when;
     }
 
     public EliteMobs(JavaPlugin plugin) {
@@ -217,9 +215,10 @@ public final class EliteMobs implements Listener {
             default -> null;
         };
         Location l = event.getLocation();
-        ChunkSpot spot = new ChunkSpot(l.getWorld().getUID(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
-        double chance = farmUntil.getOrDefault(spot, 0L) > tick ? CHANCE * FARM_FACTOR : CHANCE;
-        chance *= often.applyAsDouble(l.getWorld());
+        UUID world = l.getWorld().getUID();
+        int chunkX = l.getBlockX() >> 4;
+        int chunkZ = l.getBlockZ() >> 4;
+        double chance = CHANCE * farmGuard.factor(world, chunkX, chunkZ, tick, easedGuard.test(l.getWorld())) * often.applyAsDouble(l.getWorld());
         if (kind == null || ThreadLocalRandom.current().nextDouble() >= chance) {
             return;
         }
@@ -234,14 +233,7 @@ public final class EliteMobs implements Listener {
         if (!playerNear || count(l.getWorld(), l, 32) >= NEAR_CAP || total() >= TOTAL_CAP) {
             return;
         }
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                farmUntil.put(new ChunkSpot(spot.world(), spot.x() + dx, spot.z() + dz), tick + FARM_TICKS);
-            }
-        }
-        if (farmUntil.size() > 4096) {
-            farmUntil.values().removeIf(until -> until <= tick);
-        }
+        farmGuard.born(world, chunkX, chunkZ, tick);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (e.isValid()) {
                 make(e, kind);

@@ -75,6 +75,11 @@ public final class EventService implements Listener {
         return bloodMoon.eliteFactor(world);
     }
 
+    /** Whether a blood moon is up in this world now. */
+    public boolean bloodMoonIn(World world) {
+        return bloodMoon.active(world);
+    }
+
     /** Survival players who did something lately; only they count for events. */
     List<Player> awake() {
         List<Player> list = new ArrayList<>();
