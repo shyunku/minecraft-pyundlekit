@@ -51,6 +51,7 @@ const COPY = {
   rotten_flesh: 'item/rotten_flesh.png',
   spyglass: 'item/spyglass.png',
   sweet_berries: 'item/sweet_berries.png',
+  totem_of_undying: 'item/totem_of_undying.png',
   writable_book: 'item/writable_book.png',
 }
 

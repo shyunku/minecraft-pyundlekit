@@ -5,12 +5,12 @@
 ## 설치하기 (Windows, 공식 런처)
 
 1. 마인크래프트 런처를 **완전히 끕니다.**
-2. 키트(0.8) [pyundle-kit-0.8.0.exe](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.8-beta/pyundle-kit-0.8.0.exe)를 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.8-beta))
+2. 키트(0.9) [pyundle-kit-0.9.0.exe](https://github.com/shyunku/minecraft-pyundlekit/releases/download/v0.9-beta/pyundle-kit-0.9.0.exe)를 받아 더블클릭합니다. ([최신 릴리스 페이지](https://github.com/shyunku/minecraft-pyundlekit/releases/tag/v0.9-beta))
    - 키트는 켜자마자 더 새 버전이 있는지 확인하고 있으면 알아서 받아 오므로, 이 링크가 최신이 아니어도 괜찮습니다.
    - 코드 서명을 하지 않은 파일이라 경고가 뜰 수 있습니다. 아래 [키트가 막힐 때](#키트가-막힐-때)를 보세요.
 3. 키트 창에서 **설치**를 누릅니다. 원래 마인크래프트의 설정(소리, 그래픽, 키)을 가져올지 체크로 고를 수 있습니다.
 4. "설치 끝!"이 뜨면 **런처 열기**를 누릅니다. 런처가 "편들 서버 (fabric-…-26.3)" 프로필이 골라진 채로 열리니 플레이만 누르면 됩니다. (런처를 못 찾으면 직접 켜서 그 프로필로 플레이하세요.)
-5. 게임 첫 화면 왼쪽 위의 **편들 서버 접속** 버튼을 누르거나, 멀티플레이 서버 목록 맨 위의 편들 서버로 들어갑니다. (0.8까지는 게임이 켜지고 3초 뒤 저절로 접속합니다. <kbd>Esc</kbd>로 취소하고, 메뉴의 설정 > 일반에서 끌 수 있습니다.)
+5. 게임 첫 화면 왼쪽 위의 **편들 서버 접속** 버튼을 누르거나, 멀티플레이 서버 목록 맨 위의 편들 서버로 들어갑니다.
 
 키트가 해 주는 일:
 

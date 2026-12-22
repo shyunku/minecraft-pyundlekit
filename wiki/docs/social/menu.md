@@ -23,6 +23,7 @@
 | --- | --- |
 | <Mc i="nether_star" />홈 | 내 얼굴, 지금 있는 차원, 플레이 시간, 업적 개수, 순위·점수. 아래로 **최근 알림**, **서버 소개**, **이용 수칙**, **업데이트 내역** |
 | <Mc i="player_head" />친구 | 친구 목록과 만난 사람 목록, 친구 요청, 평판 평가, 위치 숨기기 ([친구](/social/friends)) |
+| <Mc i="totem_of_undying" />파티 | 아직 쓰지 않습니다. [보스](/info/roadmap)가 들어올 때 함께 켭니다 |
 | <Mc i="filled_map" />좌표 | 지금 위치 저장, 저장한 좌표, 받은 좌표, 길 안내 ([좌표](/social/waypoints)) |
 | <Mc i="emerald" />거래 | 자유시장, 내 제안, 받을 물건함 ([거래](/social/trade)) |
 | <Mc i="knowledge_book" />칭호 및 업적 | 업적 목록, 칭호 고르기, 랭킹, 내 통계 ([업적](/play/achievements)) |
