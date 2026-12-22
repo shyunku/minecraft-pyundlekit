@@ -6,9 +6,9 @@
 <title>편들 마크 서버 키트 시안</title>
 <meta name="claude:search" content="Mock of a Windows installer window for a Minecraft modpack: update check, start, progress with steps and log, waiting and error screens, and finish. A side note lets the viewer pick options, add comments and copy the result.">
 <style>
-  @font-face { font-family: "NotoKR"; src: url("assets/noto-sans-kr.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
-  @font-face { font-family: "Oxa"; font-weight: 400; src: url("assets/oxanium-400.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
-  @font-face { font-family: "Oxa"; font-weight: 700; src: url("assets/oxanium-700.ttf"), url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"); }
+  @font-face { font-family: "NotoKR"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"), url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Oxa"; font-weight: 400; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"), url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
+  @font-face { font-family: "Oxa"; font-weight: 700; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"), url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #2b3038; color: #e9ecef; font: 14px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   .stage { flex: none; width: 820px; display: flex; align-items: flex-start; justify-content: center; padding-top: 40px;
@@ -108,7 +108,7 @@ const OPTS = {
 const pick = { autoJoin: "keep" };
 const notes = {};
 const FIX = { layout: "small", importOpt: "check", logOpt: "open", finishOpt: "button", updateOpt: "auto" };
-const ICON = '<img src="assets/nether_star.png" onerror="this.onerror=null;this.src=\'../../wiki/docs/public/icons/nether_star.png\'">';
+const ICON = '<img src="../../../scripts/kit/star.png" onerror="this.onerror=null;this.src=\'../../../wiki/docs/public/icons/nether_star.png\'">';
 const STEPS = ["Fabric 설치", "모드 받기", "서버 목록·게임 설정", "런처 프로필"];
 let keepVal = true;
 let screen = "update", step = 0, pct = 0, logOpen = false, sawWait = false, sawNet = false, reinstall = false, timer = null;

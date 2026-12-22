@@ -10,8 +10,8 @@
 <meta name="viewport" content="width=device-width">
 <style>
   /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
-  @font-face { font-family: "Oxanium PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
-  @font-face { font-family: "Noto PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Oxanium PK"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
+  @font-face { font-family: "Noto PK"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; }
@@ -63,9 +63,9 @@
 <div class="ctip" id="ctip"></div>
 <div class="toast" id="toast"></div>
 <!-- names of every item; without it a few samples are used -->
-<script src="../../.local/market-mock/items.js" onerror="void 0"></script>
+<script src="../../../.local/market-mock/items.js" onerror="void 0"></script>
 <script>
-const IMG = "../../.local/market-mock/img/";
+const IMG = "../../../.local/market-mock/img/";
 const ITEMS = window.ITEMS || [["diamond", "다이아몬드"], ["iron_ingot", "철 주괴"], ["oak_log", "참나무 원목"], ["cobblestone", "조약돌"], ["bread", "빵"]];
 const ORDER = window.ORDER || { game: ITEMS.map((e, i) => i), creative: ITEMS.map((e, i) => i) }, HARD = new Set(window.HARD || []);
 const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), nameOf = id => (ITEMS[INDEX[id]] || [id, id])[1];

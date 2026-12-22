@@ -10,8 +10,8 @@
 <meta name="viewport" content="width=device-width">
 <style>
   /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
-  @font-face { font-family: "Oxanium PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
-  @font-face { font-family: "Noto PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Oxanium PK"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
+  @font-face { font-family: "Noto PK"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; }
@@ -66,9 +66,9 @@
 <div class="ctip" id="ctip"></div>
 <div class="toast" id="toast"></div>
 <!-- the full list of titles stays out of the repo; without it a few samples are used -->
-<script src="../../.local/title-mock/titles.js" onerror="void 0"></script>
+<script src="../../../.local/title-mock/titles.js" onerror="void 0"></script>
 <script>
-const IMG = "../../.local/title-mock/img/";
+const IMG = "../../../.local/title-mock/img/";
 // [title, colour, achievement, how to get it]
 const ALL = (window.TITLES || [["산을 옮긴 사람", "#C9A06B"], ["구름 위 산책", "#A9C8FF"], ["밤을 걷는 자", "#A99BFF"]]).map(t => ({ was: t[0], name: t[0], color: t[1], from: t[2] || "(업적 이름)", how: t[3] || "" }));
 const OPTS = {

@@ -1,5 +1,5 @@
 // The kit window: update check → start → install (with waiting and error screens) → done.
-// Layout follows docs/designs/pc-0.6-installer-exe-mock.html (640×440, one column, log always shown).
+// Layout follows docs/designs/previous/pc-0.6-installer-exe-mock.html (640×440, one column, log always shown).
 using System;
 using System.Diagnostics;
 using System.IO;

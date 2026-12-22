@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>보스 아레나: 파티 탭·입장 창·로딩·HUD 시안</title>
 <style>
-  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Noto KR"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   /* game client 1280x720, GUI scale 2 */
@@ -164,8 +164,8 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const IC = "../../.local/party-mock/";
-const BG = { world: "../../.local/vanilla-gun/range.png", arena: IC + "bg-arena.png" };
+const IC = "../../../.local/party-mock/";
+const BG = { world: "../../../.local/vanilla-gun/range.png", arena: IC + "bg-arena.png" };
 
 const OPTS = {
   tabPos: { title: "파티 탭 자리", list: [

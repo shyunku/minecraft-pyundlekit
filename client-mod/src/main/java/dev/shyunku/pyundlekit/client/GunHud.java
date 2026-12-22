@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 /**
- * Pistol HUD (#35, docs/designs/pc-0.9.0-gun-mock.html round 2): while the pistol is held the vanilla
+ * Pistol HUD (#35, docs/designs/previous/pc-0.9.0-gun-mock.html round 2): while the pistol is held the vanilla
  * crosshair is replaced by four lines that open with the spread, the magazine shows as a row of pips
  * at the lower right of the crosshair (yellow = left, grey = used), a ring fills around the crosshair
  * while reloading, and a white X (red on a kill) flashes for 0.2 s on a hit. Sizes are in screen pixels

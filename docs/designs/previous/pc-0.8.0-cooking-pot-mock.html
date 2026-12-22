@@ -70,7 +70,7 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const SRC = {"bg": "../../.local/vanilla-gui/furnace.png", "burn": "../../.local/vanilla-gui/burn_progress.png", "lit": "../../.local/vanilla-gui/lit_progress.png", "bowl": "../../.local/vanilla-gui/bowl.png", "wbucket": "../../.local/vanilla-gui/water_bucket.png", "bucket": "../../.local/vanilla-gui/bucket.png", "stew": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5ElEQVR4nGNgGAUUA0Zsgvba3P+xiR+8+hVDPSM2jX++sDHICXEzaPJwgMUzJ9sw5CXuYXj26z2GQUzImqXYBBnWLA1lWBuI0Hz9yw+w5knzXRhWugoygNTIizLBXciC7IJH776CFYM0gzSCAEgjCPxdsIdh1lkOhkfv3qJ4gQWZY2bwj+HRq7cMOx9BbAe5ZHruEbBhIMMlpN4y/Of4y8DwDUcYGChy/nfUY8MWfgyPXv1ieP7uL8PTd38YHr7+B9fHiK4Q5j8TFXYGOTE2uOYzd36C2ciasRrAgGYQDKBrHEYAACZaWUXytwtXAAAAAElFTkSuQmCC"};
+const SRC = {"bg": "../../../.local/vanilla-gui/furnace.png", "burn": "../../../.local/vanilla-gui/burn_progress.png", "lit": "../../../.local/vanilla-gui/lit_progress.png", "bowl": "../../../.local/vanilla-gui/bowl.png", "wbucket": "../../../.local/vanilla-gui/water_bucket.png", "bucket": "../../../.local/vanilla-gui/bucket.png", "stew": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5ElEQVR4nGNgGAUUA0Zsgvba3P+xiR+8+hVDPSM2jX++sDHICXEzaPJwgMUzJ9sw5CXuYXj26z2GQUzImqXYBBnWLA1lWBuI0Hz9yw+w5knzXRhWugoygNTIizLBXciC7IJH776CFYM0gzSCAEgjCPxdsIdh1lkOhkfv3qJ4gQWZY2bwj+HRq7cMOx9BbAe5ZHruEbBhIMMlpN4y/Of4y8DwDUcYGChy/nfUY8MWfgyPXv1ieP7uL8PTd38YHr7+B9fHiK4Q5j8TFXYGOTE2uOYzd36C2ciasRrAgGYQDKBrHEYAACZaWUXytwtXAAAAAElFTkSuQmCC"};
 const IMG = {}; let left = 0; window.addEventListener("error", () => {});
 for (const [k, v] of Object.entries(SRC)) { left++; const im = new Image(); im.onload = () => { if (--left === 0) render(); }; im.src = v; IMG[k] = im; }
 const OPTS = {

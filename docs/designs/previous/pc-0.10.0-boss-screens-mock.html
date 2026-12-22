@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>보스 아레나 전용 화면 시안 (2차): 파티 탭·입장 확인·로딩·아레나 판</title>
 <style>
-  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Noto KR"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   /* game client 1280x720, GUI scale 2: every size below is a real screen pixel */
@@ -162,8 +162,8 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const IC = "../../.local/party-mock/";
-const WORLD = "../../.local/vanilla-gun/range.png";
+const IC = "../../../.local/party-mock/";
+const WORLD = "../../../.local/vanilla-gun/range.png";
 
 const BOSS = {
   gravekeeper: { name: "무덤지기", color: "#5fe3e0", dark: "#0e2a2c", seal: "echo_shard.png", bar: "#3fa9ff", tip: "등불을 맞히면 좁아진 시야가 바로 돌아옵니다." },

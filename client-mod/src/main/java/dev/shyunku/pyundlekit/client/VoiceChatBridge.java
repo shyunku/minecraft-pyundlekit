@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 
 /**
  * Optional bridge to Simple Voice Chat (mod id "voicechat"), used by the voice settings tab
- * (docs/designs/pc-0.2.0-voice-settings-mock.html).
+ * (docs/designs/previous/pc-0.2.0-voice-settings-mock.html).
  *
  * <p>SVC's public client API is read-only, so changing settings goes through its internal
  * classes by reflection. Nothing here links against SVC at compile time: when SVC is missing

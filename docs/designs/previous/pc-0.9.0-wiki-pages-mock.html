@@ -70,8 +70,8 @@
   details.box { background: var(--grey); } details.box summary { font-weight: 700; cursor: pointer; margin-bottom: 8px; }
   .src { font-size: 13px; color: var(--t2); border-top: 1px solid var(--line); margin-top: 48px; padding-top: 16px; clear: both; }
 
-  .ic { display: inline-block; flex: none; background-image: url(../../.local/wiki-pages/mock/items.png); image-rendering: pixelated; }
-  .mb { display: inline-block; flex: none; background-image: url(../../.local/wiki-pages/mock/mobs.png); }
+  .ic { display: inline-block; flex: none; background-image: url(../../../.local/wiki-pages/mock/items.png); image-rendering: pixelated; }
+  .mb { display: inline-block; flex: none; background-image: url(../../../.local/wiki-pages/mock/mobs.png); }
 
   /* the info box */
   .inf { font-size: 14px; }
@@ -210,7 +210,7 @@ try { const s = JSON.parse(localStorage.getItem("wiki-pages-mock-2")); if (s) { 
 const save = () => { try { localStorage.setItem("wiki-pages-mock-2", JSON.stringify({ pick, notes })); } catch (e) {} };
 
 const el = id => document.getElementById(id);
-const P = "../../.local/wiki-pages/mock/";
+const P = "../../../.local/wiki-pages/mock/";
 const sprite = (cls, sheet, c) => (i, s = 32) => { const n = sheet.indexOf(i); return `<span class="${cls}" style="width:${s}px;height:${s}px;background-size:${c * s}px auto;background-position:${-(n % c) * s}px ${-Math.floor(n / c) * s}px"></span>`; };
 const ic = sprite("ic", D.isp, 16), mb = sprite("mb", D.msp, 10);
 const nm = i => D.names[i] || i;

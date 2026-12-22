@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>보스 아레나 HUD 시안 (3차): 보스 체력바·시간바·파티원 목록</title>
 <style>
-  @font-face { font-family: "Noto KR"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
-  @font-face { font-family: "Oxanium"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-500.ttf"); }
-  @font-face { font-family: "Oxanium7"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"); }
+  @font-face { font-family: "Noto KR"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  @font-face { font-family: "Oxanium"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-500.ttf"); }
+  @font-face { font-family: "Oxanium7"; src: url("../../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-700.ttf"); }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
   /* game client 1280x720, GUI scale 2: sizes are real screen pixels */
@@ -99,7 +99,7 @@
 <div class="toast" id="toast">복사했습니다</div>
 
 <script>
-const IC = "../../.local/party-mock/";
+const IC = "../../../.local/party-mock/";
 const BOSS = { gravekeeper: "무덤지기", ember_lord: "잿불 골렘", void_hunter: "공허의 사냥꾼" };
 const BOSSES = Object.keys(BOSS);
 const RAINBOW = ["#ff4444", "#ff9a2e", "#ffe14a", "#5fe36a", "#3fa9ff", "#4b5cff", "#b04cff"];

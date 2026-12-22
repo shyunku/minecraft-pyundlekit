@@ -342,7 +342,7 @@ public final class AchievementDefs {
         add(defs, "comeback_7d", "일주일 만의 귀환", "comeback_7d", 1, 150);
         add(defs, "comeback_14d", "2주면 강산이 변한다", "comeback_14d", 1, 200);
         add(defs, "no_death_week", "무사고 7일", "no_death_week", 1, 5000);
-        // ---- 0.2 review additions (docs/designs/achievements-review.html, round 1)
+        // ---- 0.2 review additions (docs/designs/previous/achievements-review.html, round 1)
         // 야생/탐험
         add(defs, "trial_first", "시련은 셀프", "trial_first", 1L, 300);
         add(defs, "ominous_vault", "불길한 예감은 틀리지 않아", "ominous_vault", 1L, 800);

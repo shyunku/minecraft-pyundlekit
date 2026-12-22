@@ -22,7 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /**
  * The Pyundle menu: dark translucent panel with tabs on the left
- * (layout confirmed in docs/designs/pc-0.2.0-client-menu-mock.html).
+ * (layout confirmed in docs/designs/previous/pc-0.2.0-client-menu-mock.html).
  */
 public final class PyundleMenuScreen extends Screen {
     /** Oxanium for Latin and digits, Noto Sans KR for Hangul (see MenuFont). */
@@ -49,7 +49,7 @@ public final class PyundleMenuScreen extends Screen {
     private static final int MARGIN = 6;
     private static final int ICON = 12;
 
-    /** Tab icons are vanilla items drawn at 12px (docs/designs/pc-0.2.0-menu-tab-icons-mock.html). */
+    /** Tab icons are vanilla items drawn at 12px (docs/designs/previous/pc-0.2.0-menu-tab-icons-mock.html). */
     private record Tab(String id, String label, ItemStack icon) {
     }
 

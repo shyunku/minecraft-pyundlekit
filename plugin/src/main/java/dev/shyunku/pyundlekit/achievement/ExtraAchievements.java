@@ -126,7 +126,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.BoundingBox;
 
 /**
- * The achievements added in the 0.2 review (docs/designs/achievements-review.html, round 1).
+ * The achievements added in the 0.2 review (docs/designs/previous/achievements-review.html, round 1).
  * Kept apart from AchievementService: this class only decides when a stat moves and leaves
  * storing, unlocking and announcing to the service.
  */
