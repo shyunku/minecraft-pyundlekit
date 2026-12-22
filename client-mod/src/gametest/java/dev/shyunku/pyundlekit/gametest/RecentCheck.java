@@ -164,7 +164,7 @@ public final class RecentCheck implements FabricClientGameTest {
         closeAndWait(context);
         String after = pistolTip(context);
         check("old pistol tooltip is rewritten: " + before + " -> " + after, before.contains("5 피해") && !after.contains("5 피해")
-            && after.contains("6 피해") && after.contains("장전 2초"));
+            && after.contains("7 피해") && after.contains("장전 2초"));
     }
 
     /** #35: the pistol fires in elytra flight, with a fixed spread of 20 that aiming does not narrow. */

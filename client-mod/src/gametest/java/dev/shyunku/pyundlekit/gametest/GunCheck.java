@@ -78,21 +78,21 @@ public final class GunCheck implements FabricClientGameTest {
         tap(context);
         context.waitTicks(10);
         float cow = health(context, 110.5, 115.5);
-        check("one tap: cow took 6 (health " + cow + "), magazine 7 (" + loaded(context) + ")", Math.abs(cow - 4) < 0.01 && loaded(context) == 7);
+        check("one tap: cow took 7 (health " + cow + "), magazine 7 (" + loaded(context) + ")", Math.abs(cow - 3) < 0.01 && loaded(context) == 7);
         check("one shot used one durability (" + damage(context) + ")", damage(context) == 1);
         context.waitTicks(20);
         tap(context);
         context.waitTicks(20);
         check("second tap kills the cow", health(context, 110.5, 115.5) <= 0);
 
-        // head hit: x1.25 (10 -> 2.5 health)
+        // head hit: x1.25 (10 -> 1.25 health)
         cmd(context, "summon cow 110.5 -60 115.5 {NoAI:1b}");
         cmd(context, "tp @s 110.5 -60 110.5 facing 110.5 -60.37 115.5");
         context.waitTicks(15);
         tap(context);
         context.waitTicks(10);
         float head = health(context, 110.5, 115.5);
-        check("head hit: cow took 7.5 (health " + head + ")", Math.abs(head - 2.5) < 0.01);
+        check("head hit: cow took 8.75 (health " + head + ")", Math.abs(head - 1.25) < 0.01);
         cmd(context, "kill @e[type=cow]");
         context.waitTicks(20);
 
@@ -273,7 +273,7 @@ public final class GunCheck implements FabricClientGameTest {
         boolean en = tip.contains("Power V") && tip.contains("Quick Charge III") && tip.contains("Piercing IV") && tip.contains("Flame")
             && tip.contains("Punch II") && tip.contains("Unbreaking III") && tip.contains("Mending");
         check("tooltip names them like vanilla (Power V ... Mending)", ko || en);
-        check("lore shows 8 damage and 1.4 s reload", tip.contains("8 피해") && tip.contains("장전 1.4초"));
+        check("lore shows 9 damage and 1.4 s reload", tip.contains("9 피해") && tip.contains("장전 1.4초"));
         context.runOnClient(client -> client.gameMode.handleContainerInput(client.player.containerMenu.containerId, 2, 0,
             net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, client.player));
         context.waitTicks(5);
@@ -294,7 +294,7 @@ public final class GunCheck implements FabricClientGameTest {
         context.waitTicks(32);
         check("Quick Charge III reloads within 32 ticks (" + loaded(context) + ")", loaded(context) == 8);
 
-        // Power V + Piercing + Flame: three cows in a row each take 8 and burn
+        // Power V + Piercing + Flame: three cows in a row each take 9 and burn
         cmd(context, "summon cow 110.5 -60 114.5 {NoAI:1b}");
         cmd(context, "summon cow 110.5 -60 116.5 {NoAI:1b}");
         cmd(context, "summon cow 110.5 -60 118.5 {NoAI:1b}");
@@ -310,8 +310,8 @@ public final class GunCheck implements FabricClientGameTest {
         float c3 = health(context, 110.5, 118.5);
         boolean fire = context.computeOnClient(client -> client.level.getEntitiesOfClass(net.minecraft.world.entity.animal.cow.Cow.class,
             new AABB(109, -61, 113, 112, -57, 120)).stream().filter(Entity::isOnFire).count() == 3);
-        check(String.format("Power V + Piercing: three cows hit for 8 (%.1f %.1f %.1f), Flame: all burning (%s)", c1, c2, c3, fire),
-            c1 > 0 && c1 <= 2.01 && c2 > 0 && c2 <= 2.01 && c3 > 0 && c3 <= 2.01 && fire);
+        check(String.format("Power V + Piercing: three cows hit for 9 (%.1f %.1f %.1f), Flame: all burning (%s)", c1, c2, c3, fire),
+            c1 > 0 && c1 <= 1.01 && c2 > 0 && c2 <= 1.01 && c3 > 0 && c3 <= 1.01 && fire);
         aimOff(context);
         cmd(context, "kill @e[type=cow]");
 
@@ -405,8 +405,8 @@ public final class GunCheck implements FabricClientGameTest {
         moveIn(context, true);
         ItemStack ground = resultSlot(context);
         String tip3 = tooltip(context, ground);
-        check("grindstone: no enchantments left (" + ground.getEnchantments().size() + "), lore back to 6 damage / 2 s",
-            !ground.isEmpty() && ground.getEnchantments().isEmpty() && tip3.contains("6 피해") && tip3.contains("장전 2초"));
+        check("grindstone: no enchantments left (" + ground.getEnchantments().size() + "), lore back to 7 damage / 2 s",
+            !ground.isEmpty() && ground.getEnchantments().isEmpty() && tip3.contains("7 피해") && tip3.contains("장전 2초"));
         close(context);
         cmd(context, "setblock 112 -60 104 air");
         cmd(context, "setblock 114 -60 104 air");

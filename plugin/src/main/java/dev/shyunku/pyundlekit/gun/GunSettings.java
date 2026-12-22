@@ -15,7 +15,7 @@ public final class GunSettings {
     public double underwaterRange = 4;
     public int bulletsPerCraft = 4;
 
-    public double damage = 6;
+    public double damage = 7;
     public int cooldownTicks = 10;
     public int magazine = 8;
     public int reloadTicks = 40;
