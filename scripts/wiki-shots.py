@@ -16,7 +16,7 @@ OUT = ROOT / ".local/wiki-shots"
 
 # picture in the wiki: (screenshot, crop box)
 CROPS = {
-    "menu-home": ("home", (0, 0, 1280, 400)),
+    "menu-home": ("home", (0, 0, 1280, 588)),
     "menu-friends": ("friends", (0, 0, 1280, 655)),
     "menu-coords": ("coords", (0, 0, 1280, 680)),
     "settings-hud": ("settings-hud", (0, 0, 1280, 600)),
