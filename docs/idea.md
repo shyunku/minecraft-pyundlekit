@@ -6,7 +6,7 @@
 
 | 내용 | 위치 |
 | --- | --- |
-| 앞으로 만들 것의 기획(정할 것, 수치, 논의) | 기획서 "편들 서버 커스텀 콘텐츠 기획서" (Claude Docs) |
+| 콘텐츠 기획과 결정, 오픈까지 남은 일 | 기획서 "편들 서버 커스텀 콘텐츠 기획서" (Claude Docs) |
 | 이미 들어간 기능의 플레이어 안내 | 위키 `wiki/docs` (mc-pyundle.shyunku.com) |
 | 플레이어에게 보여 주는 앞으로의 계획 | 위키 [향후 계획](../wiki/docs/info/roadmap.md) |
 | 서버 구성, 관리자 페이지, 운영 리스크 | [operations.md](operations.md) |
