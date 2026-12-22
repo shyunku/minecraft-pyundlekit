@@ -72,6 +72,7 @@ export default defineConfig({
           { text: mc('knowledge_book', '업적'), link: '/play/achievements' },
           { text: mc('adamantite_ingot', '새 광물'), link: '/play/ores' },
           { text: mc('pistol', '권총'), link: '/play/gun' },
+          { text: mc('gravekeeper_seal', '강화 몹·보스'), link: '/play/bosses' },
         ],
       },
       {
@@ -145,7 +146,7 @@ export default defineConfig({
       },
     },
     footer: {
-      message: '편들 클라 모드·서버 플러그인 0.10 기준',
+      message: '편들 클라 모드·서버 플러그인 0.11 기준',
     },
   },
 })

@@ -213,3 +213,41 @@ img.mc,
     display: flex;
   }
 }
+
+/* pictures of the elite mobs and bosses (/play/bosses) */
+.mob-shots,
+.boss-shots {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.mob-shots {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.boss-shots {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.mob-shots figure,
+.boss-shots figure {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  text-align: center;
+}
+.mob-shots img {
+  height: 130px;
+  margin: 0 auto;
+  object-fit: contain;
+  border: 0;
+}
+.boss-shots img {
+  width: 100%;
+  border-radius: 4px;
+}
+.mob-shots figcaption,
+.boss-shots figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
