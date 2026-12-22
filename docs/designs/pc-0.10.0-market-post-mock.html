@@ -5,8 +5,8 @@
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="62">
 <meta name="doc-state" content="open">
-<title>자유시장 제안 올리기 시안</title>
-<meta name="claude:search" content="Interactive mock of a window for posting a trade offer in a game client. The reader picks up, splits, drags and shift-clicks items between an inventory and an offer box, chooses wanted items from a searchable list, sets their counts, compares window styles in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
+<title>자유시장 제안 올리기 시안 2차</title>
+<meta name="claude:search" content="Interactive mock of a window for posting a trade offer in a game client. The reader picks up, splits, drags and shift-clicks items between an inventory and an offer box, chooses wanted items from a searchable list, sets their counts, compares search field colours in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
 <meta name="viewport" content="width=device-width">
 <style>
   /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
@@ -45,8 +45,8 @@
   .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
   .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
   .toast.show { opacity: 1; }
-  #search { position: absolute; display: none; height: 24px; margin: 0; padding: 0 6px; border: 0; outline: 0; background: transparent; color: #fff; font: 17px "Oxanium PK", "Noto PK", sans-serif; }
-  #search::placeholder { color: #707070; }
+  #search { position: absolute; display: none; height: 24px; margin: 0; padding: 0 7px; border: 0; outline: 0; background: transparent; font: 14px "Oxanium PK", "Noto PK", sans-serif; }
+  #search::placeholder { color: var(--ph); }
 </style>
 </head>
 <body>
@@ -54,7 +54,7 @@
 <aside class="note">
   <div class="note-top">
     <button id="copy">결과 복사</button>
-    <p>창은 실제처럼 됩니다: 집기, 우클릭으로 나누기, 드래그로 나눠 담기, Shift+클릭, 더블클릭, 숫자키. Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
+    <p>내놓는 물건과 인벤토리는 상자와 똑같이 됩니다: 좌·우클릭, 드래그, Shift+클릭, 더블클릭, Shift+더블클릭, 숫자키, Q, Ctrl+Q, 창 밖에 버리기. Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
   </div>
   <div class="manual" id="manual">자동 복사가 막혀 있습니다. 아래 글이 선택되어 있으니 Ctrl+C를 누르세요.<textarea id="manualText" readonly></textarea></div>
   <div class="note-list" id="noteList"></div>
@@ -70,28 +70,18 @@ const ITEMS = window.ITEMS || [["diamond", "다이아몬드"], ["iron_ingot", "�
 const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), nameOf = id => (ITEMS[INDEX[id]] || [id, id])[1], ours = id => id.startsWith("pyundlekit:");
 const maxOf = id => /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|_boat|_raft|_bucket|_bed|_horse_armor|minecart|pistol|cooking_pot|shulker_box|_smithing_template)$|^(bow|crossbow|shield|elytra|trident|mace|shears|fishing_rod|flint_and_steel|potion|music_disc.*|totem_of_undying|saddle|cake)$/.test(id) ? 1 : /^(ender_pearl|snowball|egg|bucket|honey_bottle|armor_stand)$|_sign$|_banner$/.test(id) ? 16 : 64;
 const OPTS = {
-  style: { title: "창 모양", list: [
-    { id: "old", name: "작은 창", old: true, desc: "메뉴 안에 뜨는 창. 인벤토리 칸이 보통의 절반 크기 (캡처)" },
-    { id: "gray", name: "회색 창", rec: true, desc: "직접 거래 창과 같은 모양. 칸 크기와 조작이 상자를 열었을 때와 같음" },
-    { id: "dark", name: "어두운 창", desc: "편들 메뉴와 같은 색. 칸 크기와 조작은 회색 창과 같음" },
+  field: { title: "검색창과 숫자 칸 색", list: [
+    { id: "black", name: "검은 칸", old: true, desc: "마인크래프트 기본 입력 칸 색" },
+    { id: "slot", name: "물건 칸과 같은 회색", rec: true, desc: "창의 다른 칸과 같은 색에 흰 글씨" },
+    { id: "light", name: "밝은 칸", desc: "창보다 밝은 색에 검은 글씨. 입력 칸인 것이 가장 잘 보임" },
   ]},
-  list: { title: "원하는 물건 고르는 곳", list: [
-    { id: "old", name: "검색 줄만", old: true, desc: "이름을 검색하면 그 아래 두 줄까지만 나옴" },
-    { id: "side", name: "오른쪽에 전체 목록", rec: true, desc: "모든 물건이 늘 펼쳐져 있음. 휠로 훑거나 검색으로 좁힘" },
-    { id: "over", name: "인벤토리 자리에 목록", desc: "원하는 물건 칸을 누르면 인벤토리 대신 목록이 열림. 창은 작지만 오가야 함" },
-  ]},
-  count: { title: "원하는 개수 정하기", list: [
-    { id: "old", name: "눌러서 더하기", old: true, desc: "칸을 누르면 +1, Shift +16, 우클릭 -1, 휠. 숫자를 바로 적을 수는 없음" },
-    { id: "number", name: "숫자로 적기", rec: true, desc: "물건을 고르면 아래 칸에 숫자를 바로 적음. - + 단추와 휠도 되고, 우클릭하면 빠짐" },
-    { id: "hold", name: "집어서 놓기", desc: "크리에이티브처럼 목록에서 한 묶음을 집어 칸에 놓음. 우클릭은 1개씩, 한 칸에 한 묶음까지" },
-  ]},
-  ours: { title: "원하는 물건에 편들 아이템", list: [
-    { id: "old", name: "바닐라 물건만", old: true, desc: "아다만타이트나 요리는 원하는 물건으로 걸 수 없음" },
-    { id: "on", name: "편들 아이템도 포함", rec: true, desc: "아다만타이트, 요리, 총알 같은 서버 아이템이 목록 맨 앞에 나옴" },
+  all: { title: "시안 전체", list: [
+    { id: "go", name: "이대로 확정", desc: "이 모습으로 만들기 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
   ]},
 };
-const KEY = "pyundle-market-mock-1";
-let pick = { style: "gray", list: "side", count: "number", ours: "on" }, notes = {};
+const KEY = "pyundle-market-mock-2";
+let pick = { field: "slot" }, notes = {};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes; } } catch (e) {}
 const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
 
@@ -145,10 +135,10 @@ let offers = [
   { who: "나", c: ACCENT, ago: "2시간 전", mine: true, give: [st("bread", 16)], want: [st("coal", 8), st("torch", 16)] },
   { who: "나", c: ACCENT, ago: "1일 전", mine: true, done: "체결 · 길동와 거래함", give: [st("cobblestone", 64)], want: [st("iron_ingot", 2)] },
 ];
-let page = "post", give = Array(9).fill(null), want = Array(9).fill(null), held = null, ghost = false, sel = -1, fresh1 = false, focus = null, listOpen = false, scroll = 0, editing = null;
-let mouse = [-1, -1], hits = [], cands = [], news = [], slots = [], drag = null, lastClick = [null, 0], barDrag = null;
+let page = "post", give = Array(9).fill(null), want = Array(9).fill(null), held = null, sel = -1, fresh1 = false, focus = null, scroll = 0, editing = null;
+let mouse = [-1, -1], hits = [], cands = [], news = [], slots = [], drag = null, lastMoved = null, lastClick = [null, 0], barDrag = null;
 // start with something in the window
-give[0] = inv[11]; inv[11] = null; give[1] = inv[18]; inv[18] = null; want[0] = st("iron_ingot", 64); want[1] = st("emerald", 5); sel = 0; fresh1 = true;
+give[0] = inv[11]; inv[11] = null; give[1] = inv[18]; inv[18] = null; want[0] = st("iron_ingot", 64); want[1] = st("pyundlekit:adamantite_fragment", 5); sel = 0; fresh1 = true;
 
 const hit = (x, y, w, h, run) => hits.push({ x, y, w, h, run });
 const cand = (k, x, y, w, h) => cands.push({ k, x, y, w, h });
@@ -161,41 +151,37 @@ function putInto(arr, idx, stack) { // fills equal stacks first, then empty slot
   for (const i of idx) if (stack.n && !arr[i]) { arr[i] = { id: stack.id, n: stack.n }; stack.n = 0; }
   return stack.n ? stack : null;
 }
-const ALLINV = [...Array(27).keys()].map(i => i + 9).concat([...Array(9).keys()]);
+const ALLINV = [...Array(27).keys()].map(i => i + 9).concat([...Array(9).keys()]), BACK = [...ALLINV].reverse(); // a chest sends stacks back from the last hotbar slot up
 const NINE = [...Array(9).keys()];
-const openWant = () => { if (pick.list === "over") listOpen = true; };
+const LIMIT = 64;
 function addWant(id, n) {
-  let i = want.findIndex(w => w && w.id === id), isNew = i < 0;
-  if (isNew) { i = want.findIndex(w => !w); if (i < 0) { flash("원하는 물건은 9가지까지입니다"); return; } want[i] = st(id, 0); }
-  want[i].n = Math.min(2304, want[i].n + n); sel = i; fresh1 = true; focus = pick.count === "number" ? "count" : null;
+  let i = want.findIndex(w => w && w.id === id);
+  if (i < 0) { i = want.findIndex(w => !w); if (i < 0) { flash("원하는 물건은 9가지까지입니다"); return; } want[i] = st(id, 0); }
+  want[i].n = Math.min(LIMIT, want[i].n + n); sel = i; fresh1 = true; focus = "count";
 }
-function changeWant(i, d) { if (!want[i]) return; want[i].n = Math.min(2304, want[i].n + d); if (want[i].n <= 0) dropWant(i); }
+function turn(i, d) { const w = want[i]; if (w) { w.n = ((w.n - 1 + d) % LIMIT + LIMIT) % LIMIT + 1; sel = i; fresh1 = true; } } // 64 + 1 is 1, 1 - 1 is 64
 function dropWant(i) { want.splice(i, 1); want.push(null); sel = Math.min(sel, want.filter(Boolean).length - 1); fresh1 = true; }
 
 /* ---- the window */
-const isDark = () => pick.style === "dark";
-const ink = () => isDark() ? MUTED : "#404040";
+const INK = "#404040";
 function panel(x, y, w, h) {
-  if (isDark()) { fill(x, y, x + w, y + h, "rgba(24,27,32,.94)"); outline(x, y, w, h, wh(0x30)); return; }
   fill(x - 1, y - 1, x + w + 1, y + h + 1, "#000"); fill(x, y, x + w, y + h, "#C6C6C6");
   fill(x, y, x + w - 1, y + 1, "#FFF"); fill(x, y, x + 1, y + h - 1, "#FFF"); fill(x + 1, y + h - 1, x + w, y + h, "#555"); fill(x + w - 1, y + 1, x + w, y + h, "#555");
 }
-function frame(x, y) {
-  if (isDark()) { fill(x, y, x + 17, y + 17, wh(0x1A)); return; }
-  fill(x, y, x + 18, y + 18, "#8B8B8B"); fill(x, y, x + 17, y + 1, "#373737"); fill(x, y, x + 1, y + 17, "#373737"); fill(x + 1, y + 17, x + 18, y + 18, "#FFF"); fill(x + 17, y + 1, x + 18, y + 18, "#FFF");
+function inset(x, y, w, h, c) { fill(x, y, x + w, y + h, c); fill(x, y, x + w - 1, y + 1, "#373737"); fill(x, y, x + 1, y + h - 1, "#373737"); fill(x + 1, y + h - 1, x + w, y + h, "#FFF"); fill(x + w - 1, y + 1, x + w, y + h, "#FFF"); }
+const frame = (x, y) => inset(x, y, 18, 18, "#8B8B8B");
+function glow(x, y) { if (over(x, y, 18, 18)) fill(x + 1, y + 1, x + 17, y + 17, "rgba(255,255,255,.5)"); }
+const FIELD = { black: ["#000", "#FFF", "#707070", "#2B5FD9"], slot: ["#8B8B8B", "#FFF", "#D4D4D4", "#4A6FC9"], light: ["#E8E8E8", "#202020", "#808080", "#9DB8F2"] }; // back, text, hint, selection
+function field(x, y, w, h, on) {
+  if (pick.field === "black") { fill(x, y, x + w, y + h, on ? "#FFF" : "#A0A0A0"); fill(x + 1, y + 1, x + w - 1, y + h - 1, "#000"); return; }
+  inset(x, y, w, h, FIELD[pick.field][0]); if (on) outline(x, y, w, h, "#FFF");
 }
-function glow(x, y) { if (over(x, y, 18, 18)) fill(x + 1, y + 1, x + 17, y + 17, isDark() ? wh(0x38) : "rgba(255,255,255,.5)"); }
-function btn(label, x, y, w, h, on, run, main) {
+function btn(label, x, y, w, h, on, run) {
   const hot = on && over(x, y, w, h);
-  if (isDark()) {
-    fill(x, y, x + w, y + h, wh(!on ? 0x12 : hot ? 0x47 : 0x26)); if (main) outline(x, y, w, h, on ? GREEN : wh(0x20)); text(label, x + (w - width(label)) / 2, y + (h - 8) / 2, !on ? DIM : main ? GREEN : TEXT);
-  } else {
-    fill(x - 1, y - 1, x + w + 1, y + h + 1, hot ? "#FFF" : "#000");
-    if (!on) fill(x, y, x + w, y + h, "#3A3A3A");
-    else { fill(x, y, x + w, y + h, hot ? "#7D8BB5" : "#6F6F6F"); fill(x, y, x + w, y + 1, hot ? "#BCC6FF" : "#AAA"); fill(x, y, x + 1, y + h, hot ? "#BCC6FF" : "#AAA"); fill(x, y + h - 1, x + w, y + h, hot ? "#4E5A86" : "#555"); fill(x + w - 1, y, x + w, y + h, hot ? "#4E5A86" : "#555"); }
-    text(label, x + (w - width(label)) / 2, y + (h - 8) / 2, on ? "#FFF" : "#A0A0A0", 8.5, on);
-  }
-  if (on) hit(x, y, w, h, run);
+  fill(x - 1, y - 1, x + w + 1, y + h + 1, hot ? "#FFF" : "#000");
+  if (!on) fill(x, y, x + w, y + h, "#3A3A3A");
+  else { fill(x, y, x + w, y + h, hot ? "#7D8BB5" : "#6F6F6F"); fill(x, y, x + w, y + 1, hot ? "#BCC6FF" : "#AAA"); fill(x, y, x + 1, y + h, hot ? "#BCC6FF" : "#AAA"); fill(x, y + h - 1, x + w, y + h, hot ? "#4E5A86" : "#555"); fill(x + w - 1, y, x + w, y + h, hot ? "#4E5A86" : "#555"); hit(x, y, w, h, run); }
+  text(label, x + (w - width(label)) / 2, y + (h - 8) / 2, on ? "#FFF" : "#A0A0A0", 8.5, on);
 }
 function preview() { // what a drag would leave in each slot
   if (!drag || drag.list.length < 2) return null;
@@ -210,17 +196,14 @@ function slot(a, i, x, y, pv) {
   if (pv && pv.map.has(a + i)) fill(x + 1, y + 1, x + 17, y + 17, "rgba(255,255,255,.35)"); else glow(x, y);
   if (s && !held && over(x, y, 18, 18)) tip = [[nameOf(s.id)]].concat(s.kept ? [[s.out ? "누르면 그대로 둠" : "올려 둔 물건. 누르면 뺌", "#A0A0A0"], ["고치기를 눌러야 돌아옴", "#A0A0A0"]] : []);
 }
-let view = [], cols = 9;
-function filtered() {
-  const q = box.value.trim().toLowerCase(), all = ITEMS.filter(e => pick.ours === "on" || !ours(e[0]));
-  return q ? all.filter(e => e[1].toLowerCase().includes(q) || e[0].includes(q)) : pick.list === "old" ? [] : all;
-}
+let view = [];
+function filtered() { const q = box.value.trim().toLowerCase(); return q ? ITEMS.filter(e => e[1].toLowerCase().includes(q) || e[0].includes(q)) : ITEMS; }
 function searchBox(x, y, w) {
-  fill(x, y, x + w, y + 12, focus === "search" ? "#FFF" : "#A0A0A0"); fill(x + 1, y + 1, x + w - 1, y + 11, "#000");
+  field(x, y, w, 12, focus === "search"); const c = FIELD[pick.field]; box.style.color = c[1]; box.style.setProperty("--ph", c[2]);
   Object.assign(box.style, { display: "block", left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px" }); hits.push({ x, y, w, h: 12 });
 }
-function grid(x, y, rows, track) {
-  view = filtered(); const max = Math.max(0, Math.ceil(view.length / 9) - rows); scroll = Math.max(0, Math.min(max, scroll));
+function grid(x, y, rows) {
+  view = filtered(); const max = Math.max(0, Math.ceil(view.length / 9) - rows), h = rows * 18, tx = x + 166; scroll = Math.max(0, Math.min(max, scroll));
   for (let i = 0; i < rows * 9; i++) {
     const sx = x + i % 9 * 18, sy = y + (i / 9 | 0) * 18, e = view[scroll * 9 + i]; frame(sx, sy);
     if (!e) continue;
@@ -228,64 +211,41 @@ function grid(x, y, rows, track) {
     if (over(sx, sy, 18, 18) && !held) tip = [[e[1]]].concat(ours(e[0]) ? [["편들 아이템", "#5555FF"]] : []);
     slots.push({ a: "list", i: e[0], x: sx, y: sy });
   }
-  hits.push({ x, y, w: 162, h: rows * 18 });
-  if (!view.length && box.value.trim()) text("찾는 물건이 없습니다", x + 40, y + rows * 9 - 4, isDark() ? MUTED : "#FFF");
-  if (track) {
-    const tx = x + 166, h = rows * 18; fill(tx, y, tx + 9, y + h, isDark() ? wh(0x12) : "#8B8B8B"); if (!isDark()) { fill(tx, y, tx + 9, y + 1, "#373737"); fill(tx, y, tx + 1, y + h, "#373737"); fill(tx + 1, y + h - 1, tx + 9, y + h, "#FFF"); fill(tx + 8, y + 1, tx + 9, y + h, "#FFF"); }
-    const ty = y + 1 + Math.round((h - 17) * (max ? scroll / max : 0)); fill(tx + 1, ty, tx + 8, ty + 15, isDark() ? wh(0x55) : "#C6C6C6"); if (!isDark()) { fill(tx + 1, ty, tx + 8, ty + 1, "#FFF"); fill(tx + 7, ty, tx + 8, ty + 15, "#555"); fill(tx + 1, ty + 14, tx + 8, ty + 15, "#555"); }
-    hits.push({ x: tx, y, w: 9, h, bar: { y, h, max } });
-  }
+  hits.push({ x, y, w: 162, h });
+  if (!view.length) text("찾는 물건이 없습니다", x + 81 - width("찾는 물건이 없습니다") / 2, y + h / 2 - 4, "#FFF");
+  inset(tx, y, 9, h, "#8B8B8B"); const ty = y + 1 + Math.round((h - 17) * (max ? scroll / max : 0)); fill(tx + 1, ty, tx + 8, ty + 15, "#C6C6C6"); fill(tx + 1, ty, tx + 8, ty + 1, "#FFF"); fill(tx + 7, ty, tx + 8, ty + 15, "#555"); fill(tx + 1, ty + 14, tx + 8, ty + 15, "#555");
+  hits.push({ x: tx, y, w: 9, h, bar: { y, h, max } });
 }
 function drawPost() {
-  back("blank"); slots = [];
-  const old = pick.list === "old", side = pick.list === "side", W = 176, extra = old ? 52 : 0, H = 222 + extra, x = side ? 132 : 232, y = (360 - H) / 2 | 0, d = isDark(), pv = preview();
+  back("blank");
+  const W = 176, H = 222, x = 132, y = 69, wx = x + 115, pv = preview(), w = want[sel], cy = y + 92;
   panel(x, y, W, H);
-  text(editing ? "제안 고치기" : "제안 올리기", x + 8, y + 6, d ? TEXT : "#404040"); cand("style", x, y, W, 17);
-  text("내놓는 물건", x + 8, y + 24, ink()); right("원하는 물건", x + W - 8, y + 24, ink());
-  text("⇄", x + 88 - width("⇄", 12.75) / 2, y + 54, ink(), 12.75);
+  text(editing ? "제안 고치기" : "제안 올리기", x + 8, y + 6, INK); text("내놓는 물건", x + 8, y + 24, INK); right("원하는 물건", x + W - 8, y + 24, INK);
+  text("⇄", x + 88 - width("⇄", 12.75) / 2, y + 54, INK, 12.75);
   for (const i of NINE) slot("give", i, x + 7 + i % 3 * 18, y + 35 + (i / 3 | 0) * 18, pv);
-  hits.push({ x: x + 7, y: y + 35, w: 54, h: 54 });
-  const wx = x + 115;
+  hits.push({ x: x + 7, y: y + 35, w: 54, h: 54 }, { x: wx, y: y + 35, w: 54, h: 54 });
   for (const i of NINE) {
-    const sx = wx + i % 3 * 18, sy = y + 35 + (i / 3 | 0) * 18, w = want[i]; frame(sx, sy); slots.push({ a: "want", i, x: sx, y: sy });
-    if (w) item(w, sx + 1, sy + 1); glow(sx, sy);
-    if (w && i === sel && pick.count === "number") outline(sx, sy, d ? 17 : 18, d ? 17 : 18, d ? ACCENT : "#FFF");
-    if (over(sx, sy, 18, 18) && !held) tip = w ? [[nameOf(w.id) + (w.n > 64 ? ` ×${w.n}` : "")]].concat(ours(w.id) ? [["편들 아이템", "#5555FF"]] : []) : pick.list === "over" && !listOpen ? [["누르면 물건 목록이 열림"]] : tip;
+    const sx = wx + i % 3 * 18, sy = y + 35 + (i / 3 | 0) * 18, e = want[i]; frame(sx, sy); slots.push({ a: "want", i, x: sx, y: sy });
+    if (e) item(e, sx + 1, sy + 1); glow(sx, sy); if (e && i === sel) outline(sx, sy, 18, 18, "#FFF");
+    if (e && over(sx, sy, 18, 18) && !held) tip = [[nameOf(e.id)]].concat(ours(e.id) ? [["편들 아이템", "#5555FF"]] : [], [["누르면 개수, 우클릭하면 뺌", "#A0A0A0"]]);
   }
-  hits.push({ x: wx, y: y + 35, w: 54, h: 54 });
-  if (pick.count === "number") {
-    const w = want[sel], cy = y + 92;
-    btn("-", wx, cy, 11, 11, !!w, () => { changeWant(sel, -1); fresh1 = true; }); btn("+", wx + 43, cy, 11, 11, !!w, () => { changeWant(sel, 1); fresh1 = true; });
-    fill(wx + 13, cy - 1, wx + 41, cy + 12, focus === "count" && w ? "#FFF" : "#A0A0A0"); fill(wx + 14, cy, wx + 40, cy + 11, "#000");
-    if (w) { const s = String(w.n), tw = width(s), tx = wx + 27 - tw / 2; if (focus === "count" && fresh1) fill(tx - 1, cy + 1, tx + tw + 1, cy + 10, "#2B5FD9"); text(s, tx, cy + 1.5, "#FFF"); if (focus === "count" && !fresh1 && Date.now() % 1000 < 500) fill(tx + tw, cy + 2, tx + tw + .5, cy + 9, "#FFF"); hit(wx + 13, cy - 1, 28, 13, () => { focus = "count"; fresh1 = true; box.blur(); }); }
-    cand("count", wx - 1, cy - 2, 56, 15); fresh(wx - 1, cy - 2, 56, 15);
-  } else cand("count", x + W - 9 - width("원하는 물건"), y + 21, width("원하는 물건") + 3, 13);
-  let by = y + 107;
-  if (old) { searchBox(x + 7, by, 162); cand("list", x + 7, by, 100, 12); cand("ours", x + 107, by, 62, 12); grid(x + 7, by + 14, 2); by += extra; }
-  const ok = give.some(s => s && !s.out) && want.some(Boolean);
-  btn(editing ? "고치기" : "올리기", x + 7, by, 54, 18, ok, submit, true); btn("취소", x + 115, by, 54, 18, true, close);
-  if (ok && over(x + 7, by, 54, 18)) tip = [["물건은 서버가 맡아 둡니다"], ["제안을 지우면 돌려받습니다", "#A0A0A0"]];
-  const iy = y + 128 + extra;
-  if (pick.list === "over" && listOpen) {
-    btn("인벤토리", x + 169 - 46, iy - 1, 46, 11, true, () => { listOpen = false; focus = null; box.blur(); });
-    searchBox(x + 7, iy - 1, 112); cand("list", x + 7, iy - 1, 60, 12); cand("ours", x + 67, iy - 1, 52, 12); grid(x + 7, iy + 11, 4); fresh(x + 5, iy - 3, 166, 88);
-  } else {
-    if (pick.list === "over") { cand("list", x + 115, y + 35, 54, 54); cand("ours", x + 100, y + 6, 68, 11); }
-    text("인벤토리", x + 8, iy, ink());
-    for (let i = 9; i < 36; i++) slot("inv", i, x + 7 + i % 9 * 18, iy + 11 + ((i / 9 | 0) - 1) * 18, pv);
-    for (const i of NINE) slot("inv", i, x + 7 + i * 18, iy + 69, pv);
-    hits.push({ x: x + 7, y: iy + 11, w: 162, h: 54 }, { x: x + 7, y: iy + 69, w: 162, h: 18 });
+  btn("-", wx, cy, 11, 11, !!w, () => turn(sel, -1)); btn("+", wx + 43, cy, 11, 11, !!w, () => turn(sel, 1));
+  field(wx + 13, cy - 1, 28, 13, focus === "count" && w);
+  if (w) {
+    const c = FIELD[pick.field], s = w.n ? String(w.n) : "", tw = width(s), tx = wx + 27 - tw / 2; if (focus === "count" && fresh1) fill(tx - 1, cy + 1, tx + tw + 1, cy + 10, c[3]); text(s, tx, cy + 1.5, c[1]);
+    if (focus === "count" && !fresh1 && Date.now() % 1000 < 500) fill(tx + tw, cy + 2, tx + tw + .5, cy + 9, c[1]); hit(wx + 13, cy - 1, 28, 13, () => { focus = "count"; fresh1 = true; });
   }
-  if (side) {
-    const lx = x + W + 4, lw = 188; panel(lx, y, lw, H); text("물건 목록", lx + 8, y + 6, d ? TEXT : "#404040");
-    searchBox(lx + 7, y + 18, 175); grid(lx + 7, y + 34, 10, true);
-    cand("list", lx, y, 70, 32); cand("ours", lx + 70, y, lw - 70, 32); fresh(lx - 1, y - 1, lw + 2, H + 2);
-  }
+  cand("field", wx + 12, cy - 2, 30, 15); fresh(wx - 1, cy - 2, 56, 15);
+  const ok = give.some(s => s && !s.out) && want.some(Boolean), by = y + 107, iy = y + 128;
+  btn(editing ? "고치기" : "올리기", x + 7, by, 54, 18, ok, submit); btn("취소", x + 115, by, 54, 18, true, close);
+  if (ok && !held && over(x + 7, by, 54, 18)) tip = [["물건은 서버가 맡아 둡니다"], ["제안을 지우면 돌려받습니다", "#A0A0A0"]];
+  text("인벤토리", x + 8, iy, INK);
+  for (let i = 9; i < 36; i++) slot("inv", i, x + 7 + i % 9 * 18, iy + 11 + ((i / 9 | 0) - 1) * 18, pv);
+  for (const i of NINE) slot("inv", i, x + 7 + i * 18, iy + 69, pv);
+  hits.push({ x: x + 7, y: iy + 11, w: 162, h: 54 }, { x: x + 7, y: iy + 69, w: 162, h: 18 });
+  const lx = x + W + 4; panel(lx, y, 188, H); text("물건 목록", lx + 8, y + 6, INK);
+  searchBox(lx + 7, y + 18, 175); cand("field", lx + 7, y + 18, 175, 12); grid(lx + 7, y + 34, 10); fresh(lx - 1, y - 1, 190, H + 2);
   if (held) { const n = pv ? pv.left : held.n; if (n > 0) item(st(held.id, n), mouse[0] - 8, mouse[1] - 8); }
-}
-function drawOld() {
-  back("old"); slots = [];
-  hit(437, 270, 24, 14, () => { flash("지금 화면은 캡처입니다"); }); cand("style", 171, 81, 299, 14); cand("list", 328, 173, 134, 13); cand("count", 171, 255, 220, 12); cand("ours", 328, 100, 57, 12);
 }
 function drawMenu() {
   back(page + "-blank");
@@ -311,23 +271,23 @@ function small(label, x, y, run, main) { const w = width(label) + 10; fill(x, y,
 
 function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0); hits = []; cands = []; news = []; slots = []; tip = null; box.style.display = "none";
-  if (page !== "post") drawMenu(); else if (pick.style === "old") drawOld(); else drawPost();
+  if (page === "post") drawPost(); else drawMenu();
   if (!held) drawTip();
   const z = (b, c) => `<div class="z ${c}" style="left:${b.x * 2}px;top:${b.y * 2}px;width:${b.w * 2}px;height:${b.h * 2}px"></div>`;
   el("zones").innerHTML = hits.map(h => z(h, "clk")).join("") + cands.map(c => z(c, "cand")).join("") + news.map(c => z(c, "new")).join("");
 }
 
 /* ---- opening, closing, posting */
-function reset() { give = Array(9).fill(null); want = Array(9).fill(null); held = null; ghost = false; sel = -1; focus = null; listOpen = false; scroll = 0; box.value = ""; box.blur(); drag = null; }
+function reset() { give = Array(9).fill(null); want = Array(9).fill(null); held = null; sel = -1; focus = null; scroll = 0; box.value = ""; box.blur(); drag = null; }
 function go(to) { page = to; hideTip(); draw(); }
-function openPost() { reset(); editing = null; go("post"); if (pick.style === "old") flash("지금 화면은 캡처입니다"); }
+function openPost() { reset(); editing = null; go("post"); }
 function openEdit(o) { reset(); editing = o; o.give.forEach((s, i) => give[i] = { ...s, kept: true }); o.want.forEach((s, i) => want[i] = { ...s }); sel = 0; fresh1 = true; go("post"); }
-function close() { if (held && !ghost) putInto(inv, ALLINV, held); give.forEach(s => { if (s && !s.kept) putInto(inv, ALLINV, { ...s }); }); reset(); editing = null; go("mine"); }
+function close() { if (held) putInto(inv, ALLINV, held); give.forEach(s => { if (s && !s.kept) putInto(inv, ALLINV, { ...s }); }); reset(); editing = null; go("mine"); }
 function submit() {
-  if (held && !ghost) putInto(inv, ALLINV, held);
+  if (held) putInto(inv, ALLINV, held);
   give.forEach(s => { if (s && s.out) putInto(inv, ALLINV, st(s.id, s.n)); });
-  const merged = []; want.filter(Boolean).forEach(w => { const m = merged.find(e => e.id === w.id); if (m) m.n += w.n; else merged.push({ ...w }); });
-  const o = { who: "나", c: ACCENT, ago: "방금", mine: true, give: give.filter(s => s && !s.out).map(s => st(s.id, s.n)), want: merged };
+  want.forEach(w => { if (w && !w.n) w.n = 1; });
+  const o = { who: "나", c: ACCENT, ago: "방금", mine: true, give: give.filter(s => s && !s.out).map(s => st(s.id, s.n)), want: want.filter(Boolean).map(w => ({ ...w })) };
   if (editing) Object.assign(editing, { give: o.give, want: o.want }); else offers.unshift(o);
   flash(editing ? "제안을 고쳤어요" : "제안을 올렸어요"); reset(); editing = null; go("mine");
 }
@@ -337,31 +297,25 @@ const at = (list, x, y) => list.filter(z => x >= z.x && x < z.x + z.w && y >= z.
 let shift = false, last = [0, 0], typed = 0;
 function gui(e) { const r = el("game").getBoundingClientRect(); return [(e.clientX - r.left) / 2, (e.clientY - r.top) / 2]; }
 const canTake = (s, stack) => { const c = store(s.a)[s.i]; return !(c && c.kept) && (!c || same(c, stack) && c.n < maxOf(c.id)); };
+const inWindow = () => over(131, 68, 370, 224);
+function fall(stack, n) { flash(`${nameOf(stack.id)} ${n}개를 바닥에 버림`); stack.n -= n; }
 function press(e) {
-  const s = hoverSlot(), b = e.button, sh = e.shiftKey, h = at(hits, ...mouse), dbl = s && lastClick[0] === s.a + s.i && Date.now() - lastClick[1] < 260 && b === 0; lastClick = [s ? s.a + s.i : null, Date.now()];
+  const s = hoverSlot(), b = e.button, sh = e.shiftKey, h = at(hits, ...mouse), key = s ? s.a + s.i : null, dbl = s && lastClick[0] === key && Date.now() - lastClick[1] < 260 && b === 0; lastClick = [key, Date.now()];
   if (e.target !== box) { box.blur(); if (focus === "search") focus = null; }
   if (h && h.bar) { barDrag = h.bar; moveBar(); return; }
-  if (!s) { if (h && h.run && b === 0) h.run(); else if (ghost) { held = null; ghost = false; } else if (e.target !== box) focus = null; return; }
-  if (s.a === "list") {
-    const max = maxOf(s.i); if (held && !ghost) return;
-    if (pick.count === "hold") { held = b === 2 && ghost && held.id === s.i ? st(s.i, Math.max(1, held.n - 1)) : st(s.i, b === 2 ? 1 : max); ghost = true; return; }
-    if (b === 2) { const i = want.findIndex(w => w && w.id === s.i); if (i >= 0) changeWant(i, -1); return; }
-    addWant(s.i, sh ? max : 1); return;
-  }
-  if (s.a === "want") {
-    if (held && ghost) { const w = want[s.i]; if (w && w.id !== held.id) want[s.i] = null; const cur = want[s.i], room = maxOf(held.id) - (cur ? cur.n : 0), n = Math.min(room, b === 2 ? 1 : held.n); if (n > 0) { if (cur) cur.n += n; else want[s.i] = st(held.id, n); held.n -= n; if (!held.n) { held = null; ghost = false; } } return; }
-    if (held) return;
-    if (!want[s.i]) { openWant(); return; }
-    if (pick.count === "hold") { if (b === 2) { want[s.i].n--; if (!want[s.i].n) want[s.i] = null; } else { held = want[s.i]; ghost = true; want[s.i] = null; } return; }
-    if (pick.count === "old") { changeWant(s.i, b === 2 ? -1 : sh ? 16 : 1); return; }
-    if (b === 2) dropWant(s.i); else { sel = s.i; focus = "count"; fresh1 = true; }
+  if (!s) {
+    if (h && h.run && b === 0) h.run(); else if (e.target !== box) focus = null;
+    if (page === "post" && held && !inWindow()) { fall(held, b === 2 ? 1 : held.n); if (!held.n) held = null; }
     return;
   }
-  focus = null; if (ghost) { held = null; ghost = false; return; }
-  const arr = store(s.a), cur = arr[s.i];
+  if (s.a === "list") { if (!held && b === 0) addWant(s.i, sh ? LIMIT : 1); return; }
+  if (s.a === "want") { if (held || !want[s.i]) return; if (b === 2) dropWant(s.i); else { sel = s.i; focus = "count"; fresh1 = true; } return; }
+  focus = null;
+  const arr = store(s.a), cur = arr[s.i], up = s.a === "inv", move = i => arr[i] = up ? putInto(give, NINE, { ...arr[i] }) : putInto(inv, BACK, { ...arr[i] });
   if (cur && cur.kept) { if (!held) cur.out = !cur.out; return; }
-  if (dbl && held) { for (const [a, idx] of [[give, NINE], [inv, ALLINV]]) for (const i of idx) if (same(a[i], held) && !a[i].kept) { const m = Math.min(a[i].n, maxOf(held.id) - held.n); held.n += m; a[i].n -= m; if (!a[i].n) a[i] = null; } return; }
-  if (sh && cur && !held) { arr[s.i] = s.a === "inv" ? putInto(give, NINE, { ...cur }) : putInto(inv, ALLINV, { ...cur }); if (arr[s.i] && s.a === "inv") flash("내놓는 물건은 9칸까지입니다"); return; }
+  if (dbl && sh && lastMoved && !held) { for (const i of up ? ALLINV : NINE) if (same(arr[i], lastMoved) && !arr[i].kept) move(i); return; }
+  if (dbl && held) { for (const full of [false, true]) for (const [a, idx] of [[give, NINE], [inv, ALLINV]]) for (const i of idx) if (same(a[i], held) && !a[i].kept && (a[i].n === maxOf(a[i].id)) === full) { const m = Math.min(a[i].n, maxOf(held.id) - held.n); held.n += m; a[i].n -= m; if (!a[i].n) a[i] = null; } return; }
+  if (sh && !held) { if (cur) { lastMoved = { id: cur.id }; move(s.i); } return; }
   if (!held) { if (!cur) return; const n = b === 2 ? Math.ceil(cur.n / 2) : cur.n; held = st(cur.id, n); cur.n -= n; if (!cur.n) arr[s.i] = null; drag = null; return; }
   drag = { btn: b === 2 ? 2 : 0, list: canTake(s, held) ? [s] : [], first: s };
 }
@@ -387,31 +341,33 @@ addEventListener("mouseup", () => { release(); draw(); });
 el("game").addEventListener("contextmenu", e => e.preventDefault());
 el("game").addEventListener("wheel", e => {
   if (page !== "post") return; e.preventDefault(); const d = Math.sign(e.deltaY || e.deltaX), s = hoverSlot();
-  if (s && s.a === "want" && want[s.i]) { sel = s.i; fresh1 = true; if (pick.count === "hold") want[s.i].n = Math.max(1, Math.min(maxOf(want[s.i].id), want[s.i].n - d)); else changeWant(s.i, -d * (e.shiftKey ? 16 : 1)); }
-  else if (s && s.a === "list" || pick.list === "side") scroll += d; draw();
+  if (s && s.a === "want" && want[s.i]) turn(s.i, -d);
+  else scroll += d;
+  draw();
 }, { passive: false });
 box.addEventListener("focus", () => { focus = "search"; draw(); }); box.addEventListener("input", () => { scroll = 0; typed = Date.now(); draw(); });
 addEventListener("keydown", e => {
   const inNote = /TEXTAREA|INPUT/.test(e.target.tagName) && e.target !== box && e.target.type !== "checkbox";
   if (e.key === "Shift" && !shift && !inNote && !(e.target === box && Date.now() - typed < 1500)) { shift = true; document.body.classList.add("shift"); tipAt(); }
-  if (inNote || e.ctrlKey || e.metaKey || page !== "post" || pick.style === "old") return;
+  if (inNote || page !== "post" || (e.ctrlKey || e.metaKey) && e.code !== "KeyQ") return;
   if (e.key === "Escape") { close(); return; }
   if (e.target === box) { if (e.key === "Enter") box.blur(); return; }
   const w = want[sel];
   if (focus === "count" && w) {
-    if (/^\d$/.test(e.key)) { w.n = Math.min(2304, fresh1 ? +e.key : +(String(w.n) + e.key)); fresh1 = false; }
+    if (/^\d$/.test(e.key)) { const n = Math.min(LIMIT, fresh1 ? +e.key : +(String(w.n) + e.key)); if (n) { w.n = n; fresh1 = false; } }
     else if (e.key === "Backspace") { w.n = fresh1 ? 0 : Math.floor(w.n / 10); fresh1 = false; }
-    else if (e.key === "ArrowUp" || e.key === "ArrowDown") { w.n = Math.max(1, Math.min(2304, w.n + (e.key === "ArrowUp" ? 1 : -1))); fresh1 = true; }
-    else if (e.key === "Enter") { if (!w.n) dropWant(sel); focus = null; } else if (e.key !== "Shift") return;
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") turn(sel, e.key === "ArrowUp" ? 1 : -1);
+    else if (e.key === "Enter") focus = null; else if (e.key !== "Shift") return;
     draw(); return;
   }
   const s = hoverSlot();
   if (/^[1-9]$/.test(e.key) && s && (s.a === "inv" || s.a === "give") && !held) { const arr = store(s.a), i = +e.key - 1; if (!(arr[s.i] && arr[s.i].kept)) { const t = arr[s.i]; arr[s.i] = inv[i]; inv[i] = t; } draw(); }
+  else if (e.code === "KeyQ" && s && (s.a === "inv" || s.a === "give") && !held) { e.preventDefault(); const arr = store(s.a), c = arr[s.i]; if (c && !c.kept) { fall(c, e.ctrlKey ? c.n : 1); if (!c.n) arr[s.i] = null; draw(); } }
   else if (e.code === "KeyE") close();
 });
 const off = () => { shift = false; document.body.classList.remove("shift"); };
 addEventListener("keyup", e => { if (e.key === "Shift") off(); }); addEventListener("blur", off);
-setInterval(() => { want.forEach((w, i) => { if (w && !w.n && (focus !== "count" || i !== sel)) dropWant(i); }); if (focus === "count" && !fresh1) draw(); }, 500);
+setInterval(() => { want.forEach((w, i) => { if (w && !w.n && (focus !== "count" || i !== sel)) { w.n = 1; draw(); } }); if (focus === "count" && !fresh1) draw(); }, 500);
 let tipKey = null;
 function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
 function tipAt() {
@@ -423,15 +379,7 @@ function tipAt() {
 }
 el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; choose(o.dataset.k, o.dataset.id); hideTip(); });
 document.addEventListener("mousedown", e => { if (!e.target.closest(".ctip") && !e.target.closest(".game")) hideTip(); });
-function choose(k, id) {
-  pick[k] = id; page = "post"; focus = null; scroll = 0; if (ghost) { held = null; ghost = false; }
-  if (k !== "style" && pick.style === "old") { pick.style = "gray"; flash("작은 창은 캡처라 회색 창으로 바꿔서 보여 줍니다"); }
-  if (k === "count" && id === "hold") want.forEach(w => { if (w) w.n = Math.min(w.n, maxOf(w.id)); });
-  listOpen = pick.list === "over" && (k === "list" || k === "ours" || listOpen); if (k !== "ours") box.value = "";
-  if (k === "list" && id === "old") box.value = "철"; // show what the two rows look like
-  if (k === "ours" && pick.list === "old") box.value = "아다만";
-  save(); draw(); renderNotes();
-}
+function choose(k, id) { pick[k] = id; page = "post"; save(); draw(); renderNotes(); }
 
 /* ---- side note */
 const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
@@ -449,16 +397,16 @@ el("noteList").addEventListener("input", e => { notes[e.target.dataset.key] = e.
 let flashT; function flash(s) { el("toast").textContent = s; el("toast").classList.add("show"); clearTimeout(flashT); flashT = setTimeout(() => el("toast").classList.remove("show"), 1700); }
 function oldCopy(s) { const t = document.createElement("textarea"); t.value = s; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok; }
 el("copy").addEventListener("click", async () => {
-  const out = ["[자유시장 제안 올리기 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = notes[k + ":" + o.id]; return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  const out = ["[자유시장 제안 올리기 시안 2차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = o && notes[k + ":" + o.id]; return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
   let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
   el("manual").style.display = ok ? "none" : "block";
   if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
 });
 el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
 
-for (const [n, f] of [["blank", "blank.jpg"], ["old", "old.jpg"], ["market-blank", "market-blank.jpg"], ["mine-blank", "mine-blank.jpg"], ["atlas", "atlas.png"], ["ascii", "ascii.png"]]) { img[n] = new Image(); img[n].onload = draw; img[n].src = IMG + f; }
+for (const [n, f] of [["blank", "blank.jpg"], ["market-blank", "market-blank.jpg"], ["mine-blank", "mine-blank.jpg"], ["atlas", "atlas.png"], ["ascii", "ascii.png"]]) { img[n] = new Image(); img[n].onload = draw; img[n].src = IMG + f; }
 renderNotes(); draw();
-Promise.all(['17px "Oxanium PK"', '17px "Noto PK"'].map(f => document.fonts.load(f, "제안 A1"))).then(draw, draw);
+Promise.all(['17px "Oxanium PK"', '17px "Noto PK"', '14px "Noto PK"'].map(f => document.fonts.load(f, "제안 A1"))).then(draw, draw);
 </script>
 </body>
 </html>
