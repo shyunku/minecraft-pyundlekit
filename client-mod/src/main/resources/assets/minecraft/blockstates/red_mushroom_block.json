@@ -1,4 +1,12 @@
 {
+  "variants": {
+    "north=false,east=false,south=false,west=false,up=false,down=false": {
+      "model": "pyundlekit:block/meteor_block"
+    },
+    "north=true,east=false,south=false,west=false,up=false,down=true": {
+      "model": "pyundlekit:block/meteor_core"
+    }
+  },
   "multipart": [
     {
       "apply": {
@@ -535,32 +543,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "apply": {
-        "model": "pyundlekit:block/meteor_block"
-      },
-      "when": {
-        "north": "false",
-        "east": "false",
-        "south": "false",
-        "west": "false",
-        "up": "false",
-        "down": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "pyundlekit:block/meteor_core"
-      },
-      "when": {
-        "north": "true",
-        "east": "false",
-        "south": "false",
-        "west": "false",
-        "up": "false",
-        "down": "true"
       }
     }
   ]

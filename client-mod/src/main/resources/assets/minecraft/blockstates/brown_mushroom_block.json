@@ -1,4 +1,9 @@
 {
+  "variants": {
+    "north=false,east=false,south=false,west=false,up=false,down=false": {
+      "model": "pyundlekit:block/adamantite_block"
+    }
+  },
   "multipart": [
     {
       "apply": {
@@ -247,19 +252,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "apply": {
-        "model": "pyundlekit:block/adamantite_block"
-      },
-      "when": {
-        "north": "false",
-        "east": "false",
-        "south": "false",
-        "west": "false",
-        "up": "false",
-        "down": "false"
       }
     }
   ]

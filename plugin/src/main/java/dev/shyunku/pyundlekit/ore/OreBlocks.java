@@ -32,6 +32,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
@@ -360,7 +361,7 @@ public final class OreBlocks implements Listener {
                 Block target = player.getTargetBlockExact((int) Math.ceil(reach == null ? 4.5 : reach.getValue()));
                 Spec spec = target == null ? null : at(target);
                 if (spec != null) {
-                    mult = locked.test(target) ? 0 : multiplier(player, spec);
+                    mult = refusal(player, target, spec) != null ? 0 : multiplier(player, spec);
                 }
             }
             apply(player, mult);
@@ -412,6 +413,27 @@ public final class OreBlocks implements Listener {
 
     // ---------- breaking ----------
 
+    /** Why this player cannot mine this block now, or null. A core is never lost to a wrong tool. */
+    private String refusal(Player player, Block block, Spec spec) {
+        return locked.test(block) ? "아직 너무 뜨거워서 캘 수 없습니다"
+            : spec.id().equals(CORE) && OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) < spec.minTier()
+                ? "네더라이트 곡괭이 이상으로만 캘 수 있습니다" : null;
+    }
+
+    private static void tell(Player player, String text) {
+        player.sendActionBar(net.kyori.adventure.text.Component.text(text, net.kyori.adventure.text.format.NamedTextColor.RED));
+    }
+
+    /** Says so at the first hit: a refused block has no mining speed, so it would never come to the break. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHit(BlockDamageEvent event) {
+        Spec spec = at(event.getBlock());
+        String no = spec == null || event.getPlayer().getGameMode() == GameMode.CREATIVE ? null : refusal(event.getPlayer(), event.getBlock(), spec);
+        if (no != null) {
+            tell(event.getPlayer(), no);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
         Spec spec = at(event.getBlock());
@@ -420,12 +442,10 @@ public final class OreBlocks implements Listener {
         }
         Player player = event.getPlayer();
         if (player.getGameMode() != GameMode.CREATIVE) {
-            String no = locked.test(event.getBlock()) ? "아직 너무 뜨거워서 캘 수 없습니다"
-                : spec.id().equals(CORE) && OreItems.pickaxeTier(player.getInventory().getItemInMainHand()) < spec.minTier()
-                    ? "네더라이트 곡괭이 이상으로만 캘 수 있습니다" : null; // never lost to a wrong tool
+            String no = refusal(player, event.getBlock(), spec);
             if (no != null) {
                 event.setCancelled(true);
-                player.sendActionBar(net.kyori.adventure.text.Component.text(no, net.kyori.adventure.text.format.NamedTextColor.RED));
+                tell(player, no);
                 return;
             }
         }

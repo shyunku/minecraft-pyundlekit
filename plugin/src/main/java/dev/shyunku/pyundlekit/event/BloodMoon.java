@@ -39,6 +39,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 final class BloodMoon implements Listener {
     /** Set by the elite mobs when somebody first enters the Nether. */
     private static final NamespacedKey NETHER = new NamespacedKey(OreItems.NS, "elite_nether_seen");
+    /** Set by them once elites really appear, which can be a few days later. */
+    private static final NamespacedKey ELITES = new NamespacedKey(OreItems.NS, "elite_ready");
     private static final int FIGHT_TICKS = 200;
 
     private final PyundleKitPlugin plugin;
@@ -109,7 +111,8 @@ final class BloodMoon implements Listener {
         world.setStorm(false);
         world.setThundering(false);
         world.setClearWeatherDuration((int) (EventRules.NIGHT_END - EventRules.timeOfDay(world.getFullTime()) + 1200));
-        Bukkit.broadcast(Component.text("[시스템] 블러드문이 떴습니다. 아침까지 잠들 수 없고 강화 몹이 더 자주 나옵니다.", NamedTextColor.RED));
+        Bukkit.broadcast(Component.text("[시스템] 블러드문이 떴습니다. 아침까지 잠들 수 없고 "
+            + (world.getPersistentDataContainer().has(ELITES) ? "강화 몹이 더 자주 나옵니다." : "몹이 더 강해집니다."), NamedTextColor.RED));
         Title title = Title.title(Component.text("블러드문", NamedTextColor.DARK_RED), Component.text("아침까지 잠들 수 없습니다", NamedTextColor.GRAY),
             Title.Times.times(Duration.ofMillis(500), Duration.ofMillis(3500), Duration.ofMillis(1000)));
         for (Player p : world.getPlayers()) {

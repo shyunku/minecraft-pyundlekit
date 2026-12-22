@@ -355,9 +355,9 @@ def main():
         "type=bottom": {"model": "minecraft:block/petrified_oak_slab"},
         "type=double": {"model": "pyundlekit:block/adamantite_ore"},
         "type=top": {"model": "minecraft:block/petrified_oak_slab_top"}}})
-    for block, inside_model, ours in (("mushroom_stem", "mushroom_stem", "astrite_block"),
-                                      ("brown_mushroom_block", "brown_mushroom_block", "adamantite_block"),
-                                      ("red_mushroom_block", "red_mushroom_block", "meteor_block")):
+    for block, inside_model, ours in (("mushroom_stem", "mushroom_stem", {"astrite_block": ()}),
+                                      ("brown_mushroom_block", "brown_mushroom_block", {"adamantite_block": ()}),
+                                      ("red_mushroom_block", "red_mushroom_block", {"meteor_block": (), "meteor_core": ("north", "down")})):
         jdump(mc / f"{block}.json", mushroom_states(jar, block, ours))
 
 
@@ -380,7 +380,10 @@ def armor_over(jar):
 
 
 def mushroom_states(jar, block, ours):
-    """Vanilla multipart, except the all-faces-false state shows our block instead."""
+    """
+    Vanilla multipart, except that the states in ours (block id -> faces that are true) show our blocks instead.
+    Ours are variants: a multipart block takes the particles of every state from its first model.
+    """
     vanilla = json.loads(jar.z.read(f"assets/minecraft/blockstates/{block}.json"))
     faces = ["north", "east", "south", "west", "up", "down"]
     parts = []
@@ -391,9 +394,8 @@ def mushroom_states(jar, block, ours):
             others = [{f: "true"} for f in faces if f != face]
             part = {"apply": part["apply"], "when": {"AND": [{face: "false"}, {"OR": others}]}}
         parts.append(part)
-    parts.append({"apply": {"model": f"pyundlekit:block/{ours}"},
-                  "when": {f: "false" for f in faces}})
-    return {"multipart": parts}
+    variants = {",".join(f"{f}={str(f in on).lower()}" for f in faces): {"model": f"pyundlekit:block/{bid}"} for bid, on in ours.items()}
+    return {"variants": variants, "multipart": parts}
 
 
 if __name__ == "__main__":
