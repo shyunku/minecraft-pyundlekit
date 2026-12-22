@@ -397,36 +397,6 @@ namespace PyundleKit
             return SetKorean(target, once) ? "그대로 둠 (언어는 한국어로)" : "그대로 둠";
         }
 
-        // ---------------------------------------------------------------- client settings
-        string ClientSettingsFile { get { return Path.Combine(GameDir, "config", "pyundlekit-client.json"); } }
-
-        /// <summary>The mod's "join the server when the game starts" setting; on when the mod has not saved one yet.</summary>
-        public bool ReadAutoConnect()
-        {
-            try
-            {
-                if (!File.Exists(ClientSettingsFile)) return true;
-                var json = Json().DeserializeObject(File.ReadAllText(ClientSettingsFile, Encoding.UTF8)) as Dictionary<string, object>;
-                return json == null || !json.ContainsKey("autoConnect") || !false.Equals(json["autoConnect"]);
-            }
-            catch (Exception) { return true; }
-        }
-
-        public void WriteAutoConnect(bool value)
-        {
-            if (value == ReadAutoConnect() && (value || File.Exists(ClientSettingsFile))) return;
-            Dictionary<string, object> json = null;
-            try
-            {
-                if (File.Exists(ClientSettingsFile)) json = Json().DeserializeObject(File.ReadAllText(ClientSettingsFile, Encoding.UTF8)) as Dictionary<string, object>;
-            }
-            catch (Exception) { json = null; }
-            if (json == null) json = new Dictionary<string, object>();
-            json["autoConnect"] = value;
-            Directory.CreateDirectory(Path.GetDirectoryName(ClientSettingsFile));
-            File.WriteAllText(ClientSettingsFile, Json().Serialize(json), Utf8);
-        }
-
         // ---------------------------------------------------------------- launcher
         string ProfileVersion(string file)
         {

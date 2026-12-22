@@ -1,6 +1,6 @@
 package dev.shyunku.pyundlekit.gametest;
 
-import dev.shyunku.pyundlekit.client.AutoConnect;
+import dev.shyunku.pyundlekit.client.JoinButton;
 import dev.shyunku.pyundlekit.client.KitUpdate;
 import java.io.File;
 import java.io.IOException;
@@ -34,7 +34,7 @@ public final class KitUpdateLiveTest implements FabricClientGameTest {
 
         context.runOnClient(client -> client.setScreenAndShow(new TitleScreen()));
         context.waitTicks(5);
-        context.runOnClient(client -> AutoConnect.testConnect(client));
+        context.runOnClient(client -> JoinButton.testConnect(client));
         context.waitFor(client -> client.gui.screen() != null && "Prompt".equals(client.gui.screen().getClass().getSimpleName()), 20 * 40);
         context.waitTicks(20 * 3);
         context.takeScreenshot("kit-update-countdown");

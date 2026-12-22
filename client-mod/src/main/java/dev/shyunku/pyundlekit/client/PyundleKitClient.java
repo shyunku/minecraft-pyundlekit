@@ -48,7 +48,7 @@ public final class PyundleKitClient implements ClientModInitializer {
         Pings.register();
         Toasts.register();
         TestBot.register();
-        AutoConnect.register();
+        JoinButton.register();
         KitUpdate.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ThirstHud.setThirst(-1);

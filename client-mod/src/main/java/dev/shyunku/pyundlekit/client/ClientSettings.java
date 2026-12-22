@@ -37,8 +37,6 @@ public final class ClientSettings {
     public String pingKey = "alt";
     /** Ping sound volume in percent (0 = off). */
     public int pingVolume = 70;
-    /** Join the server right after the game starts (title screen countdown, Esc cancels). */
-    public boolean autoConnect = true;
     /** Set once the old End default of the menu key has been moved to M. */
     public boolean menuKeyFixed;
     /** Set once the menu key has been moved from M to Tab (0.4.1). */

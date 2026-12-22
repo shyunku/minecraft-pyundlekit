@@ -429,8 +429,6 @@ public final class PyundleMenuScreen extends Screen {
         }
         settingRow(cx, y, cw, narrow, "핑 찍는 키", pingKeys);
         y += rowH;
-        settingRow(cx, y, cw, narrow, "게임 켜면 바로 서버 접속", List.of(toggle(settings.autoConnect, value -> settings.autoConnect = value, false)));
-        y += rowH;
 
         List<net.minecraft.client.gui.components.AbstractWidget> sizes = new ArrayList<>();
         int sizeW = Math.max(24, Math.min(36, (cw - 12) / 4));
@@ -786,9 +784,10 @@ public final class PyundleMenuScreen extends Screen {
             g.text(ui, me.profile(), x + 48 + ui.width(me.name()), y + 7, DIM, false);
         }
         g.text(ui, me.world() + " · 플레이 " + playtime(me.playtimeMinutes()), x + 44, y + 18, MUTED, false);
-        int barW = Math.max(20, w - 44 - 70);
-        bar(g, x + 44, y + 30, barW, 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
-        g.text(ui, "업적 " + me.unlocked() + " / " + me.total(), x + 44 + barW + 4, y + 27, MUTED, false);
+        String unlocked = "업적 " + me.unlocked() + " / " + me.total();
+        int unlockedX = x + w - 8 - ui.width(unlocked);
+        bar(g, x + 44, y + 30, Math.max(20, unlockedX - 6 - (x + 44)), 3, me.total() == 0 ? 0 : (double) me.unlocked() / me.total(), ACCENT);
+        g.text(ui, unlocked, unlockedX, y + 27, MUTED, false);
         String rank = me.rank() > 0 ? me.rank() + "위" : "-";
         g.text(ui, rank, x + w - 8 - ui.width(rank), y + 7, GOLD, false);
         String score = number(me.score()) + "점";

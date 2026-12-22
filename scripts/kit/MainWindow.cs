@@ -28,7 +28,7 @@ namespace PyundleKit
         readonly TextBox logBox = new TextBox();
         int step, percent;
         string waitingFor;
-        bool importSettings, autoConnect;
+        bool importSettings;
         string savedNote;
 
         public MainWindow(Installer installer, Options options)
@@ -181,23 +181,20 @@ namespace PyundleKit
                 Note(e.Message, Err), LogArea(), Button("다시 시도", true, StartInstall), Button("닫기", false, Close));
         }
 
+        const string JoinHint = "게임이 켜지면 첫 화면 왼쪽 위 \"편들 서버 접속\"을 눌러 들어가요. 멀티플레이 목록에도 있어요.";
+
         void ShowDone()
         {
-            autoConnect = installer.ReadAutoConnect();
             if (options.Auto)
             {
                 string fail = installer.OpenLauncher();
-                Show("업데이트 끝!", fail ?? "런처를 열었어요. 편들 서버 프로필로 플레이를 누르면 서버에 바로 들어가요.",
-                    Stack(Steps(true), Tip("플레이를 누르면 게임이 켜지고 편들 서버에 들어가요(Esc로 취소).")), null, Button("닫기", true, Close));
+                Show("업데이트 끝!", fail ?? "런처를 열었어요. 편들 서버 프로필로 플레이를 누르세요.",
+                    Stack(Steps(true), Tip(JoinHint)), null, Button("닫기", true, Close));
                 if (fail == null) DelayClose(8);
                 return;
             }
-            var tip = Tip("키트는 처음 한 번만 받으면 돼요. 업데이트가 나오면 이 키트를 다시 실행하면 알아서 최신으로 받아요. 새 PC에서도 다시 실행하세요.   Tab 편들 메뉴");
-            var check = Check("게임 실행 후 바로 서버 접속",
-                "게임을 켜면 3초 뒤 편들 서버에 들어가요(Esc로 취소). 게임 안 설정 > 일반에서도 바꿀 수 있어요.",
-                autoConnect, v => { autoConnect = v; try { installer.WriteAutoConnect(v); } catch (Exception) { } });
-            ((FrameworkElement)check).Margin = new Thickness(0, 10, 0, 0);
-            var parts = Stack(Steps(true), tip, check);
+            var tip = Tip(JoinHint + "\n키트는 처음 한 번만 받으면 돼요. 업데이트가 나오면 이 키트를 다시 실행하면 알아서 최신으로 받아요. 새 PC에서도 다시 실행하세요.   Tab 편들 메뉴");
+            var parts = Stack(Steps(true), tip);
             if (savedNote != null) parts.Children.Add(Small(savedNote));
             Show("✓ 설치 끝!", "런처에서 편들 서버 프로필을 골라 플레이를 누르세요.", parts, null,
                 Button("런처 열기", true, () =>
