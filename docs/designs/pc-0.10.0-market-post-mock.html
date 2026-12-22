@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="62">
-<meta name="doc-state" content="open">
+<meta name="doc-state" content="fixed">
 <title>자유시장 제안 올리기 시안 4차</title>
 <meta name="claude:search" content="Interactive mock of a window for posting a trade offer in a game client. The reader picks up, splits, drags and shift-clicks items between an inventory and an offer box, chooses wanted items from a searchable list, sets their counts, compares item orders of the list in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
 <meta name="viewport" content="width=device-width">
@@ -68,7 +68,7 @@
 const IMG = "../../.local/market-mock/img/";
 const ITEMS = window.ITEMS || [["diamond", "다이아몬드"], ["iron_ingot", "철 주괴"], ["oak_log", "참나무 원목"], ["cobblestone", "조약돌"], ["bread", "빵"]];
 const ORDER = window.ORDER || { game: ITEMS.map((e, i) => i), creative: ITEMS.map((e, i) => i) }, HARD = new Set(window.HARD || []);
-const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), nameOf = id => (ITEMS[INDEX[id]] || [id, id])[1], ours = id => id.startsWith("pyundlekit:");
+const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), nameOf = id => (ITEMS[INDEX[id]] || [id, id])[1];
 const maxOf = id => /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|_boat|_raft|_bucket|_bed|_horse_armor|minecart|pistol|cooking_pot|shulker_box|_smithing_template)$|^(bow|crossbow|shield|elytra|trident|mace|shears|fishing_rod|flint_and_steel|potion|music_disc.*|totem_of_undying|saddle|cake)$/.test(id) ? 1 : /^(ender_pearl|snowball|egg|bucket|honey_bottle|armor_stand)$|_sign$|_banner$/.test(id) ? 16 : 64;
 const OPTS = {
   order: { title: "물건 목록 순서 (편들 아이템은 둘 다 제자리에 끼움)", list: [
@@ -215,7 +215,7 @@ function grid(x, y, rows) {
     const sx = x + i % 9 * 18, sy = y + (i / 9 | 0) * 18, e = view[scroll * 9 + i]; frame(sx, sy);
     if (!e) continue;
     item({ id: e[0], n: 1 }, sx + 1, sy + 1); glow(sx, sy);
-    if (over(sx, sy, 18, 18) && !held) tip = [[e[1]]].concat(ours(e[0]) ? [["편들 아이템", "#5555FF"]] : []);
+    if (over(sx, sy, 18, 18) && !held) tip = [[e[1]]];
     slots.push({ a: "list", i: e[0], x: sx, y: sy });
   }
   hits.push({ x, y, w: 162, h });
@@ -233,7 +233,7 @@ function drawPost() {
   for (const i of NINE) {
     const sx = wx + i % 3 * 18, sy = y + 35 + (i / 3 | 0) * 18, e = want[i]; frame(sx, sy); slots.push({ a: "want", i, x: sx, y: sy });
     if (e) item(e, sx + 1, sy + 1); glow(sx, sy); if (e && i === sel) outline(sx, sy, 18, 18, "#FFF");
-    if (e && over(sx, sy, 18, 18) && !held) tip = [[nameOf(e.id)]].concat(ours(e.id) ? [["편들 아이템", "#5555FF"]] : [], [["누르면 개수, 우클릭하면 뺌", "#A0A0A0"]]);
+    if (e && over(sx, sy, 18, 18) && !held) tip = [[nameOf(e.id)]].concat([["누르면 개수, 우클릭하면 뺌", "#A0A0A0"]]);
   }
   btn("-", wx, cy, 11, 11, !!w, () => turn(sel, -1)); btn("+", wx + 43, cy, 11, 11, !!w, () => turn(sel, 1));
   field(wx + 13, cy - 1, 28, 13, focus === "count" && w);
