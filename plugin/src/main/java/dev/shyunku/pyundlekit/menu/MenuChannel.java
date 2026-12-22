@@ -459,7 +459,8 @@ public final class MenuChannel implements PluginMessageListener {
             root.add("social", plugin.getSocialService().buildSnapshot(player));
             root.add("market", plugin.getMarketService().buildSnapshot(player));
             if (plugin.getPartyService() != null) {
-                root.add("party", plugin.getPartyService().buildSnapshot(player,
+                // inside social: the mod reads social.party (#64)
+                root.getAsJsonObject("social").add("party", plugin.getPartyService().buildSnapshot(player,
                     plugin.getSocialService().repository().friends(player.getUniqueId().toString())));
             }
         }
