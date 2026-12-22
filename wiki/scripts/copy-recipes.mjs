@@ -4,6 +4,7 @@
 //   docs/.vitepress/data/mc-names.json - item names (Korean names of vanilla items come from the game files)
 //   docs/public/mc/<ns>/<id>.png       - item icons; block items drawn from their model like in the inventory
 //   docs/public/mc/count/<n>.png       - stack counts in the game's font
+//   docs/public/mc/gui/flame.png       - the burning flame of the furnace screens
 // The generated ones are not committed (the repo is public): vanilla art and names are read from the
 // official client jar and launcher assets at build time, like copy-icons.mjs does.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -138,10 +139,10 @@ function over(base, top) {
 // A block item as in the inventory at GUI scale 2 (32x32): the model's faces under its "gui" display transform.
 // With the usual 30/225 degree view only the up, east (left) and north (right) faces can be seen.
 const FACES = {
-  // corner at uv (0,0), the ends of the u and v edges, default uv, brightness
+  // corner at uv (0,0), the ends of the u and v edges, default uv, brightness (measured in game screenshots)
   up: { at: ([x, y, z], [X, Y, Z]) => [[x, Y, z], [X, Y, z], [x, Y, Z]], uv: ([x, , z], [X, , Z]) => [x, z, X, Z], shade: 1 },
-  east: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, Z], [X, Y, z], [X, y, Z]], uv: ([, y, z], [, Y, Z]) => [16 - Z, 16 - Y, 16 - z, 16 - y], shade: 0.8 },
-  north: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, z], [x, Y, z], [X, y, z]], uv: ([x, y], [X, Y]) => [16 - X, 16 - Y, 16 - x, 16 - y], shade: 0.62 },
+  east: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, Z], [X, Y, z], [X, y, Z]], uv: ([, y, z], [, Y, Z]) => [16 - Z, 16 - Y, 16 - z, 16 - y], shade: 0.648 },
+  north: { at: ([x, y, z], [X, Y, Z]) => [[X, Y, z], [x, Y, z], [X, y, z]], uv: ([x, y], [X, Y]) => [16 - X, 16 - Y, 16 - x, 16 - y], shade: 0.4 },
 }
 
 function drawModel(read, model) {
@@ -293,6 +294,11 @@ async function main() {
     for (const n of new Set(Object.values(data.recipes).map((r) => r.result.count))) {
       if (n > 1) writeFileSync(join(iconDir, 'count', `${n}.png`), encodePng(count(font, n)))
     }
+  }
+  const flame = texture(read, 'minecraft:gui/sprites/container/furnace/lit_progress')
+  if (flame) {
+    mkdirSync(join(iconDir, 'gui'), { recursive: true })
+    writeFileSync(join(iconDir, 'gui', 'flame.png'), encodePng(flame))
   }
   if (missing.length) console.warn(`[recipes] no icon for: ${missing.join(', ')}`)
   console.log(`[recipes] ${Object.keys(data.recipes).length} recipes, ${icons} icons, ${Object.keys(names).length} names`)

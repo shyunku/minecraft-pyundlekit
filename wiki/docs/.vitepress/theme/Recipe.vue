@@ -124,7 +124,8 @@ const seconds = computed(() => {
           <span v-else class="word">{{ nameOf(pick(recipe.input)) }}</span>
           <span class="tip">{{ nameOf(pick(recipe.input)) }}</span>
         </span>
-        <span class="flame" aria-hidden="true"></span>
+        <img v-if="!broken.flame" class="flame" :src="withBase('/mc/gui/flame.png')" alt="" @error="broken.flame = true" />
+        <span v-else class="flame drawn" aria-hidden="true"></span>
         <span class="slot fuel">
           <img v-if="!broken['minecraft:coal'] && recipe.type !== 'campfire'" :src="src('minecraft:coal')" alt="" @error="broken['minecraft:coal'] = true" />
           <span class="tip">연료</span>
@@ -172,7 +173,7 @@ const seconds = computed(() => {
 .panel {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding: 10px 12px;
   background: #c6c6c6;
   border: 2px solid;
@@ -187,8 +188,8 @@ const seconds = computed(() => {
 }
 .cook {
   display: grid;
-  grid-template-rows: 36px 22px 36px;
-  justify-items: center;
+  grid-template-rows: repeat(3, 36px);
+  place-items: center;
 }
 .smith {
   display: flex;
@@ -205,19 +206,22 @@ const seconds = computed(() => {
   align-items: center;
   justify-content: center;
 }
-.slot.result {
+/* the smithing table's result slot is as small as the others */
+.mc-recipe:not(.smithing) .slot.result {
   width: 52px;
   height: 52px;
 }
-/* margin, border and radius: undo the frame .vp-doc img gives to screenshots */
-.slot img {
-  width: 32px;
-  height: 32px;
+/* undo the frame .vp-doc img gives to screenshots */
+.panel img {
   max-width: none;
   margin: 0;
   border: 0;
   border-radius: 0;
   image-rendering: pixelated;
+}
+.slot img {
+  width: 32px;
+  height: 32px;
 }
 .slot .word {
   font-size: 9px;
@@ -233,6 +237,10 @@ const seconds = computed(() => {
   right: 6px;
   bottom: 6px;
 }
+.smithing .slot .count {
+  right: -2px;
+  bottom: -2px;
+}
 .slot img.count {
   height: 16px;
 }
@@ -243,19 +251,21 @@ const seconds = computed(() => {
   color: #fff;
   text-shadow: 2px 2px 0 #3f3f3f;
 }
-/* the arrow and flame are drawn here, not taken from the game */
+/* the arrow of the game's crafting screens, in steps of one game pixel (2px) */
 .arrow {
-  width: 30px;
-  height: 22px;
+  width: 44px;
+  height: 30px;
+  flex: none;
   background: #8b8b8b;
-  clip-path: polygon(0 35%, 60% 35%, 60% 0, 100% 50%, 60% 100%, 60% 65%, 0 65%);
+  clip-path: polygon(0 12px, 28px 12px, 28px 0, 30px 0, 30px 2px, 32px 2px, 32px 4px, 34px 4px, 34px 6px, 36px 6px, 36px 8px, 38px 8px, 38px 10px, 40px 10px, 40px 12px, 42px 12px, 42px 14px, 44px 14px, 44px 16px, 42px 16px, 42px 18px, 40px 18px, 40px 20px, 38px 20px, 38px 22px, 36px 22px, 36px 24px, 34px 24px, 34px 26px, 32px 26px, 32px 28px, 30px 28px, 30px 30px, 28px 30px, 28px 18px, 0 18px);
 }
 .flame {
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
+}
+.flame.drawn {
   background: linear-gradient(#ffcf4a, #ff6a1a);
   clip-path: polygon(50% 0, 80% 40%, 100% 70%, 80% 100%, 20% 100%, 0 70%, 20% 40%, 35% 55%);
-  opacity: 0.85;
 }
 .tip {
   display: none;
