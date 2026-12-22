@@ -735,3 +735,40 @@
 | `hotpot_on_fire` | `hotpot_on_fire` | 1 | 120 | (숨김) 몸에 불이 붙은 채로 네더 버섯 전골을 먹는다 |
 | `fish_soup_underwater` | `fish_soup_underwater` | 1 | 120 | (숨김) 물속에서 생선 수프를 먹는다 |
 | `cactus_sick` | `cactus_sick` | 1 | 60 | (숨김) 선인장 즙을 마시고 배탈이 난다 |
+
+## 칭호
+
+업적을 달성하면 함께 얻는 칭호다(`TitleDefs`, #37). 위키와 패치노트에는 목록을 적지 않는다. 문구를 바꾸면 `scripts/make-title-font.py`로 칭호 글꼴을 다시 만든다.
+
+| 업적 ID | 칭호 | 색 |
+| --- | --- | --- |
+| `block_break_6` | 산을 옮긴 사람 | `#C9A06B` |
+| `diamond_7` | 반짝이는 손 | `#7FE3E8` |
+| `netherite_4` | 검은 왕관 | `#B5A0BD` |
+| `iron_7` | 강철 심장 | `#C9D3DC` |
+| `gold_7` | 황금빛 인생 | `#FFC94A` |
+| `lapis_4` | 푸른 현자 | `#7AA2FF` |
+| `wood_6` | 나무꾼 | `#A9C06A` |
+| `farm_5` | 드루이드 | `#D8C24E` |
+| `cook_3` | 명품 요리사 | `#FF9A62` |
+| `fish_1000` | 세월을 낚는 자 | `#6FC3D9` |
+| `trade_count_6` | 큰 손 | `#5FD08A` |
+| `mob_kill_7` | 밤을 걷는 자 | `#A99BFF` |
+| `dragon_1` | 이야기의 주인공 | `#D79BFF` |
+| `dragon_4` | 끝을 아는 자 | `#C47BFF` |
+| `wither_4` | 재앙을 부르는 자 | `#9FB3C8` |
+| `warden_kill` | 고요를 깬 자 | `#3FB8AF` |
+| `bow_2` | 천리안 | `#9BE37A` |
+| `pvp_5` | 붉은 이름 | `#E57A95` |
+| `zero_damage_boss` | 닿지 않는 자 | `#CFE6FF` |
+| `travel_4` | 길 위의 사람 | `#E0B07A` |
+| `biome_collector_2` | 탐험 가이드 | `#8FD6A0` |
+| `elytra_10k` | 구름 위 산책 | `#A9C8FF` |
+| `days_365` | 한결같은 사람 | `#FFB3A0` |
+| `playtime_500h` | 이 세계의 주민 | `#7ED987` |
+| `home_base_100d` | 우리 집이 최고 | `#F0A97C` |
+| `meet_all` | 모두의 지인 | `#FF9FD0` |
+| `rep_high_30` | 좋은 이웃 | `#FFC2DD` |
+| `noob_death` | 시작은 미약하나 | `#C2B8A3` |
+| `death_7` | 저승 단골 | `#9A9FB0` |
+| `death_lightning` | 하늘의 선택 | `#E6D7FF` |
