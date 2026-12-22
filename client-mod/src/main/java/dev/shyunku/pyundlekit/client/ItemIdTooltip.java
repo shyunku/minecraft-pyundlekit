@@ -37,12 +37,18 @@ public final class ItemIdTooltip {
         });
     }
 
-    /** Our item id (the plugin's pyundlekit:item tag), or null for vanilla items. */
+    /**
+     * Our item id (the plugin's pyundlekit:item tag), or null for vanilla items. Boiled water only has its own marker:
+     * giving it the tag too would keep new bottles from stacking with the ones players already have.
+     */
     public static String id(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) {
             return null;
         }
-        return data.copyTag().getCompound("PublicBukkitValues").flatMap(t -> t.getString("pyundlekit:item")).orElse(null);
+        return data.copyTag().getCompound("PublicBukkitValues")
+            .flatMap(t -> t.getString("pyundlekit:item").or(() -> t.contains("pyundlekit:boiled_water")
+                ? java.util.Optional.of("boiled_water") : java.util.Optional.empty()))
+            .orElse(null);
     }
 }
