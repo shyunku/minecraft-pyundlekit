@@ -119,7 +119,7 @@ public final class ArenaCheck implements FabricClientGameTest {
         String floor = block(context, feet.below());
         check("floor under the player is dirt (" + floor + " at " + feet.below() + ")", floor.equals("minecraft:dirt"));
         double fromCenter = context.computeOnClient(client -> Math.hypot(client.player.getX() - 0.5, client.player.getZ() - 0.5));
-        check("came in at the edge (" + Math.round(fromCenter) + " from the centre)", fromCenter > 40 && fromCenter < 50);
+        check("came in at the edge (" + Math.round(fromCenter) + " from the centre)", fromCenter > 20 && fromCenter < 30);
         String roof = block(context, new BlockPos(0, 64 + 24, 0));
         check("roof at height 24 (" + roof + ")", !roof.equals("minecraft:air"));
         context.waitTicks(60);

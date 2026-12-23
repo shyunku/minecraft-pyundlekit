@@ -74,6 +74,7 @@ public final class AchFoodCheck implements FabricClientGameTest {
         context.waitTicks(40);
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);
+        context.setScreen(TitleScreen::new);
         System.out.println("[ACHFOOD] done");
     }
 
