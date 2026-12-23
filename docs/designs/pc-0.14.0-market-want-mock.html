@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="75">
+<meta name="doc-state" content="open">
+<title>자유시장 원하는 물건 시안 1차</title>
+<meta name="claude:search" content="Interactive mock of the wanted items of a trade offer in a game client: the reader picks the lowest accepted durability of gear, finds kinds of potions, tipped arrows and enchanted books in a searchable list, sees how a limit shows in the offer window and in the market list, compares candidates in the side note and copies the result as text. Dark game screenshots at 1280x720 with a side panel.">
+<meta name="viewport" content="width=device-width">
+<style>
+  /* backgrounds are captures of the real client (1280x720, GUI 2), kept in .local */
+  @font-face { font-family: "Oxanium PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/oxanium-400.ttf"); }
+  @font-face { font-family: "Noto PK"; src: url("../../client-mod/src/main/resources/assets/pyundlekit/font/noto-sans-kr.ttf"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; }
+  .game canvas { position: absolute; inset: 0; width: 1280px; height: 720px; }
+  .z { position: absolute; pointer-events: none; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: 1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 340px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  #search { position: absolute; display: none; height: 24px; margin: 0; padding: 0 7px; border: 0; outline: 0; background: transparent; color: #202020; font: 14px "Oxanium PK", "Noto PK", sans-serif; }
+  .fold { display: none; }
+  @media (max-width: 1658px) {
+    body { padding: 0; }
+    .note { position: fixed; right: 0; top: 0; bottom: 0; min-width: 0; width: clamp(262px, 100vw - 1018px, 340px); max-height: none; border-radius: 0; z-index: 10; }
+    .fold { display: block; }
+    #fold { width: auto; margin-top: 8px; padding: 3px 10px; background: #2a2f38; color: #e9ecef; font-weight: 400; font-size: 12px; }
+    body.folded .note { display: none; } #unfold { display: none; position: fixed; right: 0; top: 12px; z-index: 11; padding: 8px 10px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px 0 0 6px; font: inherit; font-weight: 700; cursor: pointer; }
+    body.folded #unfold { display: block; }
+  }
+  .go { color: #6cc4ff; cursor: pointer; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; }
+  #search::placeholder { color: #808080; }
+</style>
+</head>
+<body>
+<div class="game" id="game"><canvas id="cv"></canvas><input id="search" autocomplete="off" spellcheck="false" placeholder="물건 이름 검색" aria-label="물건 이름 검색"><div id="zones"></div></div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>창의 물건을 직접 눌러 볼 수 있습니다. 목록은 물약 자리에서 시작합니다(실제로는 맨 위부터). 보는 화면: <span class="go" role="button" tabindex="0" data-go="post">제안 올리기 창</span> · <span class="go" role="button" tabindex="0" data-go="market">자유시장 목록</span>. Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
+    <button id="fold" class="fold">노트 접기</button>
+  </div>
+  <div class="manual" id="manual">자동 복사가 막혀 있습니다. 아래 글이 선택되어 있으니 Ctrl+C를 누르세요.<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<button id="unfold" class="fold">노트 펴기</button>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+<!-- names of every item; without it a few samples are used -->
+<script src="../../.local/market-mock/items.js" onerror="void 0"></script>
+<!-- every kind of potion, tipped arrow and enchanted book, from the game -->
+<script src="../../.local/market-want-mock/kinds.js" onerror="void 0"></script>
+<script>
+const IMG = "../../.local/market-mock/img/", IMG2 = "../../.local/market-want-mock/img/";
+const ITEMS = window.ITEMS || [["diamond", "다이아몬드"], ["iron_ingot", "철 주괴"], ["oak_log", "참나무 원목"], ["cobblestone", "조약돌"], ["bread", "빵"]];
+const ORDER = window.ORDER || { game: ITEMS.map((e, i) => i), creative: ITEMS.map((e, i) => i) }, HARD = new Set(window.HARD || []);
+// kinds become items of their own: "potion/strong_swiftness", "enchanted_book/sharpness.5"; [id, name, lines, picture, text to search]
+const KINDS = window.KINDS || {}, KIND_IDS = {}, FINAL = new Set(), ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5 }, LINE = ["#5555FF", "#FF5555", "#A0A0A0"];
+for (const [base, rows] of Object.entries(KINDS)) KIND_IDS[base] = rows.map(([k, name, lines, pic, last]) => {
+  const said = lines.map(l => l[0]).join(" "); if (last) FINAL.add(base + "/" + k);
+  return ITEMS.push([base + "/" + k, name, lines.map(l => [l[0], LINE[l[1]]]), pic, (said + " " + said.replace(/ (I{1,3}|IV|V)(?= |$)/g, (m, n) => " " + ROMAN[n])).toLowerCase()]) - 1;
+});
+const INDEX = Object.fromEntries(ITEMS.map((e, i) => [e[0], i])), baseOf = id => id.split("/")[0];
+const split = base => base in KIND_IDS && (base === "enchanted_book" ? pick.level !== "one" : pick.kinds !== "old"); // are its kinds told apart?
+const vid = id => id.includes("/") && !split(baseOf(id)) ? baseOf(id) : id; // what the window shows for it with the present choice
+const entry = id => ITEMS[INDEX[vid(id)]] || [id, id], nameOf = id => entry(id)[1], linesOf = id => entry(id)[2] || [];
+const wears = id => /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots)$|^(bow|crossbow|shield|elytra|trident|mace|shears|fishing_rod|flint_and_steel|brush|carrot_on_a_stick|warped_fungus_on_a_stick|wolf_armor|pyundlekit:pistol)$/.test(id);
+const maxOf = full => { const id = baseOf(full); return /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|_boat|_raft|_bucket|_bed|_horse_armor|minecart|pistol|cooking_pot|shulker_box|_smithing_template)$|^(bow|crossbow|shield|elytra|trident|mace|shears|fishing_rod|flint_and_steel|potion|splash_potion|lingering_potion|enchanted_book|music_disc.*|totem_of_undying|saddle|cake)$/.test(id) ? 1 : /^(ender_pearl|snowball|egg|bucket|honey_bottle|armor_stand)$|_sign$|_banner$/.test(id) ? 16 : 64; };
+const OPTS = {
+  where: { title: "내구도 고르는 곳 (장비를 골랐을 때만 나옴)", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "새것만 받음. 고를 수 없음" },
+    { id: "step", name: "개수 아래 버튼 하나", rec: true, desc: "누를 때마다 100% → 75% 이상 → 50% 이상 → 상관없음. 우클릭하면 거꾸로. 창이 조금 길어짐" },
+    { id: "four", name: "개수 아래 버튼 네 개", desc: "네 가지가 다 보이고 한 번에 고름. 창이 조금 길어짐" },
+    { id: "left", name: "개수 왼쪽 버튼 하나", desc: "누를 때마다 바뀜. 창 크기는 그대로지만 자리가 좁아 75%+, 무관처럼 줄여 적음" },
+  ]},
+  show: { title: "100%보다 낮게 받는다는 표시", list: [
+    { id: "none", name: "기능 없음", old: true, desc: "표시하지 않음. 툴팁에도 안 나옴" },
+    { id: "bar", name: "내구도 막대 + 툴팁", rec: true, desc: "받아 주는 가장 낮은 내구도를 마인크래프트 막대로 보여 줌. 100%면 막대 없음" },
+    { id: "num", name: "작은 숫자 + 툴팁", desc: "그림 왼쪽 위에 75+처럼 적음. 상관없음은 0+, 100%면 숫자 없음" },
+    { id: "tip", name: "툴팁만", desc: "그림은 그대로. 올려 봐야 알 수 있음" },
+  ]},
+  kinds: { title: "목록에서 물약과 물약이 묻은 화살", list: [
+    { id: "old", name: "종류 구분 없음", old: true, desc: "물약, 투척용 물약처럼 하나씩만 있음. 아무 종류나 내도 거래됨" },
+    { id: "all", name: "종류마다 한 칸", rec: true, desc: "크리에이티브 검색 창처럼 다 펼쳐 놓음. 고르는 방법이 다른 물건과 같음" },
+    { id: "group", name: "하나로 모으고 눌러서 고르기", desc: "물약을 누르면 그 자리에 종류가 나옴. 인챈트 책도 같음. 목록이 짧아지지만 한 번 더 눌러야 함. 검색하면 바로 나옴" },
+  ]},
+  level: { title: "인챈트 책의 단계", list: [
+    { id: "one", name: "구분 없음", old: true, desc: "마법이 부여된 책 하나. 아무 책이나 내도 거래됨" },
+    { id: "all", name: "모든 단계", rec: true, desc: "날카로움 I부터 V까지 따로 고름(128가지). 낮은 단계 책도 사고팔 수 있음" },
+    { id: "max", name: "가장 높은 단계만", desc: "날카로움 V만 고를 수 있음(43가지). 목록이 짧아짐" },
+  ]},
+  all: { title: "시안 전체", list: [
+    { id: "go", name: "이대로 확정", desc: "이 모습으로 만들기 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
+  ]},
+};
+const KEY = "pyundle-market-want-mock-1";
+let pick = { where: "step", show: "bar", kinds: "all", level: "all" }, notes = {};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+
+/* ---- drawing in GUI units (GUI scale 2), the same numbers as TradeScreen and PyundleMenuScreen */
+const cv = el("cv"), DPR = Math.max(1, Math.ceil(devicePixelRatio || 1)), g = cv.getContext("2d"), box = el("search");
+cv.width = 1280 * DPR; cv.height = 720 * DPR;
+const TEXT = "#E9ECEF", MUTED = "#AEB6BE", DIM = "#878F97", GREEN = "#7EE08F", ACCENT = "#6CC4FF", wh = a => `rgba(255,255,255,${a / 255})`;
+const face = size => `${size * 2}px "Oxanium PK", "Noto PK", sans-serif`;
+const fill = (x1, y1, x2, y2, c) => { g.fillStyle = c; g.fillRect(x1 * 2, y1 * 2, (x2 - x1) * 2, (y2 - y1) * 2); };
+const outline = (x, y, w, h, c) => { fill(x, y, x + w, y + 1, c); fill(x, y + h - 1, x + w, y + h, c); fill(x, y + 1, x + 1, y + h - 1, c); fill(x + w - 1, y + 1, x + w, y + h - 1, c); };
+const width = (s, size = 8.5) => { g.font = face(size); return Math.ceil(g.measureText(s).width / 2); };
+const text = (s, x, y, c, size = 8.5, shade) => { g.font = face(size); if (shade) { g.fillStyle = "#3F3F3F"; g.fillText(s, x * 2 + 2, (y + 7) * 2 + 2); } g.fillStyle = c; g.fillText(s, x * 2, (y + 7) * 2); };
+const right = (s, r, y, c, size) => { const x = r - width(s, size); text(s, x, y, c, size); return x; };
+const fit = (s, w, size) => { if (width(s, size) <= w) return s; while (s && width(s + "…", size) > w) s = s.slice(0, -1); return s + "…"; };
+const over = (x, y, w, h) => mouse[0] >= x && mouse[0] < x + w && mouse[1] >= y && mouse[1] < y + h;
+const img = {}, ready = i => i && i.complete && i.naturalWidth;
+const back = name => { if (ready(img[name])) g.drawImage(img[name], 0, 0, 1280, 720); };
+let digits = {};
+function digitSheet(c) { // the game's own number font in one colour
+  if (digits[c] || !ready(img.ascii)) return digits[c];
+  const d = document.createElement("canvas"); d.width = 128; d.height = 128; const k = d.getContext("2d");
+  k.drawImage(img.ascii, 0, 0); k.globalCompositeOperation = "source-in"; k.fillStyle = c; k.fillRect(0, 0, 128, 128); return digits[c] = d;
+}
+function count(n, x, y, c = "#FFFFFF") {
+  const s = String(n), sx = x + 17 - s.length * 6;
+  for (const [o, col] of [[1, "#3F3F3F"], [0, c]]) { const d = digitSheet(col); if (d) [...s].forEach((ch, i) => g.drawImage(d, (+ch) * 8, 24, 8, 8, (sx + i * 6 + o) * 2, (y + 9 + o) * 2, 16, 16)); }
+}
+function wearBar(p, x, y) { // the bar vanilla draws on worn gear
+  fill(x + 2, y + 13, x + 15, y + 15, "#000"); fill(x + 2, y + 13, x + 2 + Math.max(1, Math.round(13 * p / 100)), y + 14, `hsl(${120 * p / 100} 100% 50%)`);
+}
+function item(st, x, y, alpha = 1) {
+  const e = entry(st.id), i = INDEX[e[0]]; if (i === undefined) return;
+  g.imageSmoothingEnabled = false; g.globalAlpha = alpha;
+  if (e[3] !== undefined) { if (ready(img.kinds)) g.drawImage(img.kinds, e[3] % 16 * 32, (e[3] / 16 | 0) * 32, 32, 32, x * 2, y * 2, 32, 32); }
+  else if (ready(img.atlas)) g.drawImage(img.atlas, i % 40 * 32, (i / 40 | 0) * 32, 32, 32, x * 2, y * 2, 32, 32);
+  if (st.wear !== undefined) wearBar(st.wear, x, y);
+  if (st.n > 1) count(st.n, x, y);
+  g.globalAlpha = 1; g.imageSmoothingEnabled = true;
+}
+// the lowest durability a wanted item is taken with: 100, 75, 50 or 0
+const STEPS = [100, 75, 50, 0], limit = w => !wears(w.id) || pick.where === "none" ? 100 : w.d === undefined ? 100 : w.d;
+const stepName = d => d === 100 ? "100%" : d ? d + "%+" : "무관", limitLine = w => !wears(w.id) || pick.where === "none" || pick.show === "none" ? [] : [[limit(w) === 100 ? "내구도 100% (새것)" : limit(w) ? `내구도 ${limit(w)}% 이상` : "내구도 상관없음", "#A0A0A0"]];
+function wanted(w, x, y) {
+  item(w, x, y); const d = limit(w); if (d === 100) return;
+  if (pick.show === "bar") { wearBar(d, x, y); if (w.n > 1) { g.imageSmoothingEnabled = false; count(w.n, x, y); g.imageSmoothingEnabled = true; } }
+  if (pick.show === "num") { const s = d + "+"; for (const [ox, oy] of [[-.5, 0], [.5, 0], [0, -.5], [0, .5]]) text(s, x + ox, y - 1 + oy, "#000", 6.5); text(s, x, y - 1, "#FFE066", 6.5); }
+}
+let tip = null;
+function drawTip() {
+  if (!tip) return;
+  const lines = tip, w = Math.max(...lines.map(l => width(l[0]))), h = lines.length * 10 - 2, x = mouse[0] + 12 + w + 4 > 640 ? mouse[0] - 16 - w : mouse[0] + 12, y = Math.max(6, Math.min(mouse[1] - 12, 354 - h));
+  fill(x - 3, y - 4, x + w + 3, y + h + 4, "rgba(16,0,16,.94)"); fill(x - 4, y - 3, x + w + 4, y + h + 3, "rgba(16,0,16,.94)"); outline(x - 3, y - 3, w + 6, h + 6, "rgba(80,0,255,.4)");
+  lines.forEach((l, i) => text(l[0], x, y + i * 10, l[1] || "#FFF"));
+}
+
+/* ---- state: like a chest window, items really move between the inventory and the offer */
+const START = "diamond_sword 1 60,diamond_pickaxe 1 88,torch 43,bread 16,oak_log 64,cobblestone 64,water_bucket 1,,,iron_ingot 20,coal 37,diamond 12,emerald 8,redstone 64,lapis_lazuli 26,wheat 48,carrot 31,leather 9,oak_log 32,cobblestone 64,cobblestone 51,sand 64,glass 24,string 17,gunpowder 11,bone 28,,ender_pearl 5,book 12,potion/strong_swiftness 1,arrow 64,pyundlekit:adamantite_fragment 14,potion/water 1,enchanted_book/efficiency.3 1,,";
+const parse = s => { if (!s) return null; const [id, n, wear] = s.split(" "); return wear ? { id, n: +n, wear: +wear } : { id, n: +n }; };
+let inv = START.split(",").map(parse); while (inv.length < 36) inv.push(null);
+const st = (id, n, d) => d === undefined ? { id, n } : { id, n, d }, part = (s, n) => s.wear === undefined ? { id: s.id, n } : { id: s.id, n, wear: s.wear };
+let offers = [
+  { who: "돌쇠", c: GREEN, ago: "10분 전", give: [st("diamond", 8)], want: [st("diamond_sword", 1, 50)] },
+  { who: "익명", c: TEXT, ago: "1시간 전", give: [st("emerald", 12)], want: [st("diamond_pickaxe", 1, 100), st("iron_ingot", 20)] },
+  { who: "길동", c: TEXT, ago: "1시간 전", give: [st("gold_ingot", 32)], want: [st("potion/strong_swiftness", 1)] },
+  { who: "돌쇠", c: GREEN, ago: "2시간 전", give: [st("diamond_chestplate", 1)], want: [st("enchanted_book/mending.1", 1), st("elytra", 1, 0)] },
+  { who: "나", c: ACCENT, ago: "3시간 전", mine: true, give: [st("bread", 16)], want: [st("diamond_shovel", 1, 75), st("tipped_arrow/long_poison", 16)] },
+  { who: "나", c: ACCENT, ago: "1일 전", mine: true, done: "체결 · 길동와 거래함", give: [st("cobblestone", 64)], want: [st("iron_ingot", 2)] },
+];
+let page = "post", give = Array(9).fill(null), want = Array(9).fill(null), held = null, sel = -1, fresh1 = false, focus = null, scroll = 0, editing = null, opened = null;
+let mouse = [-1, -1], hits = [], cands = [], news = [], slots = [], drag = null, lastMoved = null, lastClick = [null, 0], barDrag = null;
+// start with something in the window
+give[0] = inv[11]; inv[11] = null; give[1] = inv[18]; inv[18] = null; want[0] = st("diamond_sword", 1, 75); want[1] = st("potion/strong_swiftness", 3); want[2] = st("enchanted_book/sharpness.5", 1); sel = 0; fresh1 = true;
+
+const hit = (x, y, w, h, run) => hits.push({ x, y, w, h, run });
+const cand = (k, x, y, w, h) => cands.push({ k, x, y, w, h });
+const fresh = (x, y, w, h) => news.push({ x, y, w, h });
+const store = a => a === "inv" ? inv : give;
+const same = (a, b) => a && b && a.id === b.id && a.wear === b.wear;
+const hoverSlot = () => slots.find(s => over(s.x, s.y, 18, 18));
+function putInto(arr, idx, stack) { // fills equal stacks first, then empty slots; returns what is left
+  for (const i of idx) if (stack.n && same(arr[i], stack) && !arr[i].kept) { const m = Math.min(stack.n, maxOf(stack.id) - arr[i].n); if (m > 0) { arr[i].n += m; stack.n -= m; } }
+  for (const i of idx) if (stack.n && !arr[i]) { arr[i] = part(stack, stack.n); stack.n = 0; }
+  return stack.n ? stack : null;
+}
+const ALLINV = [...Array(27).keys()].map(i => i + 9).concat([...Array(9).keys()]), BACK = [...ALLINV].reverse(); // a chest sends stacks back from the last hotbar slot up
+const NINE = [...Array(9).keys()];
+const LIMIT = 64;
+function addWant(id, n) {
+  let i = want.findIndex(w => w && vid(w.id) === id);
+  if (i < 0) { i = want.findIndex(w => !w); if (i < 0) { flash("원하는 물건은 9가지까지입니다"); return; } want[i] = wears(id) ? st(id, 0, 100) : st(id, 0); }
+  want[i].n = Math.min(LIMIT, want[i].n + n); sel = i; fresh1 = true; focus = "count";
+}
+function turn(i, d) { const w = want[i]; if (w) { w.n = ((w.n - 1 + d) % LIMIT + LIMIT) % LIMIT + 1; sel = i; fresh1 = true; } } // 64 + 1 is 1, 1 - 1 is 64
+function dropWant(i) { want.splice(i, 1); want.push(null); sel = Math.min(sel, want.filter(Boolean).length - 1); fresh1 = true; }
+
+/* ---- the window */
+const INK = "#404040";
+function panel(x, y, w, h) {
+  fill(x - 1, y - 1, x + w + 1, y + h + 1, "#000"); fill(x, y, x + w, y + h, "#C6C6C6");
+  fill(x, y, x + w - 1, y + 1, "#FFF"); fill(x, y, x + 1, y + h - 1, "#FFF"); fill(x + 1, y + h - 1, x + w, y + h, "#555"); fill(x + w - 1, y + 1, x + w, y + h, "#555");
+}
+function inset(x, y, w, h, c) { fill(x, y, x + w, y + h, c); fill(x, y, x + w - 1, y + 1, "#373737"); fill(x, y, x + 1, y + h - 1, "#373737"); fill(x + 1, y + h - 1, x + w, y + h, "#FFF"); fill(x + w - 1, y + 1, x + w, y + h, "#FFF"); }
+const frame = (x, y) => inset(x, y, 18, 18, "#8B8B8B");
+function glow(x, y) { if (over(x, y, 18, 18)) fill(x + 1, y + 1, x + 17, y + 17, "rgba(255,255,255,.5)"); }
+const FIELD_TEXT = "#202020";
+function field(x, y, w, h, on) { inset(x, y, w, h, "#E8E8E8"); if (on) outline(x, y, w, h, "#FFF"); }
+function btn(label, x, y, w, h, on, run) {
+  const hot = on && over(x, y, w, h);
+  fill(x - 1, y - 1, x + w + 1, y + h + 1, hot ? "#FFF" : "#000");
+  if (!on) fill(x, y, x + w, y + h, "#3A3A3A");
+  else { fill(x, y, x + w, y + h, hot ? "#7D8BB5" : "#6F6F6F"); fill(x, y, x + w, y + 1, hot ? "#BCC6FF" : "#AAA"); fill(x, y, x + 1, y + h, hot ? "#BCC6FF" : "#AAA"); fill(x, y + h - 1, x + w, y + h, hot ? "#4E5A86" : "#555"); fill(x + w - 1, y, x + w, y + h, hot ? "#4E5A86" : "#555"); hit(x, y, w, h, run); }
+  text(label, x + (w - width(label)) / 2, y + (h - 8) / 2, on ? "#FFF" : "#A0A0A0", 8.5, on);
+}
+function preview() { // what a drag would leave in each slot
+  if (!drag || drag.list.length < 2) return null;
+  const each = drag.btn === 0 ? Math.max(1, Math.floor(held.n / drag.list.length)) : 1, map = new Map(); let left = held.n;
+  for (const s of drag.list) { const cur = store(s.a)[s.i], had = cur ? cur.n : 0, add = Math.min(each, maxOf(held.id) - had, left); left -= add; map.set(s.a + s.i, part(held, had + add)); }
+  return { map, left };
+}
+function slot(a, i, x, y, pv) {
+  frame(x, y); slots.push({ a, i, x, y });
+  const s = pv && pv.map.get(a + i) || store(a)[i];
+  if (s) { item(s, x + 1, y + 1, s.out ? .3 : 1); if (s.out) text("✕", x + 5, y + 5, "#D33"); }
+  if (pv && pv.map.has(a + i)) fill(x + 1, y + 1, x + 17, y + 17, "rgba(255,255,255,.35)"); else glow(x, y);
+  if (s && !held && over(x, y, 18, 18)) tip = [[nameOf(s.id)], ...linesOf(s.id)].concat(s.wear !== undefined ? [[`내구도 ${s.wear}%`, "#A0A0A0"]] : [], s.kept ? [[s.out ? "누르면 그대로 둠" : "올려 둔 물건. 누르면 뺌", "#A0A0A0"], ["수정하기를 눌러야 돌아옴", "#A0A0A0"]] : []);
+}
+let view = [];
+const other = n => n.replace(/[검칼]$/, c => c === "검" ? "칼" : "검"); // vanilla swords end in 검, ours in 칼: either finds both
+const kindsOf = base => (KIND_IDS[base] || []).filter(i => base !== "enchanted_book" || pick.level === "all" || FINAL.has(ITEMS[i][0]));
+function filtered() {
+  const q = box.value.trim().toLowerCase(); if (opened && !split(opened)) opened = null;
+  let all = opened ? kindsOf(opened) : ORDER.creative.filter(i => !HARD.has(i)).flatMap(i => split(ITEMS[i][0]) && (pick.kinds === "all" || q) ? kindsOf(ITEMS[i][0]) : [i]);
+  all = all.map(i => ITEMS[i]);
+  return q ? all.filter(e => e[1].toLowerCase().includes(q) || other(e[1]).includes(q) || e[0].includes(q) || (e[4] || "").includes(q)) : all;
+}
+const isGroup = id => pick.kinds === "group" && split(id);
+function toItem(base) { box.value = ""; opened = null; scroll = Math.max(0, (filtered().findIndex(e => baseOf(e[0]) === base) / 9 | 0) - 3); }
+function searchBox(x, y, w) {
+  field(x, y, w, 12, focus === "search");
+  Object.assign(box.style, { display: "block", left: x * 2 + "px", top: y * 2 + "px", width: w * 2 + "px" }); hits.push({ x, y, w, h: 12 });
+}
+function grid(x, y, rows) {
+  view = filtered(); const max = Math.max(0, Math.ceil(view.length / 9) - rows), h = rows * 18, tx = x + 166; scroll = Math.max(0, Math.min(max, scroll));
+  if (!view.length) { const none = "찾는 물건이 없습니다"; text(none, x + (175 - width(none)) / 2, y + h / 2 - 4, "#6A6A6A"); return; }
+  for (let i = 0; i < rows * 9; i++) {
+    const sx = x + i % 9 * 18, sy = y + (i / 9 | 0) * 18, e = view[scroll * 9 + i]; frame(sx, sy);
+    if (!e) continue;
+    item({ id: e[0], n: 1 }, sx + 1, sy + 1); if (isGroup(e[0])) { fill(sx + 11, sy + 2, sx + 16, sy + 7, "#3F3F3F"); fill(sx + 13, sy + 2.5, sx + 14, sy + 6.5, "#FFF"); fill(sx + 11.5, sy + 4, sx + 15.5, sy + 5, "#FFF"); } glow(sx, sy);
+    if (e[3] !== undefined || isGroup(e[0])) { const l = news[news.length - 1]; if (l && l.row === sy && l.x + l.w === sx) l.w += 18; else news.push({ x: sx, y: sy, w: 18, h: 18, row: sy }); }
+    if (over(sx, sy, 18, 18) && !held) tip = [[e[1]], ...(e[2] || [])].concat(isGroup(e[0]) ? [["누르면 종류를 고름", "#A0A0A0"]] : []);
+    slots.push({ a: "list", i: e[0], x: sx, y: sy });
+  }
+  hits.push({ x, y, w: 162, h });
+  inset(tx, y, 9, h, "#8B8B8B"); const ty = y + 1 + Math.round((h - 17) * (max ? scroll / max : 0)); fill(tx + 1, ty, tx + 8, ty + 15, "#C6C6C6"); fill(tx + 1, ty, tx + 8, ty + 1, "#FFF"); fill(tx + 7, ty, tx + 8, ty + 15, "#555"); fill(tx + 1, ty + 14, tx + 8, ty + 15, "#555");
+  hits.push({ x: tx, y, w: 9, h, bar: { y, h, max } });
+}
+function drawPost() {
+  back("blank");
+  const more = pick.where === "step" || pick.where === "four" ? 14 : 0; // room for the durability under the count
+  const W = 176, H = 222 + more, x = 132, y = (360 - H) / 2, wx = x + 115, pv = preview(), w = want[sel], cy = y + 92;
+  panel(x, y, W, H);
+  text(editing ? "제안 수정하기" : "제안 올리기", x + 8, y + 6, INK); text("내놓는 물건", x + 8, y + 24, INK); right("원하는 물건", x + W - 8, y + 24, INK);
+  text("⇄", x + 88 - width("⇄", 12.75) / 2, y + 54, INK, 12.75);
+  for (const i of NINE) slot("give", i, x + 7 + i % 3 * 18, y + 35 + (i / 3 | 0) * 18, pv);
+  hits.push({ x: x + 7, y: y + 35, w: 54, h: 54 }, { x: wx, y: y + 35, w: 54, h: 54 });
+  for (const i of NINE) {
+    const sx = wx + i % 3 * 18, sy = y + 35 + (i / 3 | 0) * 18, e = want[i]; frame(sx, sy); slots.push({ a: "want", i, x: sx, y: sy });
+    if (e) wanted(e, sx + 1, sy + 1); glow(sx, sy); if (e && i === sel) outline(sx, sy, 18, 18, "#FFF");
+    if (e && over(sx, sy, 18, 18) && !held) tip = [[nameOf(e.id)], ...linesOf(e.id), ...limitLine(e), ["누르면 개수, 우클릭하면 뺌", "#A0A0A0"]];
+  }
+  btn("-", wx, cy, 11, 11, !!w, () => turn(sel, -1)); btn("+", wx + 43, cy, 11, 11, !!w, () => turn(sel, 1));
+  field(wx + 13, cy - 1, 28, 13, focus === "count" && w);
+  if (w) {
+    const s = w.n ? String(w.n) : "", tw = width(s), tx = wx + 27 - tw / 2; if (focus === "count" && fresh1) fill(tx - 1, cy + 1, tx + tw + 1, cy + 10, "#9DB8F2"); text(s, tx, cy + 1.5, FIELD_TEXT);
+    if (focus === "count" && !fresh1 && Date.now() % 1000 < 500) fill(tx + tw, cy + 2, tx + tw + .5, cy + 9, FIELD_TEXT); hit(wx + 13, cy - 1, 28, 13, () => { focus = "count"; fresh1 = true; });
+  }
+  cand("show", wx, y + 35, 54, 54);
+  if (pick.where === "none") cand("where", wx, cy - 1, 54, 13);
+  else if (w && wears(w.id)) {
+    const d = limit(w), step = (label, bx, dy, bw) => {
+      btn(label, bx, dy, bw, 11, true, back => { w.d = STEPS[(STEPS.indexOf(d) + (back ? 3 : 1)) % 4]; });
+      if (over(bx, dy, bw, 11) && !held) tip = [[d === 100 ? "새것만 받음" : d ? `내구도가 ${d}% 이상이면 받음` : "내구도와 상관없이 받음"], ["누르면 다음 단계, 우클릭하면 이전 단계", "#A0A0A0"]];
+      cand("where", bx, dy, bw, 11); fresh(bx - 1, dy - 1, bw + 2, 13);
+    };
+    if (pick.where === "step") step("내구도 " + (d === 100 ? "100%" : d ? d + "% 이상" : "상관없음"), x + W - 82, cy + 15, 75);
+    if (pick.where === "left") step("내구도 " + stepName(d), wx - 57, cy, 53);
+    if (pick.where === "four") {
+      text("내구도", x + 8, cy + 16.5, INK); let bx = x + W - 7;
+      for (const v of STEPS) { const label = v ? stepName(v) : "상관없음", bw = width(label) + 5; bx -= bw; btn(label, bx, cy + 15, bw, 11, true, () => { w.d = v; }); if (v === d) { fill(bx, cy + 15, bx + bw, cy + 26, "#3E7A4C"); text(label, bx + 2.5, cy + 16.5, "#FFF", 8.5, true); } bx -= 2.5; }
+      cand("where", x + 7, cy + 14, 162, 13); fresh(x + 6, cy + 14, 164, 13);
+    }
+  } else cand("where", wx, cy + (more ? 14 : 0), 54, 13);
+  const ok = give.some(s => s && !s.out) && want.some(Boolean), by = y + 107 + more, iy = y + 128 + more;
+  btn(editing ? "수정하기" : "올리기", x + 7, by, 54, 18, ok, submit); btn("취소", x + 115, by, 54, 18, true, close);
+  if (ok && !held && over(x + 7, by, 54, 18)) tip = [["물건은 서버가 맡아 둡니다"], ["제안을 지우면 돌려받습니다", "#A0A0A0"]];
+  text("인벤토리", x + 8, iy, INK);
+  for (let i = 9; i < 36; i++) slot("inv", i, x + 7 + i % 9 * 18, iy + 11 + ((i / 9 | 0) - 1) * 18, pv);
+  for (const i of NINE) slot("inv", i, x + 7 + i * 18, iy + 69, pv);
+  hits.push({ x: x + 7, y: iy + 11, w: 162, h: 54 }, { x: x + 7, y: iy + 69, w: 162, h: 18 });
+  const lx = x + W + 4; panel(lx, y, 188, H); text(opened ? nameOf(opened) + " 종류" : "물건 목록", lx + 8, y + 6, INK); if (opened) { const b = "전체 목록", bw = width(b) + 8; btn(b, lx + 181 - bw, y + 4, bw, 11, true, () => toItem(opened)); }
+  const gap = more / 4; searchBox(lx + 7, y + 18 + gap, 175); cand("kinds", lx, y + 34 + gap, 188, 90); cand("level", lx, y + 124 + gap * 2, 188, 90); grid(lx + 7, y + 34 + gap * 2, 10);
+  if (held) { const n = pv ? pv.left : held.n; if (n > 0) item(part(held, n), mouse[0] - 8, mouse[1] - 8); }
+}
+function drawMenu() {
+  back(page + "-blank");
+  const from = img[page + "-blank"]; if (ready(from)) g.drawImage(from, 520, 98, 150, 24, 262, 98, 150, 24); // the version in the capture is old
+  text("0.14v", 133, 51, DIM); text("4명 접속 중", 133 + width("0.14v") + 6, 51, GREEN);
+  const list = offers.filter(o => page === "mine" ? o.mine : !o.done), X = 175, W = 372;
+  fill(221, 81, 264, 94, "#202428"); fill(221, 81, 264, 94, wh(page === "mine" ? 0x47 : 0x1C)); const label = "내 제안 " + offers.filter(o => o.mine && !o.done).length; text(label, 221 + (43 - width(label)) / 2, 84, TEXT);
+  hit(175, 81, 42, 13, () => go("market")); hit(221, 81, 43, 13, () => go("mine"));
+  const zone = { x: 999, y: 999, r: 0, b: 0 };
+  if (page === "market") hit(477, 101, 52, 14, openPost); else hit(495, 82, 52, 14, openPost);
+  let y = page === "market" ? 122 : 101;
+  for (const o of list.slice(0, 7)) {
+    fill(X, y, X + W, y + 24, wh(0x14)); outline(X, y, W, 24, wh(0x14));
+    text(o.who, X + 5, y + 4, o.c); text(o.ago, X + 5, y + 14, DIM);
+    let ix = X + 54; const cell = (s, bad) => { if (bad) fill(ix - 1, y + 2, ix + 17, y + 20, "rgba(255,80,80,.4)"); (bad === undefined ? item : wanted)(s, ix, y + 3); if (over(ix, y + 3, 16, 16)) tip = [[`${nameOf(s.id)} ×${s.n}`], ...linesOf(s.id), ...(bad === undefined ? [] : limitLine(s))]; ix += 19; };
+    o.give.forEach(s => cell(s)); text("⇄", ix + 2, y + 8, MUTED); ix += 14;
+    let have = true; const wx = ix; o.want.forEach(s => { const enough = !!(o.mine || inv.reduce((n, e) => n + (e && vid(e.id) === vid(s.id) && (e.wear === undefined ? 100 : e.wear) >= limit(s) ? e.n : 0), 0) >= s.n); have = have && enough; cell(s, !enough); });
+    zone.x = Math.min(zone.x, wx); zone.y = Math.min(zone.y, y); zone.r = Math.max(zone.r, ix); zone.b = y + 24; if (o.want.some(s => limit(s) < 100 && pick.show !== "none" && pick.show !== "tip")) fresh(wx - 1, y + 2, ix - wx, 19);
+    const r = X + W - 4;
+    if (o.done) right(o.done, r - 2, y + 9, GREEN);
+    else if (o.mine) { small("삭제", r - 26, y + 5, () => { o.give.forEach(s => putInto(inv, ALLINV, { ...s })); offers = offers.filter(e => e !== o); }); small("수정", r - 56, y + 5, () => openEdit(o)); }
+    else small("거래하기", r - 42, y + 5, () => flash("거래하기는 이번에 바뀌지 않습니다"), have);
+    y += 26;
+  }
+  if (zone.r) cand("show", zone.x - 3, zone.y, zone.r - zone.x + 3, zone.b - zone.y);
+}
+function small(label, x, y, run, main) { const w = width(label) + 10; fill(x, y, x + w, y + 14, wh(over(x, y, w, 14) ? 0x47 : 0x26)); if (main) outline(x, y, w, 14, GREEN); text(label, x + 5, y + 3, main ? GREEN : TEXT); hit(x, y, w, 14, run); }
+
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); hits = []; cands = []; news = []; slots = []; tip = null; box.style.display = "none";
+  if (page === "post") drawPost(); else drawMenu();
+  if (!held) drawTip();
+  const z = (b, c) => `<div class="z ${c}" style="left:${b.x * 2}px;top:${b.y * 2}px;width:${b.w * 2}px;height:${b.h * 2}px"></div>`;
+  el("zones").innerHTML = hits.map(h => z(h, "clk")).join("") + cands.map(c => z(c, "cand")).join("") + news.map(c => z(c, "new")).join("");
+}
+
+/* ---- opening, closing, posting */
+function reset() { give = Array(9).fill(null); want = Array(9).fill(null); held = null; sel = -1; focus = null; box.blur(); drag = null; toItem("potion"); }
+function go(to) { page = to; hideTip(); draw(); }
+function openPost() { reset(); editing = null; go("post"); }
+function openEdit(o) { reset(); editing = o; o.give.forEach((s, i) => give[i] = { ...s, kept: true }); o.want.forEach((s, i) => want[i] = { ...s }); sel = 0; fresh1 = true; go("post"); }
+function close() { if (held) putInto(inv, ALLINV, held); give.forEach(s => { if (s && !s.kept) putInto(inv, ALLINV, { ...s }); }); reset(); editing = null; go("mine"); }
+function submit() {
+  if (held) putInto(inv, ALLINV, held);
+  give.forEach(s => { if (s && s.out) putInto(inv, ALLINV, part(s, s.n)); });
+  want.forEach(w => { if (w && !w.n) w.n = 1; });
+  const o = { who: "나", c: ACCENT, ago: "방금", mine: true, give: give.filter(s => s && !s.out).map(s => part(s, s.n)), want: want.filter(Boolean).map(w => ({ ...w })) };
+  if (editing) Object.assign(editing, { give: o.give, want: o.want }); else offers.unshift(o);
+  flash(editing ? "제안을 수정했어요" : "제안을 올렸어요"); reset(); editing = null; go("mine");
+}
+
+/* ---- mouse, like a vanilla container */
+const at = (list, x, y) => list.filter(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+let shift = false, last = [0, 0], typed = 0;
+function gui(e) { const r = el("game").getBoundingClientRect(); return [(e.clientX - r.left) / 2, (e.clientY - r.top) / 2]; }
+const canTake = (s, stack) => { const c = store(s.a)[s.i]; return !(c && c.kept) && (!c || same(c, stack) && c.n < maxOf(c.id)); };
+const inWindow = () => over(131, 68, 370, 224);
+function fall(stack, n) { flash(`${nameOf(stack.id)} ${n}개를 바닥에 버림`); stack.n -= n; }
+function press(e) {
+  const s = hoverSlot(), b = e.button, sh = e.shiftKey, h = at(hits, ...mouse), key = s ? s.a + s.i : null, dbl = s && lastClick[0] === key && Date.now() - lastClick[1] < 260 && b === 0; lastClick = [key, Date.now()];
+  if (e.target !== box) { box.blur(); if (focus === "search") focus = null; }
+  if (h && h.bar) { barDrag = h.bar; moveBar(); return; }
+  if (!s) {
+    if (h && h.run && (b === 0 || b === 2)) { if (b === 0 || h.run.length) h.run(b === 2); } else if (e.target !== box) focus = null;
+    if (page === "post" && held && !inWindow()) { fall(held, b === 2 ? 1 : held.n); if (!held.n) held = null; }
+    return;
+  }
+  if (s.a === "list") { if (held || b !== 0) return; if (isGroup(s.i) && !opened) { opened = s.i; scroll = 0; } else addWant(s.i, sh ? LIMIT : 1); return; }
+  if (s.a === "want") { if (held || !want[s.i]) return; if (b === 2) dropWant(s.i); else { sel = s.i; focus = "count"; fresh1 = true; } return; }
+  focus = null;
+  const arr = store(s.a), cur = arr[s.i], up = s.a === "inv", move = i => arr[i] = up ? putInto(give, NINE, { ...arr[i] }) : putInto(inv, BACK, { ...arr[i] });
+  if (cur && cur.kept) { if (!held) cur.out = !cur.out; return; }
+  if (dbl && sh && lastMoved && !held) { for (const i of up ? ALLINV : NINE) if (same(arr[i], lastMoved) && !arr[i].kept) move(i); return; }
+  if (dbl && held) { for (const full of [false, true]) for (const [a, idx] of [[give, NINE], [inv, ALLINV]]) for (const i of idx) if (same(a[i], held) && !a[i].kept && (a[i].n === maxOf(a[i].id)) === full) { const m = Math.min(a[i].n, maxOf(held.id) - held.n); held.n += m; a[i].n -= m; if (!a[i].n) a[i] = null; } return; }
+  if (sh && !held) { if (cur) { lastMoved = part(cur, 1); move(s.i); } return; }
+  if (!held) { if (!cur) return; const n = b === 2 ? Math.ceil(cur.n / 2) : cur.n; held = part(cur, n); cur.n -= n; if (!cur.n) arr[s.i] = null; drag = null; return; }
+  drag = { btn: b === 2 ? 2 : 0, list: canTake(s, held) ? [s] : [], first: s };
+}
+function release() {
+  barDrag = null; const d = drag; if (!d || !held) { drag = null; return; }
+  if (d.list.length > 1) { const p = preview(); for (const s of d.list) store(s.a)[s.i] = p.map.get(s.a + s.i); held.n = p.left; }
+  else {
+    const arr = store(d.first.a), cur = arr[d.first.i];
+    if (cur && !same(cur, held)) { arr[d.first.i] = held; held = cur; }
+    else { const m = Math.min(d.btn === 2 ? 1 : held.n, maxOf(held.id) - (cur ? cur.n : 0)); if (m > 0) { if (cur) cur.n += m; else arr[d.first.i] = part(held, m); held.n -= m; } }
+  }
+  if (held && held.n <= 0) held = null; drag = null;
+}
+function moveBar() { const b = barDrag; scroll = Math.round(Math.max(0, Math.min(1, (mouse[1] - b.y - 8) / (b.h - 16))) * b.max); }
+el("game").addEventListener("mousemove", e => {
+  mouse = gui(e); last = [e.clientX, e.clientY]; if (barDrag) moveBar();
+  if (drag && held) { const s = hoverSlot(); if (s && (s.a === "inv" || s.a === "give") && canTake(s, held) && drag.list.length < held.n && !drag.list.some(t => t.a === s.a && t.i === s.i)) drag.list.push(s); }
+  draw(); if (shift) tipAt();
+});
+el("game").addEventListener("mouseleave", () => { mouse = [-1, -1]; draw(); });
+el("game").addEventListener("mousedown", e => { hideTip(); if (e.button === 1) return; mouse = gui(e); if (e.target !== box) e.preventDefault(); if (document.activeElement && document.activeElement !== document.body && e.target !== box) document.activeElement.blur(); press(e); draw(); });
+addEventListener("mouseup", () => { release(); draw(); });
+el("game").addEventListener("contextmenu", e => e.preventDefault());
+el("game").addEventListener("wheel", e => {
+  if (page !== "post") return; e.preventDefault(); const d = Math.sign(e.deltaY || e.deltaX), s = hoverSlot();
+  if (s && s.a === "want" && want[s.i]) turn(s.i, -d);
+  else scroll += d;
+  draw();
+}, { passive: false });
+box.addEventListener("focus", () => { focus = "search"; draw(); }); box.addEventListener("input", () => { scroll = 0; typed = Date.now(); draw(); });
+addEventListener("keydown", e => {
+  const inNote = /TEXTAREA|INPUT/.test(e.target.tagName) && e.target !== box && e.target.type !== "checkbox";
+  if (e.key === "Shift" && !shift && !inNote && !(e.target === box && Date.now() - typed < 1500)) { shift = true; document.body.classList.add("shift"); tipAt(); }
+  if (inNote || page !== "post" || (e.ctrlKey || e.metaKey) && e.code !== "KeyQ") return;
+  if (e.key === "Escape") { close(); return; }
+  if (e.target === box) { if (e.key === "Enter") box.blur(); return; }
+  const w = want[sel];
+  if (focus === "count" && w) {
+    if (/^\d$/.test(e.key)) { const n = Math.min(LIMIT, fresh1 ? +e.key : +(String(w.n) + e.key)); if (n) { w.n = n; fresh1 = false; } }
+    else if (e.key === "Backspace") { w.n = fresh1 ? 0 : Math.floor(w.n / 10); fresh1 = false; }
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") turn(sel, e.key === "ArrowUp" ? 1 : -1);
+    else if (e.key === "Enter") focus = null; else if (e.key !== "Shift") return;
+    draw(); return;
+  }
+  const s = hoverSlot();
+  if (/^[1-9]$/.test(e.key) && s && (s.a === "inv" || s.a === "give") && !held) { const arr = store(s.a), i = +e.key - 1; if (!(arr[s.i] && arr[s.i].kept)) { const t = arr[s.i]; arr[s.i] = inv[i]; inv[i] = t; } draw(); }
+  else if (e.code === "KeyQ" && s && (s.a === "inv" || s.a === "give") && !held) { e.preventDefault(); const arr = store(s.a), c = arr[s.i]; if (c && !c.kept) { fall(c, e.ctrlKey ? c.n : 1); if (!c.n) arr[s.i] = null; draw(); } }
+  else if (e.code === "KeyE") close();
+});
+const off = () => { shift = false; document.body.classList.remove("shift"); };
+addEventListener("keyup", e => { if (e.key === "Shift") off(); }); addEventListener("blur", off);
+setInterval(() => { want.forEach((w, i) => { if (w && !w.n && (focus !== "count" || i !== sel)) { w.n = 1; draw(); } }); if (focus === "count" && !fresh1) draw(); }, 500);
+let tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  const c = at(cands, ...mouse); if (!c || c.k === tipKey || held) return;
+  tipKey = c.k; const t = el("ctip"), it = OPTS[c.k];
+  t.innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[c.k] === o.id ? " cur" : ""}" data-k="${c.k}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+  t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(last[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(last[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; choose(o.dataset.k, o.dataset.id); hideTip(); });
+document.addEventListener("mousedown", e => { if (!e.target.closest(".ctip") && !e.target.closest(".game")) hideTip(); });
+function choose(k, id) {
+  pick[k] = id; if (k !== "show" && k !== "all") page = "post";
+  if (k === "kinds") toItem("potion"); if (k === "level") { toItem("enchanted_book"); if (isGroup("enchanted_book")) { opened = "enchanted_book"; scroll = 0; } }
+  if (k === "where" || k === "show") { const i = want.findIndex(w => w && wears(w.id)); if (page === "post" && i >= 0 && !(want[sel] && wears(want[sel].id))) { sel = i; fresh1 = true; } }
+  save(); draw(); renderNotes();
+}
+
+/* ---- side note */
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+function renderNotes() {
+  const list = el("noteList"), y = list.scrollTop;
+  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" id="n-${k}-${o.id}" data-key="${k}:${o.id}" aria-label="${it.title} 의견" placeholder="의견 (선택)">${esc(notes[k + ":" + o.id] || "")}</textarea></div>`).join("")}</div>`).join("");
+  list.querySelectorAll("textarea").forEach(grow); list.scrollTop = y;
+}
+el("noteList").addEventListener("click", e => { const r = e.target.closest(".orow"); if (!r || e.target.tagName === "TEXTAREA") return; hideTip(); choose(r.dataset.k, r.dataset.id); el(`n-${r.dataset.k}-${r.dataset.id}`)?.focus(); });
+el("noteList").addEventListener("input", e => { notes[e.target.dataset.key] = e.target.value; grow(e.target); save(); });
+
+/* copy: some frames refuse the clipboard API, so try the old way first and show the text if both fail */
+let flashT; function flash(s) { el("toast").textContent = s; el("toast").classList.add("show"); clearTimeout(flashT); flashT = setTimeout(() => el("toast").classList.remove("show"), 1700); }
+function oldCopy(s) { const t = document.createElement("textarea"); t.value = s; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[자유시장 원하는 물건 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]), n = o && notes[k + ":" + o.id]; return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+document.querySelectorAll("[data-go]").forEach(a => { a.onclick = () => { const to = a.dataset.go; if (to === page) return; if (page === "post") { if (held) putInto(inv, ALLINV, held); held = null; drag = null; } go(to); }; a.onkeydown = e => { if (e.key === "Enter") a.onclick(); }; });
+el("fold").onclick = () => document.body.classList.add("folded"); el("unfold").onclick = () => document.body.classList.remove("folded");
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+for (const [n, f] of [["blank", "blank.jpg"], ["market-blank", "market-blank.jpg"], ["mine-blank", "mine-blank.jpg"], ["atlas", "atlas.png"], ["ascii", "ascii.png"], ["kinds", "kinds.png"]]) { img[n] = new Image(); img[n].onload = draw; img[n].src = (n === "kinds" ? IMG2 : IMG) + f; }
+toItem("potion"); renderNotes(); draw();
+Promise.all(['17px "Oxanium PK"', '17px "Noto PK"', '14px "Noto PK"'].map(f => document.fonts.load(f, "제안 A1"))).then(draw, draw);
+</script>
+</body>
+</html>
