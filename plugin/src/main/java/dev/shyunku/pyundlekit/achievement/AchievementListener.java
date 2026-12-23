@@ -82,7 +82,9 @@ public final class AchievementListener implements Listener {
             return;
         }
 
-        boolean harvestedCrop = achievementService.isHarvestableCrop(event.getBlock());
+        // a pumpkin or melon set down and broken again is not a harvest; other crops are planted and have to grow
+        boolean harvestedCrop = achievementService.isHarvestableCrop(event.getBlock())
+            && !(placedByPlayer && !(event.getBlock().getBlockData() instanceof org.bukkit.block.data.Ageable));
         boolean nearLava = achievementService.isNearLava(event.getBlock(), 3);
         achievementService.recordBlockBreak(event.getPlayer(), event.getBlock(), harvestedCrop, nearLava, placedByPlayer);
     }
