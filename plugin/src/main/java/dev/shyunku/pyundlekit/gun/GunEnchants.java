@@ -80,6 +80,7 @@ public final class GunEnchants implements Listener {
         int cost = 0;
 
         if (pistol) {
+            items.mergeRounds(result, left, right);
             Integer max = left.getData(DataComponentTypes.MAX_DAMAGE);
             Integer damage = left.getData(DataComponentTypes.DAMAGE);
             Integer otherDamage = right.getData(DataComponentTypes.DAMAGE);
@@ -156,12 +157,17 @@ public final class GunEnchants implements Listener {
         view.setRepairCost(total);
     }
 
-    /** The grindstone takes the enchantments off as in vanilla; put the base stats back in the lore. */
+    /** The grindstone takes the enchantments off and merges two pistols as in vanilla; put the base stats back in the lore. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onGrindstone(PrepareGrindstoneEvent event) {
         ItemStack result = event.getResult();
         if (GunItems.isPistol(result)) {
             result = result.clone();
+            ItemStack upper = event.getInventory().getUpperItem();
+            ItemStack lower = event.getInventory().getLowerItem();
+            if (GunItems.isPistol(upper) && GunItems.isPistol(lower)) {
+                items.mergeRounds(result, upper, lower);
+            }
             items.refreshLore(result);
             event.setResult(result);
         }

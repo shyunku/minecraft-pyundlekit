@@ -32,6 +32,8 @@ public final class GunItems {
     public static final String CYLINDER = "pistol_cylinder";
     /** Rounds in the magazine, on the pistol itself (custom_data, so the client HUD can read it). */
     public static final NamespacedKey LOADED = new NamespacedKey(OreItems.NS, "loaded");
+    /** Rounds of a merged pistol that did not fit its magazine, until {@link #takeExtra} hands them back. */
+    private static final NamespacedKey EXTRA = new NamespacedKey(OreItems.NS, "extra_rounds");
 
     private final GunSettings settings;
 
@@ -57,6 +59,39 @@ public final class GunItems {
 
     public static void setLoaded(ItemStack stack, int n) {
         stack.editMeta(meta -> meta.getPersistentDataContainer().set(LOADED, PersistentDataType.INTEGER, n));
+    }
+
+    static boolean hasExtra(ItemStack stack) {
+        return isPistol(stack) && stack.getItemMeta().getPersistentDataContainer().has(EXTRA, PersistentDataType.INTEGER);
+    }
+
+    /** Takes the rounds that did not fit the magazine off the pistol and returns how many there were. */
+    static int takeExtra(ItemStack stack) {
+        if (!hasExtra(stack)) {
+            return 0;
+        }
+        int n = extra(stack);
+        stack.editMeta(meta -> meta.getPersistentDataContainer().remove(EXTRA));
+        return n;
+    }
+
+    private static int extra(ItemStack stack) {
+        return stack.getItemMeta().getPersistentDataContainer().getOrDefault(EXTRA, PersistentDataType.INTEGER, 0);
+    }
+
+    /** One pistol made of two keeps the rounds of both: as many as the magazine holds, the rest set aside on the item. */
+    void mergeRounds(ItemStack result, ItemStack a, ItemStack b) {
+        int all = loaded(a) + extra(a) + loaded(b) + extra(b);
+        int in = Math.min(settings.magazine, all);
+        result.editMeta(meta -> {
+            var data = meta.getPersistentDataContainer();
+            data.set(LOADED, PersistentDataType.INTEGER, in);
+            if (all > in) {
+                data.set(EXTRA, PersistentDataType.INTEGER, all - in);
+            } else {
+                data.remove(EXTRA);
+            }
+        });
     }
 
     private static ItemStack base(String id, String name, int amount) {

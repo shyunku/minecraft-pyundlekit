@@ -210,6 +210,39 @@ public final class GunService implements Listener {
         }
     }
 
+    /** Two pistols merged in an anvil or grindstone: the rounds the magazine cannot hold come back as bullets. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTakeMerged(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (event.getSlotType() == org.bukkit.event.inventory.InventoryType.SlotType.RESULT && GunItems.hasExtra(event.getCurrentItem())
+            && event.getWhoClicked() instanceof Player player) {
+            Bukkit.getScheduler().runTask(plugin, () -> returnExtra(player));
+        }
+    }
+
+    /** The extra rounds are on the pistol itself, so they are handed out once, and only to whoever really has it. */
+    private void returnExtra(Player player) {
+        if (!player.isOnline()) {
+            return;
+        }
+        PlayerInventory inv = player.getInventory();
+        ItemStack cursor = player.getItemOnCursor();
+        int n = GunItems.takeExtra(cursor);
+        if (n > 0) {
+            player.setItemOnCursor(cursor);
+        }
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            int more = GunItems.takeExtra(stack);
+            if (more > 0) {
+                inv.setItem(i, stack);
+                n += more;
+            }
+        }
+        if (n > 0) {
+            inv.addItem(items.bullet(n)).values().forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
+        }
+    }
+
     private void sendToClient(Player player, JsonObject msg) {
         if (player.isOnline() && plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getMenuChannel() != null) {
             kit.getMenuChannel().sendRaw(player, msg);
@@ -288,6 +321,10 @@ public final class GunService implements Listener {
             boolean holding = GunItems.isPistol(player.getInventory().getItemInMainHand());
             if (!holding && st == null) {
                 continue;
+            }
+            // a merged pistol that was thrown from the anvil, or that somebody else picked up
+            if (holding && GunItems.hasExtra(player.getInventory().getItemInMainHand())) {
+                returnExtra(player);
             }
             st = state(player);
             Location here = player.getLocation();
