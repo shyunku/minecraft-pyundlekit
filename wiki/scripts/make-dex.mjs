@@ -750,7 +750,7 @@ function mobPage(id) {
   const f = facts.mobs[id]
   const name = mobName(id)
   const health = heart(m.health ?? num(f.health))
-  const rows = [['분류', m.group], ['체력', m.stronger ? van(health, LATER) : health]]
+  const rows = [['분류', m.group], ['체력', m.stronger ? van(health, m.stronger) : health]]
   if (m.attack) rows.push(['공격력', text(m.attack)])
   if (f.armor) rows.push(['방어', num(f.armor)])
   rows.push(['크기', m.size ?? `너비 ${num(f.size[0])}, 높이 ${num(f.size[1])}`])
@@ -842,7 +842,7 @@ const ownMobRow = (id) => ({ u: `mobs/${id}`, n: OWN_MOBS[id].name, i: mobSpots[
 const mobRow = (id) => {
   const drops = uniq(dropsOf[id].flatMap((r) => (r.page ? [r.page] : r.items.map((i) => pageOf[i]))))
   return {
-    u: `mobs/${id}`, n: mobName(id), i: mobSpots[id], h: MOBS[id].health ?? num(facts.mobs[id].health), ...(MOBS[id].stronger ? { v: LATER } : {}),
+    u: `mobs/${id}`, n: mobName(id), i: mobSpots[id], h: MOBS[id].health ?? num(facts.mobs[id].health), ...(MOBS[id].stronger ? { v: MOBS[id].stronger } : {}),
     d: [...drops.map((p) => [...(spots[pages[p].icon] ?? [0, 0]), pages[p].name.replace(/ \(.*\)$/, '')]), ...(MOBS[id].ownDrops ?? []).map(([i]) => [...spots[`pyundlekit:${i}`], ownName(i), 1])],
   }
 }
