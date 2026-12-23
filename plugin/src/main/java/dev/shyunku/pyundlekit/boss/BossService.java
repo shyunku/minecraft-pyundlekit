@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.boss;
 
 import dev.shyunku.pyundlekit.social.ItemCodec;
+import dev.shyunku.pyundlekit.social.SocialService;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -649,6 +650,7 @@ public final class BossService implements Listener {
             if (p != null) {
                 give(p, items);
                 p.giveExp(xp);
+                SocialService.save(p); // the first kill is on record now: its trophy must not be lost in a crash
             } else {
                 addPending(part.id, items, xp);
             }
@@ -667,6 +669,7 @@ public final class BossService implements Listener {
         Player p = Bukkit.getPlayer(who);
         if (p != null) {
             give(p, List.of(seal));
+            SocialService.save(p);
             p.sendMessage(Component.text("소환 인장을 돌려받았습니다.", NamedTextColor.GRAY));
         } else {
             addPending(who, List.of(seal), 0);
@@ -684,6 +687,10 @@ public final class BossService implements Listener {
         save();
     }
 
+    /**
+     * What is kept for the player goes into the bag, and both files are written at once: a crash before the next
+     * autosave would lose it otherwise.
+     */
     private void deliverPending(Player p) {
         String key = "pending." + p.getUniqueId();
         if (!data.contains(key)) {
@@ -699,7 +706,6 @@ public final class BossService implements Listener {
         }
         int xp = data.getInt(key + ".xp", 0);
         data.set(key, null);
-        save();
         if (xp > 0) {
             p.giveExp(xp);
         }
@@ -710,9 +716,12 @@ public final class BossService implements Listener {
             p.sendMessage(Component.text("보관 중이던 보상을 가방에 넣었습니다." + (left.isEmpty() ? "" : " (아직 " + left.size() + "칸 분량 남음)"),
                 NamedTextColor.GREEN));
         }
-        if (!left.isEmpty()) {
+        if (left.isEmpty()) {
+            save();
+        } else {
             keep(p.getUniqueId(), left);
         }
+        SocialService.save(p);
     }
 
     /**

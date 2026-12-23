@@ -707,7 +707,7 @@ public final class SocialService implements Listener {
      * Writes the player's file at once, after items moved between the inventory and the database. The database
      * keeps its side right away, so without this a server crash before the next autosave would double or lose them.
      */
-    static void save(Player player) {
+    public static void save(Player player) {
         if (player.isOnline()) {
             player.saveData();
         }
