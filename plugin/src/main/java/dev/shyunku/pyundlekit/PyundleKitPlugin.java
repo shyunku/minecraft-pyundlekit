@@ -534,7 +534,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         if (initialSpawnService != null && !event.isBedSpawn() && !event.isAnchorSpawn()) {
             Location initialSpawn = initialSpawnService.getAssignedSpawn(getPlayerKey(event.getPlayer()));
             if (initialSpawn != null) {
-                event.setRespawnLocation(initialSpawn);
+                event.setRespawnLocation(InitialSpawnService.openSpot(initialSpawn));
             }
         }
 

@@ -217,7 +217,44 @@ public final class InitialSpawnService {
         });
     }
 
-    private boolean isSafe(Location candidate) {
+    /**
+     * Where to stand when coming back to the personal spawn: the spot itself, or the nearest safe one when it was
+     * built over or lava runs there now (up to 5 blocks aside, 3 down and 12 up, then the top of the column).
+     */
+    public static Location openSpot(Location spawn) {
+        if (isOpen(spawn)) {
+            return spawn;
+        }
+        for (int ring = 0; ring <= 5; ring++) {
+            for (int step = 0; step <= 15; step++) {
+                int dy = step == 0 ? 0 : step <= 6 ? (step % 2 == 1 ? (step + 1) / 2 : -step / 2) : step - 3;
+                for (int dx = -ring; dx <= ring; dx++) {
+                    for (int dz = -ring; dz <= ring; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                            continue;
+                        }
+                        Location near = spawn.clone().add(dx, dy, dz);
+                        if (isSafe(near)) {
+                            return near;
+                        }
+                    }
+                }
+            }
+        }
+        Block top = spawn.getWorld().getHighestBlockAt(spawn);
+        Location above = spawn.clone();
+        above.setY(top.getY() + 1D);
+        return above;
+    }
+
+    /** Room to stand and nothing harmful; unlike isSafe the ground may be gone (vanilla does not check it either). */
+    private static boolean isOpen(Location spot) {
+        Block feet = spot.getBlock();
+        Block head = feet.getRelative(org.bukkit.block.BlockFace.UP);
+        return feet.isPassable() && head.isPassable() && !UNSAFE_SPACE.contains(feet.getType()) && !UNSAFE_SPACE.contains(head.getType());
+    }
+
+    private static boolean isSafe(Location candidate) {
         World world = candidate.getWorld();
         if (world == null) {
             return false;
