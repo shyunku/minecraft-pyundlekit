@@ -1245,7 +1245,7 @@ public final class PyundleMenuScreen extends Screen {
 
     private void initWaypoints(int cx, int cy, int cw) {
         int boxW = Math.min(120, cw - 140);
-        nameBox = new EditBox(ui, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
+        nameBox = new ComposingBox(ui, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
         nameBox.setMaxLength(24);
         nameBox.setHint(Component.literal("이름 (비우면 새 좌표 N)"));
         nameBox.visible = dialog == null;
@@ -1623,7 +1623,11 @@ public final class PyundleMenuScreen extends Screen {
         button(g, "이 위치 저장", x + w - 66, y + 16, mouseX, mouseY, overworld && !full, 0, false, () -> {
             sendAction("wp", "save", "name", nameBox == null ? "" : nameBox.getValue(), "coords");
             if (nameBox != null) {
+                // without the focus for a moment, so a syllable still being written does not come into the empty box
+                var focused = getFocused();
+                setFocused(null);
                 nameBox.setValue("");
+                setFocused(focused);
             }
         });
         if (!overworld) {
