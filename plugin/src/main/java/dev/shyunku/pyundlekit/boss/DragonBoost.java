@@ -77,6 +77,9 @@ public final class DragonBoost implements Listener {
     }
 
     private static final int DIVE_TICKS = 30;
+    /** After it lands, the dragon still flies off right over whoever it hit. */
+    private static final int LEAVE_TICKS = 40;
+    private long noPushUntil;
     private Location lastAt;
 
     public DragonBoost(JavaPlugin plugin) {
@@ -328,6 +331,18 @@ public final class DragonBoost implements Listener {
         d.setPhase(EnderDragon.Phase.HOVER);
         d.getWorld().playSound(d.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 5f, 1.2f);
         dive = new Dive(d.getLocation(), spot, tick, tick + DIVE_TICKS);
+        noPushUntil = tick + DIVE_TICKS + LEAVE_TICKS;
+    }
+
+    /**
+     * Vanilla wings push harder the closer a player is to the dragon's middle, up to 12 blocks a tick. A dive comes
+     * down exactly there and threw people 30-70 blocks, off the island; only the shockwave is meant to throw them.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onWingPush(io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent event) {
+        if (tick < noPushUntil && event.getPushedBy() instanceof EnderDragon && event.getEntity() instanceof Player) {
+            event.setCancelled(true);
+        }
     }
 
     private void diving(EnderDragon d, List<Player> fighters) {
