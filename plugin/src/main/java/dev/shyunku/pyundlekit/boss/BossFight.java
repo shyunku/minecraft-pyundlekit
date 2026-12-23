@@ -918,8 +918,7 @@ public final class BossFight {
     }
 
     private Part part(Player p) {
-        Part part = parts.computeIfAbsent(p.getUniqueId(), id -> new Part(id, p.getName()));
-        part.name = p.getName();
+        Part part = parts.computeIfAbsent(p.getUniqueId(), id -> new Part(id, BossService.nameOf(plugin, id)));
         return part;
     }
 

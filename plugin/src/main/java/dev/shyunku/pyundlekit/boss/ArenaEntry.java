@@ -103,7 +103,7 @@ final class ArenaEntry {
             case "enter" -> enter(player, p);
             case "ready" -> ready(player, p);
             default -> cancel(p, player.getUniqueId().equals(p.leader) && !p.readyStage ? null
-                : player.getName() + "님이 입장을 취소했습니다.");
+                : BossService.nameOf(plugin, player.getUniqueId()) + "님이 입장을 취소했습니다.");
         }
     }
 
@@ -111,7 +111,7 @@ final class ArenaEntry {
     void onQuit(Player player) {
         for (Pending p : new ArrayList<>(pending.values())) {
             if (p.members.contains(player.getUniqueId())) {
-                cancel(p, p.readyStage || !player.getUniqueId().equals(p.leader) ? player.getName() + "님이 게임을 나가 입장이 취소되었습니다." : null);
+                cancel(p, p.readyStage || !player.getUniqueId().equals(p.leader) ? BossService.nameOf(plugin, player.getUniqueId()) + "님이 게임을 나가 입장이 취소되었습니다." : null);
             }
         }
     }
@@ -233,7 +233,7 @@ final class ArenaEntry {
         int n = pend.members.size();
         String line = leader
             ? pend.kind.label() + " 아레나에 " + (n == 1 ? "혼자" : "파티 " + n + "명이") + " 들어갑니다. 인장 1개를 씁니다. "
-            : Bukkit.getOfflinePlayer(pend.leader).getName() + "님이 " + pend.kind.label() + " 아레나에 들어가려 합니다. "
+            : BossService.nameOf(plugin, pend.leader) + "님이 " + pend.kind.label() + " 아레나에 들어가려 합니다. "
                 + READY_SECONDS + "초 안에 준비해 주세요. ";
         p.sendMessage(Component.text(line, NamedTextColor.YELLOW).append(yes).append(Component.text(" ")).append(no));
     }
@@ -256,12 +256,12 @@ final class ArenaEntry {
         m.addProperty("lives", settings.get().arenaLives);
         m.addProperty("minutes", Math.max(1, settings.get().arenaTimeLimitSeconds / 60));
         m.addProperty("readySeconds", READY_SECONDS);
-        m.addProperty("leader", Bukkit.getOfflinePlayer(p.leader).getName());
+        m.addProperty("leader", BossService.nameOf(plugin, p.leader));
         JsonArray members = new JsonArray();
         for (UUID id : p.members) {
             JsonObject row = new JsonObject();
             row.addProperty("u", id.toString());
-            row.addProperty("n", Bukkit.getOfflinePlayer(id).getName());
+            row.addProperty("n", BossService.nameOf(plugin, id));
             row.addProperty("leader", id.equals(p.leader));
             row.addProperty("ready", p.ready.contains(id));
             members.add(row);

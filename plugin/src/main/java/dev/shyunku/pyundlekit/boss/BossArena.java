@@ -80,7 +80,7 @@ public final class BossArena {
         this.slot = arenaWorld.claim();
         this.center = arenaWorld.center(slot);
         for (Player p : players) {
-            entries.put(p.getUniqueId(), new Entry(p.getUniqueId(), p.getName(), settings.arenaLives));
+            entries.put(p.getUniqueId(), new Entry(p.getUniqueId(), BossService.nameOf(plugin, p.getUniqueId()), settings.arenaLives));
         }
     }
 

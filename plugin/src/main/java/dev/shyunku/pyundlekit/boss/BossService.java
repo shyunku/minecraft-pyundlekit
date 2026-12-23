@@ -328,7 +328,7 @@ public final class BossService implements Listener {
         }
         for (Player p : who) {
             if (arenaOf(p) != null) {
-                return p.getName() + "님이 이미 다른 아레나에 있습니다.";
+                return nameOf(plugin, p.getUniqueId()) + "님이 이미 다른 아레나에 있습니다.";
             }
         }
         return null;
@@ -501,6 +501,15 @@ public final class BossService implements Listener {
             }
         }
         save();
+    }
+
+    /** The registered name, as on the other screens; the account name for those who have none. */
+    static String nameOf(JavaPlugin plugin, UUID id) {
+        if (plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getSocialService() != null) {
+            return kit.getSocialService().nameOf(id.toString());
+        }
+        String name = Bukkit.getOfflinePlayer(id).getName();
+        return name == null ? "?" : name;
     }
 
     void returnSeal(UUID who, ItemStack seal) {
@@ -968,7 +977,7 @@ public final class BossService implements Listener {
         if (fight == null) {
             return;
         }
-        String name = event.getPlayer().getName();
+        String name = nameOf(plugin, event.getPlayer().getUniqueId());
         String line = switch (fight.kind.id()) {
             case "gravekeeper" -> name + "님이 무덤지기에게 묻혔습니다";
             case "ember_lord" -> name + "님이 잿불 골렘에게 불타 쓰러졌습니다";
