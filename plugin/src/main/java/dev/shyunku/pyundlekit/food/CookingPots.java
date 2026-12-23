@@ -972,7 +972,17 @@ public final class CookingPots implements Listener {
         }
         Block below = block.getRelative(BlockFace.DOWN);
         if (below.getType() == Material.HOPPER && below.getBlockData() instanceof org.bukkit.block.data.type.Hopper h && h.isEnabled()) {
-            pull(pot, below);
+            if (below.getState(false) instanceof org.bukkit.block.Hopper hopper) {
+                pull(pot, hopper.getInventory());
+            }
+        } else if (pot.slot(RESULT) != null || pot.slot(EMPTIES) != null) {
+            // a hopper minecart on the rail below, like under a furnace
+            for (org.bukkit.entity.minecart.HopperMinecart cart : below.getWorld().getNearbyEntitiesByType(
+                org.bukkit.entity.minecart.HopperMinecart.class, below.getLocation().add(0.5, 0.5, 0.5), 0.5)) {
+                if (cart.isEnabled() && cart.getLocation().getBlock().equals(below)) {
+                    pull(pot, cart.getInventory());
+                }
+            }
         }
     }
 
@@ -1000,10 +1010,7 @@ public final class CookingPots implements Listener {
         }
     }
 
-    private void pull(Pot pot, Block hopperBlock) {
-        if (!(hopperBlock.getState(false) instanceof org.bukkit.block.Hopper hopper)) {
-            return;
-        }
+    private void pull(Pot pot, Inventory to) {
         int[] order = {RESULT, EMPTIES, WATER};
         for (int slot : order) {
             ItemStack s = pot.slot(slot);
@@ -1012,7 +1019,7 @@ public final class CookingPots implements Listener {
             }
             ItemStack one = s.clone();
             one.setAmount(1);
-            if (hopper.getInventory().addItem(one).isEmpty()) {
+            if (to.addItem(one).isEmpty()) {
                 s.setAmount(s.getAmount() - 1);
                 pot.inventory.setItem(slot, s.getAmount() <= 0 ? null : s);
                 return;
