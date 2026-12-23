@@ -5,6 +5,17 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "0.14v",
+            List.of(
+                "§f자유시장에서 물약, 화살, 인챈트된 책을 종류별로 고를 수 있습니다. 장비는 받을 내구도를 정합니다.",
+                "§f운석은 누군가 엔드에 처음 다녀온 뒤부터 떨어집니다. 떨어지는 각도가 매번 다릅니다.",
+                "§f보스전을 스스로 포기하면 보상을 받지 못합니다.",
+                "§f서버가 갑자기 꺼져도 보스 보상과 인장, 거래 창에 올려 둔 물건을 돌려받습니다.",
+                "§f음성 채팅 화면과 키 이름이 한국어로 나옵니다.",
+                "§f편들 메뉴가 더 빨리 열리고, 여러 버그를 고쳤습니다."
+            )
+        ),
+        new VersionNote(
             "0.13v",
             List.of(
                 "§f파티가 2명 이상이면 화면 왼쪽에 파티원의 이름과 체력이 항상 보입니다. 내 줄은 맨 위에 초록색으로 나옵니다.",
