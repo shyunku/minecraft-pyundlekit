@@ -63,11 +63,16 @@ public final class GunEnchants implements Listener {
         ItemStack left = event.getInventory().getFirstItem();
         ItemStack right = event.getInventory().getSecondItem();
         if (!GunItems.isPistol(left) || right == null || right.getType().isAir()) {
-            return; // renaming and iron ingot repair stay vanilla
+            return; // renaming stays vanilla
         }
         boolean book = right.getType() == Material.ENCHANTED_BOOK;
         boolean pistol = GunItems.isPistol(right);
         if (!book && !pistol) {
+            // iron ingot repair stays vanilla; anything with the pistol's base item (bullets, parts, food, netherite
+            // scrap) would pass for a second pistol, and the whole stack would go for 12% durability
+            if (right.getType() == left.getType()) {
+                event.setResult(null);
+            }
             return;
         }
         AnvilView view = event.getView();
