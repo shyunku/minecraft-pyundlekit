@@ -1,99 +1,46 @@
-import { Medal } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
+import { Card } from "../../components/ui/card";
+import { Bar, Empty, Tag } from "../../components/ui/parts";
 import type { MemberAchievementOverview } from "../../types";
-import { formatPercentage } from "./formatters";
 import { formatDate } from "../members/formatters";
-
-function ProgressBar({
-  value
-}: {
-  value: number;
-}) {
-  return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-      <div
-        className="h-full rounded-full bg-emerald-500 transition-[width]"
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
-      />
-    </div>
-  );
-}
 
 export function MemberAchievementView({
   data,
-  loading,
   onOpenDetail
 }: {
   data: MemberAchievementOverview | null;
-  loading: boolean;
   onOpenDetail: (achievementId: string) => void;
 }) {
+  if (!data) {
+    return <Empty>업적을 불러오는 중…</Empty>;
+  }
+  const { unlockedAchievements, totalAchievements, completionRate } = data.summary;
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>요약</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">업적 현황</p>
-              <p className="text-2xl font-semibold tracking-tight">
-                <span className="text-emerald-600">{data?.summary.unlockedAchievements ?? 0}</span>
-                <span className="mx-1 text-muted-foreground">/</span>
-                <span>{data?.summary.totalAchievements ?? 0}</span>
-                <span className="ml-2 text-base text-muted-foreground">
-                  ({formatPercentage(data?.summary.completionRate ?? 0)})
-                </span>
-              </p>
-            </div>
-            <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
-              <Medal className="h-5 w-5" />
-            </div>
-          </div>
-          <ProgressBar value={data?.summary.completionRate ?? 0} />
-        </CardContent>
+    <>
+      <Card className="mb-3 p-4">
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm text-muted-foreground">달성</span>
+          <b className="text-xl">{unlockedAchievements}</b>
+          <span className="text-sm text-muted-foreground">
+            / {totalAchievements} ({Math.round(completionRate)}%)
+          </span>
+        </div>
+        <Bar percent={completionRate} />
       </Card>
-
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle>업적 목록</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {loading && !data ? (
-            <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-5 text-sm text-muted-foreground">
-              업적 목록을 불러오는 중입니다.
-            </div>
-          ) : null}
-
-          {data?.items.map((item) => (
-            <button
-              key={`${item.achievementId}-${item.unlockedAt}`}
-              type="button"
-              className="flex w-full items-center justify-between gap-4 rounded-2xl border border-border/70 px-4 py-3 text-left transition hover:border-border"
-              onClick={() => onOpenDetail(item.achievementId)}
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {item.achievementName}
-                  {item.isFirst ? (
-                    <span className="ml-2 text-cyan-600">(최초)</span>
-                  ) : null}
-                </p>
-              </div>
-              <p className="shrink-0 text-sm text-muted-foreground">
-                {formatDate(item.unlockedAt)}
-              </p>
-            </button>
-          ))}
-
-          {!loading && (data?.items.length ?? 0) === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-5 text-sm text-muted-foreground">
-              아직 달성한 업적이 없습니다.
-            </div>
-          ) : null}
-        </CardContent>
+        {data.items.length === 0 ? <Empty>아직 달성한 업적이 없습니다.</Empty> : null}
+        {data.items.map((item) => (
+          <button
+            key={item.achievementId}
+            type="button"
+            onClick={() => onOpenDetail(item.achievementId)}
+            className="flex w-full items-center gap-3 border-b border-border px-4 py-2.5 text-left last:border-b-0 hover:bg-accent/60"
+          >
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.achievementName}</span>
+            {item.isFirst ? <Tag tone="warn">서버 최초</Tag> : null}
+            <span className="shrink-0 text-xs text-muted-foreground">{formatDate(item.unlockedAt)}</span>
+          </button>
+        ))}
       </Card>
-    </div>
+    </>
   );
 }

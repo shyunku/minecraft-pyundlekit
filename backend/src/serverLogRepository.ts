@@ -25,6 +25,10 @@ const LOG_FILE_CANDIDATES = [
 ];
 
 let cachedLines: string[] = [];
+/** Number of the first cached line. Numbers only grow, also when old lines leave the cache or a new log file begins. */
+let firstIndex = 0;
+/** The last line when it had no line break yet. */
+let openLine = "";
 let lastSize = -1;
 let lastMtimeMs = 0;
 let refreshing = false;
@@ -33,11 +37,24 @@ function resolveLogPath() {
   return LOG_FILE_CANDIDATES.find((candidate) => existsSync(candidate)) ?? null;
 }
 
+// Every console command of this page logs two of these lines, which would push out everything else.
+const OWN_NOISE = /Thread RCON Client \S+ (started|shutting down)$/;
+const TIME = /^\[(\d{2}):(\d{2})(?=:\d{2}\])/;
+
+/** The log has the server's own clock (UTC on the live server); the page shows Korean time. */
+function toKoreanTime(line: string) {
+  return line.replace(TIME, (_match, hour: string, minute: string) => {
+    const minutes = (Number(hour) * 60 + Number(minute) + new Date().getTimezoneOffset() + 9 * 60) % (24 * 60);
+    return `[${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  });
+}
+
 function normalizeLines(source: string) {
   return source
     .replace(/\r/g, "")
     .split("\n")
-    .filter((line) => line.length > 0);
+    .filter((line) => line.length > 0 && !OWN_NOISE.test(line))
+    .map(toKoreanTime);
 }
 
 function takeRecentLines(lines: string[]) {
@@ -95,6 +112,28 @@ function readSnapshot() {
   return readRecentLines(path);
 }
 
+/** Reads what was added since the last look. */
+function readAppended(path: string, from: number, to: number) {
+  const fd = openSync(path, "r");
+  try {
+    const buffer = Buffer.allocUnsafe(to - from);
+    readSync(fd, buffer, 0, buffer.length, from);
+    return buffer.toString("utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function append(lines: string[]) {
+  if (lines.length === 0) {
+    return;
+  }
+  const all = [...cachedLines, ...lines];
+  cachedLines = takeRecentLines(all);
+  firstIndex += all.length - cachedLines.length;
+  publishDashboardEvent("server.logs.updated", { total: firstIndex + cachedLines.length });
+}
+
 export function initializeServerLogWatcher() {
   const initial = readSnapshot();
   cachedLines = initial.lines;
@@ -118,22 +157,18 @@ export function initializeServerLogWatcher() {
         return;
       }
 
-      const next = readSnapshot();
-      const changed =
-        next.mtimeMs !== lastMtimeMs
-        || next.size !== lastSize
-        || next.lines.length !== cachedLines.length
-        || next.lines.at(-1) !== cachedLines.at(-1);
-
-      cachedLines = next.lines;
-      lastMtimeMs = next.mtimeMs;
-      lastSize = next.size;
-
-      if (changed) {
-        publishDashboardEvent("server.logs.updated", {
-          total: cachedLines.length
-        });
+      if (lastSize >= 0 && stat.size >= lastSize && stat.size - lastSize <= MAX_TAIL_BYTES) {
+        const text = openLine + readAppended(path, lastSize, stat.size);
+        const end = text.lastIndexOf("\n") + 1;
+        openLine = text.slice(end);
+        append(normalizeLines(text.slice(0, end)));
+      } else {
+        // A new file after a restart or at midnight.
+        openLine = "";
+        append(readRecentLines(path).lines);
       }
+      lastMtimeMs = stat.mtimeMs;
+      lastSize = stat.size;
     } catch {
     } finally {
       refreshing = false;
@@ -145,16 +180,16 @@ export function initializeServerLogWatcher() {
 
 export function listServerLogs(before?: number, limit = DEFAULT_LIMIT): ServerLogPage {
   const boundedLimit = Math.max(1, Math.min(MAX_LIMIT, limit));
-  const total = cachedLines.length;
-  const end = before === undefined ? total : Math.max(0, Math.min(before, total));
-  const start = Math.max(0, end - boundedLimit);
+  const total = firstIndex + cachedLines.length;
+  const end = before === undefined ? total : Math.max(firstIndex, Math.min(before, total));
+  const start = Math.max(firstIndex, end - boundedLimit);
 
   return {
-    items: cachedLines.slice(start, end).map((text, offset) => ({
+    items: cachedLines.slice(start - firstIndex, end - firstIndex).map((text, offset) => ({
       index: start + offset,
       text
     })),
     total,
-    nextBefore: start > 0 ? start : null
+    nextBefore: start > firstIndex ? start : null
   };
 }

@@ -8,6 +8,7 @@ const REFRESH_EVENTS = ["player.joined", "player.left", "member.changed", "achie
 // Server-sent events: toasts, page refreshes, and a token that tells the log view to reload.
 export function useLiveEvents(enabled: boolean, refresh: Refresh) {
   const [logRefreshToken, setLogRefreshToken] = useState(0);
+  const [connected, setConnected] = useState(true);
   const refreshLogs = useCallback(() => setLogRefreshToken((value) => value + 1), []);
 
   useEffect(() => {
@@ -23,6 +24,9 @@ export function useLiveEvents(enabled: boolean, refresh: Refresh) {
         (event.success ? toast.success : toast.error)(event.message || `/${event.command}`);
         refreshLogs();
       }
+      if (event.type === "server.logs.updated") {
+        refreshLogs();
+      }
       if (REFRESH_EVENTS.includes(event.type)) {
         void refresh();
       }
@@ -35,9 +39,9 @@ export function useLiveEvents(enabled: boolean, refresh: Refresh) {
           void refresh();
         }
       }
-    });
+    }, setConnected);
     return () => source.close();
   }, [enabled, refresh, refreshLogs]);
 
-  return { logRefreshToken, refreshLogs };
+  return { logRefreshToken, refreshLogs, connected };
 }

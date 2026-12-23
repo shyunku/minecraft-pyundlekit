@@ -20,8 +20,10 @@ import {
 import { mcAssetsPath } from "./achievementIcons.js";
 import { deleteBackup, isDeletableBackup, listBackups, startBackup } from "./backups.js";
 import { closeDatabase } from "./db.js";
+import { isEventAction, readEventStatus, runEventAction } from "./gameEvents.js";
 import { getInitialSpawnLocation } from "./initialSpawnRepository.js";
 import { publishDashboardEvent, registerDashboardEventStream } from "./liveEvents.js";
+import { LoginGuard } from "./loginGuard.js";
 import {
   getLastLocation,
   getOnlinePlayer,
@@ -58,13 +60,15 @@ import {
 } from "./serverState.js";
 import { initializeServerLogWatcher, listServerLogs } from "./serverLogRepository.js";
 import { readServerStatus } from "./serverStatus.js";
-import { getReputation, listTrades } from "./socialRepository.js";
+import { getReputation, listEvents, listTrades } from "./socialRepository.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 19135);
 
+// On the server the page and the API share one origin, so no other site gets CORS headers. The local
+// page runs on port 3000 (see resolveApiBaseUrl in the frontend).
 app.use(cors({
-  origin: true,
+  origin: process.env.NODE_ENV === "production" ? false : /^https?:\/\/[^/]+:3000$/,
   credentials: true
 }));
 
@@ -74,27 +78,7 @@ app.use("/mc", express.static(mcAssetsPath, { fallthrough: false, maxAge: "7d" }
 // Caddy on the same host is the only proxy; trust it for the client address.
 app.set("trust proxy", "loopback");
 
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_MAX_FAILURES = 10;
-const loginFailures = new Map<string, { count: number; since: number }>();
-
-function loginBlocked(ip: string) {
-  const entry = loginFailures.get(ip);
-  if (!entry || Date.now() - entry.since > LOGIN_WINDOW_MS) {
-    loginFailures.delete(ip);
-    return false;
-  }
-  return entry.count >= LOGIN_MAX_FAILURES;
-}
-
-function recordLoginFailure(ip: string) {
-  const entry = loginFailures.get(ip);
-  if (!entry || Date.now() - entry.since > LOGIN_WINDOW_MS) {
-    loginFailures.set(ip, { count: 1, since: Date.now() });
-  } else {
-    entry.count += 1;
-  }
-}
+const loginGuard = new LoginGuard();
 
 app.get("/health", (_request, response) => {
   response.json({
@@ -136,21 +120,21 @@ app.post("/api/auth/login", (request, response) => {
   }
 
   const clientIp = request.ip ?? "unknown";
-  if (loginBlocked(clientIp)) {
-    response.status(429).json({
-      message: "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해주세요."
-    });
+  const blocked = loginGuard.blocked(clientIp);
+  if (blocked) {
+    response.status(429).set("Retry-After", String(blocked.retryAfterSeconds)).json(blocked);
     return;
   }
 
   if (!authenticateAdminPassword(password)) {
-    recordLoginFailure(clientIp);
-    response.status(401).json({
-      message: "비밀번호가 올바르지 않습니다."
-    });
+    const message = loginGuard.fail(clientIp);
+    // The try that used up the limit already hears how long the lock lasts.
+    const locked = loginGuard.blocked(clientIp);
+    response.status(locked ? 429 : 401).json(locked ?? { message });
     return;
   }
 
+  loginGuard.succeed(clientIp);
   writeAdminSession(response, createAdminSessionToken());
   response.json({
     ok: true
@@ -321,6 +305,11 @@ app.delete("/api/whitelist/:name", async (request, response) => {
   }
   const output = await sendRcon(response, `whitelist remove ${name}`);
   if (output !== null) {
+    // Taking a name off the list does not send out someone who is on the server.
+    if (listOnlinePlayers().some((player) => player.name.toLowerCase() === name.toLowerCase())
+      && await sendRcon(response, `kick ${name} 화이트리스트에서 빠졌습니다.`) === null) {
+      return;
+    }
     publishDashboardEvent("member.changed", { name });
     response.json({ ok: true, output });
   }
@@ -377,8 +366,33 @@ app.get("/api/dashboard", async (_request, response) => {
     memberCount: roster.filter((entry) => entry.whitelisted).length,
     online,
     latestBackup: backups.items[0] ?? null,
-    logs: listServerLogs(undefined, 12)
+    logs: listServerLogs(undefined, 40)
   });
+});
+
+app.get("/api/events", async (_request, response) => {
+  const { state, status } = await readEventStatus();
+  const names = new Map(listRoster().map((entry) => [entry.name.toLowerCase(), entry.displayName ?? entry.name]));
+  const shown = (people: string[]) => people.map((name) => names.get(name.toLowerCase()) ?? name);
+  response.json({
+    state,
+    status: status && { ...status, arenas: status.arenas.map((arena) => ({ ...arena, people: shown(arena.people) })) },
+    items: listEvents().map((item) => ({ ...item, people: shown(item.people) }))
+  });
+});
+
+app.post("/api/events/actions/:action", async (request, response) => {
+  const { action } = request.params;
+  if (!isEventAction(action)) {
+    response.status(404).json({ message: "없는 동작입니다." });
+    return;
+  }
+  try {
+    const result = await runEventAction(action);
+    response.status(result.ok ? 200 : 409).json(result);
+  } catch (error) {
+    response.status(502).json({ message: error instanceof Error ? error.message : "RCON 오류" });
+  }
 });
 
 app.get("/api/backups", async (_request, response) => {

@@ -1,14 +1,26 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { PlayerAvatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { Input, SearchInput } from "../../components/ui/input";
+import { Empty, PageTitle, Segment } from "../../components/ui/parts";
 import type { RosterMember } from "../../types";
-import { PageTitle } from "../layout/AppShell";
-import { formatCoordinateTriplet, formatRelativeTime, memberLabel } from "./formatters";
+import { hasJoined, lastSeen, memberLabel } from "./formatters";
+import { MemberTable, type MemberSort } from "./MemberTable";
 
 const NAME_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
+const FILTER = { all: "전체", online: "접속 중", never: "안 들어옴" } as const;
 const collator = new Intl.Collator("ko");
+
+const byName = (left: RosterMember, right: RosterMember) => collator.compare(memberLabel(left), memberLabel(right));
+/** Online people were seen just now. */
+const seenAt = (member: RosterMember) => (member.online ? Infinity : new Date(lastSeen(member) ?? 0).getTime());
+const ORDER: Record<MemberSort, (left: RosterMember, right: RosterMember) => number> = {
+  online: (left, right) => Number(right.online) - Number(left.online) || byName(left, right),
+  name: byName,
+  last: (left, right) => (seenAt(left) === seenAt(right) ? byName(left, right) : seenAt(right) > seenAt(left) ? 1 : -1),
+  score: (left, right) => right.score - left.score || byName(left, right)
+};
 
 export function MembersView({
   members,
@@ -21,24 +33,79 @@ export function MembersView({
   onRemove: (member: RosterMember) => void;
   onOpen: (uuid: string) => void;
 }) {
-  const [name, setName] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<keyof typeof FILTER>("all");
+  const [sort, setSort] = useState<MemberSort>("online");
   const [showFormer, setShowFormer] = useState(false);
 
-  const canAdd = NAME_PATTERN.test(name.trim()) && displayName.trim().length > 0 && displayName.trim().length <= 16;
+  const current = useMemo(() => (members ?? []).filter((member) => member.whitelisted), [members]);
+  const former = useMemo(() => (members ?? []).filter((member) => !member.whitelisted).sort(ORDER[sort]), [members, sort]);
+  const shown = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return current
+      .filter((member) => `${memberLabel(member)} ${member.name}`.toLowerCase().includes(text))
+      .filter((member) => filter === "all" || (filter === "online" ? member.online : !hasJoined(member)))
+      .sort(ORDER[sort]);
+  }, [current, query, filter, sort]);
 
-  const sorted = useMemo(() => {
-    const list = (members ?? []).filter((member) => member.whitelisted);
-    return list.sort((left, right) =>
-      left.online !== right.online ? (left.online ? -1 : 1) : collator.compare(memberLabel(left), memberLabel(right))
-    );
-  }, [members]);
-  const former = useMemo(() => (members ?? []).filter((member) => !member.whitelisted), [members]);
-  const onlineCount = sorted.filter((member) => member.online).length;
+  return (
+    <div>
+      <PageTitle note={members ? `${current.length}명 · 접속 ${current.filter((member) => member.online).length}명` : undefined}>멤버</PageTitle>
+      <AddMember onAdd={onAdd} />
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <SearchInput value={query} onChange={setQuery} placeholder="이름·닉네임 검색" className="sm:w-64" inputClassName="bg-card" />
+        <Segment label="멤버 골라 보기" options={FILTER} value={filter} onChange={setFilter} />
+      </div>
+      <Card>
+        {members === null ? (
+          <Empty>불러오는 중…</Empty>
+        ) : shown.length === 0 ? (
+          <Empty>
+            {current.length === 0
+              ? "화이트리스트가 비어 있습니다."
+              : query.trim()
+                ? `"${query.trim()}"에 맞는 멤버가 없습니다.`
+                : "여기에 해당하는 멤버가 없습니다."}
+          </Empty>
+        ) : (
+          <MemberTable members={shown} sort={sort} onSort={setSort} onOpen={onOpen} onRemove={onRemove} />
+        )}
+      </Card>
+      {former.length > 0 ? (
+        <div className="mt-4">
+          <button
+            type="button"
+            aria-expanded={showFormer}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => setShowFormer((value) => !value)}
+          >
+            {showFormer ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            화이트리스트에서 빠진 사람 {former.length}명
+          </button>
+          {showFormer ? (
+            <Card className="mt-2">
+              <MemberTable members={former} sort={sort} onSort={setSort} onOpen={onOpen} />
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AddMember({ onAdd }: { onAdd: (name: string, displayName: string) => Promise<boolean> }) {
+  const [name, setName] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [badName, setBadName] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const filled = name.trim().length > 0 && displayName.trim().length > 0;
 
   async function submit() {
-    if (!canAdd || submitting) {
+    if (!filled || submitting) {
+      return;
+    }
+    if (!NAME_PATTERN.test(name.trim())) {
+      setBadName(true);
       return;
     }
     setSubmitting(true);
@@ -53,116 +120,40 @@ export function MembersView({
   }
 
   return (
-    <div>
-      <PageTitle note={members ? `${sorted.length}명 · 접속 ${onlineCount}명` : undefined}>멤버</PageTitle>
-      <Card className="mb-3 flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
+    <Card className="mb-3 p-3">
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
         <Input
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            setBadName(false);
+          }}
           placeholder="마크 닉네임 (예: Gamja_12)"
+          aria-label="마크 닉네임"
+          aria-invalid={badName}
+          autoComplete="off"
           className="sm:flex-1"
-          onKeyDown={(event) => event.key === "Enter" && void submit()}
         />
         <Input
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
           placeholder="표시 이름 (예: 감자)"
+          aria-label="표시 이름"
+          autoComplete="off"
           maxLength={16}
           className="sm:flex-1"
-          onKeyDown={(event) => event.key === "Enter" && void submit()}
         />
-        <Button type="button" disabled={!canAdd || submitting} onClick={() => void submit()}>
+        <Button type="submit" disabled={!filled || submitting}>
           {submitting ? "추가 중…" : "화이트리스트에 추가"}
         </Button>
-      </Card>
-      {name.length > 0 && !NAME_PATTERN.test(name.trim()) ? (
-        <p className="-mt-1 mb-3 text-sm text-destructive">마크 닉네임은 영문·숫자·_ 3~16자입니다.</p>
-      ) : null}
-
-      <Card className="px-4 py-1">
-        {members === null ? <p className="py-6 text-center text-sm text-muted-foreground">불러오는 중…</p> : null}
-        {members !== null && sorted.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">화이트리스트가 비어 있습니다.</p>
-        ) : null}
-        {sorted.map((member) => (
-          <MemberRow key={member.uuid} member={member} onOpen={onOpen} onRemove={onRemove} />
-        ))}
-      </Card>
-
-      {former.length > 0 ? (
-        <div className="mt-4">
-          <button
-            type="button"
-            className="text-sm text-muted-foreground hover:text-foreground"
-            onClick={() => setShowFormer((value) => !value)}
-          >
-            {showFormer ? "▾" : "▸"} 화이트리스트에서 빠진 사람 {former.length}명
-          </button>
-          {showFormer ? (
-            <Card className="mt-2 px-4 py-1">
-              {former.map((member) => (
-                <MemberRow key={member.uuid} member={member} onOpen={onOpen} />
-              ))}
-            </Card>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function MemberRow({
-  member,
-  onOpen,
-  onRemove
-}: {
-  member: RosterMember;
-  onOpen: (uuid: string) => void;
-  onRemove?: (member: RosterMember) => void;
-}) {
-  const label = memberLabel(member);
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(member.uuid)}
-      onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && onOpen(member.uuid)}
-      className="-mx-2 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-t border-border px-2 py-2.5 first:border-t-0 hover:bg-accent/60"
-    >
-      <span className={`inline-block h-2 w-2 rounded-full ${member.online ? "bg-green-500" : "bg-gray-400"}`} />
-      <PlayerAvatar uuid={member.uuid} label={label} />
-      <span className="w-28 truncate font-bold">{label}</span>
-      <span className="w-32 truncate text-sm text-muted-foreground">{member.name}</span>
-      <span className="hidden w-40 text-sm text-muted-foreground md:inline">{formatCoordinateTriplet(member.location)}</span>
-      <span className="hidden w-20 text-sm text-muted-foreground lg:inline">
-        {member.online && member.health !== null ? `❤ ${Math.ceil(member.health)} / 20` : ""}
-      </span>
-      {member.online || member.lastQuitAt || member.lastJoinedAt ? (
-        <span className="text-sm text-muted-foreground">
-          {member.online ? "접속 중" : `마지막 접속 ${formatRelativeTime(member.lastQuitAt ?? member.lastJoinedAt)}`}
-        </span>
-      ) : (
-        <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-400">미접속</span>
-      )}
-      <span className="ml-auto flex items-center gap-1.5">
-        {member.operator ? (
-          <span className="rounded border border-border bg-background px-1.5 text-xs text-muted-foreground">관리자</span>
-        ) : null}
-        {onRemove ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="text-destructive"
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemove(member);
-            }}
-          >
-            화이트리스트 삭제
-          </Button>
-        ) : null}
-      </span>
-    </div>
+      </form>
+      {badName ? <p className="mt-2 text-sm text-destructive">마크 닉네임은 영문·숫자·_ 3~16자입니다.</p> : null}
+    </Card>
   );
 }

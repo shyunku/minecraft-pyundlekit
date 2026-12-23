@@ -5,6 +5,8 @@ import type {
   MemberReputation,
   TradeLogItem,
   DashboardData,
+  EventAction,
+  EventsData,
   MemberAchievementOverview,
   MemberStatisticsOverview,
   RankingItem,
@@ -166,23 +168,32 @@ export async function fetchAchievementDetail(achievementId: string) {
   return requestJson<AchievementDetailData>(`/api/achievements/${encodeURIComponent(achievementId)}`);
 }
 
-export function subscribeDashboardEvents(onEvent: (event: DashboardEvent) => void) {
-  const eventSource = new EventSource(`${resolveApiBaseUrl()}/api/events/stream`, {
-    withCredentials: true
-  });
+const RECONNECT_MS = 5_000;
 
-  eventSource.onmessage = (event) => {
-    const payload = JSON.parse(event.data) as DashboardEvent;
-    onEvent(payload);
-  };
+/** Server-sent events. The browser reconnects by itself unless the server refused; then this tries again. */
+export function subscribeDashboardEvents(onEvent: (event: DashboardEvent) => void, onConnected: (connected: boolean) => void) {
+  let source: EventSource;
+  let retry = 0;
 
-  eventSource.onerror = () => {
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-      eventSource.close();
+  function open() {
+    source = new EventSource(`${resolveApiBaseUrl()}/api/events/stream`, { withCredentials: true });
+    source.onopen = () => onConnected(true);
+    source.onmessage = (event) => onEvent(JSON.parse(event.data) as DashboardEvent);
+    source.onerror = () => {
+      onConnected(false);
+      if (source.readyState === EventSource.CLOSED) {
+        retry = window.setTimeout(open, RECONNECT_MS);
+      }
+    };
+  }
+
+  open();
+  return {
+    close() {
+      window.clearTimeout(retry);
+      source.close();
     }
   };
-
-  return eventSource;
 }
 
 export async function fetchDashboard() {
@@ -237,6 +248,14 @@ export async function updateOperator(uuid: string, operator: boolean) {
     `/api/roster/${encodeURIComponent(uuid)}/operator`,
     jsonInit("POST", { operator })
   );
+}
+
+export async function fetchEvents() {
+  return requestJson<EventsData>("/api/events");
+}
+
+export async function runEventAction(action: EventAction) {
+  return requestJson<{ message: string }>(`/api/events/actions/${action}`, jsonInit("POST"));
 }
 
 export async function fetchTrades() {

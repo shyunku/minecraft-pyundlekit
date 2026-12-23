@@ -1,4 +1,5 @@
 import { Toaster } from "sonner";
+import { AskProvider } from "./components/ui/confirm";
 import { AdminLoginView } from "./features/auth/AdminLoginView";
 import { useAdminAuth } from "./features/auth/useAdminAuth";
 import { useLiveEvents } from "./features/data/useLiveEvents";
@@ -10,7 +11,7 @@ import { AppShell } from "./features/layout/AppShell";
 import { useTheme } from "./features/layout/useTheme";
 import { formatBytes } from "./features/members/formatters";
 import { ActivePage } from "./features/navigation/ActivePage";
-import { getSection, type AppRoute } from "./features/navigation/routes";
+import { getSection } from "./features/navigation/routes";
 import { useHashRoute } from "./features/navigation/useHashRoute";
 
 export default function App() {
@@ -20,7 +21,7 @@ export default function App() {
   const authenticated = auth.status === "authenticated";
   const errors = useRequestErrors(auth.expire);
   const { data, refresh } = usePageData(route, authenticated, errors);
-  const { logRefreshToken, refreshLogs } = useLiveEvents(authenticated, refresh);
+  const live = useLiveEvents(authenticated, refresh);
   const actions = usePageActions(refresh, errors);
   usePolling(authenticated, refresh);
 
@@ -28,9 +29,9 @@ export default function App() {
 
   return (
     <>
-      <Toaster position="top-right" closeButton richColors theme={dark ? "dark" : "light"} />
+      <Toaster position="top-right" closeButton richColors theme={dark ? "dark" : "light"} offset={{ top: 64 }} mobileOffset={{ top: 64 }} />
       {auth.status === "checking" ? (
-        <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">불러오는 중…</div>
+        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">불러오는 중…</div>
       ) : auth.status === "unauthenticated" ? (
         <AdminLoginView
           error={auth.error}
@@ -40,25 +41,19 @@ export default function App() {
           onSubmit={() => void auth.login()}
         />
       ) : (
-        <AppShell
-          section={getSection(route)}
-          serverOnline={status ? status.online : null}
-          onlineCount={data.dashboard?.onlineCount ?? 0}
-          hostAvailableText={status?.hostMemory ? formatBytes(status.hostMemory.availableBytes) : null}
-          dark={dark}
-          onToggleTheme={toggleTheme}
-          onNavigate={(next) => navigate({ section: next } as AppRoute)}
-          onLogout={() => void auth.logout()}
-        >
-          <ActivePage
-            route={route}
-            data={data}
-            actions={actions}
-            logRefreshToken={logRefreshToken}
-            onLogsChanged={refreshLogs}
-            navigate={navigate}
-          />
-        </AppShell>
+        <AskProvider>
+          <AppShell
+            section={getSection(route)}
+            serverOnline={status ? status.online : null}
+            onlineCount={data.dashboard?.onlineCount ?? 0}
+            hostAvailableText={status?.hostMemory ? formatBytes(status.hostMemory.availableBytes) : null}
+            dark={dark}
+            onToggleTheme={toggleTheme}
+            onLogout={() => void auth.logout()}
+          >
+            <ActivePage route={route} data={data} actions={actions} live={live} refresh={refresh} navigate={navigate} />
+          </AppShell>
+        </AskProvider>
       )}
     </>
   );

@@ -20,7 +20,10 @@ export function useAdminAuth() {
   }, []);
 
   // Back to the login screen when the server no longer accepts the session.
-  const expire = useCallback(() => setStatus("unauthenticated"), []);
+  const expire = useCallback(() => {
+    setError("로그인 시간이 끝났습니다. 다시 로그인해 주세요.");
+    setStatus("unauthenticated");
+  }, []);
 
   async function login() {
     setSubmitting(true);
@@ -30,6 +33,7 @@ export function useAdminAuth() {
       setPassword("");
       setStatus("authenticated");
     } catch (reason) {
+      setPassword("");
       setError(errorMessage(reason));
     } finally {
       setSubmitting(false);
@@ -38,6 +42,7 @@ export function useAdminAuth() {
 
   async function logout() {
     await logoutAdmin().catch(() => undefined);
+    setError(null);
     setStatus("unauthenticated");
   }
 

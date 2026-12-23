@@ -46,6 +46,8 @@ export type ServerStatus = {
   minecraftMemoryBytes: number | null;
   minecraftMaxMemoryBytes: number | null;
   hostMemory: { totalBytes: number; availableBytes: number } | null;
+  disk: { totalBytes: number; freeBytes: number } | null;
+  startedAt: string | null;
   updatedAt: string;
 };
 
@@ -187,6 +189,28 @@ export type TradeLogItem = {
   reason: string | null;
   location: string | null;
 };
+
+export type EventStatus = {
+  blood: { on: boolean; night: boolean; left: number; chance: number; unlocked: boolean };
+  meteor: { today: "planned" | "fallen" | "none"; cores: number; falling: boolean };
+  arenas: Array<{ boss: string; state: "opening" | "fight" | "done"; left: string | null; people: string[] }>;
+  overworld: number;
+};
+
+export type EventRecord = {
+  id: number;
+  kind: "boss" | "blood" | "meteor";
+  name: string;
+  startedAt: number;
+  endedAt: number | null;
+  result: "killed" | "failed" | "closed" | "dawn" | "stopped" | "mined" | null;
+  people: string[];
+};
+
+/** state: "offline" when the server does not answer, "old" when its plugin has no event status yet. */
+export type EventsData = { state: "ok" | "old" | "offline"; status: EventStatus | null; items: EventRecord[] };
+
+export type EventAction = "blood-start" | "blood-stop" | "meteor" | "arenas-close";
 
 export type MemberReputation = {
   score: number;

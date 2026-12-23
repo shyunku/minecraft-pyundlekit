@@ -1,31 +1,31 @@
 import type { ServerState } from "../../types";
 
 export const booleanGamerules = [
-  { key: "keepInventory", label: "keepInventory", description: "사망 시 인벤토리 유지" },
-  { key: "pvp", label: "pvp", description: "PVP" },
-  { key: "doMobSpawning", label: "doMobSpawning", description: "몹 스폰" },
-  { key: "mobGriefing", label: "mobGriefing", description: "몹 지형 파괴" },
-  { key: "doDaylightCycle", label: "doDaylightCycle", description: "낮밤 사이클" },
-  { key: "doWeatherCycle", label: "doWeatherCycle", description: "날씨 사이클" },
-  { key: "doFireTick", label: "doFireTick", description: "불 번짐" },
-  { key: "tntExplodes", label: "tntExplodes", description: "TNT 폭발" },
-  { key: "naturalRegeneration", label: "naturalRegeneration", description: "자연 체력 회복" },
-  { key: "showCoordinates", label: "showCoordinates", description: "좌표 표시" },
-  { key: "doImmediateRespawn", label: "doImmediateRespawn", description: "즉시 리스폰" },
-  { key: "showDeathMessages", label: "showDeathMessages", description: "사망 메시지" },
-  { key: "doMobLoot", label: "doMobLoot", description: "몹 아이템 드롭" },
-  { key: "doTileDrops", label: "doTileDrops", description: "블럭 아이템 드롭" },
-  { key: "fallDamage", label: "fallDamage", description: "낙하 데미지" },
-  { key: "fireDamage", label: "fireDamage", description: "화염 데미지" },
-  { key: "drowningDamage", label: "drowningDamage", description: "익사 데미지" },
-  { key: "disableRaids", label: "disableRaids", description: "레이드 비활성화" },
-  { key: "sendCommandFeedback", label: "sendCommandFeedback", description: "명령어 피드백" },
-  { key: "freezeDamage", label: "freezeDamage", description: "동결 데미지" }
+  { key: "keepInventory", title: "죽어도 물건 유지" },
+  { key: "pvp", title: "플레이어끼리 싸우기" },
+  { key: "doMobSpawning", title: "몹 나오기" },
+  { key: "mobGriefing", title: "몹이 지형 부수기" },
+  { key: "doDaylightCycle", title: "낮밤 흐르기" },
+  { key: "doWeatherCycle", title: "날씨 바뀌기" },
+  { key: "doFireTick", title: "불 번지기" },
+  { key: "tntExplodes", title: "TNT 폭발" },
+  { key: "naturalRegeneration", title: "자연 체력 회복" },
+  { key: "showCoordinates", title: "좌표 표시" },
+  { key: "doImmediateRespawn", title: "바로 다시 태어나기" },
+  { key: "showDeathMessages", title: "사망 메시지" },
+  { key: "doMobLoot", title: "몹이 물건 떨어뜨리기" },
+  { key: "doTileDrops", title: "블록이 물건 떨어뜨리기" },
+  { key: "fallDamage", title: "낙하 피해" },
+  { key: "fireDamage", title: "불 피해" },
+  { key: "drowningDamage", title: "익사 피해" },
+  { key: "disableRaids", title: "습격 끄기" },
+  { key: "sendCommandFeedback", title: "명령 결과 보여 주기" },
+  { key: "freezeDamage", title: "동결 피해" }
 ] as const;
 
 export const integerGamerules = [
-  { key: "randomTickSpeed", label: "randomTickSpeed", description: "틱 속도", defaultValue: 3 },
-  { key: "spawnRadius", label: "spawnRadius", description: "스폰 반경", defaultValue: 10 }
+  { key: "randomTickSpeed", title: "작물·잎이 자라는 속도", defaultValue: 3 },
+  { key: "spawnRadius", title: "스폰 반경", defaultValue: 10 }
 ] as const;
 
 export const difficulties = ["peaceful", "easy", "normal", "hard"] as const;
@@ -451,7 +451,7 @@ export function getCommandAssistState(
             hint: {
               title: selectedBooleanRule.key,
               format: `/gamerule ${selectedBooleanRule.key} <true|false>`,
-              description: selectedBooleanRule.description
+              description: selectedBooleanRule.title
             },
             suggestions: toSuggestions([
               { value: "true", detail: "켜기" },
@@ -465,7 +465,7 @@ export function getCommandAssistState(
             hint: {
               title: selectedIntegerRule.key,
               format: `/gamerule ${selectedIntegerRule.key} <number>`,
-              description: `${selectedIntegerRule.description} (기본 ${selectedIntegerRule.defaultValue})`
+              description: `${selectedIntegerRule.title} (기본 ${selectedIntegerRule.defaultValue})`
             },
             suggestions: [{
               value: String(serverState?.integerGamerules[selectedIntegerRule.key] ?? selectedIntegerRule.defaultValue),
@@ -484,9 +484,9 @@ export function getCommandAssistState(
             : selectedIntegerRule
               ? `/gamerule ${selectedIntegerRule.key} <number>`
               : "/gamerule <rule> <value>",
-          description: selectedBooleanRule?.description
+          description: selectedBooleanRule?.title
             ?? (selectedIntegerRule
-              ? `${selectedIntegerRule.description} (기본 ${selectedIntegerRule.defaultValue})`
+              ? `${selectedIntegerRule.title} (기본 ${selectedIntegerRule.defaultValue})`
               : "게임룰 이름과 값을 입력하세요.")
         },
         suggestions: selectedBooleanRule

@@ -6,6 +6,8 @@ import { Socket } from "node:net";
 const PACKET_AUTH = 3;
 const PACKET_COMMAND = 2;
 const TIMEOUT_MS = 5000;
+/** The server cuts a long reply into parts of this many characters. */
+const REPLY_PART_LENGTH = 4096;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
 
 function rconHost() {
@@ -63,6 +65,7 @@ export function runRconCommand(command: string): Promise<string> {
 
     socket.setTimeout(TIMEOUT_MS, () => finish(authenticated ? null : new Error("RCON 응답 시간 초과")));
     socket.on("error", (error) => finish(error));
+    socket.on("close", () => finish(new Error("RCON 연결이 끊겼습니다.")));
     socket.on("data", (chunk) => {
       buffer = Buffer.concat([buffer, chunk]);
       while (buffer.length >= 4) {
@@ -81,13 +84,20 @@ export function runRconCommand(command: string): Promise<string> {
           }
           authenticated = true;
           socket.write(encode(2, PACKET_COMMAND, trimmed));
-          // A follow-up empty packet marks the end of a possibly split reply.
-          socket.write(encode(3, PACKET_COMMAND, ""));
           continue;
         }
 
         if (id === 2) {
           reply += body;
+          if (body.length < REPLY_PART_LENGTH) {
+            finish(null);
+            return;
+          }
+          if (reply.length === body.length) {
+            // More parts may follow: the answer to an empty command marks the end. It must not go out together
+            // with the command, because the server drops the connection when it reads two packets at once.
+            socket.write(encode(3, PACKET_COMMAND, ""));
+          }
         } else if (id === 3) {
           finish(null);
           return;

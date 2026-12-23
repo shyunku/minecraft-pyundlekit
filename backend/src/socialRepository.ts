@@ -79,6 +79,38 @@ export function listTrades(limit = 500): TradeLogRecord[] {
   }, []);
 }
 
+export type EventRecord = {
+  id: number;
+  kind: "boss" | "blood" | "meteor";
+  name: string;
+  startedAt: number;
+  endedAt: number | null;
+  /** null while it lasts. boss: killed, failed, closed. blood: dawn, stopped. meteor: mined. */
+  result: string | null;
+  /** Account names. */
+  people: string[];
+};
+
+/** Past boss fights, blood moons and meteors. The table came with plugin 0.14; before that the list is empty. */
+export function listEvents(limit = 100): EventRecord[] {
+  return withSocialDatabase((database) => {
+    const rows = database
+      .prepare("SELECT id, kind, name, started_at, ended_at, result, people FROM event_log ORDER BY started_at DESC, id DESC LIMIT ?")
+      .all(limit) as Array<{
+        id: number; kind: EventRecord["kind"]; name: string; started_at: number; ended_at: number | null; result: string | null; people: string;
+      }>;
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
+      startedAt: row.started_at,
+      endedAt: row.ended_at,
+      result: row.result,
+      people: JSON.parse(row.people) as string[]
+    }));
+  }, []);
+}
+
 export type ReputationRecord = {
   score: number;
   up: number;

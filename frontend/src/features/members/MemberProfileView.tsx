@@ -1,56 +1,39 @@
+import { Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "../../components/ui/button";
-import { Card } from "../../components/ui/card";
-import { Input } from "../../components/ui/input";
+import { toast } from "sonner";
 import { fetchMemberReputation } from "../../api";
+import { Button } from "../../components/ui/button";
+import { Card, CardTitle } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Empty, Row, Switch, Tag } from "../../components/ui/parts";
+import { cn } from "../../lib/utils";
 import type { MemberReputation, RosterMemberDetail } from "../../types";
-import { formatCoordinateTriplet, formatDate, formatScore } from "./formatters";
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 border-t border-border py-2.5 first:border-t-0">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-right text-sm font-semibold">{children}</span>
-    </div>
-  );
-}
+import { formatCoordinates, formatDate, formatNumber, formatPlace, formatRelativeTime, lastSeen } from "./formatters";
+import { Hearts } from "./MemberTable";
 
 export function MemberProfileView({
   member,
   onRename,
   onToggleOperator,
-  onOpenAchievements,
-  onOpenStatistics
+  onRemove,
+  onOpenAchievements
 }: {
   member: RosterMemberDetail | null;
-  onRename: (displayName: string) => Promise<void>;
-  onToggleOperator: (operator: boolean) => Promise<void>;
+  onRename: (displayName: string) => Promise<unknown>;
+  onToggleOperator: (operator: boolean) => void;
+  onRemove: () => void;
   onOpenAchievements: () => void;
-  onOpenStatistics: () => void;
 }) {
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setDraft(member?.displayName ?? "");
-  }, [member?.uuid, member?.displayName]);
-
   if (!member) {
-    return (
-      <div>
-        <p className="py-10 text-center text-sm text-muted-foreground">불러오는 중…</p>
-      </div>
-    );
+    return <Empty>불러오는 중…</Empty>;
   }
 
-  const changed = draft.trim() !== (member.displayName ?? "");
-
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
+  async function copyUuid(uuid: string) {
     try {
-      await action();
-    } finally {
-      setBusy(false);
+      await navigator.clipboard.writeText(uuid);
+      toast.success("UUID를 복사했습니다.");
+    } catch {
+      toast.error("복사하지 못했습니다.");
     }
   }
 
@@ -58,102 +41,135 @@ export function MemberProfileView({
     <div>
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="px-4 py-1">
-          <Row label="현재·마지막 위치">{formatCoordinateTriplet(member.location)}</Row>
-          <Row label="생성 좌표">{formatCoordinateTriplet(member.initialSpawn)}</Row>
+          <Row label="현재·마지막 위치">{formatPlace(member.location)}</Row>
+          <Row label="생성 좌표">{formatCoordinates(member.initialSpawn)}</Row>
           <Row label="처음 접속">{formatDate(member.firstJoinedAt)}</Row>
-          <Row label="마지막 접속">{formatDate(member.lastJoinedAt)}</Row>
-          <Row label="화이트리스트">{member.whitelisted ? "들어 있음" : "빠짐"}</Row>
+          <Row label="마지막 접속">{member.online ? "지금 접속 중" : (formatRelativeTime(lastSeen(member)) ?? "-")}</Row>
           <Row label="UUID">
-            <span className="font-mono text-xs">{member.uuid}</span>
+            <button
+              type="button"
+              onClick={() => void copyUuid(member.uuid)}
+              title="눌러서 복사"
+              className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+            >
+              <span className="truncate">{member.uuid}</span>
+              <Copy className="h-3.5 w-3.5 shrink-0" />
+            </button>
           </Row>
         </Card>
         <Card className="px-4 py-1">
-          <Row label="점수">{formatScore(member.score)}</Row>
+          <Row label="체력">{member.online ? <Hearts member={member} /> : "-"}</Row>
+          <Row label="점수">{formatNumber(member.score)}점</Row>
           <Row label="업적">
             <button type="button" className="text-primary hover:underline" onClick={onOpenAchievements}>
               {member.unlockedAchievements}개 보기
             </button>
           </Row>
-          <Row label="통계">
-            <button type="button" className="text-primary hover:underline" onClick={onOpenStatistics}>
-              보기
-            </button>
-          </Row>
-          <Row label="관리자(op)">
-            <Button
-              type="button"
-              size="sm"
-              variant={member.operator ? "default" : "outline"}
-              disabled={busy}
-              onClick={() => void run(() => onToggleOperator(!member.operator))}
-            >
-              {member.operator ? "켜짐" : "꺼짐"}
-            </Button>
+          <Row label="화이트리스트">{member.whitelisted ? "들어 있음" : "빠짐"}</Row>
+          <Row label="관리자 권한(op)">
+            <span className="inline-flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">{member.operator ? "켜짐" : "꺼짐"}</span>
+              <Switch on={member.operator} label="관리자 권한" onChange={onToggleOperator} />
+            </span>
           </Row>
         </Card>
       </div>
-
-      <ReputationCard uuid={member.uuid} />
-
-      <Card className="mt-3 p-4">
-        <p className="mb-2 text-sm font-semibold text-muted-foreground">표시 이름</p>
-        <div className="flex gap-2">
-          <Input value={draft} maxLength={16} onChange={(event) => setDraft(event.target.value)} placeholder={member.name} />
-          <Button type="button" disabled={!changed || busy} onClick={() => void run(() => onRename(draft.trim()))}>
-            저장
+      <DisplayName key={`${member.uuid}/${member.displayName ?? ""}`} member={member} onRename={onRename} />
+      <Reputation uuid={member.uuid} />
+      {member.whitelisted ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold">화이트리스트에서 삭제</p>
+            <p className="text-xs text-muted-foreground">서버에 들어올 수 없게 됩니다. 기록은 남습니다.</p>
+          </div>
+          <Button variant="dangerOutline" onClick={onRemove}>
+            삭제
           </Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">비우고 저장하면 마크 닉네임으로 돌아갑니다.</p>
-      </Card>
+      ) : null}
     </div>
   );
 }
 
-function ReputationCard({ uuid }: { uuid: string }) {
+function DisplayName({ member, onRename }: { member: RosterMemberDetail; onRename: (displayName: string) => Promise<unknown> }) {
+  const [draft, setDraft] = useState(member.displayName ?? "");
+  const [busy, setBusy] = useState(false);
+  const changed = draft.trim() !== (member.displayName ?? "");
+
+  return (
+    <Card className="mt-3 p-4">
+      <CardTitle>표시 이름</CardTitle>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (changed && !busy) {
+            setBusy(true);
+            void onRename(draft.trim()).finally(() => setBusy(false));
+          }
+        }}
+      >
+        <Input value={draft} maxLength={16} onChange={(event) => setDraft(event.target.value)} placeholder={member.name} aria-label="표시 이름" />
+        <Button type="submit" disabled={!changed || busy}>
+          저장
+        </Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">비우고 저장하면 마크 닉네임으로 돌아갑니다.</p>
+    </Card>
+  );
+}
+
+function Reputation({ uuid }: { uuid: string }) {
   const [data, setData] = useState<MemberReputation | null>(null);
 
   useEffect(() => {
+    let alive = true;
     setData(null);
-    fetchMemberReputation(uuid).then(setData).catch(() => setData({ score: 0, up: 0, down: 0, recent: [] }));
+    fetchMemberReputation(uuid).then(
+      (value) => alive && setData(value),
+      () => undefined
+    );
+    return () => {
+      alive = false;
+    };
   }, [uuid]);
 
   if (!data) {
     return null;
   }
-  const sign = data.score > 0 ? "+" : "";
   return (
     <Card className="mt-3 p-4">
-      <div className="mb-2 flex items-baseline gap-3">
-        <span className="text-sm font-semibold text-muted-foreground">평판</span>
-        <span className={`text-lg font-bold ${data.score > 0 ? "text-emerald-500" : data.score < 0 ? "text-red-500" : ""}`}>
-          {sign}
-          {data.score}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          좋아요 {data.up} · 싫어요 {data.down}
-        </span>
-      </div>
+      <CardTitle
+        right={
+          data.recent.length === 0 ? null : (
+            <>
+              <b className={cn(data.score > 0 ? "text-ok" : data.score < 0 && "text-destructive")}>
+                {data.score > 0 ? "+" : ""}
+                {data.score}
+              </b>
+              <span className="text-xs text-muted-foreground">
+                좋아요 {data.up} · 싫어요 {data.down}
+              </span>
+            </>
+          )
+        }
+      >
+        평판
+      </CardTitle>
       {data.recent.length === 0 ? (
-        <p className="text-sm text-muted-foreground">받은 표가 없습니다.</p>
+        <p className="mt-1 text-sm text-muted-foreground">받은 표가 없습니다.</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr className="border-b border-border">
-              <th className="py-1.5">시간</th>
-              <th className="py-1.5">누른 사람</th>
-              <th className="py-1.5">표</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.recent.map((vote, index) => (
-              <tr key={index} className="border-b border-border last:border-b-0">
-                <td className="py-1.5 text-muted-foreground">{new Date(vote.at).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                <td className="py-1.5 font-semibold">{vote.voterName}</td>
-                <td className="py-1.5">{vote.value > 0 ? "👍 좋아요" : "👎 싫어요"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="mt-1 text-sm">
+          {data.recent.map((vote) => (
+            <div key={`${vote.at}/${vote.voter}`} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
+              <span className="text-xs text-muted-foreground">{formatDate(vote.at)}</span>
+              <b className="truncate">{vote.voterName}</b>
+              <span className="ml-auto">
+                <Tag tone={vote.value > 0 ? "ok" : "bad"}>{vote.value > 0 ? "좋아요" : "싫어요"}</Tag>
+              </span>
+            </div>
+          ))}
+        </div>
       )}
     </Card>
   );

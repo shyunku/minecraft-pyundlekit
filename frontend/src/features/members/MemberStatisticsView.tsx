@@ -1,155 +1,61 @@
-import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
-import type { MemberStatisticsCategory, MemberStatisticsItem, MemberStatisticsOverview } from "../../types";
-import { formatPercentage } from "../achievements/formatters";
-
-function formatDuration(value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return "0분";
-  }
-
-  const totalSeconds = Math.floor(value);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-
-  if (days > 0) {
-    return `${days}일 ${hours}시간`;
-  }
-
-  if (hours > 0) {
-    return `${hours}시간 ${minutes}분`;
-  }
-
-  return `${minutes}분`;
-}
+import { Card, CardTitle } from "../../components/ui/card";
+import { Empty, Row } from "../../components/ui/parts";
+import type { MemberStatisticsItem, MemberStatisticsOverview } from "../../types";
+import { formatDuration, formatNumber } from "./formatters";
 
 function formatDistance(value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return "0m";
-  }
-
-  if (value >= 1000) {
-    return `${(value / 1000).toLocaleString("ko-KR", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 1
-    })}km`;
-  }
-
-  return `${value.toLocaleString("ko-KR")}m`;
+  return value >= 1000 ? `${(value / 1000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}km` : `${formatNumber(value)}m`;
 }
 
-function formatStatisticValue(item: MemberStatisticsItem) {
-  if (item.format === "boolean") {
-    return item.value ? "예" : "아니오";
+function formatValue({ format, value }: MemberStatisticsItem) {
+  if (typeof value !== "number") {
+    return value ? "예" : "아니요";
   }
-
-  if (typeof item.value !== "number") {
-    return String(item.value);
-  }
-
-  switch (item.format) {
+  switch (format) {
     case "score":
-      return `${item.value.toLocaleString("ko-KR")}점`;
+      return `${formatNumber(value)}점`;
     case "distance":
-      return formatDistance(item.value);
+      return formatDistance(value);
     case "duration":
-      return formatDuration(item.value);
-    case "count":
-    case "plain":
+      return formatDuration(value);
     default:
-      return item.value.toLocaleString("ko-KR");
+      return formatNumber(value);
   }
 }
 
-function StatisticCategoryCard({
-  category
-}: {
-  category: MemberStatisticsCategory;
-}) {
+export function MemberStatisticsView({ data }: { data: MemberStatisticsOverview | null }) {
+  if (!data) {
+    return <Empty>통계를 불러오는 중…</Empty>;
+  }
+  const { summary } = data;
+  const totals = [
+    ["총점", `${formatNumber(summary.totalScore)}점`],
+    ["업적 점수", `${formatNumber(summary.achievementScore)}점`],
+    ["활동 점수", `${formatNumber(summary.activityScore)}점`],
+    ["달성한 업적", `${summary.unlockedAchievements}개`]
+  ];
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{category.title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {category.items.map((item) => (
-          <div
-            key={item.key}
-            className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3"
-          >
-            <p className="text-sm font-medium text-muted-foreground">{item.label}</p>
-            <p className="text-right text-sm font-semibold text-foreground">
-              {formatStatisticValue(item)}
-            </p>
+    <>
+      <Card className="mb-3 grid grid-cols-2 overflow-hidden md:grid-cols-4">
+        {totals.map(([label, value]) => (
+          <div key={label} className="p-3.5">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-lg font-bold">{value}</p>
           </div>
         ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function MemberStatisticsView({
-  data,
-  loading
-}: {
-  data: MemberStatisticsOverview | null;
-  loading: boolean;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <Card>
-          <CardContent className="space-y-1 p-4">
-            <p className="text-sm text-muted-foreground">총점</p>
-            <p className="text-2xl font-semibold tracking-tight text-foreground">
-              {(data?.summary.totalScore ?? 0).toLocaleString("ko-KR")}점
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="space-y-1 p-4">
-            <p className="text-sm text-muted-foreground">업적 점수</p>
-            <p className="text-2xl font-semibold tracking-tight text-emerald-600">
-              {(data?.summary.achievementScore ?? 0).toLocaleString("ko-KR")}점
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="space-y-1 p-4">
-            <p className="text-sm text-muted-foreground">활동 점수</p>
-            <p className="text-2xl font-semibold tracking-tight text-amber-600">
-              {(data?.summary.activityScore ?? 0).toLocaleString("ko-KR")}점
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="space-y-1 p-4">
-            <p className="text-sm text-muted-foreground">업적 현황</p>
-            <p className="text-2xl font-semibold tracking-tight text-foreground">
-              <span className="text-emerald-600">{data?.summary.unlockedAchievements ?? 0}</span>
-              <span className="mx-1 text-muted-foreground">/</span>
-              <span>{data?.summary.totalAchievements ?? 0}</span>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {formatPercentage(data?.summary.completionRate ?? 0)}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {loading && !data ? (
-        <Card>
-          <CardContent className="rounded-2xl border border-dashed border-border bg-muted/40 p-5 text-sm text-muted-foreground">
-            통계를 불러오는 중입니다.
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <div className="grid gap-4">
-        {data?.categories.map((category) => (
-          <StatisticCategoryCard key={category.id} category={category} />
+      </Card>
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        {data.categories.map((category) => (
+          <Card key={category.id} className="px-4 pb-1 pt-3">
+            <CardTitle>{category.title}</CardTitle>
+            {category.items.map((item) => (
+              <Row key={item.key} label={item.label}>
+                {formatValue(item)}
+              </Row>
+            ))}
+          </Card>
         ))}
       </div>
-    </div>
+    </>
   );
 }

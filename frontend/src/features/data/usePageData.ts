@@ -6,24 +6,28 @@ import {
   fetchAuthSession,
   fetchBackups,
   fetchDashboard,
+  fetchEvents,
   fetchMemberAchievements,
   fetchMemberStatistics,
   fetchRanking,
   fetchRoster,
   fetchRosterMember,
-  fetchServerState
+  fetchServerState,
+  fetchTrades
 } from "../../api";
 import type {
   AchievementDetailData,
   AchievementOverview,
   BackupList,
   DashboardData,
+  EventsData,
   MemberAchievementOverview,
   MemberStatisticsOverview,
   RankingItem,
   RosterMember,
   RosterMemberDetail,
-  ServerState
+  ServerState,
+  TradeLogItem
 } from "../../types";
 import type { AppRoute } from "../navigation/routes";
 import type { RequestErrors } from "./useRequestErrors";
@@ -50,6 +54,8 @@ export function usePageData(route: AppRoute, enabled: boolean, errors: RequestEr
   const [achievementDetail, setAchievementDetail] = useState<AchievementDetailData | null>(null);
   const [serverState, setServerState] = useState<ServerState | null>(null);
   const [backups, setBackups] = useState<BackupList | null>(null);
+  const [trades, setTrades] = useState<TradeLogItem[] | null>(null);
+  const [events, setEvents] = useState<EventsData | null>(null);
   const routeRef = useRef(route);
   routeRef.current = route;
   const dashboardFailed = useRef(false);
@@ -64,28 +70,41 @@ export function usePageData(route: AppRoute, enabled: boolean, errors: RequestEr
     }
   }, []);
 
-  const loadPage = useCallback((current: AppRoute): Array<Promise<unknown>> => {
+  const loadPage = useCallback((current: AppRoute, mode: "full" | "poll"): Array<Promise<unknown>> => {
+    /** Drops an answer that comes after the address has changed, so it can't show up for another member. */
+    const ifStillHere = <T,>(set: (value: T) => void) => (value: T) => {
+      if (routeRef.current === current) {
+        set(value);
+      }
+    };
     const loadRoster = () => fetchRoster().then((data) => setRoster(data.items));
     switch (current.section) {
       case "members":
         return [loadRoster()];
       case "member-detail":
-        return [loadRoster(), fetchRosterMember(current.uuid).then(setMember)];
+        return [loadRoster(), fetchRosterMember(current.uuid).then(ifStillHere(setMember))];
       case "member-achievements":
-        return [loadRoster(), fetchMemberAchievements(current.uuid).then(setMemberAchievements)];
+        return [loadRoster(), fetchMemberAchievements(current.uuid).then(ifStillHere(setMemberAchievements))];
       case "member-statistics":
-        return [loadRoster(), fetchMemberStatistics(current.uuid).then(setMemberStatistics)];
+        return [loadRoster(), fetchMemberStatistics(current.uuid).then(ifStillHere(setMemberStatistics))];
       case "achievements":
+      case "achievement-detail":
         return [
           fetchRanking().then((data) => setRanking(data.items)),
-          fetchAchievementOverview().then(setAchievements)
+          fetchAchievementOverview().then(setAchievements),
+          ...(current.section === "achievement-detail"
+            ? [fetchAchievementDetail(current.achievementId).then(ifStillHere(setAchievementDetail))]
+            : [])
         ];
-      case "achievement-detail":
-        return [fetchAchievementDetail(current.achievementId).then(setAchievementDetail)];
       case "manage":
         return [fetchServerState().then(setServerState), loadRoster()];
       case "backup":
         return [fetchBackups().then(setBackups)];
+      case "events":
+        return [fetchEvents().then(setEvents)];
+      case "trades":
+        // 500 rows: once a minute is enough.
+        return mode === "full" ? [fetchTrades().then((data) => setTrades(data.items))] : [];
       default:
         return [];
     }
@@ -99,9 +118,9 @@ export function usePageData(route: AppRoute, enabled: boolean, errors: RequestEr
     if (mode === "full" || current.section === "dashboard" || dashboardFailed.current) {
       tasks.push(loadDashboard());
     }
-    tasks.push(...loadPage(current));
+    tasks.push(...loadPage(current, mode));
     if (tasks.length === 0) {
-      // Trades and map have nothing to poll here; still notice an expired login or a dead backend.
+      // Nothing to poll here (map, trades between two minutes); still notice an expired login or a dead backend.
       tasks.push(checkSession());
     }
     const results = await Promise.allSettled(tasks);
@@ -143,7 +162,9 @@ export function usePageData(route: AppRoute, enabled: boolean, errors: RequestEr
       achievements,
       achievementDetail,
       serverState,
-      backups
+      backups,
+      trades,
+      events
     },
     refresh
   };
