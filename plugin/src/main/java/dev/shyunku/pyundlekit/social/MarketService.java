@@ -165,6 +165,7 @@ public final class MarketService {
             log(() -> repo().updateMarketLogItems(id, giveView, want));
         }
         closeToMine(player);
+        SocialService.save(player);
         player.sendActionBar(Component.text(offer == null ? "제안을 올렸어요" : "제안을 수정했어요", NamedTextColor.GREEN));
     }
 
@@ -216,6 +217,7 @@ public final class MarketService {
             return;
         }
         int boxed = social.give(me, decode(offer.give()), "market:return");
+        SocialService.save(player);
         repo().finishMarketLog(id, null, null, offer.want(), "failed", "삭제");
         player.sendActionBar(Component.text(boxed > 0 ? "제안을 지웠어요. 맡긴 물건 일부는 받을 물건함으로 갔어요" : "제안을 지웠어요. 맡긴 물건은 인벤토리로 돌아왔어요", NamedTextColor.GREEN));
     }
@@ -250,6 +252,7 @@ public final class MarketService {
         for (ItemStack stack : paid) {
             repo().addInbox(owner, ItemCodec.encode(stack), ItemCodec.view(stack).toString(), "market:" + id, now);
         }
+        SocialService.save(player);
         String buyerName = plugin.getTrackedPlayerName(player);
         repo().finishMarketLog(id, me, buyerName, ItemCodec.views(paid).toString(), "done", null);
 

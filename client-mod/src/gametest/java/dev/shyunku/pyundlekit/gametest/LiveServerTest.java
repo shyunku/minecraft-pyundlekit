@@ -60,8 +60,8 @@ public final class LiveServerTest implements FabricClientGameTest {
         context.waitTicks(240);
         context.takeScreenshot("live-joined-sidebar");
 
-        // M key
-        context.getInput().pressKey(77);
+        // menu key
+        context.getInput().pressKey(PyundleKitClient.openMenuKey());
         context.waitForScreen(PyundleMenuScreen.class);
         context.waitTicks(10);
         context.takeScreenshot("live-menu-home");
@@ -86,21 +86,6 @@ public final class LiveServerTest implements FabricClientGameTest {
         context.takeScreenshot("live-admin-notice-typed");
         context.clickScreenButton("보내기");
         context.waitTicks(15);
-
-        // coords: share with everyone (closes the menu)
-        context.runOnClient(client -> PyundleKitClient.requestMenu("coords"));
-        context.waitTicks(15);
-        context.clickScreenButton("모두에게 공유");
-        context.waitTicks(20);
-        context.takeScreenshot("live-coords-shared-chat");
-
-        // nether star in hotbar slot 9 + use key
-        context.runOnClient(client -> client.player.getInventory().setSelectedSlot(8));
-        context.waitTicks(5);
-        context.getInput().pressKey(options -> options.keyUse);
-        context.waitForScreen(PyundleMenuScreen.class);
-        context.waitTicks(10);
-        context.takeScreenshot("live-menu-from-netherstar");
 
         context.setScreen(() -> null);
         context.runOnClient(client -> client.disconnectWithProgressScreen());

@@ -345,6 +345,8 @@ public final class TradeService implements Listener {
             int boxedA = social.give(key(a.player), toA, "direct:" + name(b.player));
             int boxedB = social.give(key(b.player), toB, "direct:" + name(a.player));
             closeBoth();
+            SocialService.save(a.player);
+            SocialService.save(b.player);
             done(a.player, b.player, toA, boxedA);
             done(b.player, a.player, toB, boxedB);
             log("done", null, toB, toA);

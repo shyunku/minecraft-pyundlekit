@@ -644,6 +644,7 @@ public final class SocialService implements Listener {
                 moved++;
             }
             if (moved > 0) {
+                save(player);
                 if (plugin.getMenuChannel() != null) {
                     plugin.getMenuChannel().menuChanged(player);
                 }
@@ -699,6 +700,16 @@ public final class SocialService implements Listener {
             plugin.getMenuChannel().menuChanged(player);
         }
         return boxed;
+    }
+
+    /**
+     * Writes the player's file at once, after items moved between the inventory and the database. The database
+     * keeps its side right away, so without this a server crash before the next autosave would double or lose them.
+     */
+    static void save(Player player) {
+        if (player.isOnline()) {
+            player.saveData();
+        }
     }
 
     // ---------------------------------------------------------------- live data for the client
