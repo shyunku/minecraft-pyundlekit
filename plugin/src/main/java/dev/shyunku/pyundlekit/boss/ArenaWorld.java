@@ -184,6 +184,9 @@ public final class ArenaWorld {
                 e.remove();
             }
         }
+        if (!plugin.isEnabled()) {
+            return; // the server stops: no more tasks, and the next start makes the world again
+        }
         int[] dx = {-r1};
         BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {

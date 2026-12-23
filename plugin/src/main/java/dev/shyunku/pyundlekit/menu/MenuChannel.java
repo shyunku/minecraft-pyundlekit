@@ -427,6 +427,9 @@ public final class MenuChannel implements PluginMessageListener {
     }
 
     private void send(Player player, JsonObject payload) {
+        if (!plugin.isEnabled()) {
+            return; // the server stops: Bukkit refuses messages, and an error here would skip the rest of the shutdown
+        }
         player.sendPluginMessage(plugin, CHANNEL, encode(gson.toJson(payload)));
     }
 

@@ -485,6 +485,9 @@ public final class BossArena {
 
     /** The fight is over (the service has handed out rewards or the seal). */
     void onFightEnded(BossFight.End end) {
+        if (closed) {
+            return; // the server stopped during the death animation: everyone is home already
+        }
         switch (end) {
             case KILLED -> {
                 state = State.DONE;
