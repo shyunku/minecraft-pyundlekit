@@ -1256,7 +1256,7 @@ public final class PyundleMenuScreen extends Screen {
     private void initTrade(int cx, int cy, int cw) {
         searchBox = null;
         if ("market".equals(tradeView)) {
-            searchBox = new EditBox(ui, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
+            searchBox = new ComposingBox(ui, cx, cy + 32, Math.max(60, cw - 76), 16, Component.literal("검색"));
             searchBox.setHint(Component.literal("물건 이름 검색"));
             searchBox.setValue(searchDraft);
             searchBox.setResponder(value -> searchDraft = value);
@@ -1719,7 +1719,7 @@ public final class PyundleMenuScreen extends Screen {
             default -> {
                 button(g, "제안 올리기", x + w - 70, y, mouseX, mouseY, true, 0, false, this::openPost);
                 y += 20;
-                String query = searchDraft.trim().toLowerCase(Locale.ROOT);
+                String query = ComposingBox.query(searchDraft);
                 int shown = 0;
                 for (MenuData.Offer offer : market.offers()) {
                     if (!query.isEmpty() && !matches(offer, query)) {

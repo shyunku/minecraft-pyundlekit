@@ -251,7 +251,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
     }
 
     private void filter(String typed) {
-        String query = typed.trim().toLowerCase(Locale.ROOT);
+        String query = ComposingBox.query(typed);
         shown = query.isEmpty() ? entries : entries.stream().filter(entry -> entry.name().toLowerCase(Locale.ROOT).contains(query)
             || otherSword(entry.name()).contains(query) || entry.words().contains(query)).toList();
         scroll = 0;
@@ -280,7 +280,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         scroll = Math.min(scroll, maxScroll());
         String typed = search == null ? "" : search.getValue();
         boolean focused = search != null && getFocused() == search;
-        search = new EditBox(searchFont, listX() + 11, topPos + SEARCH_Y + 2, listWidth() - 13 - 8, 9, Component.literal("물건 이름 검색"));
+        search = new ComposingBox(searchFont, listX() + 11, topPos + SEARCH_Y + 2, listWidth() - 13 - 8, 9, Component.literal("물건 이름 검색"));
         search.setBordered(false);
         search.setTextShadow(false);
         search.setTextColor(FIELD_TEXT);
