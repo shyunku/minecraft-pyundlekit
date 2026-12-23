@@ -29,6 +29,7 @@ public final class PyundleKitClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        FirstLanguage.choose(FabricLoader.getInstance().getGameDir());
         PayloadTypeRegistry.clientboundPlay().register(PyundlePayload.TYPE, PyundlePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PyundlePayload.TYPE, PyundlePayload.CODEC);
 
