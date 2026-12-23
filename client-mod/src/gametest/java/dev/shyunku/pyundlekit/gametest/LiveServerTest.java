@@ -80,12 +80,21 @@ public final class LiveServerTest implements FabricClientGameTest {
         context.waitTicks(15);
         context.takeScreenshot("live-admin-hard");
         context.getInput().setCursorPos(700, 205);
-        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.getInput().typeChars("test notice from menu");
         context.waitTicks(2);
         context.takeScreenshot("live-admin-notice-typed");
+        java.util.concurrent.atomic.AtomicBoolean arrived = new java.util.concurrent.atomic.AtomicBoolean();
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (message.getString().contains("test notice from menu")) {
+                arrived.set(true);
+            }
+        });
         context.clickScreenButton("보내기");
         context.waitTicks(15);
+        if (!arrived.get()) {
+            throw new AssertionError("the notice sent from the admin tab did not arrive");
+        }
 
         context.setScreen(() -> null);
         context.runOnClient(client -> client.disconnectWithProgressScreen());
