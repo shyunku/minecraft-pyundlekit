@@ -9,6 +9,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -36,6 +37,8 @@ import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Repairable;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -71,6 +74,10 @@ public final class DragonBoost implements Listener {
     private record Laser(String id, Location from, Location to, long start, long end) {
     }
     private int laserShot;
+    /** The turn toward the first beam's target while it charges: the yaw it had and the yaw it ends with. */
+    private float turnFrom;
+    private float turnTo;
+    private final DragonFire fire = new DragonFire();
     /** The dive now: where from, onto which spot, and the tick it lands. */
     private Dive dive;
 
@@ -89,7 +96,12 @@ public final class DragonBoost implements Listener {
 
     public void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getPluginManager().registerEvents(fire, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+    }
+
+    public void disable() {
+        fire.clear();
     }
 
     // ---- finding and boosting the dragon ----
@@ -148,6 +160,7 @@ public final class DragonBoost implements Listener {
 
     private void tick() {
         tick++;
+        fire.tick();
         EnderDragon d = dragon();
         if (d == null || d.getPhase() == EnderDragon.Phase.DYING) {
             clearLasers();
@@ -476,6 +489,11 @@ public final class DragonBoost implements Listener {
         for (int b = 0; b < beams; b++) {
             Player target = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size()));
             Location tl = target.getLocation();
+            if (b == 0) {
+                // its yaw points away from its head
+                turnFrom = d.getBodyYaw();
+                turnTo = tl.clone().setDirection(d.getLocation().toVector().subtract(tl.toVector()).setY(0)).getYaw();
+            }
             Vector side = new Vector(-(tl.getZ() - d.getZ()), 0, tl.getX() - d.getX()).normalize().multiply(10);
             if (b == 1) {
                 side.multiply(-1);
@@ -484,7 +502,7 @@ public final class DragonBoost implements Listener {
             Location to = tl.clone().subtract(side);
             from.setY(w.getHighestBlockYAt(from) + 0.5);
             to.setY(w.getHighestBlockYAt(to) + 0.5);
-            long start = tick + 30;
+            long start = tick + LASER_CHARGE;
             lasers.add(new Laser("dragon_laser_" + (laserShot++), from, to, start, start + 50));
         }
     }
@@ -496,12 +514,32 @@ public final class DragonBoost implements Listener {
         return at;
     }
 
-    private Location head(EnderDragon d) {
-        Vector dir = place(d).getDirection().setY(0).normalize().multiply(-4.5);
-        return d.getLocation().add(dir).add(0, 1.5, 0);
+    private static final int LASER_CHARGE = 30;
+    /** It has turned by then; the client shows the turn a few ticks later. */
+    private static final int LASER_TURN = 20;
+
+    /**
+     * The mouth of a hovering dragon: its neck bends down then (7.5 degrees more each of the five pieces, the head 45),
+     * which puts the open jaw 6.5 blocks ahead, a little over its feet.
+     */
+    private Location mouth(EnderDragon d) {
+        Vector dir = place(d).getDirection().setY(0).normalize().multiply(-6.5);
+        return d.getLocation().add(dir).add(0, 0.2, 0);
+    }
+
+    /** Turns toward the target while it charges, so that the beam does not go back through its own body. */
+    private void turn(EnderDragon d, Laser l) {
+        double p = Math.min(1, (tick - (l.start() - LASER_CHARGE)) / (double) LASER_TURN);
+        Location to = d.getLocation();
+        to.setYaw((float) (turnFrom + Math.IEEEremainder(turnTo - turnFrom, 360) * p * p * (3 - 2 * p)));
+        // as in the dive: a hovering dragon does not move or turn by itself
+        d.teleport(to);
     }
 
     private void lasers(EnderDragon d, List<Player> fighters) {
+        if (!lasers.isEmpty() && tick < lasers.getFirst().start()) {
+            turn(d, lasers.getFirst());
+        }
         var it = lasers.iterator();
         while (it.hasNext()) {
             Laser l = it.next();
@@ -509,9 +547,9 @@ public final class DragonBoost implements Listener {
                 it.remove();
                 continue;
             }
-            Location head = head(d);
+            Location head = mouth(d);
             if (tick < l.start()) {
-                // charging: particles gather at the head, a thin line points where the sweep starts
+                // charging: particles gather at the mouth, a thin line points where the sweep starts
                 head.getWorld().spawnParticle(Particle.DUST, head, 6, 0.6, 0.6, 0.6, 0, new Particle.DustOptions(Color.fromRGB(0xB04CFF), 1.6f));
                 beam(d.getWorld(), l.id() + "_aim", head, l.from(), 0.08f);
                 continue;
@@ -520,13 +558,12 @@ public final class DragonBoost implements Listener {
             Location point = l.from().clone().add(l.to().toVector().subtract(l.from().toVector()).multiply(p));
             // the purple beam is drawn by the client mod (BossLaser), like the Ember Lord's gaze
             beam(d.getWorld(), l.id(), head, point, 1.2f);
-            if (tick % 10 == 0) {
-                head.getWorld().spawn(point, AreaEffectCloud.class, c -> {
-                    c.setRadius(1.5f);
-                    c.setDuration(40);
-                    c.setParticle(Particle.DRAGON_BREATH, 1f);
-                    c.setSource(d);
-                });
+            Location ground = ground(point);
+            if (ground != null) {
+                fire.light(ground);
+                if (tick % 10 == 0) {
+                    laserBreath(d, ground);
+                }
             }
             if (tick % 5 != 0) {
                 continue;
@@ -553,6 +590,29 @@ public final class DragonBoost implements Listener {
                 pl.damage(2.5, DamageSource.builder(DamageType.MAGIC).withDirectEntity(d).withCausingEntity(d).build());
             }
         }
+    }
+
+    /** The ground under this point of the sweep; null over the edge and at a pillar, whose top is far above. */
+    private static Location ground(Location point) {
+        Location at = point.clone();
+        // flames do not count as ground
+        at.setY(point.getWorld().getHighestBlockYAt(point, HeightMap.MOTION_BLOCKING) + 1);
+        return Math.abs(at.getY() - point.getY()) > 4 ? null : at;
+    }
+
+    /**
+     * What the beam leaves besides the fire (owner 2026-12-23): after half a second, 2 s of the breath that the sitting
+     * dragon breathes out, as strong as that one (onDragonHits).
+     */
+    private static void laserBreath(EnderDragon d, Location ground) {
+        ground.getWorld().spawn(ground, AreaEffectCloud.class, c -> {
+            c.setRadius(1.5f);
+            c.setWaitTime(10);
+            c.setDuration(40);
+            c.setParticle(Particle.DRAGON_BREATH, 1f);
+            c.addCustomEffect(new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 1, 0), true);
+            c.setSource(d);
+        });
     }
 
     private void clearLasers() {

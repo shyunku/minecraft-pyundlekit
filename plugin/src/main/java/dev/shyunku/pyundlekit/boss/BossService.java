@@ -163,6 +163,7 @@ public final class BossService implements Listener {
         }
         save();
         elites.disable();
+        dragon.disable();
     }
 
     public BossSettings settings() {
