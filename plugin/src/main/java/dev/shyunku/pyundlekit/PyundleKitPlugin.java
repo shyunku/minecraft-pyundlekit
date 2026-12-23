@@ -908,7 +908,8 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    private static final long FIRST_SPAWN_TIMEOUT_MILLIS = 15_000L;
+    /** Several first joins at once make new terrain for each: the players keep the loading screen that long. */
+    private static final long FIRST_SPAWN_TIMEOUT_MILLIS = 120_000L;
 
     private void scheduleInitialSpawnAssignment(Player player) {
         if (initialSpawnService == null) {
