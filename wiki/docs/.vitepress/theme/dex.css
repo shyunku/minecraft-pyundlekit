@@ -23,6 +23,17 @@
   image-rendering: auto;
 }
 
+/* names of what only our server has */
+:root { --dex-own: #0e7490; }
+.dark { --dex-own: #22d3ee; }
+.dex .own,
+.dex .vp-doc a.own,
+.dex .vp-doc .chip.own,
+.dex .vp-doc table.full td a.cell.own { color: var(--dex-own); }
+/* not told yet */
+.dex .later { color: var(--vp-c-text-3); }
+.dex .hidden-it { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; border: 1px dashed var(--vp-c-text-3); border-radius: 4px; color: var(--vp-c-text-3); font-style: normal; }
+
 /* pictures on these pages are icons, not screenshots */
 .dex .vp-doc img { margin: 0; border: 0; border-radius: 0; }
 
@@ -44,8 +55,13 @@
 
 /* a vanilla value that the server changed: grey and struck out, clear on hover with a note */
 .dex .van { position: relative; margin-right: 2px; color: var(--vp-c-text-3); text-decoration: line-through; cursor: help; }
+/* the line does not reach into a flex box by itself; the number stands on the line of the text next to it */
+.dex .van .hp { align-items: baseline; text-decoration: line-through; }
+.dex .vp-doc .van .hp img { align-self: center; }
 .dex .van:hover,
-.dex .van:focus { outline: 0; text-decoration: none; }
+.dex .van:focus,
+.dex .van:hover .hp,
+.dex .van:focus .hp { outline: 0; text-decoration: none; }
 .dex .t { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 10; transform: translateX(-50%); padding: 3px 7px; border: 2px solid #2d0a63; border-radius: 3px; background: rgba(16, 0, 16, 0.94); color: #fff; font-size: 13px; font-weight: 400; line-height: 20px; white-space: nowrap; pointer-events: none; }
 .dex .van:hover .t,
 .dex .van:focus .t,
@@ -110,6 +126,7 @@
 .dex .vp-doc table.full th:nth-child(1) { width: 330px; }
 .dex .vp-doc table.full.mob th:nth-child(1) { width: 230px; }
 .dex .vp-doc table.full th:nth-child(2) { width: 130px; }
+.dex .vp-doc table.full.mob th:nth-child(2) { width: 164px; }
 .dex .vp-doc table.full td { padding: 5px 16px; }
 .dex .vp-doc table.full tbody tr { cursor: pointer; }
 .dex .vp-doc table.full tbody tr:hover td { color: var(--vp-c-brand-1); }
@@ -126,7 +143,8 @@
   .dex .inf dl { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 16px; }
   .dex .vp-doc table.full th:nth-child(1) { width: 44%; }
   .dex .vp-doc table.full.mob th:nth-child(1) { width: 42%; }
-  .dex .vp-doc table.full th:nth-child(2) { width: 22%; }
+  .dex .vp-doc table.full th:nth-child(2),
+  .dex .vp-doc table.full.mob th:nth-child(2) { width: 22%; }
   .dex .vp-doc table.full th,
   .dex .vp-doc table.full td { min-width: 0; padding: 5px 8px; }
   .dex .build { grid-template-columns: repeat(3, 64px); grid-auto-rows: 64px; }

@@ -3,6 +3,7 @@
 // server's difficulty, before armour.
 //
 // where, intro, tips: texts with the links of make-dex.mjs. drops: what only the game code drops, [item, count, note].
+// stronger: our server changed its health. ownDrops: what only our server makes it drop, like drops.
 // extra: more sections, [heading, text or HTML, with [ICON:item] for a 64 px icon].
 
 import { JOBS } from './groups.mjs'
@@ -19,18 +20,19 @@ export const MOB_GROUPS = ['보스급', '적대적', '중립', '온순']
 export const MOBS = {
   // ---- 보스급 ----
   ender_dragon: {
-    group: '보스급', attack: '머리 15, 날개 7.5', where: '엔드 중앙 섬',
+    group: '보스급', stronger: true, attack: '{{머리 15, 날개 7.5|추후 공개}}', where: '엔드 중앙 섬',
     intro: '엔드 중앙 섬 위를 날아다니는 거대한 용입니다. 쓰러뜨리면 오버월드로 돌아가는 문과 엔드 바깥 섬으로 가는 관문이 열립니다.',
     drops: [['dragon_egg', 1, '처음 쓰러뜨렸을 때 한 번만, 돌아가는 문 위에 생김']],
-    tips: ['편들 서버에서는 [[/play/bosses|더 강합니다]]. 이 페이지의 체력과 공격은 바닐라 기준입니다.', '흑요석 기둥 위의 엔드 수정이 드래곤의 체력을 채워 줍니다. 수정부터 부수는 것이 순서입니다. 수정은 부서지면서 크게 폭발하므로 멀리서 활로 쏘는 편이 안전합니다.', '머리와 목이 아닌 곳을 때리면 피해가 4분의 1쯤으로 줄어듭니다.', '보라색 화염구가 떨어진 자리에는 닿으면 다치는 안개가 한동안 남습니다. 이 안개를 [[glass_bottle|유리병]]에 담으면 [[dragon_breath]]이 됩니다.', '돌아가는 문 네 귀퉁이에 [[end_crystal]]을 하나씩 놓으면 드래곤을 다시 불러낼 수 있습니다.'],
+    ownDrops: [['dragon_scale', '여러 개', '항상, 돌아가는 문 주변에 떨어짐']],
+    tips: ['편들 서버에서는 체력과 공격이 크게 늘고 새 패턴이 있습니다. [[/play/bosses#강해진-기존-보스|강해진 기존 보스]]를 보세요.', '흑요석 기둥 위의 엔드 수정이 드래곤의 체력을 채워 줍니다. 수정부터 부수는 것이 순서입니다. 수정은 부서지면서 크게 폭발하므로 멀리서 활로 쏘는 편이 안전합니다.', '머리와 목이 아닌 곳을 때리면 피해가 4분의 1쯤으로 줄어듭니다.', '보라색 화염구가 떨어진 자리에는 닿으면 다치는 안개가 한동안 남습니다. 이 안개를 [[glass_bottle|유리병]]에 담으면 [[dragon_breath]]이 됩니다.', '돌아가는 문 네 귀퉁이에 [[end_crystal]]을 하나씩 놓으면 드래곤을 다시 불러낼 수 있습니다.'],
     words: ['용', '엔드'],
   },
   wither: {
-    group: '보스급', attack: '위더 해골 12 + 폭발', where: '직접 소환',
+    group: '보스급', stronger: true, attack: '위더 해골 12 + 폭발', where: '직접 소환',
     intro: '머리 셋 달린 언데드 보스입니다. 영혼 모래와 위더 스켈레톤 해골로 불러냅니다. 해골을 쏘며 날아다니고 주변 블록을 부숩니다.',
     drops: [['nether_star', 1, '항상']],
     extra: [['소환하기', `[[soul_sand]]나 [[soul_soil]] 4개를 T자로 놓고 그 위에 [[wither_skeleton_skull]] 3개를 나란히 올립니다. 마지막에 놓는 것이 해골이어야 합니다.\n\n${build(['www', 'sss', ' s '], { w: 'wither_skeleton_skull', s: 'soul_sand' })}`]],
-    tips: ['편들 서버에서는 [[/play/bosses|더 강합니다]]. 이 페이지의 체력과 공격은 바닐라 기준입니다.', '소환하면 11초 동안 몸집을 키우며 체력을 채우고, 그 끝에 크게 폭발합니다. 그동안은 공격이 통하지 않으니 멀리 떨어져 있어야 합니다.', '체력이 절반 아래로 내려가면 화살이 통하지 않습니다. 가까이 붙어서 싸워야 합니다.', '위더 해골에 맞으면 위더 II 효과가 40초 동안 걸립니다. 우유를 마시면 풀립니다.', '언데드라서 강타 마법이 잘 듣고, 치유 물약에 오히려 다칩니다.', '위더에게 죽은 몹의 자리에는 [[wither_rose]]가 남습니다.'],
+    tips: ['편들 서버에서는 체력이 늘고 새 패턴이 있습니다. [[/play/bosses#강해진-기존-보스|강해진 기존 보스]]를 보세요.', '소환하면 11초 동안 몸집을 키우며 체력을 채우고, 그 끝에 크게 폭발합니다. 그동안은 공격이 통하지 않으니 멀리 떨어져 있어야 합니다.', '체력이 절반 아래로 내려가면 화살이 통하지 않습니다. 가까이 붙어서 싸워야 합니다.', '위더 해골에 맞으면 위더 II 효과가 40초 동안 걸립니다. 우유를 마시면 풀립니다.', '언데드라서 강타 마법이 잘 듣고, 치유 물약에 오히려 다칩니다.', '위더에게 죽은 몹의 자리에는 [[wither_rose]]가 남습니다.'],
     words: ['보스', '네더의 별'],
   },
   warden: {

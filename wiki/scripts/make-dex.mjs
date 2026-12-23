@@ -1,7 +1,8 @@
 // Makes the item and mob pages (#61): docs/dex/**.md, their pictures and the data of the two list pages.
 // Nothing made here is committed: recipes, chances and names are read from the client jar at build time and the
 // pictures come from .local/wiki-dex (see tools/README.md). Our own parts are committed next to this file in dex/:
-// numbers (facts.json), page groups (groups.mjs) and the written texts (items.mjs, mobs.mjs).
+// numbers (facts.json), page groups (groups.mjs) and the written texts (items.mjs, mobs.mjs, and own.mjs for what
+// only our server has).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +10,8 @@ import { bare, openGame } from './dex/game.mjs'
 import { CATEGORIES, CONTAINERS, JOBS, LEVELS, SKIPPED, VILLAGES, category, pages as groupPages } from './dex/groups.mjs'
 import { ITEMS } from './dex/items.mjs'
 import { MOBS, MOB_GROUPS } from './dex/mobs.mjs'
-import { OWN_PAGES, POT_DISHES, thirst } from './dex/server.mjs'
+import { AFTER, LATER, OWN_ITEMS, OWN_MOBS, SECRET } from './dex/own.mjs'
+import { POT_DISHES, thirst } from './dex/server.mjs'
 import { VERSION, decodePng, downloadJar, encodePng, findJar } from './mc-jar.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -60,15 +62,17 @@ const havePictures = existsSync(join(pictures, 'items'))
 if (!havePictures) console.warn(`[dex] ${pictures} not found; building the item and mob pages without pictures.`)
 // copy-recipes.mjs has drawn the icons of our items with a recipe; the pot dishes come straight from the mod
 const ownIcon = (id) => (POT_DISHES[id] ? resolve(here, `../../client-mod/src/main/resources/assets/pyundlekit/textures/item/${id}.png`) : join(docs, `public/mc/pyundlekit/${id}.png`))
-const ownIds = [...Object.keys(own.items).map((k) => k.replace('pyundlekit:', '')).filter((k) => OWN_PAGES(k)), ...Object.keys(POT_DISHES)]
+const ownIds = Object.values(AFTER).flat()
+for (const id of Object.keys(OWN_ITEMS)) if (!ownIds.includes(id)) problems.push(`no place in the list for ${id}`)
 const spots = sheet('', [
   ...[...facts.order].map((id) => [id, join(pictures, 'items', `${id}.png`)]),
   ['water_bottle', join(docs, 'public/mc/minecraft/water_bottle.png')],
   ...ownIds.map((id) => [`pyundlekit:${id}`, ownIcon(id)]),
 ], 40, 32, 'items.png')
 const mobIds = Object.keys(MOBS)
-const mobSpots = sheet('', mobIds.map((id) => [id, join(pictures, 'mobs-small', `${id}.png`)]), 10, 80, 'mobs.png')
-for (const id of mobIds) if (existsSync(join(pictures, 'mobs', `${id}.png`))) copyFileSync(join(pictures, 'mobs', `${id}.png`), join(publicDir, 'mobs', `${id}.png`))
+const ownMobIds = Object.keys(OWN_MOBS)
+const mobSpots = sheet('', [...mobIds, ...ownMobIds].map((id) => [id, join(pictures, 'mobs-small', `${id}.png`)]), 10, 80, 'mobs.png')
+for (const id of [...mobIds, ...ownMobIds]) if (existsSync(join(pictures, 'mobs', `${id}.png`))) copyFileSync(join(pictures, 'mobs', `${id}.png`), join(publicDir, 'mobs', `${id}.png`))
 {
   const heart = decodePng(game.read('assets/minecraft/textures/gui/sprites/hud/heart/container.png'))
   const full = decodePng(game.read('assets/minecraft/textures/gui/sprites/hud/heart/full.png'))
@@ -79,21 +83,25 @@ for (const id of mobIds) if (existsSync(join(pictures, 'mobs', `${id}.png`))) co
 // ---- pieces of a page ----
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-const nameOf = (id) => (id.startsWith('pyundlekit:') ? (POT_DISHES[id.slice(11)] ?? own.items[id]).name : itemName(id))
+const isOwn = (id) => id.startsWith('pyundlekit:')
+const ownName = (id) => OWN_ITEMS[id].name ?? POT_DISHES[id]?.name ?? own.items[`pyundlekit:${id}`].name
+const nameOf = (id) => (isOwn(id) ? ownName(id.slice(11)) : itemName(id))
+const mobNameOf = (id) => OWN_MOBS[id]?.name ?? mobName(id)
 const itemUrl = (page) => `${base}dex/items/${page}.html`
 const mobUrl = (id) => `${base}dex/mobs/${id}.html`
-const urlOf = (id) => (id.startsWith('pyundlekit:') ? base + OWN_PAGES(id.slice(11)).slice(1).replace(/(#|$)/, '.html$1') : itemUrl(pageOf[id]))
+const guideUrl = (path) => base + path.slice(1).replace(/(#|$)/, '.html$1')
+const urlOf = (id) => itemUrl(isOwn(id) ? id.slice(11) : pageOf[id])
 const icon = (id, size) => {
   const at = spots[id]
   if (!at) problems.push(`no icon: ${id}`)
   return `<i class="it"${size ? ` data-s="${size}"` : ''} style="--x:${at?.[0] ?? 0};--y:${at?.[1] ?? 0}"></i>`
 }
 const mobIcon = (id) => `<i class="mb" style="--x:${mobSpots[id][0]};--y:${mobSpots[id][1]}"></i>`
-const link = (id, text) => `<a href="${urlOf(id)}">${esc(text ?? nameOf(id))}</a>`
-const mobLink = (id, text) => (MOBS[id] ? `<a href="${mobUrl(id)}">${esc(text ?? mobName(id))}</a>` : esc(text ?? mobName(id)))
+const link = (id, text) => `<a${isOwn(id) ? ' class="own"' : ''} href="${urlOf(id)}">${esc(text ?? nameOf(id))}</a>`
+const mobLink = (id, text) => (MOBS[id] || OWN_MOBS[id] ? `<a${OWN_MOBS[id] ? ' class="own"' : ''} href="${mobUrl(id)}">${esc(text ?? mobNameOf(id))}</a>` : esc(text ?? mobName(id)))
 const cell = (id, text) => `<span class="cell">${icon(id)}${link(id, text)}</span>`
 const pageCell = (page) => cell(pages[page].icon, pages[page].name)
-const chip = (id, text) => `<a class="chip" href="${urlOf(id)}">${icon(id)}${esc(text ?? (id.startsWith('pyundlekit:') ? nameOf(id) : pages[pageOf[id]].name))}</a>`
+const chip = (id, text) => `<a class="chip${isOwn(id) ? ' own' : ''}" href="${urlOf(id)}">${icon(id)}${esc(text ?? (isOwn(id) ? nameOf(id) : pages[pageOf[id]].name))}</a>`
 const van = (a, b) => `<span class="van" tabindex="0">${a}<span class="t">바닐라 마인크래프트 설정입니다.</span></span> <b>${b}</b>`
 const table = (head, rows) => (rows.length ? `<table><thead><tr>${head.map((h) => `<th${h.startsWith('#') ? ' class="n"' : ''}>${h.replace('#', '')}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${head[i].startsWith('#') ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '')
 const span = (a, b) => (a === b ? `${a}` : `${a}~${b}`)
@@ -118,7 +126,7 @@ function particle(word, p) {
   return pair[code % 28 === 0 || (pair[0] === '으로' && code % 28 === 8) ? 1 : 0]
 }
 
-/** Our own texts: [[id]] or [[id|text]] links to an item, [[mob:id]] to a mob, [[/path|text]] to a page, {{a|b}} is a vanilla value and ours. */
+/** Our own texts: [[id]] or [[id|text]] links to an item (ours too), [[mob:id]] to a mob, [[/path|text]] to a page, {{a|b}} is a vanilla value and ours. */
 function text(s) {
   return s
     .replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, a, b) => van(a, b))
@@ -128,11 +136,12 @@ function text(s) {
     })
 }
 function textLink(id, t) {
-  if (id.startsWith('/')) return `<a href="${base}${id.slice(1).replace(/(#|$)/, '.html$1')}">${t}</a>`
+  if (id.startsWith('/')) return `<a href="${guideUrl(id)}">${t}</a>`
   if (id.startsWith('mob:')) {
-    if (!MOBS[id.slice(4)]) problems.push(`text links to unknown mob ${id}`)
+    if (!MOBS[id.slice(4)] && !OWN_MOBS[id.slice(4)]) problems.push(`text links to unknown mob ${id}`)
     return mobLink(id.slice(4), t)
   }
+  if (OWN_ITEMS[id]) return link(`pyundlekit:${id}`, t)
   if (pages[id]) return `<a href="${itemUrl(id)}">${esc(t ?? pages[id].name.replace(/ \(.*\)$/, ''))}</a>`
   if (!pageOf[id]) {
     problems.push(`text links to unknown item ${id}`)
@@ -152,10 +161,10 @@ const FAST = new Set(['blasting', 'smoking'])
 
 /** One recipe as { kind, cells: [ids per slot], out, count, time }, for vanilla files and for our own recipes alike. */
 function readRecipe(name, r) {
-  const t = type(r)
+  const t = type(r) === 'campfire' ? 'campfire_cooking' : type(r)
   const res = r.result ?? {}
   const base = { name, kind: 'craft', t, out: bare(typeof res === 'string' ? res : (res.id ?? res.item ?? '')), count: res.count ?? 1 }
-  const own = (v) => list(v).flatMap((x) => (typeof x === 'string' && x.startsWith('pyundlekit:') ? [x] : ids(x)))
+  const own = (v) => list(v).flatMap((x) => (typeof x === 'string' && isOwn(x) ? [x] : ids(x)))
   const cells = Array(9).fill(null)
   if (t === 'crafting_shaped') {
     const h = r.pattern.length
@@ -173,7 +182,7 @@ function readRecipe(name, r) {
   else if (t === 'crafting_special_firework_star_fade') [r.target, r.dye].forEach((v, i) => (cells[i] = own(v)))
   else if (t === 'crafting_special_shielddecoration') [r.target, r.banner].forEach((v, i) => (cells[i] = own(v)))
   else if (t === 'crafting_special_bookcloning') [r.source, r.material].forEach((v, i) => (cells[i] = own(v)))
-  else if (COOK[t] || t === 'campfire') return { ...base, kind: 'cook', cells: [own(r.ingredient ?? r.input)], time: (r.cookingtime ?? r.cookTime ?? (t.startsWith('campfire') ? 600 : 200)) / (FAST.has(t) ? 2 : 1) }
+  else if (COOK[t]) return { ...base, kind: 'cook', cells: [own(r.ingredient ?? r.input)], time: (r.cookingtime ?? r.cookTime ?? (t.startsWith('campfire') ? 600 : 200)) / (FAST.has(t) ? 2 : 1) }
   else if (t === 'stonecutting') return { ...base, kind: 'cut', cells: [own(r.ingredient)] }
   else if (t === 'smithing_transform' || t === 'smithing') return { ...base, kind: 'smith', cells: [own(r.template), own(r.base), own(r.addition)] }
   else return null
@@ -183,8 +192,9 @@ function readRecipe(name, r) {
 const recipes = files('recipe').map((n) => readRecipe(n, json(n))).filter(Boolean)
 const known = new Set([...CRAFT, ...Object.keys(COOK), 'stonecutting', 'smithing_transform', 'smithing_trim', 'brewing', 'crafting_special_bannerduplicate', 'crafting_special_mapextending', 'crafting_special_repairitem'])
 for (const n of files('recipe')) if (!known.has(type(json(n)))) problems.push(`recipe type ${type(json(n))} (${n})`)
-const ownRecipes = Object.entries(own.recipes).filter(([, r]) => OWN_PAGES(r.result.item.replace('pyundlekit:', ''))).map(([k, r]) => readRecipe(k, r))
-const pageSet = (options) => uniq(options.map((o) => (o.startsWith('pyundlekit:') ? o : pageOf[o]))).join('|')
+// the ember_ ones repeat a recipe for a station that is not told yet
+const ownRecipes = Object.entries(own.recipes).filter(([k]) => !k.startsWith('ember_')).map(([k, r]) => readRecipe(k, r))
+const pageSet = (options) => uniq(options.map((o) => (isOwn(o) ? o : pageOf[o]))).join('|')
 
 /** Recipes that differ only in colour or wood become one that cycles through all of them, slot by slot in step. */
 function merge(l) {
@@ -230,6 +240,13 @@ const oreBaked = (r) => r.kind === 'cook' && r.cells[0].every((o) => /_ore$/.tes
 
 function makeHtml(page) {
   const mine = recipes.filter((r) => page.members.includes(r.out) && !unpack(r) && !oreBaked(r) && !(r.t === 'crafting_dye' || r.t === 'crafting_special_shielddecoration'))
+  const parts = panels(mine)
+  const cut = merge(mine.filter((r) => r.kind === 'cut'))
+  if (cut.length && !page.table) parts.push(`<div class="use">석재 절단기</div><div class="chips">${cut.map((r) => `<a class="chip" href="${itemUrl(pageOf[r.cells[0][0]])}">${icon(r.cells[0][0])}${esc(r.outs.length > 1 ? pages[pageOf[r.cells[0][0]]].name : nameOf(r.cells[0][0]))} 1개 → ${r.count}개</a>`).join('')}</div>`)
+  return parts.join('\n\n')
+}
+/** Recipes at the crafting table, the smithing table and the furnaces. */
+function panels(mine) {
   const by = (k) => merge(mine.filter((r) => r.kind === k))
   const parts = []
   const craft = by('craft')
@@ -240,9 +257,7 @@ function makeHtml(page) {
   const cook = new Map()
   for (const r of by('cook')) cook.set(pageSet(r.cells[0]), [...(cook.get(pageSet(r.cells[0])) ?? []), r])
   if (cook.size) parts.push([...cook.values()].map((l) => panel(l[0], l.sort((a, b) => Object.keys(COOK).indexOf(a.t) - Object.keys(COOK).indexOf(b.t)).map((r) => `${COOK[r.t]} ${r.time / 20}초`).join(', '))).join(''))
-  const cut = by('cut')
-  if (cut.length && !page.table) parts.push(`<div class="use">석재 절단기</div><div class="chips">${cut.map((r) => `<a class="chip" href="${itemUrl(pageOf[r.cells[0][0]])}">${icon(r.cells[0][0])}${esc(r.outs.length > 1 ? pages[pageOf[r.cells[0][0]]].name : nameOf(r.cells[0][0]))} 1개 → ${r.count}개</a>`).join('')}</div>`)
-  return parts.join('\n\n')
+  return parts
 }
 
 // ---- where everything comes from ----
@@ -734,14 +749,15 @@ function mobPage(id) {
   const m = MOBS[id]
   const f = facts.mobs[id]
   const name = mobName(id)
-  const rows = [['분류', m.group], ['체력', heart(m.health ?? num(f.health))]]
+  const health = heart(m.health ?? num(f.health))
+  const rows = [['분류', m.group], ['체력', m.stronger ? van(health, LATER) : health]]
   if (m.attack) rows.push(['공격력', text(m.attack)])
   if (f.armor) rows.push(['방어', num(f.armor)])
   rows.push(['크기', m.size ?? `너비 ${num(f.size[0])}, 높이 ${num(f.size[1])}`])
   if (f.knockback >= 1) rows.push(['밀치기', '밀리지 않음'])
   rows.push(['나오는 곳', text(m.where)])
   const parts = []
-  const drops = dropsOf[id]
+  const drops = [...dropsOf[id], ...(m.ownDrops ?? []).map(([item, count, note]) => ({ items: [`pyundlekit:${item}`], count: [count, count], note }))]
   if (drops.length) {
     const cells = (r) => (r.page ? pageCell(r.page) : r.items.length > 4 ? pageCell(pageOf[r.items[0]]) : `<span class="cell">${r.items.map((i) => icon(i) + link(i)).join('')}</span>`)
     const l = drops.map((r) => [cells(r), span(...r.count), r.note ?? (mobNotes(r) || '-')])
@@ -755,27 +771,93 @@ function mobPage(id) {
   return `${front(name, 'mob', `몹 › ${m.group}`, m.words ?? [])}${crumb('mobs', '몹 도감', m.group)}\n\n# ${name}\n\n${infoBox(`<img src="${base}dex/mobs/${id}.png" alt="${esc(name)}">`, rows)}\n\n<p>${text(m.intro)}</p>\n\n${parts.join('\n\n')}\n\n${wikiLink(wiki, wiki)}\n`
 }
 
+// ---- pages of what only our server has ----
+
+const ownPlace = Object.fromEntries(Object.entries(AFTER).flatMap(([page, l]) => l.map((id) => [id, cats[page]])))
+const ownSrc = (what, [path, name]) => `<p class="src">${what} 더 자세한 안내: <a href="${guideUrl(path)}">${esc(name)}</a></p>`
+const ownMade = (id) => ownRecipes.filter((r) => r.out === `pyundlekit:${id}`)
+const KIND = { craft: '제작', cook: '굽기·제련', smith: '대장장이 작업대' }
+const ownWays = (id) => OWN_ITEMS[id].ways ?? uniq(ownMade(id).map((r) => KIND[r.kind])).join(', ')
+const VESSEL = { bowl: 'bowl', bottle: 'glass_bottle', boiled_water: 'pyundlekit:boiled_water' }
+
+function potHtml(id) {
+  const d = POT_DISHES[id]
+  const part = ([l, n]) => `<span class="cell">${l.map((i) => icon(i) + link(i)).join('또는')}${n > 1 ? ` ${n}개` : ''}</span>`
+  return `<p>${text('[[cooking_pot]]에 아래 재료를 넣습니다. 순서는 상관없습니다.')}</p>\n\n${table(['재료', '물', '그릇', ...(d.count > 1 ? ['나오는 수'] : [])], [[`<span class="drops">${d.parts.map(part).join('')}</span>`, d.water ? '필요' : '-', VESSEL[d.container] ? cell(VESSEL[d.container]) : '-', ...(d.count > 1 ? [`${d.count}개`] : [])]])}`
+}
+
+function ownItemPage(id) {
+  const t = OWN_ITEMS[id]
+  const full = `pyundlekit:${id}`
+  const parts = []
+  const add = (title, body) => body && parts.push(`## ${title}\n\n${body}`)
+  add('만들기', [t.pot ? potHtml(id) : panels(ownMade(id)).join('\n\n'), bullets(t.make ?? [])].filter(Boolean).join('\n\n'))
+  add('얻는 곳', bullets(t.get ?? []))
+  const to = uniq([
+    ...ownRecipes.filter((r) => r.out !== full && r.cells.some((c) => c?.includes(full))).map((r) => r.out),
+    ...Object.entries(POT_DISHES).filter(([, d]) => VESSEL[d.container] === full).map(([dish]) => `pyundlekit:${dish}`),
+  ])
+  const chips = to.length ? `<div class="chips">${to.map((i) => chip(i)).join('')}</div>` : ''
+  const uses = bullets(t.use ?? [])
+  add('쓰는 곳', chips && uses ? `### 이걸로 만드는 것\n\n${chips}\n\n### 그 밖에\n\n${uses}` : chips ? `### 이걸로 만드는 것\n\n${chips}` : uses)
+  add('알아 둘 것', bullets(t.tips ?? []))
+  if (!t.pot && !ownMade(id).length && !t.get) problems.push(`no source: ${full}`)
+  const name = ownName(id)
+  const rows = [['분류', ownPlace[id]], ['한 칸에', `${t.stack ?? 64}개`], ...(t.info ?? []).map(([k, v]) => [k, text(String(v))]), ['얻는 방법', ownWays(id)]]
+  return `${front(name, 'item', `아이템 › ${ownPlace[id]}`, ['편들 아이템', ...(t.words ?? [])])}${crumb('items', '아이템 도감', ownPlace[id])}\n\n# ${icon(full)}<span class="own">${name}</span>\n\n${infoBox(icon(full, 96), rows)}\n\n<p>${text(t.intro)}</p>\n\n${parts.join('\n\n')}\n\n${ownSrc('편들 서버에만 있는 아이템입니다.', t.guide)}\n`
+}
+
+function ownMobPage(id) {
+  const m = OWN_MOBS[id]
+  const later = `<span class="later">${LATER}</span>`
+  const rows = [['분류', m.group], ['체력', later], ['공격력', later], ...(m.after ? [['원래 몹', mobLink(m.after)]] : []), ['나오는 곳', text(m.where)]]
+  const parts = []
+  if (m.seal) parts.push(`## 도전하기\n\n<p>${text(`[[${m.seal}]]을 들고 우클릭하면 보스 아레나로 들어갑니다. 인장은 작업대에서 만듭니다.`)}</p>\n\n${panels(ownMade(m.seal)).join('')}`)
+  parts.push(`## 떨어뜨리는 것\n\n<p>${later}</p>`, `## 알아 둘 것\n\n${bullets(m.tips)}`)
+  return `${front(m.name, 'mob', `몹 › ${m.group}`, m.words)}${crumb('mobs', '몹 도감', m.group)}\n\n# <span class="own">${m.name}</span>\n\n${infoBox(`<img src="${base}dex/mobs/${id}.png" alt="${esc(m.name)}">`, rows)}\n\n<p>${text(m.intro)}</p>\n\n${parts.join('\n\n')}\n\n${ownSrc('편들 서버에만 있는 몹입니다.', m.guide)}\n`
+}
+
 // ---- write everything ----
 
 for (const page of Object.values(pages)) writeFileSync(join(out, 'items', `${page.id}.md`), itemPage(page))
 for (const id of mobIds) writeFileSync(join(out, 'mobs', `${id}.md`), mobPage(id))
+for (const id of ownIds) {
+  if (pages[id]) problems.push(`our ${id} has the name of a vanilla page`)
+  writeFileSync(join(out, 'items', `${id}.md`), ownItemPage(id))
+}
+for (const id of ownMobIds) writeFileSync(join(out, 'mobs', `${id}.md`), ownMobPage(id))
+for (const page of [...Object.keys(AFTER), ...Object.keys(SECRET)]) if (!pages[page]) problems.push(`no vanilla page ${page} to stand after`)
 for (const id of Object.keys(ITEMS)) if (!pages[id]) problems.push(`text for unknown page ${id}`)
 for (const id of Object.keys(facts.mobs)) if (!MOBS[id] && !['armor_stand', 'mannequin', 'giant', 'illusioner'].includes(id)) problems.push(`no text for mob ${id}`)
 
-const itemList = CATEGORIES.map((c) => [c, Object.values(pages).filter((p) => cats[p.id] === c).map((p) => {
+// rows of the lists: o marks ours; x stands for one that is not told yet, without its name
+const ownRow = (id) => ({ u: `items/${id}`, n: ownName(id), i: spots[`pyundlekit:${id}`], s: `${OWN_ITEMS[id].stack ?? 64}개`, w: ownWays(id), k: (OWN_ITEMS[id].words ?? []).join(' '), o: 1 })
+const secretRow = () => ({ u: guideUrl('/play/bosses#보상').slice(base.length), n: '???', s: LATER, w: '보스 보상', o: 1, x: 1 })
+const itemList = CATEGORIES.map((c) => [c, Object.values(pages).filter((p) => cats[p.id] === c).flatMap((p) => {
   const stack = p.id === 'water_bottle' ? 1 : spread(p, (id) => facts.items[id]?.stack ?? 64)
-  return { u: `items/${p.id}`, n: p.name, i: spots[p.icon], s: `${stack}개`, ...(p.id === 'water_bottle' ? { v: `${thirst.stack}개` } : {}), w: waysOf(p).join(', ') || '생존에서 얻을 수 없음', k: wide(p) ? p.members.map(nameOf).join(' ') : '' }
+  const row = { u: `items/${p.id}`, n: p.name, i: spots[p.icon], s: `${stack}개`, ...(p.id === 'water_bottle' ? { v: `${thirst.stack}개` } : {}), w: waysOf(p).join(', ') || '생존에서 얻을 수 없음', k: wide(p) ? p.members.map(nameOf).join(' ') : '' }
+  return [row, ...(AFTER[p.id] ?? []).map(ownRow), ...Array.from({ length: SECRET[p.id] ?? 0 }, secretRow)]
 })])
-const mobList = MOB_GROUPS.map((g) => [g, mobIds.filter((id) => MOBS[id].group === g).sort((a, b) => mobName(a).localeCompare(mobName(b), 'ko')).map((id) => {
+const ownMobRow = (id) => ({ u: `mobs/${id}`, n: OWN_MOBS[id].name, i: mobSpots[id], o: 1 })
+const mobRow = (id) => {
   const drops = uniq(dropsOf[id].flatMap((r) => (r.page ? [r.page] : r.items.map((i) => pageOf[i]))))
-  return { u: `mobs/${id}`, n: mobName(id), i: mobSpots[id], h: MOBS[id].health ?? num(facts.mobs[id].health), d: drops.map((p) => [...(spots[pages[p].icon] ?? [0, 0]), pages[p].name.replace(/ \(.*\)$/, '')]) }
-})])
+  return {
+    u: `mobs/${id}`, n: mobName(id), i: mobSpots[id], h: MOBS[id].health ?? num(facts.mobs[id].health), ...(MOBS[id].stronger ? { v: LATER } : {}),
+    d: [...drops.map((p) => [...(spots[pages[p].icon] ?? [0, 0]), pages[p].name.replace(/ \(.*\)$/, '')]), ...(MOBS[id].ownDrops ?? []).map(([i]) => [...spots[`pyundlekit:${i}`], ownName(i), 1])],
+  }
+}
+const mobList = MOB_GROUPS.map((g) => [g, [
+  ...mobIds.filter((id) => MOBS[id].group === g).sort((a, b) => mobName(a).localeCompare(mobName(b), 'ko')).flatMap((id) => [mobRow(id), ...ownMobIds.filter((o) => OWN_MOBS[o].after === id).map(ownMobRow)]),
+  ...ownMobIds.filter((o) => OWN_MOBS[o].group === g && !OWN_MOBS[o].after).map(ownMobRow),
+]])
+for (const id of ownMobIds) if (OWN_MOBS[id].after && MOBS[OWN_MOBS[id].after]?.group !== OWN_MOBS[id].group) problems.push(`${id} is not in the group of ${OWN_MOBS[id].after}`)
 writeFileSync(join(dataDir, 'dex-items.json'), JSON.stringify(itemList))
 writeFileSync(join(dataDir, 'dex-mobs.json'), JSON.stringify(mobList))
-writeFileSync(join(dataDir, 'dex-icons.json'), JSON.stringify(Object.fromEntries([...itemList.flatMap(([g, l]) => l.map((x) => [`${base}dex/${x.u}.html`, ['it', ...x.i, `아이템 › ${g}`]])), ...mobList.flatMap(([g, l]) => l.map((x) => [`${base}dex/${x.u}.html`, ['mb', ...x.i, `몹 › ${g}`]]))])))
+writeFileSync(join(dataDir, 'dex-icons.json'), JSON.stringify(Object.fromEntries([...itemList.flatMap(([g, l]) => l.filter((x) => !x.x).map((x) => [`${base}dex/${x.u}.html`, ['it', ...x.i, `아이템 › ${g}`]])), ...mobList.flatMap(([g, l]) => l.map((x) => [`${base}dex/${x.u}.html`, ['mb', ...x.i, `몹 › ${g}`]]))])))
+const OURS = '이름이 <span class="own">하늘색</span>인 것은 편들 서버에만 있습니다.'
 const listPage = (name, kind, component, intro) => `---\ntitle: ${name}\npageClass: dex dex-${kind}\naside: false\nprev: false\nnext: false\ndex: list\ncategory: 도감\nwords: []\n---\n\n<script setup>\nimport DexList from '../.vitepress/theme/${component}.vue'\nimport data from '../.vitepress/data/dex-${kind}s.json'\n</script>\n\n# ${name}\n\n${intro}\n\n<DexList kind="${kind}" :data="data" />\n`
-writeFileSync(join(out, 'mobs.md'), listPage('몹 도감', 'mob', 'DexList', '바닐라 몹을 성격별로 모았습니다. 체력 2가 하트 한 칸입니다.'))
-writeFileSync(join(out, 'items.md'), listPage('아이템 도감', 'item', 'DexList', '바닐라 아이템과 블록을 종류별로 모았습니다. 색이나 나무 종류만 다른 것은 한 페이지에 있습니다.'))
+writeFileSync(join(out, 'mobs.md'), listPage('몹 도감', 'mob', 'DexList', `몹을 성격별로 모았습니다. 체력 2가 하트 한 칸입니다. ${OURS}`))
+writeFileSync(join(out, 'items.md'), listPage('아이템 도감', 'item', 'DexList', `아이템과 블록을 종류별로 모았습니다. 색이나 나무 종류만 다른 것은 한 페이지에 있습니다. ${OURS}`))
 
 // stack counts the recipe panels of the other pages have not made yet
 {
@@ -787,5 +869,5 @@ writeFileSync(join(out, 'items.md'), listPage('아이템 도감', 'item', 'DexLi
 
 const missing = uniq(problems)
 if (missing.length) console.warn(`[dex] ${missing.length} problems:\n  ${missing.slice(0, 400).join('\n  ')}`)
-console.log(`[dex] ${Object.keys(pages).length} item pages, ${mobIds.length} mob pages, ${readdirSync(join(publicDir, 'mobs')).length} mob pictures`)
+console.log(`[dex] ${Object.keys(pages).length} + ${ownIds.length} item pages, ${mobIds.length} + ${ownMobIds.length} mob pages, ${readdirSync(join(publicDir, 'mobs')).length} mob pictures`)
 if (missing.length && process.env.DEX_STRICT) process.exit(1)

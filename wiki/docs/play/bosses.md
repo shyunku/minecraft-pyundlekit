@@ -4,15 +4,15 @@
 
 ## 강화 몹
 
-평범한 몹 사이에 드물게 섞여 나옵니다. 이름표는 없고 **생김새로 구분**합니다. 저마다 확실히 강한 점과 약한 점이 하나씩 있습니다.
+평범한 몹 사이에 드물게 섞여 나옵니다. 이름표는 없고 **생김새로 구분**합니다. 저마다 확실히 강한 점과 약한 점이 하나씩 있습니다. 그림을 누르면 [몹 도감](/dex/mobs)의 페이지로 갑니다.
 
 <div class="mob-shots">
-<figure><img src="/shots/elite-berserker_zombie.png" alt="광전사 좀비"><figcaption>광전사 좀비</figcaption></figure>
-<figure><img src="/shots/elite-blast_creeper.png" alt="대폭발 크리퍼"><figcaption>대폭발 크리퍼</figcaption></figure>
-<figure><img src="/shots/elite-marksman_skeleton.png" alt="명사수 해골"><figcaption>명사수 해골</figcaption></figure>
-<figure><img src="/shots/elite-leaping_spider.png" alt="도약 거미"><figcaption>도약 거미</figcaption></figure>
-<figure><img src="/shots/elite-deep_drowned.png" alt="심해 드라운드"><figcaption>심해 드라운드</figcaption></figure>
-<figure><img src="/shots/elite-frenzy_blaze.png" alt="폭주 블레이즈"><figcaption>폭주 블레이즈</figcaption></figure>
+<figure><a href="/dex/mobs/berserker_zombie.html"><img src="/shots/elite-berserker_zombie.png" alt="광전사 좀비"><figcaption>광전사 좀비</figcaption></a></figure>
+<figure><a href="/dex/mobs/blast_creeper.html"><img src="/shots/elite-blast_creeper.png" alt="대폭발 크리퍼"><figcaption>대폭발 크리퍼</figcaption></a></figure>
+<figure><a href="/dex/mobs/marksman_skeleton.html"><img src="/shots/elite-marksman_skeleton.png" alt="명사수 해골"><figcaption>명사수 해골</figcaption></a></figure>
+<figure><a href="/dex/mobs/leaping_spider.html"><img src="/shots/elite-leaping_spider.png" alt="도약 거미"><figcaption>도약 거미</figcaption></a></figure>
+<figure><a href="/dex/mobs/deep_drowned.html"><img src="/shots/elite-deep_drowned.png" alt="심해 드라운드"><figcaption>심해 드라운드</figcaption></a></figure>
+<figure><a href="/dex/mobs/frenzy_blaze.html"><img src="/shots/elite-frenzy_blaze.png" alt="폭주 블레이즈"><figcaption>폭주 블레이즈</figcaption></a></figure>
 </div>
 
 - **나오는 때**: 서버에서 누군가 네더에 처음 들어가고, 월드가 열린 지 게임 시간으로 3일이 지난 뒤부터입니다. 둘 다 되어야 합니다.
@@ -35,9 +35,9 @@
 혼자 잡기는 어렵습니다. [파티](/social/menu#탭)를 맺고 여럿이 가세요.
 
 <div class="boss-shots">
-<figure><img src="/shots/boss-gravekeeper.png" alt="무덤지기"><figcaption>무덤지기</figcaption></figure>
-<figure><img src="/shots/boss-ember_lord.png" alt="잿불 골렘"><figcaption>잿불 골렘</figcaption></figure>
-<figure><img src="/shots/boss-void_hunter.png" alt="공허의 사냥꾼"><figcaption>공허의 사냥꾼</figcaption></figure>
+<figure><a href="/dex/mobs/gravekeeper.html"><img src="/shots/boss-gravekeeper.png" alt="무덤지기"><figcaption>무덤지기</figcaption></a></figure>
+<figure><a href="/dex/mobs/ember_lord.html"><img src="/shots/boss-ember_lord.png" alt="잿불 골렘"><figcaption>잿불 골렘</figcaption></a></figure>
+<figure><a href="/dex/mobs/void_hunter.html"><img src="/shots/boss-void_hunter.png" alt="공허의 사냥꾼"><figcaption>공허의 사냥꾼</figcaption></a></figure>
 </div>
 
 ### 소환 인장 만들기

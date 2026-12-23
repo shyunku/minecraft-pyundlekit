@@ -7,13 +7,15 @@ import { useRouter, withBase } from 'vitepress'
 interface Row {
   /** page */ u: string
   /** name */ n: string
-  /** place on the picture sheet */ i: [number, number]
-  /** health */ h?: string
-  /** drops */ d?: [number, number, string][]
-  /** stack size, and ours if the server changes it */ s?: string
-  v?: string
+  /** place on the picture sheet */ i?: [number, number]
+  /** health; a mob of ours has none, nor drops: not told yet */ h?: string
+  /** drops; the last 1 marks an item of ours */ d?: [number, number, string, number?][]
+  /** stack size */ s?: string
+  /** ours, where the server changes the health or stack size */ v?: string
   /** ways to get it */ w?: string
   /** other names to find it by */ k?: string
+  /** only on our server */ o?: 1
+  /** hidden for now: no name or picture, u is the guide page about it */ x?: 1
 }
 const props = defineProps<{ kind: 'mob' | 'item'; data: [string, Row[]][] }>()
 const mob = props.kind === 'mob'
@@ -25,7 +27,7 @@ const shown = computed(() => {
     .filter(([, rows]) => rows.length)
 })
 const router = useRouter()
-const urlOf = (r: Row) => withBase(`/dex/${r.u}.html`)
+const urlOf = (r: Row) => withBase(r.x ? `/${r.u}` : `/dex/${r.u}.html`)
 function open(e: MouseEvent, r: Row) {
   if (!(e.target as HTMLElement).closest('a, .van')) router.go(urlOf(r))
 }
@@ -44,15 +46,19 @@ function open(e: MouseEvent, r: Row) {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r in rows" :key="r.u" @click="open($event, r)">
+        <tr v-for="(r, n) in rows" :key="r.x ? `${group}${n}` : r.u" @click="open($event, r)">
           <td>
-            <a class="cell" :href="urlOf(r)"><i :class="mob ? 'mb' : 'it'" :style="{ '--x': r.i[0], '--y': r.i[1] }"></i>{{ r.n }}</a>
+            <a class="cell" :class="{ own: r.o }" :href="urlOf(r)"><i v-if="r.i" :class="mob ? 'mb' : 'it'" :style="{ '--x': r.i[0], '--y': r.i[1] }"></i><i v-else class="hidden-it" aria-hidden="true">?</i>{{ r.n }}</a>
           </td>
-          <td v-if="mob"><span class="hp"><img :src="withBase('/dex/heart.png')" alt="체력" />{{ r.h }}</span></td>
+          <td v-if="mob && r.o"><span class="later">추후 공개</span></td>
+          <td v-else-if="mob && r.v"><span class="van" tabindex="0"><span class="hp"><img :src="withBase('/dex/heart.png')" alt="체력" />{{ r.h }}</span><span class="t">바닐라 마인크래프트 설정입니다.</span></span> <b>{{ r.v }}</b></td>
+          <td v-else-if="mob"><span class="hp"><img :src="withBase('/dex/heart.png')" alt="체력" />{{ r.h }}</span></td>
+          <td v-else-if="r.x"><span class="later">{{ r.s }}</span></td>
           <td v-else-if="r.v"><span class="van" tabindex="0">{{ r.s }}<span class="t">바닐라 마인크래프트 설정입니다.</span></span> <b>{{ r.v }}</b></td>
           <td v-else>{{ r.s }}</td>
           <td v-if="mob">
-            <span v-if="r.d!.length" class="drops"><span v-for="d in r.d" :key="d[2]" class="cell"><i class="it" data-s="16" :style="{ '--x': d[0], '--y': d[1] }"></i>{{ d[2] }}</span></span>
+            <span v-if="r.o" class="later">추후 공개</span>
+            <span v-else-if="r.d!.length" class="drops"><span v-for="d in r.d" :key="d[2]" class="cell" :class="{ own: d[3] }"><i class="it" data-s="16" :style="{ '--x': d[0], '--y': d[1] }"></i>{{ d[2] }}</span></span>
             <template v-else>없음</template>
           </td>
           <td v-else>{{ r.w }}</td>

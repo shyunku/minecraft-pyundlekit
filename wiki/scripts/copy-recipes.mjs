@@ -21,8 +21,8 @@ const iconDir = resolve(here, '../docs/public/mc')
 const ownAssets = resolve(here, '../../client-mod/src/main/resources/assets/pyundlekit')
 const serverExport = process.env.WIKI_RECIPES || resolve(here, '../../.local/testserver/plugins/PyundleKit/recipes.json')
 
-// The fuel slot of furnace grids shows coal; the grids show these too.
-const EXTRA = ['minecraft:coal']
+// Also drawn: the coal in the fuel slot of furnace grids, and what the 도감 shows of ours without a recipe.
+const EXTRA = ['minecraft:coal', 'pyundlekit:adamantite_ore', 'pyundlekit:dragon_scale']
 const POTION_TINT = { 'minecraft:water_bottle': 0x385dc6, 'minecraft:potion': 0xf82423, 'pyundlekit:boiled_water': 0x9fe4ff }
 
 function refreshRecipes() {

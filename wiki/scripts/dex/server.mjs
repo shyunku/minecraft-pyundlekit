@@ -1,5 +1,5 @@
 // What our server changes about vanilla items, read from the plugin's config.yml. The item pages show a vanilla value
-// that we changed struck through with ours next to it. Elite mob and boss materials are left out on purpose.
+// that we changed struck through with ours next to it.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,30 +27,22 @@ const quench = { ...values(section('thirst', 'drinks')), ...values(section('thir
 export const thirst = { stack: Number(values(section('thirst')).waterStackSize), of: (id) => Number(quench[id] ?? 0) }
 
 const tags = values(section('food', 'tags'))
-/** Dishes of the cooking pot: id -> { name, needs: item ids }. */
+/** Dishes of the cooking pot: id -> { name, needs: item ids, parts: [[item ids, count]], water, container, count }. */
 export const POT_DISHES = {}
 {
   let dish = null
   for (const x of section('food', 'foods')) {
     const head = /^([a-z_]+):$/.exec(x)
     if (head) dish = { id: head[1] }
-    const v = /^ {2}(name|where|ingredients): (.+)$/.exec(x)
+    const v = /^ {2}(name|where|ingredients|container|count|water): (.+)$/.exec(x)
     if (!dish || !v) continue
     dish[v[1]] = v[2]
     if (dish.name && dish.where?.startsWith('pot') && dish.ingredients) {
-      POT_DISHES[dish.id] = { name: words(dish.name)[0], needs: words(dish.ingredients).flatMap((i) => (i.startsWith('#') ? words(tags[i.slice(1)]) : [i.replace(/\*\d+$/, '')])) }
+      const parts = words(dish.ingredients).map((i) => {
+        const [, id, n] = /^([^*]+)(?:\*(\d+))?$/.exec(i)
+        return [id.startsWith('#') ? words(tags[id.slice(1)]) : [id], Number(n ?? 1)]
+      })
+      POT_DISHES[dish.id] = { name: words(dish.name)[0], needs: parts.flatMap(([l]) => l), parts, water: dish.water === 'true', container: dish.container, count: Number(dish.count ?? 1) }
     }
   }
 }
-
-const PAGES = [
-  ['/play/ores#아스트라이트', /^astrite|^meteor_block$/],
-  ['/play/ores#아다만타이트', /^adamantite/],
-  ['/play/gun#만들기', /^pistol|^bullet$/],
-  ['/play/food#조리-냄비', /^cooking_pot$/],
-  ['/play/food#작업대·훈연기-요리', /^(sandwich|field_ration|jerky)$/],
-  ['/play/food#음료', /^(iced_water|cactus_juice)$/],
-  ['/play/thirst#마실-것', /^boiled_water$/],
-]
-/** The wiki page of one of our items, or nothing when it has none. */
-export const OWN_PAGES = (id) => (POT_DISHES[id] ? '/play/food#냄비-요리' : PAGES.find(([, re]) => re.test(id))?.[0])

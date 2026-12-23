@@ -8,9 +8,13 @@ the 26.3 client jar at that moment.
 | --- | --- | --- |
 | Our texts | `scripts/dex/items.mjs`, `scripts/dex/mobs.mjs` | yes |
 | Page groups and categories | `scripts/dex/groups.mjs` | yes |
-| Links to our own pages, thirst and pot values | `scripts/dex/server.mjs` (reads the plugin's `config.yml`) | yes |
+| Our own items and mobs: texts and places in the lists | `scripts/dex/own.mjs` | yes |
+| Thirst and pot values | `scripts/dex/server.mjs` (reads the plugin's `config.yml`) | yes |
 | Numbers the jar does not hold as data | `scripts/dex/facts.json` | yes |
 | Pictures drawn by the game | `.local/wiki-dex/{items,mobs,mobs-small}` | no, they are Mojang's |
+
+Our own mobs' pictures lie next to them (`mobs/<id>.png` up to 340 px, `mobs-small/<id>.png` up to 80 px); icons of our
+items come from the client mod.
 
 The pictures have to be on the machine that builds the wiki. Without them the pages are still built, but without
 pictures. `WIKI_DEX=<folder>` reads them from elsewhere. `DEX_STRICT=1 node scripts/make-dex.mjs` fails on any problem
@@ -18,7 +22,7 @@ pictures. `WIKI_DEX=<folder>` reads them from elsewhere. `DEX_STRICT=1 node scri
 
 ## Writing texts
 
-`[[id]]` or `[[id|text]]` links an item, `[[mob:id]]` a mob and `[[/play/thirst|text]]` a page. The Korean particle after
+`[[id]]` or `[[id|text]]` links an item (ours too), `[[mob:id]]` a mob and `[[/play/thirst|text]]` a page. The Korean particle after
 a link is corrected by the script. `{{vanilla|ours}}` strikes the vanilla value through and puts ours next to it; use it
 only for what our server changes. The baseline is vanilla on Hard.
 
