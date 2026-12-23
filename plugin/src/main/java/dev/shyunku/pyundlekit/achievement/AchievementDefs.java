@@ -133,7 +133,7 @@ public final class AchievementDefs {
         add(defs, "kill_enderman", "뭘 쳐다봐?", "enderman_kill", 50, 200);
         add(defs, "kill_ghast", "러브레터 차단", "ghast_kill", 20, 300);
         add(defs, "kill_elder_guardian", "심해의 공포", "elder_guardian_kill", 1, 1000);
-        add(defs, "warden_kill", "괴물을 죽인 괴물", "warden_kill", 1, 2500);
+        add(defs, "warden_kill", "괴물을 죽인 괴물", "warden_kill", 1, 4000);
 
         add(defs, "dragon_1", "용사", "dragon_kill", 1, 1500);
         add(defs, "dragon_2", "2회차", "dragon_kill", 2, 2500);

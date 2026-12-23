@@ -47,7 +47,7 @@ import org.bukkit.util.Vector;
  * <li>scythe (basic): a wide 120 degree cone, 5 blocks; then a bleed (4 a second for 5 s); in phase 3 15 blocks,
  * and whoever it hit drops down its list of targets;</li>
  * <li>clones: it fades and comes back with 3 (then 4) copies that walk and swing like it (half damage, in phase 3
- * the same) for 10 s; three hits break one. It heals 0.2% (then 0.3%) a second meanwhile. In phase 2 a broken copy
+ * the same) for 10 s; three hits break one. It heals 0.2% (then 0.08%, 0.16%) a second meanwhile. In phase 2 a broken copy
  * blows up; in phase 3 breaking one kills whoever broke it;</li>
  * <li>void dash: a strip toward the target, 20 blocks, darkness 4 s; then to the arena wall toward the farthest
  * player, five times; in phase 3 the arena's odd or even rows (or columns) are cut;</li>
@@ -55,7 +55,7 @@ import org.bukkit.util.Vector;
  * whole arena kills but for ten 1x1 cells, three times;</li>
  * <li>the true gaze (phase 2 on): the eyes fill purple for 2 s and flash; whoever looks at them (60 degrees) is
  * blinded 5 s and hit like the scythe. In phase 3 the clones' eyes count too;</li>
- * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 5 s (16 a
+ * <li>phase 3: every hit it lands darkens for 3 s, it flies and moves 30% faster, and 3 vexes come every 7 s (16 a
  * player at most).</li>
  * </ul>
  * Focus (the attack area shown, the boss standing still) cuts the damage it takes. Its vexes and clones die with it.
@@ -249,8 +249,8 @@ public final class VoidHunterBrain extends SimpleBrain {
         vexes.removeIf(v -> !v.isValid());
         // owner 2026-12-21: from phase 2, 2 vexes every 10 s; phase 3 as before, 3 every 5 s
         if (phase >= 2 && t >= nextVex) {
-            // owner 2026-12-21: every 16 s / 8 s
-            nextVex = t + (phase == 2 ? 320 : 160);
+            // every 15 s / 7 s (owner 2026-12-23: from phase 2 every wait but the scythe is 1 s shorter)
+            nextVex = t + (phase == 2 ? 300 : 140);
             summonVexes(phase == 2 ? 2 : 3);
         }
         if (phase == 3) {
@@ -470,7 +470,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         begin(Skill.CLONES, CLONE_FOCUS);
         fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / CLONE_FOCUS);
         fight.playSound("cast");
-        cloneReady = fight.ticks() + cd(phase == 1 ? 30 : phase == 2 ? 28 : 26);
+        cloneReady = fight.ticks() + cd(phase == 1 ? 30 : phase == 2 ? 27 : 25);
     }
 
     private void cloning(int in) {
@@ -553,7 +553,7 @@ public final class VoidHunterBrain extends SimpleBrain {
             return;
         }
         if (t % 20 == 0 && t - realHitAt >= 40) {
-            double share = phase == 1 ? 0.002 : 0.003;
+            double share = phase == 1 ? 0.002 : phase == 2 ? 0.0008 : 0.0016;
             fight.heal(fight.maxHealth() * share);
             if (t % 40 == 0) {
                 fight.playSound("heal", fight.entity().getLocation(), 1f, 0.8f);
@@ -666,7 +666,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         count = 0;
         begin(Skill.DASH, dashWarn());
         aimDash(target, dashWarn());
-        dashReady = fight.ticks() + cd(phase == 1 ? 12 : 18);
+        dashReady = fight.ticks() + cd(phase == 1 ? 12 : 17);
     }
 
     private void aimDash(Player target, int warn) {
@@ -750,7 +750,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GRID_FIRST);
         rows = ThreadLocalRandom.current().nextBoolean();
         showGrid(GRID_FIRST);
-        dashReady = fight.ticks() + cd(20);
+        dashReady = fight.ticks() + cd(19);
     }
 
     /** Every other 2-block stripe of rows (or columns) of the arena, by block coordinate; which ones at random. */
@@ -857,7 +857,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         begin(Skill.HARVEST, phase == 3 ? focus * 3 : focus);
         bigNow = phase >= 2;
         harvestArea(focus);
-        harvestReady = fight.ticks() + cd(phase == 1 ? 24 : phase == 2 ? 26 : 30);
+        harvestReady = fight.ticks() + cd(phase == 1 ? 24 : phase == 2 ? 25 : 29);
     }
 
     private void harvestArea(int focus) {
@@ -968,7 +968,7 @@ public final class VoidHunterBrain extends SimpleBrain {
         begin(Skill.GAZE, GAZE_FOCUS);
         fight.animate("cast", AnimationIterator.Type.PLAY_ONCE, 2.2f * 20 / GAZE_FOCUS);
         fight.playSound("cast", fight.entity().getLocation(), 0.7f);
-        gazeReady = fight.ticks() + cd(phase == 2 ? 22 : 18);
+        gazeReady = fight.ticks() + cd(phase == 2 ? 21 : 17);
         if (gazeReady == fight.ticks()) {
             gazeReady++;
         }

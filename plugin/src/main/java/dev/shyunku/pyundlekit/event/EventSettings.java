@@ -12,7 +12,7 @@ public record EventSettings(boolean meteor, double meteorPerPlayer, double meteo
     public static EventSettings load(FileConfiguration c) {
         String m = "events.meteor.";
         String b = "events.bloodMoon.";
-        int min = Math.max(1, c.getInt(m + "blocksMin", 10));
+        int min = Math.max(1, c.getInt(m + "blocksMin", 8));
         long full = 1200L * Math.max(0, c.getInt(m + "smokeFullMinutes", 10));
         return new EventSettings(
             c.getBoolean(m + "enabled", true),
@@ -21,7 +21,7 @@ public record EventSettings(boolean meteor, double meteorPerPlayer, double meteo
             Math.max(32, c.getInt(m + "minDistance", 100)),
             Math.max(64, c.getInt(m + "maxDistance", 1500)),
             min,
-            Math.max(min, c.getInt(m + "blocksMax", 14)),
+            Math.max(min, c.getInt(m + "blocksMax", 12)),
             Math.clamp(c.getInt(m + "craterRadius", 7), 4, 10),
             Math.clamp(c.getInt(m + "craterDepth", 4), 3, 6),
             20L * Math.max(0, c.getInt(m + "hotSeconds", 120)),

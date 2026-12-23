@@ -304,10 +304,11 @@ public final class EliteMobs implements Listener {
                 Creeper c = (Creeper) e;
                 scale(e, 1.3);
                 c.setExplosionRadius(5);
-                // the vanilla fuse (1.5 s); the size and the glow are the tell
-                c.setMaxFuseTicks(30);
+                // 1.75 s (owner 2026-12-23, vanilla 1.5 s); the size and the glow are the tell
+                c.setMaxFuseTicks(35);
                 health(e, 40);
-                mul(e, Attribute.MOVEMENT_SPEED, 1.1);
+                // 0.25 -> 0.28
+                mul(e, Attribute.MOVEMENT_SPEED, 1.12);
             }
             case MARKSMAN -> {
                 scale(e, 0.9);
@@ -326,6 +327,8 @@ public final class EliteMobs implements Listener {
                 health(e, 32);
                 mul(e, Attribute.MOVEMENT_SPEED, 1.2);
                 mul(e, Attribute.ATTACK_DAMAGE, 1.5);
+                // vanilla 16 (owner 2026-12-23)
+                set(e, Attribute.FOLLOW_RANGE, 24);
             }
             case DEEP -> {
                 if (gear != null) {
@@ -337,6 +340,8 @@ public final class EliteMobs implements Listener {
             }
             case FRENZY -> {
                 health(e, 40);
+                // 0.23 -> 0.27 (owner 2026-12-23)
+                mul(e, Attribute.MOVEMENT_SPEED, 0.27 / 0.23);
             }
             default -> {
             }
@@ -551,9 +556,9 @@ public final class EliteMobs implements Listener {
 
     /**
      * Every jump attack is the big one (owner 2026-12-21): the vanilla short leap goal is taken out, and 3-10.5 blocks
-     * from its target it crouches 0.6 s with a hiss, then leaps in a high arc (about 3.5 blocks up) that lands on the
-     * target; a hit slows for 1 s. 2 s between leaps, 0.5 s gap after landing (owner
-     * 2026-12-23: the gap between attacks was too long; it was 3 s and 1.5 s). Held in place with slowness rather
+     * from its target it crouches 0.45 s with a hiss, then leaps in a high arc (about 3.5 blocks up) that lands on the
+     * target; a hit slows for 1 s. 1.5 s from one crouch to the next, 0.5 s gap after landing (owner
+     * 2026-12-23: the gap between attacks was too long). Held in place with slowness rather
      * than by switching the AI off, which made it lose its facing and turn away after the leap.
      */
     private void leaper(Spider s) {
@@ -576,10 +581,11 @@ public final class EliteMobs implements Listener {
         if (d < 3 || d > 10.5 || !s.hasLineOfSight(target)) {
             return;
         }
-        later(s, 40);
+        later(s, 30);
         s.getWorld().playSound(s.getLocation(), Sound.ENTITY_SPIDER_AMBIENT, 1.2f, 0.6f);
         s.getWorld().spawnParticle(Particle.CRIT, s.getLocation().add(0, 0.5, 0), 10, 0.4, 0.2, 0.4, 0);
-        hold(s, 12);
+        // 9 + about 20 in the air: on the ground again for the 5-tick pass that starts the next one at 30
+        hold(s, 9);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!s.isValid() || !target.isValid() || target.getWorld() != s.getWorld()) {
                 return;
@@ -634,7 +640,7 @@ public final class EliteMobs implements Listener {
                     }
                 }
             }.runTaskTimer(plugin, 1L, 1L);
-        }, 12L);
+        }, 9L);
     }
 
     /** Keeps a mob in place without turning its AI off (heavy slowness, no particles or icon). */
@@ -922,6 +928,10 @@ public final class EliteMobs implements Listener {
         } else if (BLAST.equals(kind)) {
             // the bigger blast reaches further; at the same distance it hits at most about 1.2x a vanilla creeper
             event.setDamage(event.getDamage() * 0.72);
+        } else if (MARKSMAN.equals(kind(from)) && damager instanceof org.bukkit.entity.AbstractArrow) {
+            event.setDamage(event.getDamage() * ARROW_DAMAGE);
+        } else if (FRENZY.equals(kind(from)) && damager instanceof SmallFireball) {
+            event.setDamage(event.getDamage() * FIREBALL_DAMAGE);
         } else if (LEAPER.equals(kind) && damager.getScoreboardTags().contains("pyundle_leaping")
             && event.getEntity() instanceof Player p) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20, 1));
@@ -936,7 +946,11 @@ public final class EliteMobs implements Listener {
         }
     }
 
-    /** The frenzied blaze fires six instead of three: each shot gets a twin a moment later. */
+    /** How much harder the marksman's arrow and the frenzied blaze's fireball hit than vanilla (owner 2026-12-23). */
+    private static final double ARROW_DAMAGE = 1.2;
+    private static final double FIREBALL_DAMAGE = 1.5;
+
+    /** The frenzied blaze fires five instead of three: the first two shots get a twin a moment later. */
     @EventHandler(ignoreCancelled = true)
     public void onLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity() instanceof SmallFireball ball) || !(ball.getShooter() instanceof Blaze blaze)
@@ -965,6 +979,9 @@ public final class EliteMobs implements Listener {
         // shorter rest between volleys (owner 2026-12-21: cooldown -25%): after the third shot vanilla rests 100
         // ticks and charges 60 before the next shot; take 40 off the rest so 8 s between volleys becomes 6 s
         Bukkit.getScheduler().runTaskLater(plugin, () -> shortenBlazeRest(blaze), 7L);
+        if (lastShot(blaze)) {
+            return;
+        }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!blaze.isValid()) {
                 return;
@@ -1137,6 +1154,21 @@ public final class EliteMobs implements Listener {
         java.lang.reflect.Field f = goal.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f;
+    }
+
+    /** Whether the blaze is firing the third and last shot of its volley (vanilla counts 1 = charge, 2-4 = shots). */
+    private boolean lastShot(Blaze blaze) {
+        Object goal = vanillaGoal(blaze, "BlazeAttackGoal");
+        if (goal == null) {
+            return false;
+        }
+        try {
+            return goalField(goal, "attackStep").getInt(goal) >= 4;
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+            return false;
+        }
     }
 
     /** One tick after a shot of a volley: the next one comes VOLLEY_GAP ticks after it. */

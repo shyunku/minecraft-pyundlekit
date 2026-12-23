@@ -223,7 +223,7 @@ public final class EventService implements Listener {
         say(sender, String.format("게임 %d일째, 시각 %d, 확률에 세는 접속자 %d명", EventRules.day(now), EventRules.timeOfDay(now), awake().size()), NamedTextColor.AQUA);
         say(sender, "운석: " + (state.meteorAt >= 0 ? "예정됨 (" + Math.max(0, state.meteorAt - now) / 20 + "초 뒤)" : state.meteorToday ? "오늘 떨어짐" : "오늘 없음")
             + String.format(", 하루 확률 %.0f%%", 100 * EventRules.meteorChance(awake().size(), settings.meteorPerPlayer(), settings.meteorMax()))
-            + (meteors.unlocked() ? "" : " (아직 아무도 엔드에 안 감)"), NamedTextColor.AQUA);
+            + (meteors.unlocked() ? "" : " (아직 엔더 드래곤을 안 잡음)"), NamedTextColor.AQUA);
         say(sender, "블러드문: " + (state.bloodActive ? "떠 있음 (" + (EventRules.NIGHT_END - EventRules.timeOfDay(now)) / 20 + "초 남음)" : "없음")
             + String.format(", 다음 밤 확률 %.0f%%", state.bloodChance * 100) + (bloodMoon.unlocked() ? "" : " (아직 아무도 네더에 안 감)"), NamedTextColor.AQUA);
         meteors.list(sender);

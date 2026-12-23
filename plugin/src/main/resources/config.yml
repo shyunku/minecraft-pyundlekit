@@ -156,7 +156,7 @@ ores:
 # Server events (#39). Players count while they are in survival and did something in the last afkMinutes.
 events:
   afkMinutes: 5
-  # Once somebody has been to the End, once per game day (20 minutes): chancePerPlayer for each player, at most chanceMax, at a random time of that day,
+  # Once the Ender Dragon has been killed, once per game day (20 minutes): chancePerPlayer for each player, at most chanceMax, at a random time of that day,
   # minDistance to maxDistance blocks from one of the players. For hotSeconds the crater burns, cannot be mined and
   # hurts whoever is in it (hotDamage a second, 2 is one heart; armour and fire resistance help). It smokes for smokeMinutes (fading after smokeFullMinutes), seen from smokeRange blocks.
   meteor:
@@ -165,8 +165,8 @@ events:
     chanceMax: 0.6
     minDistance: 100
     maxDistance: 1500
-    blocksMin: 10
-    blocksMax: 14
+    blocksMin: 8
+    blocksMax: 12
     craterRadius: 7
     craterDepth: 4
     hotSeconds: 120
@@ -472,9 +472,9 @@ bosses:
     countAfterSeconds: 20
     countRadius: 48
     base:
-      gravekeeper: 6000
-      ember_lord: 9000
-      void_hunter: 10000
+      gravekeeper: 3200
+      ember_lord: 4800
+      void_hunter: 8400
   arena:
     radius: 30
     returnHealShare: 0.03

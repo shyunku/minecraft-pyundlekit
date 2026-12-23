@@ -43,14 +43,15 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import dev.shyunku.pyundlekit.ore.OreItems;
 
 /**
- * The stronger Ender Dragon (#36 4.1, owner 2026-12-19 / 12-21): 1,000 health with the +50% per player as virtual
+ * The stronger Ender Dragon (#36 4.1, owner 2026-12-19 / 12-21 / 12-23): 500 health and 2 armour with the +50% per player as virtual
  * health (damage it takes is divided), its damage x2.5, and seven extra patterns: crystal regrowth at 50% and 25%,
  * dive slam, fireball rain, wing storm on the portal, enraged endermen under 30%, creeping breath under 25%, and a
  * sweeping laser from 50% (two beams under 25%). On death it scatters dragon scales around the portal, one per
  * player who took part (at least two), for whoever picks them up. Scales also mend elytra on an anvil.
  */
 public final class DragonBoost implements Listener {
-    private static final double HEALTH = 1000;
+    private static final double HEALTH = 500;
+    private static final double ARMOR = 2;
     private static final double PER_PLAYER = 0.5;
     private static final double DAMAGE = 2.5;
     private static final double ARENA = 160;
@@ -115,9 +116,14 @@ public final class DragonBoost implements Listener {
         part.clear();
         regrew50 = false;
         regrew25 = false;
-        nextSkill = tick + 400;
+        nextSkill = tick + 340;
+        var armor = d.getAttribute(Attribute.ARMOR);
+        if (armor != null) {
+            armor.setBaseValue(ARMOR);
+        }
         var max = d.getAttribute(Attribute.MAX_HEALTH);
-        if (max != null && max.getBaseValue() < HEALTH) {
+        // also one that got more health from an older version
+        if (max != null && max.getBaseValue() != HEALTH) {
             double share = d.getHealth() / max.getBaseValue();
             max.setBaseValue(HEALTH);
             d.setHealth(HEALTH * share);
@@ -172,7 +178,7 @@ public final class DragonBoost implements Listener {
             d.setPhase(EnderDragon.Phase.CIRCLING);
         }
         speed(d, share);
-        if (share < 0.3 && tick % 100 == 0) {
+        if (share < 0.3 && tick % 85 == 0) {
             enrageEndermen(world, fighters);
         }
         if (share < 0.25 && tick % 2 == 0) {
@@ -181,7 +187,7 @@ public final class DragonBoost implements Listener {
         boolean onPortal = d.getPhase() == EnderDragon.Phase.LAND_ON_PORTAL || d.getPhase() == EnderDragon.Phase.BREATH_ATTACK
             || d.getPhase() == EnderDragon.Phase.SEARCH_FOR_BREATH_ATTACK_TARGET || d.getPhase() == EnderDragon.Phase.ROAR_BEFORE_ATTACK;
         if (onPortal && tick >= nextWing) {
-            nextWing = tick + 160;
+            nextWing = tick + 136;
             wingStorm(d, fighters);
         }
         if (fighters.isEmpty() || tick < nextSkill) {
@@ -193,7 +199,8 @@ public final class DragonBoost implements Listener {
     private static final List<String> SKILLS = List.of("dive", "rain", "laser");
 
     private void use(String skill, EnderDragon d, List<Player> fighters, double share) {
-        nextSkill = tick + 300 + ThreadLocalRandom.current().nextInt(200);
+        // 12.75-21.25 s; every wait of its skills is 15% shorter since owner 2026-12-23
+        nextSkill = tick + 255 + ThreadLocalRandom.current().nextInt(170);
         switch (skill) {
             case "dive" -> dive(d, fighters.get(ThreadLocalRandom.current().nextInt(fighters.size())));
             case "rain" -> fireballRain(d.getWorld(), fighters);

@@ -32,6 +32,7 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -45,7 +46,7 @@ import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
@@ -54,7 +55,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Meteors (#39.6, owner 2026-12-20 / 12-22). From the first visit to the End on (owner 2026-12-23), once per game
+ * Meteors (#39.6, owner 2026-12-20 / 12-22). From the first Ender Dragon killed on (owner 2026-12-23), once per game
  * day: 12% per player online (at most 60%), at a random time of that day, somewhere within 1,500 blocks of a player. Nobody is told where: it is seen and heard falling, chat
  * says only that one fell, and the crater smokes for 20 minutes (seen from about 500 blocks). For two minutes
  * everything in it is too hot to mine. The blocks and the core belong to whoever mines them first; the core gives one to
@@ -67,7 +68,7 @@ final class Meteors implements Listener {
     private static final double SLOPE_MAX = 45;
     private static final int RETRY_SECONDS = 60;
     /** On the overworld, so a new world starts without meteors again. */
-    private static final NamespacedKey END_SEEN = new NamespacedKey(OreItems.NS, "meteor_end_seen");
+    private static final NamespacedKey DRAGON_SLAIN = new NamespacedKey(OreItems.NS, "meteor_dragon_slain");
     private static final double TIMER_RANGE = 10;
     private static final int SITE_CAP = 200;
 
@@ -113,13 +114,14 @@ final class Meteors implements Listener {
     // ---- when ----
 
     boolean unlocked() {
-        return service.world().getPersistentDataContainer().has(END_SEEN);
+        return service.world().getPersistentDataContainer().has(DRAGON_SLAIN);
     }
 
+    /** Meteors begin once the Ender Dragon has been killed for the first time (owner 2026-12-23). */
     @EventHandler
-    public void onWorld(PlayerChangedWorldEvent event) {
-        if (event.getPlayer().getWorld().getEnvironment() == World.Environment.THE_END) {
-            service.world().getPersistentDataContainer().set(END_SEEN, PersistentDataType.BYTE, (byte) 1);
+    public void onDragon(EntityDeathEvent event) {
+        if (event.getEntity() instanceof EnderDragon dragon && dragon.getWorld().getEnvironment() == World.Environment.THE_END) {
+            service.world().getPersistentDataContainer().set(DRAGON_SLAIN, PersistentDataType.BYTE, (byte) 1);
         }
     }
 

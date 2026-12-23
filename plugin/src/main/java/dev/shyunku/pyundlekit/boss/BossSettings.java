@@ -90,7 +90,7 @@ public final class BossSettings {
 
     /** Per boss: base health (1 player). */
     public final Map<String, Double> health = new HashMap<>(Map.of(
-        "gravekeeper", 6000.0, "ember_lord", 9000.0, "void_hunter", 10000.0));
+        "gravekeeper", 3200.0, "ember_lord", 4800.0, "void_hunter", 8400.0));
 
     public static BossSettings load(FileConfiguration config) {
         BossSettings s = new BossSettings();

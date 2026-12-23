@@ -219,7 +219,7 @@
 | `kill_enderman` | `enderman_kill` | 50 | 200 | 엔더맨을 50마리 처치하면 달성. |
 | `kill_ghast` | `ghast_kill` | 20 | 300 | 가스트를 20마리 처치하면 달성. |
 | `kill_elder_guardian` | `elder_guardian_kill` | 1 | 1,000 | 엘더 가디언을 처음 처치하면 달성. |
-| `warden_kill` | `warden_kill` | 1 | 2,500 | 워든을 처음 처치하면 달성. |
+| `warden_kill` | `warden_kill` | 1 | 4,000 | 워든을 처음 처치하면 달성. |
 
 ## 엔더 드래곤
 
