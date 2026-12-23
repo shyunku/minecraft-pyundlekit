@@ -23,9 +23,9 @@
   image-rendering: auto;
 }
 
-/* names of what only our server has */
-:root { --dex-own: #0e7490; }
-.dark { --dex-own: #22d3ee; }
+/* names of what only our server has: orange, apart from the blue of links and hover */
+:root { --dex-own: #c2410c; }
+.dark { --dex-own: #fb923c; }
 .dex .own,
 .dex .vp-doc a.own,
 .dex .vp-doc .chip.own,

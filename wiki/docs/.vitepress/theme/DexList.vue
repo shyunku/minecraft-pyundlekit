@@ -8,7 +8,7 @@ interface Row {
   /** page */ u: string
   /** name */ n: string
   /** place on the picture sheet */ i?: [number, number]
-  /** health; a mob of ours has none, nor drops: not told yet */ h?: string
+  /** health; a boss of ours has none, and no mob of ours drops: not told yet */ h?: string
   /** drops; the last 1 marks an item of ours */ d?: [number, number, string, number?][]
   /** stack size */ s?: string
   /** ours, where the server changes the health or stack size */ v?: string
@@ -50,7 +50,7 @@ function open(e: MouseEvent, r: Row) {
           <td>
             <a class="cell" :class="{ own: r.o }" :href="urlOf(r)"><i v-if="r.i" :class="mob ? 'mb' : 'it'" :style="{ '--x': r.i[0], '--y': r.i[1] }"></i><i v-else class="hidden-it" aria-hidden="true">?</i>{{ r.n }}</a>
           </td>
-          <td v-if="mob && r.o"><span class="later">추후 공개</span></td>
+          <td v-if="mob && r.o && !r.h"><span class="later">추후 공개</span></td>
           <td v-else-if="mob && r.v"><span class="van" tabindex="0"><span class="hp"><img :src="withBase('/dex/heart.png')" alt="체력" />{{ r.h }}</span><span class="t">바닐라 마인크래프트 설정입니다.</span></span> <b>{{ r.v }}</b></td>
           <td v-else-if="mob"><span class="hp"><img :src="withBase('/dex/heart.png')" alt="체력" />{{ r.h }}</span></td>
           <td v-else-if="r.x"><span class="later">{{ r.s }}</span></td>

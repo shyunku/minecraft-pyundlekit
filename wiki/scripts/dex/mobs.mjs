@@ -3,7 +3,7 @@
 // server's difficulty, before armour.
 //
 // where, intro, tips: texts with the links of make-dex.mjs. drops: what only the game code drops, [item, count, note].
-// stronger: its health on our server, for one player. ownDrops: what only our server makes it drop, like drops.
+// stronger: its health on our server, for one player. armor: its armour on our server. ownDrops: what only our server makes it drop, like drops.
 // extra: more sections, [heading, text or HTML, with [ICON:item] for a 64 px icon].
 
 import { JOBS } from './groups.mjs'
@@ -20,7 +20,7 @@ export const MOB_GROUPS = ['보스급', '적대적', '중립', '온순']
 export const MOBS = {
   // ---- 보스급 ----
   ender_dragon: {
-    group: '보스급', stronger: '1,000', attack: '{{머리 15, 날개 7.5|머리 37.5, 날개 18.75}}', where: '엔드 중앙 섬',
+    group: '보스급', stronger: '500', armor: '2', attack: '{{머리 15, 날개 7.5|머리 37.5, 날개 18.75}}', where: '엔드 중앙 섬',
     intro: '엔드 중앙 섬 위를 날아다니는 거대한 용입니다. 쓰러뜨리면 오버월드로 돌아가는 문과 엔드 바깥 섬으로 가는 관문이 열립니다.',
     drops: [['dragon_egg', 1, '처음 쓰러뜨렸을 때 한 번만, 돌아가는 문 위에 생김']],
     ownDrops: [['dragon_scale', '여러 개', '항상, 돌아가는 문 주변에 떨어짐']],
@@ -28,7 +28,7 @@ export const MOBS = {
     words: ['용', '엔드'],
   },
   wither: {
-    group: '보스급', stronger: '600', attack: '위더 해골 12 + 폭발', where: '직접 소환',
+    group: '보스급', stronger: '640', armor: '6', attack: '위더 해골 {{12|14.4}} + 폭발', where: '직접 소환',
     intro: '머리 셋 달린 언데드 보스입니다. 영혼 모래와 위더 스켈레톤 해골로 불러냅니다. 해골을 쏘며 날아다니고 주변 블록을 부숩니다.',
     drops: [['nether_star', 1, '항상']],
     extra: [['소환하기', `[[soul_sand]]나 [[soul_soil]] 4개를 T자로 놓고 그 위에 [[wither_skeleton_skull]] 3개를 나란히 올립니다. 마지막에 놓는 것이 해골이어야 합니다.\n\n${build(['www', 'sss', ' s '], { w: 'wither_skeleton_skull', s: 'soul_sand' })}`]],
@@ -36,13 +36,13 @@ export const MOBS = {
     words: ['보스', '네더의 별'],
   },
   warden: {
-    group: '보스급', attack: '근접 45, 음파 15', where: '고대 도시, 깊은 어둠',
+    group: '보스급', stronger: '800', attack: '근접 45, 음파 15', where: '고대 도시, 깊은 어둠',
     intro: '눈이 없는 대신 진동과 냄새로 주변을 알아차리는 몹입니다. 체력과 공격력이 바닐라 몹 가운데 가장 높은 축이라 싸우기보다 피하는 것이 보통입니다.',
     tips: ['깊은 어둠에서 자연히 생긴 [[sculk_shrieker]]가 네 번째로 울 때 땅속에서 올라옵니다. 10분 동안 울리지 않으면 경고가 한 단계 줄어듭니다.', '웅크려서 걸으면 발소리 진동이 나지 않습니다. [[wool]] 위를 걸어도 조용합니다.', '눈덩이나 화살을 던지면 그쪽 소리에 끌려갑니다.', '닿지 않는 곳에 있으면 가슴에서 음파를 쏩니다. 벽을 지나고 갑옷과 방패로도 막지 못합니다.', '가까이 있으면 어둠 효과가 걸려 화면이 어두워졌다 밝아졌다 합니다.', '한동안 아무 기척이 없으면 다시 땅속으로 들어갑니다.'],
     words: ['고대 도시', '스컬크'],
   },
   elder_guardian: {
-    group: '보스급', attack: '광선 12', where: '바다 유적',
+    group: '보스급', stronger: '100', attack: '광선 12', where: '바다 유적',
     intro: '바다 유적 한 곳에 세 마리만 있는 커다란 가디언입니다. 멀리서도 채굴 피로를 걸어 유적을 부수지 못하게 막습니다.',
     tips: ['50블록 안의 플레이어에게 채굴 피로 III을 5분 동안 겁니다. 우유를 마시면 풀리지만 다시 걸립니다.', '광선은 3초 동안 모았다가 터집니다. 벽 뒤로 숨어 시야를 끊으면 취소됩니다.', '한 번 잡으면 다시 생기지 않습니다. [[wet_sponge]]를 떨어뜨리는 유일한 몹입니다.'],
     words: ['해저 신전', '채굴 피로'],

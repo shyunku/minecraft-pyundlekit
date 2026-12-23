@@ -2,7 +2,7 @@
 // from recipes.json and the dishes of the pot from the plugin's config.yml (server.mjs). Texts are written like
 // items.mjs; [[id]] links ours as well. Numbers are only those that the guide pages (docs/play) already show.
 //
-// Not told yet (owner, 2026-12-23): health and drops of our mobs, and what only bosses give. SECRET holds just the
+// Not told yet (owner, 2026-12-23): drops of our mobs, health of our bosses, and what only bosses give. SECRET holds just the
 // places of those rows in the list, so that no name or picture of them gets into the site.
 import { POT_DISHES } from './server.mjs'
 
@@ -131,16 +131,16 @@ for (const [part, [ko, astrite, adamantite]] of Object.entries(GEAR)) {
 }
 
 const ELITE_WHEN = ['서버에서 누군가 네더에 처음 들어가고 게임 시간으로 3일이 지난 뒤부터 나옵니다. 스포너나 알에서는 나오지 않습니다.', '[[/play/events#블러드문|블러드문]]이 뜬 밤에는 더 자주 나옵니다.', '플레이어가 피해의 절반 이상을 주고 잡으면 경험치와 드롭을 더 줍니다.', '강한 점과 약한 점이 하나씩 있습니다. 직접 부딪혀 알아내 보세요.']
-const elite = (base, name, intro) => ({ name, group: base === 'spider' ? '중립' : '적대적', after: base, where: `[[mob:${base}]]와 같은 곳`, guide: ELITE, intro: `${intro} 이름표가 없으니 생김새로 알아보세요.`, tips: ELITE_WHEN, words: ['강화 몹', '엘리트'] })
+const elite = (base, name, health, intro) => ({ name, health, group: base === 'spider' ? '중립' : '적대적', after: base, where: `[[mob:${base}]]와 같은 곳`, guide: ELITE, intro: `${intro} 이름표가 없으니 생김새로 알아보세요.`, tips: ELITE_WHEN, words: ['강화 몹', '엘리트'] })
 const boss = (id, name, intro) => ({ name, group: '보스급', where: '보스 아레나', guide: ['/play/bosses#새-보스', '새 보스'], intro, seal: `${id}_seal`, tips: ['한 사람당 목숨이 3개이고, 모두 쓰러지거나 15분이 지나면 실패합니다. 지면 인장은 돌아오지 않습니다.', '사람이 많을수록 체력이 늘어납니다.', '보상은 함께 싸운 사람마다 따로 받습니다.', '패턴과 약점은 적지 않습니다. 직접 부딪혀 알아내 보세요.'], words: ['보스'] })
-/** id -> { name, group, after: the vanilla mob it follows in the list (bosses stand last), where, intro, tips }. */
+/** id -> { name, health (elites only), group, after: the vanilla mob it follows in the list (bosses stand last), where, intro, tips }. */
 export const OWN_MOBS = {
-  berserker_zombie: elite('zombie', '광전사 좀비', '온몸에 핏자국이 있고 눈이 붉은 좀비입니다. 평범한 좀비 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  blast_creeper: elite('creeper', '대폭발 크리퍼', '몸집이 더 크고, 갈라진 틈이 주황색으로 달아오른 크리퍼입니다. 평범한 크리퍼 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  marksman_skeleton: elite('skeleton', '명사수 해골', '가죽 두건을 쓰고 뼈가 누렇게 그을린 스켈레톤입니다. 평범한 스켈레톤 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  leaping_spider: elite('spider', '도약 거미', '머리에 붉은 무늬가 있는 거미입니다. 평범한 거미 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  deep_drowned: elite('drowned', '심해 드라운드', '산호가 붙은 짙푸른 몸에 삼지창을 든 드라운드입니다. 평범한 드라운드 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  frenzy_blaze: elite('blaze', '폭주 블레이즈', '막대 끝이 하얗게 달아오른 블레이즈입니다. 평범한 블레이즈 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  berserker_zombie: elite('zombie', '광전사 좀비', 40, '온몸에 핏자국이 있고 눈이 붉은 좀비입니다. 평범한 좀비 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  blast_creeper: elite('creeper', '대폭발 크리퍼', 40, '몸집이 더 크고, 갈라진 틈이 주황색으로 달아오른 크리퍼입니다. 평범한 크리퍼 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  marksman_skeleton: elite('skeleton', '명사수 해골', 40, '가죽 두건을 쓰고 뼈가 누렇게 그을린 스켈레톤입니다. 평범한 스켈레톤 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  leaping_spider: elite('spider', '도약 거미', 32, '머리에 붉은 무늬가 있는 거미입니다. 평범한 거미 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  deep_drowned: elite('drowned', '심해 드라운드', 40, '산호가 붙은 짙푸른 몸에 삼지창을 든 드라운드입니다. 평범한 드라운드 사이에 드물게 섞여 나오는 강화 몹입니다.'),
+  frenzy_blaze: elite('blaze', '폭주 블레이즈', 40, '막대 끝이 하얗게 달아오른 블레이즈입니다. 평범한 블레이즈 사이에 드물게 섞여 나오는 강화 몹입니다.'),
   gravekeeper: boss('gravekeeper', '무덤지기', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 큰 삽과 푸른 등불을 든, 망토를 두른 묘지기입니다.'),
   ember_lord: boss('ember_lord', '잿불 골렘', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 몸 틈으로 불길이 새어 나오는 거대한 블랙스톤 골렘입니다.'),
   void_hunter: boss('void_hunter', '공허의 사냥꾼', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 뿔 달린 흰 가면을 쓰고 낫을 든 사냥꾼입니다.'),

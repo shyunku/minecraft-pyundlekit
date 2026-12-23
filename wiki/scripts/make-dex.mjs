@@ -752,7 +752,8 @@ function mobPage(id) {
   const health = heart(m.health ?? num(f.health))
   const rows = [['분류', m.group], ['체력', m.stronger ? van(health, m.stronger) : health]]
   if (m.attack) rows.push(['공격력', text(m.attack)])
-  if (f.armor) rows.push(['방어', num(f.armor)])
+  if (m.armor) rows.push(['방어', van(num(f.armor ?? 0), m.armor)])
+  else if (f.armor) rows.push(['방어', num(f.armor)])
   rows.push(['크기', m.size ?? `너비 ${num(f.size[0])}, 높이 ${num(f.size[1])}`])
   if (f.knockback >= 1) rows.push(['밀치기', '밀리지 않음'])
   rows.push(['나오는 곳', text(m.where)])
@@ -810,7 +811,7 @@ function ownItemPage(id) {
 function ownMobPage(id) {
   const m = OWN_MOBS[id]
   const later = `<span class="later">${LATER}</span>`
-  const rows = [['분류', m.group], ['체력', later], ['공격력', later], ...(m.after ? [['원래 몹', mobLink(m.after)]] : []), ['나오는 곳', text(m.where)]]
+  const rows = [['분류', m.group], ['체력', m.health ? heart(m.health) : later], ['공격력', later], ...(m.after ? [['원래 몹', mobLink(m.after)]] : []), ['나오는 곳', text(m.where)]]
   const parts = []
   if (m.seal) parts.push(`## 도전하기\n\n<p>${text(`[[${m.seal}]]을 들고 우클릭하면 보스 아레나로 들어갑니다. 인장은 작업대에서 만듭니다.`)}</p>\n\n${panels(ownMade(m.seal)).join('')}`)
   parts.push(`## 떨어뜨리는 것\n\n<p>${later}</p>`, `## 알아 둘 것\n\n${bullets(m.tips)}`)
@@ -838,7 +839,7 @@ const itemList = CATEGORIES.map((c) => [c, Object.values(pages).filter((p) => ca
   const row = { u: `items/${p.id}`, n: p.name, i: spots[p.icon], s: `${stack}개`, ...(p.id === 'water_bottle' ? { v: `${thirst.stack}개` } : {}), w: waysOf(p).join(', ') || '생존에서 얻을 수 없음', k: wide(p) ? p.members.map(nameOf).join(' ') : '' }
   return [row, ...(AFTER[p.id] ?? []).map(ownRow), ...Array.from({ length: SECRET[p.id] ?? 0 }, secretRow)]
 })])
-const ownMobRow = (id) => ({ u: `mobs/${id}`, n: OWN_MOBS[id].name, i: mobSpots[id], o: 1 })
+const ownMobRow = (id) => ({ u: `mobs/${id}`, n: OWN_MOBS[id].name, i: mobSpots[id], ...(OWN_MOBS[id].health ? { h: OWN_MOBS[id].health } : {}), o: 1 })
 const mobRow = (id) => {
   const drops = uniq(dropsOf[id].flatMap((r) => (r.page ? [r.page] : r.items.map((i) => pageOf[i]))))
   return {
@@ -854,7 +855,7 @@ for (const id of ownMobIds) if (OWN_MOBS[id].after && MOBS[OWN_MOBS[id].after]?.
 writeFileSync(join(dataDir, 'dex-items.json'), JSON.stringify(itemList))
 writeFileSync(join(dataDir, 'dex-mobs.json'), JSON.stringify(mobList))
 writeFileSync(join(dataDir, 'dex-icons.json'), JSON.stringify(Object.fromEntries([...itemList.flatMap(([g, l]) => l.filter((x) => !x.x).map((x) => [`${base}dex/${x.u}.html`, ['it', ...x.i, `아이템 › ${g}`]])), ...mobList.flatMap(([g, l]) => l.map((x) => [`${base}dex/${x.u}.html`, ['mb', ...x.i, `몹 › ${g}`]]))])))
-const OURS = '이름이 <span class="own">하늘색</span>인 것은 편들 서버에만 있습니다.'
+const OURS = '이름이 <span class="own">주황색</span>인 것은 편들 서버에만 있습니다.'
 const listPage = (name, kind, component, intro) => `---\ntitle: ${name}\npageClass: dex dex-${kind}\naside: false\nprev: false\nnext: false\ndex: list\ncategory: 도감\nwords: []\n---\n\n<script setup>\nimport DexList from '../.vitepress/theme/${component}.vue'\nimport data from '../.vitepress/data/dex-${kind}s.json'\n</script>\n\n# ${name}\n\n${intro}\n\n<DexList kind="${kind}" :data="data" />\n`
 writeFileSync(join(out, 'mobs.md'), listPage('몹 도감', 'mob', 'DexList', `몹을 성격별로 모았습니다. 체력 2가 하트 한 칸입니다. ${OURS}`))
 writeFileSync(join(out, 'items.md'), listPage('아이템 도감', 'item', 'DexList', `아이템과 블록을 종류별로 모았습니다. 색이나 나무 종류만 다른 것은 한 페이지에 있습니다. ${OURS}`))
