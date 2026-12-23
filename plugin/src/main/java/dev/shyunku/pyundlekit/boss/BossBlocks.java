@@ -124,6 +124,8 @@ public final class BossBlocks implements Listener {
             for (Material mat : m.getChoices()) {
                 out.add(ItemStack.of(mat));
             }
+        } else if (choice instanceof org.bukkit.inventory.RecipeChoice.PredicateChoice p) {
+            out.add(p.getItemStack());
         }
         return out;
     }

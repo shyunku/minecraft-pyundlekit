@@ -21,6 +21,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.persistence.PersistentDataType;
 
 /** Astrite and Adamantite items (#34). Values follow docs/tasks/0034.md. */
@@ -112,6 +113,19 @@ public final class OreItems {
 
     public static Def def(ItemStack stack) {
         return def(id(stack));
+    }
+
+    /** A recipe ingredient of exactly this item, whatever name an anvil gave it (vanilla materials do not mind either). */
+    public static RecipeChoice ingredient(ItemStack item) {
+        ItemStack plain = unnamed(item);
+        return RecipeChoice.predicateChoice(stack -> stack.getType() == plain.getType() && unnamed(stack).isSimilar(plain), item);
+    }
+
+    private static ItemStack unnamed(ItemStack stack) {
+        ItemStack copy = stack.clone();
+        copy.resetData(DataComponentTypes.CUSTOM_NAME);
+        copy.resetData(DataComponentTypes.REPAIR_COST);
+        return copy;
     }
 
     public static ItemStack create(String id, int amount) {

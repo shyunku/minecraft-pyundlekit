@@ -96,10 +96,10 @@ public final class FoodService implements Listener {
 
     private RecipeChoice choice(FoodSettings.Ingredient ing) {
         if (ing.ourId() != null) {
-            return new RecipeChoice.ExactChoice(settings.foods.containsKey(ing.ourId()) ? items.create(ing.ourId(), 1) : OreItems.create(ing.ourId(), 1));
+            return OreItems.ingredient(settings.foods.containsKey(ing.ourId()) ? items.create(ing.ourId(), 1) : OreItems.create(ing.ourId(), 1));
         }
         if (ing.boiledWater()) {
-            return new RecipeChoice.ExactChoice(thirst.boiledWater(1));
+            return OreItems.ingredient(thirst.boiledWater(1));
         }
         return new RecipeChoice.MaterialChoice(new ArrayList<>(ing.materials()));
     }

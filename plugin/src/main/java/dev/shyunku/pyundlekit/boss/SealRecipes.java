@@ -10,7 +10,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -71,7 +70,7 @@ public final class SealRecipes implements Listener {
             if (vanilla != null) {
                 recipe.setIngredient(e.getKey(), vanilla);
             } else {
-                recipe.setIngredient(e.getKey(), new RecipeChoice.ExactChoice(EliteItems.create(e.getValue(), 1)));
+                recipe.setIngredient(e.getKey(), OreItems.ingredient(EliteItems.create(e.getValue(), 1)));
             }
         }
         for (Map.Entry<Character, Material> e : plan.vanilla().entrySet()) {

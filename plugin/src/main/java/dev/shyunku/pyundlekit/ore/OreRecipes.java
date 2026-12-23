@@ -42,7 +42,7 @@ public final class OreRecipes {
     }
 
     private static RecipeChoice ours(String id) {
-        return new RecipeChoice.ExactChoice(OreItems.create(id, 1));
+        return OreItems.ingredient(OreItems.create(id, 1));
     }
 
     private static ItemStack item(String id, int n) {

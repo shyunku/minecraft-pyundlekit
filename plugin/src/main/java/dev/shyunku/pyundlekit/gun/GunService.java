@@ -137,10 +137,10 @@ public final class GunService implements Listener {
         Map<Character, RecipeChoice> legend = Map.of(
             'I', new RecipeChoice.MaterialChoice(Material.IRON_INGOT),
             'C', new RecipeChoice.MaterialChoice(Material.COPPER_INGOT),
-            'K', new RecipeChoice.ExactChoice(items.part(1)),
-            'M', new RecipeChoice.ExactChoice(items.cylinder(1)),
+            'K', OreItems.ingredient(items.part(1)),
+            'M', OreItems.ingredient(items.cylinder(1)),
             'S', new RecipeChoice.MaterialChoice(Material.STICK),
-            'A', new RecipeChoice.ExactChoice(OreItems.create("adamantite_fragment", 1)),
+            'A', OreItems.ingredient(OreItems.create("adamantite_fragment", 1)),
             'N', new RecipeChoice.MaterialChoice(Material.IRON_NUGGET),
             'F', new RecipeChoice.MaterialChoice(Material.FLINT_AND_STEEL),
             'W', new RecipeChoice.MaterialChoice(Tag.PLANKS));
