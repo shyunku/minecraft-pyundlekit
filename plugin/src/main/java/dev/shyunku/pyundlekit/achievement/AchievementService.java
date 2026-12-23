@@ -113,7 +113,7 @@ public final class AchievementService {
         EntityType.SNIFFER, EntityType.ARMADILLO
     );
     private static final Set<Material> SHOVELS = Set.of(
-        Material.WOODEN_SHOVEL, Material.STONE_SHOVEL, Material.IRON_SHOVEL,
+        Material.WOODEN_SHOVEL, Material.STONE_SHOVEL, Material.COPPER_SHOVEL, Material.IRON_SHOVEL,
         Material.GOLDEN_SHOVEL, Material.DIAMOND_SHOVEL, Material.NETHERITE_SHOVEL
     );
     private static final Set<Material> AXES = Set.of(
