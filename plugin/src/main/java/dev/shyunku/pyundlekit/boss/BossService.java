@@ -30,6 +30,7 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Egg;
 import org.bukkit.entity.EnderPearl;
@@ -126,6 +127,7 @@ public final class BossService implements Listener {
     private DragonBoost dragon;
 
     public void enable() {
+        returnOpenSeals();
         arenaWorld.enable();
         blocks.enable();
         new SealRecipes(plugin).enable(settings.sealTempRecipes);
@@ -380,6 +382,10 @@ public final class BossService implements Listener {
         }
         BossArena arena = new BossArena(plugin, this, arenaWorld, kind, player.getUniqueId(), seal, who);
         arenas.add(arena);
+        data.set("openSeal." + arena.slot + ".who", player.getUniqueId().toString());
+        data.set("openSeal." + arena.slot + ".item", ItemCodec.encode(seal));
+        save();
+        SocialService.save(player); // the seal is out of the bag there too, or a crash would give two
         arena.open();
         plugin.getLogger().info("[boss] arena #" + arena.slot + " " + kind.id() + " opened by " + player.getName() + " for " + who.size());
     }
@@ -473,6 +479,28 @@ public final class BossService implements Listener {
 
     void closeArena(BossArena arena) {
         arenas.remove(arena);
+        if (data.contains("openSeal." + arena.slot)) {
+            data.set("openSeal." + arena.slot, null);
+            save();
+        }
+    }
+
+    /** Seals of the runs that were open when the server died (a normal stop gives them back itself). */
+    private void returnOpenSeals() {
+        ConfigurationSection open = data.getConfigurationSection("openSeal");
+        if (open == null) {
+            return;
+        }
+        data.set("openSeal", null);
+        for (String slot : open.getKeys(false)) {
+            try {
+                addPending(UUID.fromString(open.getString(slot + ".who", "")), List.of(ItemCodec.decode(open.getString(slot + ".item"))), 0);
+                plugin.getLogger().info("[boss] the server died during a run: its seal goes back to " + open.getString(slot + ".who"));
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[boss] could not give back the seal of a run: " + e.getMessage());
+            }
+        }
+        save();
     }
 
     void returnSeal(UUID who, ItemStack seal) {
@@ -581,6 +609,9 @@ public final class BossService implements Listener {
         fights.remove(fight.id);
         if (fight.entity() != null) {
             byEntity.remove(fight.entity().getUniqueId());
+        }
+        if (fight.arena != null) {
+            data.set("openSeal." + fight.arena.slot, null); // spent, or given back below
         }
         switch (end) {
             case KILLED -> reward(fight);
@@ -727,7 +758,7 @@ public final class BossService implements Listener {
         List<ItemStack> left = fit(p, items);
         int after = left.stream().mapToInt(ItemStack::getAmount).sum();
         if (after < before) {
-            p.sendMessage(Component.text("보관 중이던 보상을 가방에 넣었습니다." + (left.isEmpty() ? "" : " (아직 " + left.size() + "칸 분량 남음)"),
+            p.sendMessage(Component.text("보관 중이던 물건을 가방에 넣었습니다." + (left.isEmpty() ? "" : " (아직 " + left.size() + "칸 분량 남음)"),
                 NamedTextColor.GREEN));
         }
         if (left.isEmpty()) {

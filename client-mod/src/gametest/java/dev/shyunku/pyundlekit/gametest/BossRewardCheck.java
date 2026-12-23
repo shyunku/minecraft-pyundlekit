@@ -190,7 +190,7 @@ public final class BossRewardCheck implements FabricClientGameTest {
         close();
         check("full bag: still waiting after going home " + bag(), bag().size() == 1);
         cmd("clear @s dirt 1280");
-        context.waitFor(c -> chatHas("보관 중이던 보상을 가방에 넣었습니다"), 20 * 8);
+        context.waitFor(c -> chatHas("보관 중이던 물건을 가방에 넣었습니다"), 20 * 8);
         context.waitTicks(10);
         check("room again: the rewards are in the bag " + bag(), bag().size() >= 2);
     }
@@ -205,7 +205,7 @@ public final class BossRewardCheck implements FabricClientGameTest {
         leave();
         context.waitTicks(20 * 5);
         join();
-        context.waitFor(c -> chatHas("보관 중이던 보상을 가방에 넣었습니다"), 20 * 8);
+        context.waitFor(c -> chatHas("보관 중이던 물건을 가방에 넣었습니다"), 20 * 8);
         context.waitTicks(20);
         Map<String, Integer> got = bag();
         check("left during the death: rewards at login " + got, !got.isEmpty());
