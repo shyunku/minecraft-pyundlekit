@@ -135,7 +135,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             int[][] sizes = {{854, 480}, {1280, 720}, {1920, 1080}};
             for (int[] size : sizes) {
                 context.getInput().resizeWindow(size[0], size[1]);
-                for (int scale : new int[] {2, 3, 4, 0}) {
+                for (int scale : new int[] {1, 2, 3, 4, 0}) {
                     context.runOnClient(client -> {
                         client.options.guiScale().set(scale);
                         client.resizeGui();

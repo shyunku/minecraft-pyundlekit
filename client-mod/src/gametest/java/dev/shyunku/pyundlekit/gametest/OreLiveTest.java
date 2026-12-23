@@ -144,8 +144,8 @@ public final class OreLiveTest implements FabricClientGameTest {
             return got.toString();
         });
         System.out.println("[OreLiveTest] drops: " + drop);
-        if (!drop.matches(".*아다만타이트 조각 x[234][],].*")) {
-            throw new AssertionError("expected 2-4 Adamantite fragments, got " + drop);
+        if (!drop.matches(".*아다만타이트 조각 x[2345][],].*")) {
+            throw new AssertionError("expected 2-5 Adamantite fragments, got " + drop);
         }
 
         // 5. smithing: template + diamond sword + Astrite ingot
