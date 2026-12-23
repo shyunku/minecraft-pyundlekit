@@ -28,6 +28,12 @@ final class ItemIds {
         return box != null && box.nonEmptyItems().iterator().hasNext() || bundle != null && !bundle.isEmpty();
     }
 
+    /** One of the item, to draw. kind: see ItemKinds, or empty. */
+    static ItemStack stack(String id, String kind) {
+        ItemStack stack = kind.isEmpty() ? ItemStack.EMPTY : ItemKinds.stack(id, kind);
+        return stack.isEmpty() ? stack(id) : stack;
+    }
+
     /** One of the item, to draw; empty when there is no such item. */
     static ItemStack stack(String id) {
         if (id.equals(BOILED_WATER)) {

@@ -107,7 +107,7 @@ public final class MarketService {
     }
 
     /**
-     * Posts or changes the offer from the player's open window. want: [{id, n}]; out: which of the offer's
+     * Posts or changes the offer from the player's open window. want as {@link MarketWants#json} writes it; out: which of the offer's
      * current stacks to take back. The offer is stored first and the window emptied after, so a failed save
      * leaves every item in the window.
      */
@@ -140,7 +140,7 @@ public final class MarketService {
             return;
         }
         give.addAll(added);
-        List<ItemCodec.Want> wants = wants(array(payload, "want"), offer);
+        List<MarketWants.Want> wants = wants(array(payload, "want"), offer);
         if (give.isEmpty() || wants.isEmpty()) {
             player.sendActionBar(Component.text("내놓는 물건과 원하는 물건을 하나 이상 넣어 주세요", NamedTextColor.RED));
             return;
@@ -148,8 +148,12 @@ public final class MarketService {
         if (give.size() > MAX_STACKS || wants.size() > MAX_STACKS) {
             return;
         }
+        if (wants.stream().anyMatch(MarketWants.Want::unclear)) {
+            player.sendActionBar(Component.text("물약, 화살, 인챈트 책은 어떤 종류인지 골라 주세요", NamedTextColor.RED));
+            return;
+        }
         String giveView = ItemCodec.views(give).toString();
-        String want = ItemCodec.wantJson(wants, items::name).toString();
+        String want = MarketWants.json(wants, items::wears, items::name).toString();
         long now = System.currentTimeMillis();
         if (offer == null) {
             long id = repo().addOffer(me, encode(give), giveView, want, now);
@@ -180,17 +184,21 @@ public final class MarketService {
      * The wanted items the client sent: known ones, 1 to 64 of each. A larger count from before 0.10 stays
      * while it is left as it was.
      */
-    private List<ItemCodec.Want> wants(JsonArray sent, SocialRepository.Offer offer) {
-        List<ItemCodec.Want> before = offer == null ? List.of() : ItemCodec.parseWant(JsonParser.parseString(offer.want()).getAsJsonArray());
-        List<ItemCodec.Want> wants = new ArrayList<>();
-        for (ItemCodec.Want want : ItemCodec.parseWant(sent)) {
+    private List<MarketWants.Want> wants(JsonArray sent, SocialRepository.Offer offer) {
+        List<MarketWants.Want> before = offer == null ? List.of() : wanted(offer);
+        List<MarketWants.Want> wants = new ArrayList<>();
+        for (MarketWants.Want want : MarketWants.parse(sent)) {
             if (before.contains(want)) {
                 wants.add(want);
-            } else if (items.known(want.id())) {
-                wants.add(new ItemCodec.Want(want.id(), Math.min(want.count(), MAX_WANT)));
+            } else if (items.known(want)) {
+                wants.add(new MarketWants.Want(want.id(), want.kind(), items.wears(want.id()) ? want.dur() : 100, Math.min(want.count(), MAX_WANT)));
             }
         }
         return wants;
+    }
+
+    private static List<MarketWants.Want> wanted(SocialRepository.Offer offer) {
+        return MarketWants.parse(JsonParser.parseString(offer.want()).getAsJsonArray());
     }
 
     private interface Sql {
@@ -234,9 +242,13 @@ public final class MarketService {
         if (offer.owner().equals(me)) {
             return;
         }
-        List<ItemCodec.Want> wants = ItemCodec.parseWant(JsonParser.parseString(offer.want()).getAsJsonArray());
+        List<MarketWants.Want> wants = wanted(offer);
+        if (wants.stream().anyMatch(MarketWants.Want::unclear)) {
+            player.sendActionBar(Component.text("종류가 적혀 있지 않은 옛 제안이라 거래할 수 없어요", NamedTextColor.RED));
+            return;
+        }
         if (!ItemCodec.has(player, wants)) {
-            player.sendActionBar(Component.text("원하는 물건이 인벤토리에 다 있어야 해요 (닳거나 인챈트된 장비는 안 돼요)", NamedTextColor.RED));
+            player.sendActionBar(Component.text("원하는 물건이 인벤토리에 다 있어야 해요 (종류와 내구도가 맞아야 하고, 인챈트된 장비는 안 돼요)", NamedTextColor.RED));
             return;
         }
         if (!repo().closeOffer(id, "done", me, System.currentTimeMillis())) {

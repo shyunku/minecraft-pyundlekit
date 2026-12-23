@@ -42,6 +42,9 @@ import net.minecraft.world.item.component.CustomData;
  * take every vanilla click, drag and key exactly as a chest does. The wanted items and the item list on
  * the right live on the client only; "올리기" sends them.
  *
+ * <p>Potions, tipped arrows and enchanted books have an entry for each kind, and gear that wears a button beside
+ * the count for the durability to take (#75).
+ *
  * <p>When changing an offer, the stacks it already holds come as copies with an index on them. Clicking
  * one marks it to be taken back, which happens once "수정하기" is pressed.
  */
@@ -62,6 +65,8 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
     private static final int GRID_Y = 35;
     private static final int COUNT_Y = 92;
     private static final int BUTTON_Y = 107;
+    private static final int WEAR_X = 58;
+    private static final int WEAR_W = 53;
     // places in the list panel
     private static final int LIST_Y = 34;
     private static final int SEARCH_Y = 18;
@@ -77,17 +82,49 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         "chorus_plant", "bedrock", "budding_amethyst", "spawner", "reinforced_deepslate", "end_portal_frame", "player_head",
         "knowledge_book", "frogspawn", "trial_spawner", "vault", "petrified_oak_slab");
 
-    private record Entry(String id, String name, ItemStack stack) {
+    /** The least durability to take, in percent, in the order the button goes through them. */
+    private static final List<Integer> WEAR = List.of(100, 75, 50, 0);
+
+    /** kind: see ItemKinds, or empty. lines: effects or enchantments. words: what the search finds besides the name. */
+    private record Entry(String id, String kind, String name, ItemStack stack, boolean wears, List<Component> lines, String words) {
+        private static Entry of(String id, String name, boolean wears) {
+            return new Entry(id, "", name, ItemIds.stack(id), wears, List.of(), id.substring(id.indexOf(':') + 1));
+        }
+
+        private static Entry of(String id, String kind) {
+            ItemStack stack = ItemIds.stack(id, kind);
+            return new Entry(id, kind, stack.getHoverName().getString(), stack, false, ItemKinds.lines(stack),
+                id.substring(id.indexOf(':') + 1) + " " + kind + " " + ItemKinds.words(stack));
+        }
+
+        private boolean is(String id, String kind) {
+            return this.id.equals(id) && this.kind.equals(kind);
+        }
+
+        /** A potion, arrow or book of an offer from before 0.14 that does not name its kind. */
+        private boolean unclear() {
+            return kind.isEmpty() && ItemKinds.kinded(id);
+        }
     }
 
     private static final class Want {
         private final Entry entry;
         /** 0 only while the number is being typed. */
         private int count;
+        private int wear;
+        /** With the bar of the least durability. */
+        private ItemStack drawn;
 
-        private Want(Entry entry, int count) {
+        private Want(Entry entry, int count, int wear) {
             this.entry = entry;
             this.count = count;
+            wear(wear);
+        }
+
+        private void wear(int wear) {
+            this.wear = wear;
+            this.drawn = entry.stack().copy();
+            ItemKinds.drawWorn(drawn, wear);
         }
     }
 
@@ -152,11 +189,10 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         for (JsonElement element : message.getAsJsonArray("want")) {
             JsonObject want = element.getAsJsonObject();
             String id = want.get("id").getAsString();
-            Entry entry = entries.stream().filter(e -> e.id().equals(id)).findFirst().orElseGet(() -> {
-                ItemStack stack = ItemIds.stack(id);
-                return new Entry(id, want.has("name") ? want.get("name").getAsString() : stack.getHoverName().getString(), stack);
-            });
-            wants.add(new Want(entry, want.get("n").getAsInt()));
+            String kind = want.has("kind") ? want.get("kind").getAsString() : "";
+            Entry entry = entries.stream().filter(e -> e.is(id, kind)).findFirst().orElseGet(() -> !kind.isEmpty() ? Entry.of(id, kind)
+                : Entry.of(id, want.has("name") ? want.get("name").getAsString() : ItemIds.stack(id).getHoverName().getString(), want.has("dur")));
+            wants.add(new Want(entry, want.get("n").getAsInt(), want.has("dur") ? want.get("dur").getAsInt() : 100));
         }
     }
 
@@ -169,7 +205,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             JsonObject item = element.getAsJsonObject();
             String id = "pyundlekit:" + item.get("id").getAsString();
             after.computeIfAbsent(item.get("a").getAsString(), key -> new ArrayList<>())
-                .add(new Entry(id, item.get("n").getAsString(), ItemIds.stack(id)));
+                .add(Entry.of(id, item.get("n").getAsString(), item.has("wears")));
         }
         var level = client.level;
         if (CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), false, level.registryAccess()) && client.getConnection() != null) {
@@ -190,9 +226,11 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             if (!id.getNamespace().equals("minecraft")) {
                 continue;
             }
-            if (obtainable(id.getPath())) {
+            if (ItemKinds.kinded(id.toString())) {
+                ItemKinds.all(id.toString()).forEach(kind -> entries.add(Entry.of(id.toString(), kind)));
+            } else if (obtainable(id.getPath())) {
                 ItemStack stack = ItemIds.stack(id.toString());
-                entries.add(new Entry(id.toString(), stack.getHoverName().getString(), stack));
+                entries.add(Entry.of(id.toString(), stack.getHoverName().getString(), stack.isDamageableItem()));
             }
             List<Entry> own = after.remove(id.getPath());
             if (own != null) {
@@ -215,7 +253,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
     private void filter(String typed) {
         String query = typed.trim().toLowerCase(Locale.ROOT);
         shown = query.isEmpty() ? entries : entries.stream().filter(entry -> entry.name().toLowerCase(Locale.ROOT).contains(query)
-            || otherSword(entry.name()).contains(query) || entry.id().substring(entry.id().indexOf(':') + 1).contains(query)).toList();
+            || otherSword(entry.name()).contains(query) || entry.words().contains(query)).toList();
         scroll = 0;
     }
 
@@ -287,7 +325,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
     }
 
     private boolean ready() {
-        if (wants.isEmpty()) {
+        if (wants.isEmpty() || wants.stream().anyMatch(want -> want.entry.unclear())) {
             return false;
         }
         for (int slot = 0; slot < 9; slot++) {
@@ -319,14 +357,14 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
 
     private void addWant(Entry entry, int count) {
         int index = 0;
-        while (index < wants.size() && !wants.get(index).entry.id().equals(entry.id())) {
+        while (index < wants.size() && !wants.get(index).entry.is(entry.id(), entry.kind())) {
             index++;
         }
         if (index == wants.size()) {
             if (index == KINDS) {
                 return;
             }
-            wants.add(new Want(entry, 0));
+            wants.add(new Want(entry, 0, 100));
         }
         Want want = wants.get(index);
         want.count = Math.max(want.count, Math.min(MAX_COUNT, want.count + count));
@@ -347,6 +385,10 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         replace = true;
     }
 
+    private void turnWear(Want want, int by) {
+        want.wear(WEAR.get(Math.floorMod(WEAR.indexOf(want.wear) + by, WEAR.size())));
+    }
+
     private void type(int digit) {
         Want want = selectedWant();
         int count = Math.min(MAX_COUNT, (replace ? 0 : want.count * 10) + digit);
@@ -363,6 +405,12 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             JsonObject item = new JsonObject();
             item.addProperty("id", entry.entry.id());
             item.addProperty("n", entry.count);
+            if (!entry.entry.kind().isEmpty()) {
+                item.addProperty("kind", entry.entry.kind());
+            }
+            if (entry.entry.wears()) {
+                item.addProperty("dur", entry.wear);
+            }
             want.add(item);
         }
         JsonArray taken = new JsonArray();
@@ -417,7 +465,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             int sy = topPos + GRID_Y + i / 3 * 18;
             TradeScreen.slotFrame(g, sx, sy);
             Want want = i < wants.size() ? wants.get(i) : null;
-            cell(g, want == null ? ItemStack.EMPTY : want.entry.stack(), want == null ? 0 : want.count, sx, sy, i == hover);
+            cell(g, want == null ? ItemStack.EMPTY : want.drawn, want == null ? 0 : want.count, sx, sy, i == hover);
             if (want != null && i == selected) {
                 g.outline(sx, sy, 18, 18, 0xFFFFFFFF);
             }
@@ -428,6 +476,10 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         TradeScreen.inset(g, x + 13, y - 1, 28, 13, FIELD);
         if (want == null) {
             return;
+        }
+        if (want.entry.wears()) {
+            // short, there is no more room beside the count
+            TradeScreen.button(g, ui, "내구도 " + (want.wear == 0 ? "무관" : want.wear + (want.wear == 100 ? "%" : "%+")), leftPos + WEAR_X, y, WEAR_W, 11, false, mouseX, mouseY);
         }
         if (counting) {
             g.outline(x + 13, y - 1, 28, 13, 0xFFFFFFFF);
@@ -523,12 +575,38 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         int want = wantAt(mouseX, mouseY);
         Entry entry = entryAt(mouseX, mouseY);
         if (want >= 0 && want < wants.size()) {
-            tooltip(g, mouseX, mouseY, Component.literal(wants.get(want).entry.name()), gray("누르면 개수, 우클릭하면 뺌"));
+            Want at = wants.get(want);
+            List<Component> lines = lines(at.entry);
+            if (at.entry.wears()) {
+                lines.add(gray(ItemKinds.limit(at.wear)));
+            }
+            if (at.entry.unclear()) {
+                lines.add(Component.literal("종류를 알 수 없음. 빼고 목록에서 다시 고르세요").withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            lines.add(gray("누르면 개수, 우클릭하면 뺌"));
+            tooltip(g, mouseX, mouseY, lines.toArray(Component[]::new));
         } else if (entry != null) {
-            tooltip(g, mouseX, mouseY, Component.literal(entry.name()));
+            tooltip(g, mouseX, mouseY, lines(entry).toArray(Component[]::new));
+        } else if (onWear(mouseX, mouseY)) {
+            int least = selectedWant().wear;
+            tooltip(g, mouseX, mouseY, Component.literal(least == 100 ? "새것만 받음" : least > 0 ? "내구도가 " + least + "% 이상이면 받음" : "내구도와 상관없이 받음"),
+                gray("누르면 다음 단계, 우클릭하면 이전 단계"));
         } else if (inside(mouseX, mouseY, leftPos + 7, topPos + BUTTON_Y, 54, 18) && ready()) {
             tooltip(g, mouseX, mouseY, Component.literal("물건은 서버가 맡아 둡니다"), gray("제안을 지우면 돌려받습니다"));
         }
+    }
+
+    private static List<Component> lines(Entry entry) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(entry.name()));
+        lines.addAll(entry.lines());
+        return lines;
+    }
+
+    /** On the durability button, which is there only for a selected item that wears. */
+    private boolean onWear(double mx, double my) {
+        Want want = selectedWant();
+        return want != null && want.entry.wears() && inside(mx, my, leftPos + WEAR_X, topPos + COUNT_Y, WEAR_W, 11);
     }
 
     private void tooltip(GuiGraphicsExtractor g, int mouseX, int mouseY, Component... lines) {
@@ -599,6 +677,12 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
                     removeWant(want);
                 }
             }
+            return true;
+        }
+        if (onWear(mx, my) && (left || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            leaveCount();
+            setFocused(null);
+            turnWear(selectedWant(), left ? 1 : -1);
             return true;
         }
         int x = leftPos + WANT_X;
@@ -746,14 +830,18 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
 
     // ---------------------------------------------------------------- tests
 
-    /** Tests: the list as "id name", in order, as the search leaves it. */
+    /** Tests: the list as "id name" or "id/kind name", in order, as the search leaves it. */
     public List<String> testList() {
-        return shown.stream().map(entry -> entry.id() + " " + entry.name()).toList();
+        return shown.stream().map(entry -> testId(entry) + " " + entry.name()).toList();
     }
 
-    /** Tests: the wanted items as "id count". */
+    /** Tests: the wanted items as "id count" or "id/kind count", with the durability when it is below 100. */
     public List<String> testWants() {
-        return wants.stream().map(want -> want.entry.id() + " " + want.count).toList();
+        return wants.stream().map(want -> testId(want.entry) + " " + want.count + (want.wear < 100 ? " " + want.wear + "%" : "")).toList();
+    }
+
+    private static String testId(Entry entry) {
+        return entry.id() + (entry.kind().isEmpty() ? "" : "/" + entry.kind());
     }
 
     /** Tests: scrolls the list to a row, as far as it goes; returns the first row shown. */
@@ -762,7 +850,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         return scroll;
     }
 
-    /** Tests: where something is, in GUI units: list, want, search, count, minus, plus, post, cancel, bar or slot, with its index. */
+    /** Tests: where something is, in GUI units: list, want, search, count, minus, plus, wear, post, cancel, bar or slot, with its index. */
     public int[] testPlace(String what, int index) {
         return switch (what) {
             case "list" -> new int[] {listX() + 16 + index % columns * 18, topPos + LIST_Y + 9 + index / columns * 18};
@@ -770,6 +858,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
             case "search" -> new int[] {listX() + 40, topPos + SEARCH_Y + 6};
             case "minus" -> new int[] {leftPos + WANT_X + 5, topPos + COUNT_Y + 5};
             case "plus" -> new int[] {leftPos + WANT_X + 48, topPos + COUNT_Y + 5};
+            case "wear" -> new int[] {leftPos + WEAR_X + 26, topPos + COUNT_Y + 5};
             case "count" -> new int[] {leftPos + WANT_X + 27, topPos + COUNT_Y + 5};
             case "post" -> new int[] {leftPos + 34, topPos + BUTTON_Y + 9};
             case "cancel" -> new int[] {leftPos + 142, topPos + BUTTON_Y + 9};

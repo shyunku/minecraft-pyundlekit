@@ -322,7 +322,7 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
     }
 
     private static MenuData.ItemView item(String id, int n) {
-        return new MenuData.ItemView("minecraft:" + id, n, "", false, "", 0L);
+        return new MenuData.ItemView("minecraft:" + id, n, "", false, "", 0L, "", -1, 100, List.of());
     }
 
     private static MenuData.Social social(long now) {

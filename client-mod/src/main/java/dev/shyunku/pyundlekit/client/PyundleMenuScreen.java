@@ -174,6 +174,12 @@ public final class PyundleMenuScreen extends Screen {
         openDialog(which);
     }
 
+    /** Tests: whether the player can pay for an offer, as its button shows. */
+    public boolean testCanBuy(long id) {
+        MenuData.Offer offer = findOffer(id);
+        return offer != null && offer.want().stream().allMatch(want -> !want.unclear() && enough(want, offer.want()));
+    }
+
     /** Tests: the trade tab view (market, mine, inbox). */
     public void testTradeView(String view) {
         tradeView = view;
@@ -1724,16 +1730,21 @@ public final class PyundleMenuScreen extends Screen {
             return true;
         }
         for (MenuData.ItemView item : offer.give()) {
-            if (itemName(item).toLowerCase(Locale.ROOT).contains(query)) {
+            if (matches(item, query)) {
                 return true;
             }
         }
         for (MenuData.ItemView item : offer.want()) {
-            if (itemName(item).toLowerCase(Locale.ROOT).contains(query)) {
+            if (matches(item, query)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean matches(MenuData.ItemView item, String query) {
+        return itemName(item).toLowerCase(Locale.ROOT).contains(query)
+            || (!item.kind().isEmpty() || !item.enchs().isEmpty()) && ItemKinds.words(stackOf(item)).contains(query);
     }
 
     private int offerRow(GuiGraphicsExtractor g, MenuData.Offer offer, int x, int y, int w, int mouseX, int mouseY) {
@@ -1751,7 +1762,7 @@ public final class PyundleMenuScreen extends Screen {
         ix += 14;
         boolean have = true;
         for (MenuData.ItemView item : offer.want()) {
-            boolean enough = done || offer.mine() || carried(item.id()) >= item.n();
+            boolean enough = done || !item.unclear() && (offer.mine() || enough(item, offer.want()));
             have &= enough;
             itemSlot(g, item, ix, y + 3, enough ? 0 : 0x66FF5050, mouseX, mouseY);
             if (enough && !done && !offer.mine()) {
@@ -1795,10 +1806,14 @@ public final class PyundleMenuScreen extends Screen {
     // ----- items
 
     private static ItemStack stackOf(MenuData.ItemView view) {
-        ItemStack stack = ItemIds.stack(view.id());
+        ItemStack stack = ItemIds.stack(view.id(), view.kind());
         if (stack.isEmpty()) {
             return stack;
         }
+        if (!view.enchs().isEmpty()) {
+            ItemKinds.enchant(stack, view.enchs());
+        }
+        ItemKinds.drawWorn(stack, Math.min(view.least(), view.left()));
         stack.setCount(Math.max(1, Math.min(99, view.n())));
         if (view.ench()) {
             stack.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
@@ -1825,12 +1840,34 @@ public final class PyundleMenuScreen extends Screen {
             g.itemDecorations(ui, stack, x, y, view.n() > 1 ? String.valueOf(view.n()) : null);
         }
         if (inside(mouseX, mouseY, x, y, 16, 16)) {
-            g.setTooltipForNextFrame(ui, Component.literal(itemName(view) + " ×" + view.n()), mouseX, mouseY);
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.literal(itemName(view) + " ×" + view.n()));
+            if (!view.kind().isEmpty() || !view.enchs().isEmpty()) {
+                lines.addAll(ItemKinds.lines(stack));
+            }
+            if (view.dur() >= 0 || view.left() < 100) {
+                lines.add(Component.literal(view.dur() >= 0 ? ItemKinds.limit(view.dur()) : "내구도 " + view.left() + "%").withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+            if (tint != 0 && view.unclear()) {
+                lines.add(Component.literal("어떤 종류인지 적혀 있지 않아 거래할 수 없음").withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            g.setComponentTooltipForNextFrame(ui, lines, mouseX, mouseY);
         }
     }
 
-    /** How many of an item the player can pay with from the 36 main slots; like the server, no filled boxes or bundles. */
-    private int carried(String id) {
+    /** Whether the player can pay for this want besides the stricter ones of the same item; the rule of the server (MarketWants.plan). */
+    private boolean enough(MenuData.ItemView want, List<MenuData.ItemView> wants) {
+        int needed = 0;
+        for (MenuData.ItemView other : wants) {
+            if (other.id().equals(want.id()) && other.kind().equals(want.kind()) && other.least() >= want.least()) {
+                needed += other.n();
+            }
+        }
+        return carried(want) >= needed;
+    }
+
+    /** How many of a wanted item the player can pay with from the 36 main slots; like the server, no filled boxes or bundles and no enchanted gear. */
+    private int carried(MenuData.ItemView want) {
         if (minecraft.player == null) {
             return 0;
         }
@@ -1838,7 +1875,8 @@ public final class PyundleMenuScreen extends Screen {
         var inventory = minecraft.player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && ItemIds.of(stack).equals(id) && !ItemIds.filled(stack)) {
+            if (!stack.isEmpty() && ItemIds.of(stack).equals(want.id()) && ItemKinds.of(stack).equals(want.kind())
+                && ItemKinds.left(stack) >= want.least() && !stack.isEnchanted() && !ItemIds.filled(stack)) {
                 count += stack.getCount();
             }
         }

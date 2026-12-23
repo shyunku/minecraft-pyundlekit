@@ -57,8 +57,20 @@ public record MenuData(
                               boolean hidden, long prog, long goal, String desc) {
     }
 
-    /** An item as the server describes it: id like "minecraft:diamond", count, custom name, enchanted. */
-    public record ItemView(String id, int n, String name, boolean ench, String source, long at) {
+    /**
+     * An item as the server describes it: id like "minecraft:diamond", count, custom name, enchanted. kind and enchs: see
+     * ItemKinds. dur: the least durability a want takes, -1 if it does not wear; left: the durability of a stack, both in percent.
+     */
+    public record ItemView(String id, int n, String name, boolean ench, String source, long at, String kind, int dur, int left, List<String> enchs) {
+        /** A want from before 0.14 that does not say which potion, arrow or book it means. */
+        boolean unclear() {
+            return kind.isEmpty() && ItemKinds.kinded(id);
+        }
+
+        /** The least durability this want takes. */
+        int least() {
+            return dur < 0 ? 100 : dur;
+        }
     }
 
     /** rel: friend, met. req: in (they asked me), out (I asked), denied (they said no today), or empty. */
@@ -258,7 +270,9 @@ public record MenuData(
         for (JsonElement element : array(object, key)) {
             JsonObject item = element.getAsJsonObject();
             list.add(new ItemView(str(item, "id"), Math.max(1, integer(item, "n")), str(item, "name"),
-                item.has("ench") && item.get("ench").getAsBoolean(), str(item, "source"), lng(item, "at")));
+                item.has("ench") && item.get("ench").getAsBoolean(), str(item, "source"), lng(item, "at"), str(item, "kind"),
+                item.has("dur") ? integer(item, "dur") : -1, item.has("left") ? integer(item, "left") : 100,
+                array(item, "enchs").asList().stream().map(JsonElement::getAsString).toList()));
         }
         return list;
     }

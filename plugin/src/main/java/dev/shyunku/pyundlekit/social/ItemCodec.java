@@ -6,13 +6,12 @@ import dev.shyunku.pyundlekit.ore.OreItems;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -42,7 +41,10 @@ public final class ItemCodec {
         return ours == null ? stack.getType().getKey().toString() : OreItems.NS + ":" + ours;
     }
 
-    /** {id, n, name?}: what the client needs to draw the stack and name it. */
+    /**
+     * {id, n, name?, ench?, kind?, enchs?, left?}: what the client needs to draw the stack and name it. kind as in
+     * {@link #kind}, enchs: ["sharpness:5"] of gear or of a book with several, left: durability in percent if worn.
+     */
     public static JsonObject view(ItemStack stack) {
         JsonObject view = new JsonObject();
         String id = itemId(stack);
@@ -56,6 +58,21 @@ public final class ItemCodec {
         if (stack.hasItemMeta() && stack.getItemMeta().hasEnchants()) {
             view.addProperty("ench", true);
         }
+        String kind = kind(stack);
+        if (kind != null) {
+            view.addProperty("kind", kind);
+        }
+        var stored = stack.getData(DataComponentTypes.STORED_ENCHANTMENTS);
+        List<String> enchantments = enchantments(kind == null && stored != null ? stored.enchantments() : stack.getEnchantments());
+        if (!enchantments.isEmpty()) {
+            JsonArray list = new JsonArray();
+            enchantments.forEach(list::add);
+            view.add("enchs", list);
+        }
+        int left = left(stack);
+        if (left < 100) {
+            view.addProperty("left", left);
+        }
         return view;
     }
 
@@ -65,62 +82,6 @@ public final class ItemCodec {
         return array;
     }
 
-    /** "다이아몬드 ×5, 철 주괴 ×32" style summary for logs and chat (vanilla item keys, client translates). */
-    public static String summary(List<ItemStack> stacks) {
-        Map<Material, Integer> counts = new java.util.LinkedHashMap<>();
-        for (ItemStack stack : stacks) {
-            counts.merge(stack.getType(), stack.getAmount(), Integer::sum);
-        }
-        List<String> parts = new ArrayList<>();
-        counts.forEach((material, count) -> parts.add(material.getKey().getKey() + " ×" + count));
-        return String.join(", ", parts);
-    }
-
-    // ---------------------------------------------------------------- wanted items (item id + count)
-
-    /** id as {@link #itemId} gives it. */
-    public record Want(String id, int count) {
-    }
-
-    /** [{id, n, name?}]; name gives the name of one of our items, which the client cannot look up itself. */
-    public static JsonArray wantJson(List<Want> wants, Function<String, String> name) {
-        JsonArray array = new JsonArray();
-        for (Want want : wants) {
-            JsonObject item = new JsonObject();
-            item.addProperty("id", want.id());
-            item.addProperty("n", want.count());
-            if (want.id().startsWith(OreItems.NS + ":")) {
-                item.addProperty("name", name.apply(want.id()));
-            }
-            array.add(item);
-        }
-        return array;
-    }
-
-    public static List<Want> parseWant(JsonArray array) {
-        List<Want> wants = new ArrayList<>();
-        Map<String, Integer> merged = new java.util.LinkedHashMap<>();
-        for (var element : array) {
-            JsonObject item = element.getAsJsonObject();
-            String id = wantId(item.get("id").getAsString());
-            int count = item.get("n").getAsInt();
-            if (id == null || count <= 0) {
-                continue;
-            }
-            merged.merge(id, count, Integer::sum);
-        }
-        merged.forEach((id, count) -> wants.add(new Want(id, Math.min(count, 64 * 36))));
-        return wants;
-    }
-
-    private static String wantId(String raw) {
-        if (raw.startsWith(OreItems.NS + ":")) {
-            return raw;
-        }
-        Material material = Material.matchMaterial(raw);
-        return material == null || !material.isItem() || material.isAir() ? null : material.getKey().toString();
-    }
-
     /** A shulker box or bundle with items in it: never taken as payment, its contents would go along unseen. */
     private static boolean filled(ItemStack stack) {
         var box = stack.getData(DataComponentTypes.CONTAINER);
@@ -128,60 +89,75 @@ public final class ItemCodec {
         return box != null && box.contents().stream().anyMatch(item -> !item.isEmpty()) || bundle != null && !bundle.contents().isEmpty();
     }
 
+    // ---------------------------------------------------------------- paying for a market offer
+
     /**
-     * A want names an item as new: worn gear does not pass for it, and enchanted gear is not taken by mistake. The
-     * window can only show the plain item, so neither side would know.
+     * Which potion, arrow or book it is: "strong_swiftness", "sharpness:5". Null for any other item, and for one that
+     * a want cannot name: a potion with effects or a colour of its own, a book with several enchantments.
      */
-    private static boolean countsAsNew(ItemStack stack) {
-        Integer damage = stack.getData(DataComponentTypes.DAMAGE);
-        return (damage == null || damage <= 0) && stack.getEnchantments().isEmpty();
+    static String kind(ItemStack stack) {
+        if (stack.getType() == Material.ENCHANTED_BOOK) {
+            var stored = stack.getData(DataComponentTypes.STORED_ENCHANTMENTS);
+            return stored == null || stored.enchantments().size() != 1 ? null : enchantments(stored.enchantments()).getFirst();
+        }
+        var potion = stack.getData(DataComponentTypes.POTION_CONTENTS);
+        return potion == null || potion.potion() == null || potion.customColor() != null || !potion.customEffects().isEmpty()
+            || !MarketWants.kinded(itemId(stack)) ? null : shortKey(potion.potion().getKey());
     }
 
-    /** How many of each item the player can pay with from the 36 main slots. */
-    public static Map<String, Integer> carried(Player player) {
-        Map<String, Integer> counts = new HashMap<>();
+    /** ["sharpness:5"]. */
+    private static List<String> enchantments(Map<Enchantment, Integer> enchantments) {
+        return enchantments.entrySet().stream().map(entry -> shortKey(entry.getKey().getKey()) + ":" + entry.getValue()).sorted().toList();
+    }
+
+    private static String shortKey(NamespacedKey key) {
+        return key.getNamespace().equals(NamespacedKey.MINECRAFT) ? key.getKey() : key.toString();
+    }
+
+    static boolean wears(ItemStack stack) {
+        Integer max = stack.getData(DataComponentTypes.MAX_DAMAGE);
+        return max != null && max > 0 && !stack.hasData(DataComponentTypes.UNBREAKABLE);
+    }
+
+    /** Durability in percent, 100 if it does not wear. */
+    private static int left(ItemStack stack) {
+        Integer damage = stack.getData(DataComponentTypes.DAMAGE);
+        return damage == null || !wears(stack) ? 100 : MarketWants.left(damage, stack.getData(DataComponentTypes.MAX_DAMAGE));
+    }
+
+    /**
+     * What the player can pay with from the 36 main slots. Enchanted gear is never taken: a want cannot ask for it,
+     * so neither side would know.
+     */
+    private static List<MarketWants.Held> held(Player player) {
+        List<MarketWants.Held> held = new ArrayList<>();
         PlayerInventory inventory = player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack != null && !stack.getType().isAir() && !filled(stack) && countsAsNew(stack)) {
-                counts.merge(itemId(stack), stack.getAmount(), Integer::sum);
+            if (stack != null && !stack.getType().isAir() && !filled(stack) && stack.getEnchantments().isEmpty()) {
+                boolean named = stack.hasItemMeta() && stack.getItemMeta().hasDisplayName();
+                held.add(new MarketWants.Held(slot, itemId(stack), kind(stack), left(stack), stack.getAmount(), named));
             }
         }
-        return counts;
+        return held;
     }
 
-    public static boolean has(Player player, List<Want> wants) {
-        Map<String, Integer> counts = carried(player);
-        return wants.stream().allMatch(want -> counts.getOrDefault(want.id(), 0) >= want.count());
+    static boolean has(Player player, List<MarketWants.Want> wants) {
+        return MarketWants.plan(held(player), wants) != null;
     }
 
-    /** Removes the wanted items, unnamed stacks first; returns what was taken. Call has() first. */
-    public static List<ItemStack> take(Player player, List<Want> wants) {
+    /** Removes the wanted items and returns what was taken. Call has() first. */
+    static List<ItemStack> take(Player player, List<MarketWants.Want> wants) {
         PlayerInventory inventory = player.getInventory();
         List<ItemStack> taken = new ArrayList<>();
-        for (Want want : wants) {
-            int left = want.count();
-            for (int pass = 0; pass < 2 && left > 0; pass++) {
-                for (int slot = 0; slot < 36 && left > 0; slot++) {
-                    ItemStack stack = inventory.getItem(slot);
-                    if (stack == null || stack.getType().isAir() || !itemId(stack).equals(want.id()) || filled(stack)
-                        || !countsAsNew(stack)) {
-                        continue;
-                    }
-                    boolean plain = !stack.hasItemMeta() || !stack.getItemMeta().hasDisplayName();
-                    if (pass == 0 && !plain) {
-                        continue;
-                    }
-                    int use = Math.min(left, stack.getAmount());
-                    ItemStack part = stack.clone();
-                    part.setAmount(use);
-                    taken.add(part);
-                    stack.setAmount(stack.getAmount() - use);
-                    inventory.setItem(slot, stack.getAmount() <= 0 ? null : stack);
-                    left -= use;
-                }
-            }
-        }
+        MarketWants.plan(held(player), wants).forEach((slot, use) -> {
+            ItemStack stack = inventory.getItem(slot);
+            ItemStack part = stack.clone();
+            part.setAmount(use);
+            taken.add(part);
+            stack.setAmount(stack.getAmount() - use);
+            inventory.setItem(slot, stack.getAmount() <= 0 ? null : stack);
+        });
         return taken;
     }
 }

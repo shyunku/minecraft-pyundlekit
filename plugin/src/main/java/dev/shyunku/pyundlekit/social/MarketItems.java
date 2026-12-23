@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.ore.OreItems;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -11,6 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -74,7 +80,7 @@ final class MarketItems {
         return ids;
     }
 
-    /** [{a: vanilla item it follows, id, n: name}] of the items this server has. */
+    /** [{a: vanilla item it follows, id, n: name, wears?}] of the items this server has. */
     JsonArray list() {
         JsonArray list = new JsonArray();
         Set<String> placed = new HashSet<>();
@@ -99,18 +105,53 @@ final class MarketItems {
             item.addProperty("a", anchor);
             item.addProperty("id", id);
             item.addProperty("n", name);
+            if (wears("pyundlekit:" + id)) {
+                item.addProperty("wears", true);
+            }
             list.add(item);
         }
     }
 
     /** The name of one of our items ("pyundlekit:jerky" or "jerky"), or null if the server has none. */
     String name(String id) {
-        ItemStack stack = plugin.items().one(id.startsWith(OreItems.NS + ":") ? id.substring(OreItems.NS.length() + 1) : id, 1);
+        ItemStack stack = ours(id);
         return stack == null ? null : PlainTextComponentSerializer.plainText().serialize(stack.effectiveName());
     }
 
-    /** Whether an item id of a wanted item exists: any vanilla item (already checked), or one of ours. */
-    boolean known(String id) {
-        return !id.startsWith(OreItems.NS + ":") || name(id) != null;
+    private ItemStack ours(String id) {
+        return plugin.items().one(id.startsWith(OreItems.NS + ":") ? id.substring(OreItems.NS.length() + 1) : id, 1);
+    }
+
+    private static Material vanilla(String id) {
+        Material material = Material.matchMaterial(id);
+        return material == null || !material.isItem() || material.isAir() ? null : material;
+    }
+
+    /** Whether the item of a want exists, and its kind too. A want without its kind passes here. */
+    boolean known(MarketWants.Want want) {
+        if (want.id().startsWith(OreItems.NS + ":")) {
+            return ours(want.id()) != null;
+        }
+        return vanilla(want.id()) != null && (want.kind() == null || knownKind(want.id(), want.kind()));
+    }
+
+    private static boolean knownKind(String id, String kind) {
+        if (!id.equals("minecraft:enchanted_book")) {
+            NamespacedKey key = NamespacedKey.fromString(kind);
+            // nobody can get the potion of luck in survival
+            return key != null && !kind.equals("luck") && Registry.POTION.get(key) != null;
+        }
+        int colon = kind.lastIndexOf(':');
+        NamespacedKey key = colon <= 0 ? null : NamespacedKey.fromString(kind.substring(0, colon));
+        Enchantment enchantment = key == null ? null : RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key);
+        String level = kind.substring(colon + 1);
+        return enchantment != null && level.matches("[1-9]\\d{0,2}") && Integer.parseInt(level) >= enchantment.getStartLevel()
+            && Integer.parseInt(level) <= enchantment.getMaxLevel();
+    }
+
+    /** Whether a want of the item can ask for a durability. */
+    boolean wears(String id) {
+        ItemStack stack = id.startsWith(OreItems.NS + ":") ? ours(id) : vanilla(id) == null ? null : new ItemStack(vanilla(id));
+        return stack != null && ItemCodec.wears(stack);
     }
 }
