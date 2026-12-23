@@ -5,23 +5,33 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Trident;
 import org.bukkit.generator.ChunkGenerator;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -47,9 +57,12 @@ public final class ArenaWorld {
     private final JavaPlugin plugin;
     private World world;
     private final Set<Integer> used = new HashSet<>();
+    /** On an item lying in the arena: the player who threw it down. */
+    private final NamespacedKey thrownBy;
 
     public ArenaWorld(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.thrownBy = new NamespacedKey(plugin, "arena_thrown_by");
     }
 
     /** Deletes what the last run left and makes the world again. */
@@ -173,13 +186,49 @@ public final class ArenaWorld {
         return task[0];
     }
 
+    /**
+     * Remembers who threw an item down, so it goes back to them when the arena closes. Until then it lies where it is:
+     * no lava, blast or five minutes take it, and it stays apart from other players' items (items that never age do not merge).
+     */
+    void thrown(Item item, UUID by) {
+        item.getPersistentDataContainer().set(thrownBy, PersistentDataType.STRING, by.toString());
+        item.setUnlimitedLifetime(true);
+        item.setInvulnerable(true);
+    }
+
+    /** Takes out of the slot what players threw down and nobody picked up (tridents too), by who threw it. */
+    Map<UUID, List<ItemStack>> takeThrown(int slot, int radius, int height) {
+        Map<UUID, List<ItemStack>> found = new LinkedHashMap<>();
+        for (Entity e : inSlot(slot, radius, height)) {
+            UUID by = null;
+            ItemStack stack = null;
+            if (e instanceof Item item) {
+                String id = item.getPersistentDataContainer().get(thrownBy, PersistentDataType.STRING);
+                by = id == null ? null : UUID.fromString(id);
+                stack = item.getItemStack();
+            } else if (e instanceof Trident trident && trident.getPickupStatus() == AbstractArrow.PickupStatus.ALLOWED) {
+                by = trident.getOwnerUniqueId();
+                stack = trident.getItemStack();
+            }
+            if (by != null) {
+                e.remove();
+                found.computeIfAbsent(by, k -> new ArrayList<>()).add(stack);
+            }
+        }
+        return found;
+    }
+
+    private Collection<Entity> inSlot(int slot, int radius, int height) {
+        return world.getNearbyEntities(center(slot), radius + 5, height + 8, radius + 5);
+    }
+
     /** Clears the slot's blocks and anything left in it, then frees the slot. */
     public void clear(int slot, int radius, int height) {
         Location c = center(slot);
         int cx = c.getBlockX();
         int cz = c.getBlockZ();
         int r1 = radius + 1;
-        for (Entity e : world.getNearbyEntities(c, r1 + 4, height + 8, r1 + 4)) {
+        for (Entity e : inSlot(slot, radius, height)) {
             if (!(e instanceof Player)) {
                 e.remove();
             }

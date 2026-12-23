@@ -676,6 +676,20 @@ public final class BossService implements Listener {
         }
     }
 
+    /** What players threw down in an arena, back to each of them (kept for those who are away or dead). */
+    void returnThrown(Map<UUID, List<ItemStack>> thrown) {
+        thrown.forEach((who, items) -> {
+            Player p = Bukkit.getPlayer(who);
+            if (p != null && !p.isDead()) {
+                p.sendMessage(Component.text("아레나 바닥에 둔 물건을 돌려받았습니다.", NamedTextColor.GRAY));
+                give(p, items);
+                SocialService.save(p);
+            } else {
+                addPending(who, items, 0);
+            }
+        });
+    }
+
     private void addPending(UUID who, List<ItemStack> items, int xp) {
         String key = who.toString();
         List<String> list = new ArrayList<>(data.getStringList("pending." + key + ".items"));
@@ -735,7 +749,7 @@ public final class BossService implements Listener {
         List<ItemStack> left = fit(p, items);
         if (!left.isEmpty()) {
             keep(p.getUniqueId(), left);
-            p.sendMessage(Component.text("가방이 꽉 차서 보상 " + left.size() + "칸 분량을 보관합니다. 빈칸이 생기면 바로 넣어 드립니다.",
+            p.sendMessage(Component.text("가방이 꽉 차서 물건 " + left.size() + "칸 분량을 보관합니다. 빈칸이 생기면 바로 넣어 드립니다.",
                 NamedTextColor.YELLOW));
         }
     }
@@ -1008,6 +1022,23 @@ public final class BossService implements Listener {
     public void onArenaPlace(org.bukkit.event.block.BlockPlaceEvent event) {
         if (ArenaWorld.is(event.getBlock().getWorld()) && !bypass(event.getPlayer())) {
             event.setCancelled(true);
+        }
+    }
+
+    /** What a player throws down goes back to them when the arena closes. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onArenaDrop(org.bukkit.event.player.PlayerDropItemEvent event) {
+        if (ArenaWorld.is(event.getPlayer().getWorld())) {
+            arenaWorld.thrown(event.getItemDrop(), event.getPlayer().getUniqueId());
+        }
+    }
+
+    /** A loyal trident that finds its thrower down (a spectator) turns into an item. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onArenaTridentDrop(org.bukkit.event.entity.EntityDropItemEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.Trident trident && ArenaWorld.is(trident.getWorld())
+            && trident.getOwnerUniqueId() != null) {
+            arenaWorld.thrown(event.getItemDrop(), trident.getOwnerUniqueId());
         }
     }
 

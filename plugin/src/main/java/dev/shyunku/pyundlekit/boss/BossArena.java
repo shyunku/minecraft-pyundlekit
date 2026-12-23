@@ -549,6 +549,7 @@ public final class BossArena {
             }
         }
         service.closeArena(this);
+        service.returnThrown(arenaWorld.takeThrown(slot, settings.arenaRadius(), settings.arenaHeight));
         arenaWorld.clear(slot, settings.arenaRadius(), settings.arenaHeight);
     }
 
