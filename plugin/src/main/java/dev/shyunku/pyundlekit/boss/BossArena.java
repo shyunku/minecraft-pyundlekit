@@ -418,8 +418,8 @@ public final class BossArena {
 
     /**
      * Leaves the run on the spot (#36, owner 2026-12-21: a quick way out when giving up or after the end). After the end
-     * or while watching it is at once; during the fight it asks once more (the seal stays spent and there is no coming
-     * back to this run). The last one out fails the run.
+     * or with no life left it is at once; during the fight it asks once more (the seal stays spent, there is no coming
+     * back to this run, and whoever gives up gets no reward even if the others win). The last one out fails the run.
      */
     void leave(Player p, boolean confirmed) {
         Entry e = entries.get(p.getUniqueId());
@@ -430,12 +430,13 @@ public final class BossArena {
             p.sendMessage(Component.text("전투가 시작된 뒤에 나갈 수 있습니다.", NamedTextColor.GRAY));
             return;
         }
-        boolean watching = e.down || e.lives <= 0;
-        if (state == State.FIGHT && !watching && !confirmed) {
+        // the boss may be dead already (its death animation is playing): nothing to give up then
+        boolean givesUp = state == State.FIGHT && e.lives > 0 && (fight == null || !fight.ended());
+        if (givesUp && !confirmed) {
             Long asked = leaveAsked.get(p.getUniqueId());
             if (asked == null || System.currentTimeMillis() - asked > 10_000) {
                 leaveAsked.put(p.getUniqueId(), System.currentTimeMillis());
-                p.sendMessage(Component.text("나가면 이번 판엔 다시 못 들어가고 인장은 돌아오지 않습니다. ", NamedTextColor.YELLOW)
+                p.sendMessage(Component.text("포기하면 보상도 인장도 받지 못하고, 이번 판엔 다시 들어올 수 없습니다. ", NamedTextColor.YELLOW)
                     .append(Component.text("[정말 나가기]", NamedTextColor.RED)
                         .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/boss leave confirm")))
                     .append(Component.text(" (10초 안에 한 번 더 눌러도 나감)", NamedTextColor.GRAY)));
@@ -448,10 +449,13 @@ public final class BossArena {
             e.respawn.cancel();
         }
         if (fight != null) {
-            fight.log("%s left the arena", e.name);
+            if (givesUp) {
+                fight.giveUp(p);
+            }
+            fight.log("%s %s", e.name, givesUp ? "gave up" : "left the arena");
         }
         service.sendHome(p);
-        p.sendMessage(Component.text("아레나에서 나왔습니다.", NamedTextColor.GRAY));
+        p.sendMessage(Component.text(givesUp ? "포기하고 아레나에서 나왔습니다. 이번 판 보상은 없습니다." : "아레나에서 나왔습니다.", NamedTextColor.GRAY));
         for (Player o : online()) {
             o.sendMessage(Component.text(e.name + " 님이 아레나에서 나갔습니다.", NamedTextColor.GRAY));
         }

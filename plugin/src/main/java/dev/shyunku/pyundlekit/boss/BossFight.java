@@ -59,6 +59,13 @@ public final class BossFight {
         public double damage;
         public int activeSeconds;
         public boolean contributor;
+        /** Gave up in the arena: no reward, whatever they did before (owner 2026-12-23). */
+        public boolean gaveUp;
+
+        /** Gets a reward when the boss falls. */
+        boolean rewarded() {
+            return contributor && !gaveUp;
+        }
 
         Part(UUID id, String name) {
             this.id = id;
@@ -894,10 +901,16 @@ public final class BossFight {
         return new ArrayList<>(parts.values());
     }
 
+    /** A player gives up: nothing for them when the boss falls. */
+    void giveUp(Player p) {
+        part(p).gaveUp = true;
+    }
+
+    /** Who gets a reward: took part and did not give up. */
     public List<Part> contributors() {
         List<Part> list = new ArrayList<>();
         for (Part p : parts.values()) {
-            if (p.contributor) {
+            if (p.rewarded()) {
                 list.add(p);
             }
         }

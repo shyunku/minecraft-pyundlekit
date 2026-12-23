@@ -656,7 +656,7 @@ public final class BossService implements Listener {
             }
         }
         for (BossFight.Part part : fight.parts()) {
-            if (!part.contributor) {
+            if (!part.contributor && !part.gaveUp) {
                 Player p = Bukkit.getPlayer(part.id);
                 if (p != null) {
                     p.sendMessage(Component.text("참가 조건(피해 5% 또는 경기장 안 30초)을 채우지 못해 보상이 없습니다.", NamedTextColor.GRAY));
@@ -1249,7 +1249,7 @@ public final class BossService implements Listener {
                     sender.sendMessage(Component.text(fight.info(), NamedTextColor.YELLOW));
                     for (BossFight.Part part : fight.parts()) {
                         sender.sendMessage(Component.text(String.format(" - %s 피해 %.0f, 경기장 %d초%s", part.name, part.damage,
-                            part.activeSeconds, part.contributor ? ", 참가" : ""), NamedTextColor.GRAY));
+                            part.activeSeconds, part.gaveUp ? ", 포기" : part.contributor ? ", 참가" : ""), NamedTextColor.GRAY));
                     }
                 }
             }
