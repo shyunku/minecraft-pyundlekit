@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The market offer window (#62) against the local test server. "chest": the same random clicks, drags and keys
  * on a real chest and on the window must leave the same items in every slot after each step. "use": posting,
- * changing, cancelling, and getting the items back however the window closes. Runs only with PYUNDLE_MARKET_LIVE
- * (host:port); PYUNDLE_MARKET_PART picks one part; "stop" stops the server with items in the window. The test account must be an operator.
+ * changing, cancelling, and getting the items back however the window closes. "kinds": potions, arrows and books
+ * by kind, and worn gear (#75). Runs only with PYUNDLE_MARKET_LIVE (host:port); PYUNDLE_MARKET_PART picks one part; "stop" stops the server with items in the window. The test account must be an operator.
  */
 public final class MarketWindowLiveTest implements FabricClientGameTest {
     /** Elite and boss items (#36), added to the list of the mock later: item -> the one right before it. */
@@ -85,7 +85,7 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
         command("effect give @s minecraft:resistance 600 4 true");
         command("tp @s 40.5 -60 40.5 0 0");
         AssertionError failed = null;
-        for (String name : List.of("chest", "use", "rules", "bot", "stop")) {
+        for (String name : List.of("chest", "use", "rules", "kinds", "bot", "stop")) {
             if (part.isEmpty() ? name.equals("bot") || name.equals("stop") : !part.equals(name)) {
                 continue;
             }
@@ -97,6 +97,8 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
                     use();
                 } else if (name.equals("rules")) {
                     rules();
+                } else if (name.equals("kinds")) {
+                    kinds();
                 } else if (name.equals("bot")) {
                     bot();
                 } else {
@@ -627,6 +629,335 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
         context.runOnClient(client -> client.player.closeContainer());
     }
 
+    // ---------------------------------------------------------------- kinds and durability (#75)
+
+    private static final String SWORD = "{\"id\":\"minecraft:diamond_sword\",\"n\":1,\"dur\":%d}";
+    private static final String SELLER = "00000000-0000-3000-8000-000000000075";
+
+    private static String kind(String item, String kind) {
+        return "{\"id\":\"minecraft:" + item + "\",\"n\":1,\"kind\":\"" + kind + "\"}";
+    }
+
+    private static String potion(String item, String kind) {
+        return item + "[potion_contents={potion:\"minecraft:" + kind + "\"}] 1";
+    }
+
+    private void kinds() {
+        sql("DELETE FROM market_offers WHERE owner='" + SELLER + "'");
+        sql("DELETE FROM inbox WHERE player='" + SELLER + "'");
+        for (MenuData.Offer offer : mine()) {
+            if ("open".equals(offer.status())) {
+                market("delete", offer.id());
+            }
+        }
+        command("clear @s");
+        String[] start = ("diamond_sword[damage=624] 1,diamond_pickaxe[damage=187] 1,torch 43,bread 16,oak_log 64,cobblestone 64,water_bucket 1,,,iron_ingot 20,coal 37,,"
+            + "emerald 8,redstone 64,lapis_lazuli 26,wheat 48,carrot 31,leather 9,,cobblestone 64,cobblestone 51,sand 64,glass 24,string 17,gunpowder 11,bone 28,,"
+            + "ender_pearl 5,book 12," + potion("potion", "strong_swiftness") + ",arrow 64,diamond 12," + potion("potion", "water")
+            + ",enchanted_book[stored_enchantments={efficiency:3}] 1,oak_log 32,").split(",");
+        for (int i = 0; i < start.length; i++) {
+            if (!start[i].isEmpty()) {
+                give(i, start[i]);
+            }
+        }
+        context.waitTicks(10);
+
+        // the list and the search
+        openWindow(0);
+        List<String> list = list();
+        for (String item : List.of("potion", "splash_potion", "lingering_potion", "tipped_arrow", "enchanted_book")) {
+            long count = ids(list).stream().filter(id -> id.startsWith("minecraft:" + item + "/")).count();
+            check(count == (item.equals("enchanted_book") ? 128 : 45) && !ids(list).contains("minecraft:" + item), count + " kinds of " + item);
+        }
+        check(list.stream().noneMatch(line -> line.contains("/luck ")), "no potion of luck");
+        check(list.contains("minecraft:potion/strong_swiftness 신속의 물약") && list.contains("minecraft:tipped_arrow/long_poison 독 화살"), "the names of the game");
+        clickAt("search", 0, LEFT, 0);
+        type("신속");
+        check(list().size() == 15, "신속: 12 potions and arrows, 3 books: " + list());
+        hover("list", 2);
+        shot("kinds-search");
+        search("날카로움 5");
+        check(ids(list()).equals(List.of("minecraft:enchanted_book/sharpness:5")), "날카로움 5: " + list());
+        search("날카로움");
+        check(ids(list()).size() == 5, "날카로움: " + list());
+        search("속도 증가 ii");
+        check(ids(list()).stream().allMatch(id -> id.contains("strong_swiftness")) && list().size() == 4, "by the effect: " + list());
+        search("");
+
+        // choosing: the button goes through the four steps both ways and is there for gear only
+        want(list, "minecraft:diamond_sword", 0);
+        List<String> steps = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            steps.add(wants().getFirst().substring("minecraft:diamond_sword 1".length()));
+            clickAt("wear", 0, LEFT, 0);
+        }
+        check(steps.equals(List.of("", " 75%", " 50%", " 0%")) && wants().equals(List.of("minecraft:diamond_sword 1")), "100, 75, 50, any and new again: " + steps);
+        clickAt("wear", 0, RIGHT, 0);
+        check(wants().equals(List.of("minecraft:diamond_sword 1 0%")), "a right click goes back");
+        hover("wear", 0);
+        shot("kinds-any");
+        hover("want", 0);
+        shot("kinds-any-tip");
+        clickAt("wear", 0, RIGHT, 0);
+        clickAt("wear", 0, RIGHT, 0);
+        want(list, "minecraft:potion/strong_swiftness", 0);
+        context.getInput().typeChars("3");
+        clickAt("wear", 0, LEFT, 0);
+        check(wants().equals(List.of("minecraft:diamond_sword 1 75%", "minecraft:potion/strong_swiftness 3")), "a potion has no durability to choose: " + wants());
+        want(list, "minecraft:enchanted_book/sharpness:5", 0);
+        want(list, "minecraft:diamond_sword", 0);
+        check(wants().equals(List.of("minecraft:diamond_sword 2 75%", "minecraft:potion/strong_swiftness 3", "minecraft:enchanted_book/sharpness:5 1")),
+            "the same item again counts up: " + wants());
+        clickAt("minus", 0, LEFT, 0);
+
+        // the picture of the mock, at its size
+        clickAt("slot", slotOf("minecraft:diamond"), LEFT, SHIFT);
+        clickAt("slot", 9 + 25, LEFT, SHIFT);
+        clickAt("want", 0, LEFT, 0);
+        int potion = ids(list).indexOf("minecraft:potion/water");
+        context.runOnClient(client -> screen(client).testScrollTo(potion / 9 - 3));
+        context.getInput().setCursorPos(2, 2);
+        shot("kinds-window");
+        int book = ids(list).indexOf("minecraft:enchanted_book/sharpness:5");
+        int row = context.computeOnClient(client -> screen(client).testScrollTo(book / 9 - 4));
+        hover("list", book - row * 9);
+        shot("kinds-books");
+        context.runOnClient(client -> screen(client).testScrollTo(potion / 9 - 3));
+        hover("want", 0);
+        shot("kinds-want-tip");
+        for (int[] size : new int[][] {{1280, 720, 3}, {1024, 768, 3}, {1920, 1080, 4}, {854, 480, 2}, {640, 480, 2}}) {
+            scale(size[0], size[1], size[2]);
+            shot("kinds-size-" + size[0] + "-" + size[2]);
+        }
+        scale(1280, 720, 2);
+        clickAt("post", 0, LEFT, 0);
+        waitScreen(screen -> screen instanceof PyundleMenuScreen, "posted");
+        MenuData.Offer offer = mine().getFirst();
+        check(offer.want().stream().map(w -> w.id() + "/" + w.kind() + " " + w.n() + " " + w.dur()).toList().equals(List.of("minecraft:diamond_sword/ 1 75",
+            "minecraft:potion/strong_swiftness 3 -1", "minecraft:enchanted_book/sharpness:5 1 -1")), "posted " + offer.want());
+        long id = offer.id();
+        String logged = select("SELECT b_items FROM trades WHERE kind='market' ORDER BY id DESC LIMIT 1");
+        check(logged.contains("\"dur\":75") && logged.contains("\"kind\":\"strong_swiftness\"") && logged.contains("\"kind\":\"sharpness:5\""), "the trade record: " + logged);
+
+        // changing it
+        openWindow(id);
+        check(wants().equals(List.of("minecraft:diamond_sword 1 75%", "minecraft:potion/strong_swiftness 3", "minecraft:enchanted_book/sharpness:5 1")), "filled in: " + wants());
+        clickAt("want", 0, LEFT, 0);
+        clickAt("wear", 0, LEFT, 0);
+        clickAt("want", 1, RIGHT, 0);
+        clickAt("post", 0, LEFT, 0);
+        waitScreen(screen -> screen instanceof PyundleMenuScreen, "changed");
+        offer = mine().getFirst();
+        check(offer.want().stream().map(w -> w.id() + "/" + w.kind() + " " + w.n() + " " + w.dur()).toList().equals(List.of("minecraft:diamond_sword/ 1 50",
+            "minecraft:enchanted_book/sharpness:5 1 -1")), "changed to " + offer.want());
+
+        // what the server makes of odd requests
+        openWindow(id);
+        submit("[" + kind("potion", "luck") + "," + kind("potion", "nope") + "," + kind("enchanted_book", "sharpness:6") + "," + kind("enchanted_book", "sharpness:0") + ","
+            + kind("enchanted_book", "sharpness") + "," + kind("enchanted_book", ":::") + "]");
+        check(context.computeOnClient(client -> client.gui.screen() instanceof MarketPostScreen), "kinds that do not exist are refused");
+        submit("[{\"id\":\"minecraft:potion\",\"n\":1},{\"id\":\"minecraft:apple\",\"n\":1}]");
+        check(context.computeOnClient(client -> client.gui.screen() instanceof MarketPostScreen), "a potion without a kind is refused");
+        submit("[" + SWORD.formatted(75) + "," + SWORD.formatted(75) + "," + SWORD.formatted(100) + "," + SWORD.formatted(33) + ",{\"id\":\"minecraft:apple\",\"n\":1,\"dur\":50},"
+            + kind("potion", "poison") + "," + kind("potion", "poison") + "," + kind("potion", "long_poison") + "]");
+        offer = mine().getFirst();
+        check(offer.want().stream().map(w -> w.id() + "/" + w.kind() + " " + w.n() + " " + w.dur()).toList().equals(List.of("minecraft:diamond_sword/ 2 75",
+            "minecraft:diamond_sword/ 2 100", "minecraft:apple/ 1 -1", "minecraft:potion/poison 2 -1", "minecraft:potion/long_poison 1 -1")), "equal wants become one: " + offer.want());
+
+        // paying: the button of the mod and the server have to agree each time
+        sql("UPDATE market_offers SET owner='" + SELLER + "' WHERE id=" + id);
+        // 1561: 390 worn off is 75 %, 391 is 74 %; 780 is 50 %, 781 is 49 %
+        pays(id, SWORD.formatted(100), true, "diamond_sword 1");
+        pays(id, SWORD.formatted(100), false, "diamond_sword[damage=1] 1");
+        pays(id, SWORD.formatted(75), true, "diamond_sword[damage=390] 1");
+        pays(id, SWORD.formatted(75), false, "diamond_sword[damage=391] 1");
+        pays(id, SWORD.formatted(50), true, "diamond_sword[damage=780] 1");
+        pays(id, SWORD.formatted(50), false, "diamond_sword[damage=781] 1");
+        pays(id, SWORD.formatted(0), true, "diamond_sword[damage=1560] 1");
+        pays(id, SWORD.formatted(0), false, "diamond_sword[enchantments={sharpness:1}] 1");
+        pays(id, SWORD.formatted(0), false, "iron_sword 1", "stick 64");
+        pays(id, "{\"id\":\"minecraft:diamond_sword\",\"n\":1}", false, "diamond_sword[damage=1] 1");
+        pays(id, "{\"id\":\"minecraft:diamond_sword\",\"n\":1}", true, "diamond_sword 1");
+        pays(id, SWORD.formatted(100) + "," + SWORD.formatted(0), false, "diamond_sword 1", "stick 1");
+        pays(id, SWORD.formatted(0) + "," + SWORD.formatted(100), true, "diamond_sword 1", "diamond_sword[damage=1000] 1");
+        pays(id, SWORD.formatted(0) + "," + SWORD.formatted(100), false, "diamond_sword[damage=1000] 1", "diamond_sword[damage=1] 1");
+        pays(id, kind("potion", "strong_swiftness"), false, potion("potion", "water"), potion("potion", "swiftness"), potion("potion", "long_swiftness"),
+            potion("splash_potion", "strong_swiftness"), "potion 1", "potion[potion_contents={potion:\"minecraft:strong_swiftness\",custom_color:255}] 1", "glass_bottle 1");
+        pays(id, kind("potion", "strong_swiftness"), true, potion("potion", "water"), potion("potion", "strong_swiftness"));
+        pays(id, kind("tipped_arrow", "poison"), false, potion("tipped_arrow", "long_poison"), "arrow 64");
+        pays(id, kind("tipped_arrow", "poison"), true, potion("tipped_arrow", "poison"));
+        pays(id, kind("enchanted_book", "sharpness:5"), false, "enchanted_book[stored_enchantments={sharpness:4}] 1",
+            "enchanted_book[stored_enchantments={sharpness:5,unbreaking:3}] 1", "enchanted_book 1", "book 1");
+        pays(id, kind("enchanted_book", "sharpness:5"), true, "enchanted_book[stored_enchantments={sharpness:5}] 1");
+        pays(id, "{\"id\":\"minecraft:shulker_box\",\"n\":1}", false, "shulker_box[container=[{slot:0,item:{id:\"minecraft:dirt\"}}]] 1");
+        pays(id, "{\"id\":\"minecraft:shulker_box\",\"n\":1}", true, "shulker_box 1");
+
+        // the most worn one that is good enough goes, a named one last
+        pays(id, SWORD.formatted(75), true, "diamond_sword 1", "diamond_sword[damage=300] 1", "diamond_sword[damage=391] 1", "diamond_sword[damage=1500] 1");
+        check(swords().equals(List.of(0, 391, 1500)), "the sword with 80 % went: " + swords());
+        pays(id, SWORD.formatted(0), true, "diamond_sword[damage=100] 1", "diamond_sword[damage=1500,custom_name=\"mine\"] 1", "diamond_sword[damage=700] 1");
+        check(swords().equals(List.of(100, 1500)), "the named one stays: " + swords());
+        String paid = select("SELECT view FROM inbox WHERE player='" + SELLER + "' ORDER BY id DESC LIMIT 1");
+        check(paid.contains("\"left\":55"), "the seller gets the worn one: " + paid);
+
+        // gear of ours
+        String astrite = "{\"id\":\"pyundlekit:astrite_sword\",\"n\":1,\"dur\":%d}";
+        for (int[] at : new int[][] {{75, 80, 1}, {75, 60, 0}, {100, 100, 1}, {100, 99, 0}, {0, 10, 1}}) {
+            offerOf(id, astrite.formatted(at[0]));
+            command("clear @s");
+            command("pyundle ore give astrite_sword 1");
+            context.waitTicks(4);
+            command("item modify entity @s hotbar.0 {type:\"minecraft:set_damage\",damage:" + at[1] / 100.0 + "}");
+            context.waitTicks(4);
+            check(buy(id) == (at[2] == 1), "astrite sword of " + at[1] + " % for " + at[0] + ": " + (at[2] == 1));
+        }
+
+        // an offer from before: blocked, and its items are safe with the owner
+        offerOf(id, "{\"id\":\"minecraft:potion\",\"n\":1}");
+        command("clear @s");
+        give(0, potion("potion", "water"));
+        give(1, potion("potion", "healing"));
+        context.waitTicks(5);
+        check(!buy(id) && total("minecraft:potion").equals("2"), "nobody can take a potion offer that names no kind");
+        String deposit = select("SELECT give FROM market_offers WHERE id=" + id);
+        sql("UPDATE market_offers SET owner='" + context.computeOnClient(client -> client.player.getUUID().toString()) + "' WHERE id=" + id);
+        check("open".equals(mine().getFirst().status()) && mine().getFirst().want().getFirst().kind().isEmpty(), "the owner still has it");
+        shot("kinds-old-mine");
+        openWindow(id);
+        clickAt("post", 0, LEFT, 0);
+        context.waitTicks(6);
+        check(context.computeOnClient(client -> client.gui.screen() instanceof MarketPostScreen), "it cannot be saved like that");
+        hover("want", 0);
+        shot("kinds-old-tip");
+        clickAt("want", 0, RIGHT, 0);
+        want(list, "minecraft:potion/healing", 0);
+        clickAt("post", 0, LEFT, 0);
+        waitScreen(screen -> screen instanceof PyundleMenuScreen, "saved with a kind");
+        check(mine().getFirst().want().getFirst().kind().equals("healing") && deposit.equals(select("SELECT give FROM market_offers WHERE id=" + id)), "the items in it stayed");
+        sql("UPDATE market_offers SET want='[{\"id\":\"minecraft:enchanted_book\",\"n\":1}]' WHERE id=" + id);
+        command("clear @s");
+        market("delete", id);
+        context.waitTicks(6);
+        check(total().equals("{minecraft:diamond=12, minecraft:oak_log=32}"), "deleting an old offer gives everything back: " + total());
+        marketPicture();
+    }
+
+    /** The market tab of the mock, with one more offer that gives enchanted and worn things. */
+    private void marketPicture() {
+        String[][] offers = {
+            {"enchanted_book[stored_enchantments={sharpness:5,unbreaking:3}] 1;" + potion("splash_potion", "strong_healing") + ";diamond_sword[enchantments={looting:3},damage=600] 1",
+                "{\"id\":\"pyundlekit:pistol\",\"n\":1,\"dur\":50}"},
+            {"bread 16", "{\"id\":\"minecraft:diamond_shovel\",\"n\":1,\"dur\":75}," + kind("tipped_arrow", "long_poison").replace("\"n\":1", "\"n\":16")},
+            {"diamond_chestplate 1", kind("enchanted_book", "mending:1") + ",{\"id\":\"minecraft:elytra\",\"n\":1,\"dur\":0}"},
+            {"gold_ingot 32", kind("potion", "strong_swiftness")},
+            {"emerald 12", "{\"id\":\"minecraft:diamond_pickaxe\",\"n\":1,\"dur\":100},{\"id\":\"minecraft:iron_ingot\",\"n\":20}"},
+            {"diamond 8", SWORD.formatted(50)}};
+        for (String[] offer : offers) {
+            command("clear @s");
+            String[] items = offer[0].split(";");
+            for (int i = 0; i < items.length; i++) {
+                give(i, items[i]);
+            }
+            context.waitTicks(4);
+            openWindow(0);
+            for (int i = 0; i < items.length; i++) {
+                clickAt("slot", 9 + 27 + i, LEFT, SHIFT);
+            }
+            submit("[" + offer[1] + "]");
+        }
+        sql("UPDATE market_offers SET owner='" + SELLER + "' WHERE status='open'");
+        String[] bag = {"diamond_sword[damage=624] 1", "diamond_pickaxe[damage=187] 1", "iron_ingot 20", potion("potion", "strong_swiftness"),
+            "diamond_shovel 1", potion("tipped_arrow", "long_poison").replace(" 1", " 16")};
+        command("clear @s");
+        for (int i = 0; i < bag.length; i++) {
+            give(i, bag[i]);
+        }
+        context.waitTicks(5);
+        context.setScreen(() -> null);
+        context.runOnClient(client -> PyundleKitClient.requestMenu("trade:market"));
+        waitScreen(screen -> screen instanceof PyundleMenuScreen, "the market");
+        context.waitTicks(3);
+        List<Boolean> lit = context.computeOnClient(client -> {
+            var menu = (PyundleMenuScreen) client.gui.screen();
+            return menu.data().market().offers().stream().map(offer -> menu.testCanBuy(offer.id())).toList();
+        });
+        check(lit.equals(List.of(true, false, true, false, true, false)), "which offers can be taken: " + lit);
+        context.getInput().setCursorPos(2, 2);
+        shot("kinds-market");
+        int[][] places = {{540, 268}, {540, 424}, {478, 528}, {516, 528}, {554, 528}};
+        for (int i = 0; i < places.length; i++) {
+            context.getInput().setCursorPos(places[i][0], places[i][1]);
+            shot("kinds-market-tip" + i);
+        }
+        context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testFocusSearch());
+        type("날카로움 5");
+        shot("kinds-market-search");
+        sql("DELETE FROM market_offers WHERE owner='" + SELLER + "'");
+        sql("DELETE FROM inbox WHERE player='" + SELLER + "'");
+        command("clear @s");
+    }
+
+    private void search(String text) {
+        clickAt("search", 0, LEFT, 0);
+        context.getInput().pressKey(InputConstants.KEY_END);
+        for (int i = 0; i < 12; i++) {
+            context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+        }
+        type(text);
+    }
+
+    private void scale(int width, int height, int scale) {
+        context.getInput().resizeWindow(width, height);
+        context.runOnClient(client -> {
+            client.options.guiScale().set(scale);
+            client.resizeGui();
+        });
+        context.waitTicks(3);
+    }
+
+    /** Makes it an open offer of the seller again that wants this. */
+    private void offerOf(long id, String want) {
+        sql("UPDATE market_offers SET status='open', buyer=NULL, done_at=NULL, owner='" + SELLER + "', want='[" + want + "]' WHERE id=" + id);
+    }
+
+    /** With just these items: whether the offer can be taken, which the button in the menu has to know as well. */
+    private void pays(long id, String want, boolean expected, String... items) {
+        offerOf(id, want);
+        command("clear @s");
+        for (int i = 0; i < items.length; i++) {
+            give(i + 3, items[i]);
+        }
+        context.waitTicks(5);
+        check(buy(id) == expected, String.join(", ", items) + (expected ? " pays for " : " does not pay for ") + want);
+    }
+
+    private boolean buy(long id) {
+        context.setScreen(() -> null);
+        context.runOnClient(client -> PyundleKitClient.requestMenu("trade:market"));
+        waitScreen(screen -> screen instanceof PyundleMenuScreen, "the market");
+        context.waitTicks(3);
+        boolean lit = context.computeOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testCanBuy(id));
+        market("buy", id);
+        context.waitTicks(4);
+        boolean bought = select("SELECT status FROM market_offers WHERE id=" + id).equals("done");
+        check(lit == bought, "the button says the same as the server: " + lit);
+        return bought;
+    }
+
+    /** What is worn off each sword, in the order of the slots. */
+    private List<Integer> swords() {
+        return context.computeOnClient(client -> {
+            List<Integer> swords = new ArrayList<>();
+            for (int i = 0; i < 36; i++) {
+                ItemStack stack = client.player.getInventory().getItem(i);
+                if (BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("diamond_sword")) {
+                    swords.add(stack.getDamageValue());
+                }
+            }
+            return swords;
+        });
+    }
+
     /** With -Dpyundlekit.test.bot=true: the test bot posts its first stack by itself. */
     private void bot() {
         command("clear @s");
@@ -690,6 +1021,19 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
                 System.getenv("PYUNDLE_MARKET_DB"), statement.replace("\"", "\\\"")).redirectErrorStream(true).start();
             String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             check(process.waitFor() == 0, "sql " + statement + " " + output);
+        } catch (java.io.IOException | InterruptedException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    /** The first value of the first row, or "". */
+    private static String select(String statement) {
+        try {
+            Process process = new ProcessBuilder("python", "-X", "utf8", "-c", "import sqlite3,sys; r=sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone(); print(r[0] if r else '',end='')",
+                System.getenv("PYUNDLE_MARKET_DB"), statement.replace("\"", "\\\"")).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            check(process.waitFor() == 0, "select " + statement);
+            return output;
         } catch (java.io.IOException | InterruptedException exception) {
             throw new AssertionError(exception);
         }
