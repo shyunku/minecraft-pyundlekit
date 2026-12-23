@@ -44,7 +44,7 @@ public final class KitUpdate {
         });
     }
 
-    /** The server's {"t":"update","min":"0.14.0"}: remember it until the kick arrives. */
+    /** The server's {"t":"update","min":"1.0.0"}: remember it until the kick arrives. */
     public static void handle(JsonObject message) {
         pending = message.has("min") ? message.get("min").getAsString() : "";
     }

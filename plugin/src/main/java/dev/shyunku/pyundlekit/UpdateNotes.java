@@ -5,6 +5,16 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "1.0v",
+            List.of(
+                "§f새 보스 3종의 이름이 그레이브키퍼, 신더 타이탄, 보이드 리퍼로 바뀌고 체력이 줄었습니다.",
+                "§f엔더 드래곤의 체력이 500으로 줄고, 기술을 더 자주 씁니다. 레이저가 지나간 자리에 불과 숨결이 남습니다.",
+                "§f위더, 워든, 엘더 가디언이 더 강해졌습니다.",
+                "§f강화 몹의 공격과 움직임을 손봤습니다.",
+                "§f운석은 누군가 엔더 드래곤을 처음 쓰러뜨린 뒤부터 떨어집니다. 운석 블록은 8~12개입니다."
+            )
+        ),
+        new VersionNote(
             "0.14v",
             List.of(
                 "§f자유시장에서 물약, 화살, 인챈트된 책을 종류별로 고를 수 있습니다. 장비는 받을 내구도를 정합니다.",

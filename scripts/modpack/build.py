@@ -56,7 +56,7 @@ def main() -> None:
     # Bridge .bat: installers before 0.6 only update to pyundle-setup-X.Y.Z.bat. This one fetches the kit
     # from the same release and starts it; the kit then replaces the old installer file the player kept.
     short = version[:-2] if version.endswith(".0") else version
-    url = f"https://github.com/shyunku/minecraft-pyundlekit/releases/download/v{short}-beta/{exe.name}"
+    url = f"https://github.com/shyunku/minecraft-pyundlekit/releases/download/v{short}/{exe.name}"
     bridge = "\r\n".join([
         "@echo off",
         "chcp 65001 >nul",
