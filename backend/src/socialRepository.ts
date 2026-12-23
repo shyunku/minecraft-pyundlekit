@@ -21,7 +21,10 @@ function withSocialDatabase<T>(handler: (database: DatabaseSync) => T, fallback:
   }
 }
 
-export type TradeItem = { id: string; n: number; name?: string; ench?: boolean; icon: string | null };
+/** As the plugin writes it (ItemCodec.view and MarketWants.json). */
+type StoredItem = { id: string; n: number; name?: string; ench?: boolean; kind?: string; enchs?: string[]; dur?: number; left?: number };
+
+export type TradeItem = StoredItem & { icon: string | null };
 
 export type TradeLogRecord = {
   id: number;
@@ -54,8 +57,10 @@ function parseItems(text: string | null): TradeItem[] {
     return [];
   }
   try {
-    const value = JSON.parse(text) as Array<{ id: string; n: number; name?: string; ench?: boolean }>;
-    return Array.isArray(value) ? value.map((item) => ({ id: item.id, n: item.n, name: item.name, ench: item.ench, icon: itemIconUrl(item.id) })) : [];
+    const value = JSON.parse(text) as StoredItem[];
+    return Array.isArray(value)
+      ? value.map(({ id, n, name, ench, kind, enchs, dur, left }) => ({ id, n, name, ench, kind, enchs, dur, left, icon: itemIconUrl(id) }))
+      : [];
   } catch {
     return [];
   }

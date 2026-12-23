@@ -8,7 +8,7 @@ import { Empty, PageTitle, Segment, Tag, type Tone } from "../../components/ui/p
 import { cn } from "../../lib/utils";
 import type { TradeItem, TradeLogItem } from "../../types";
 import { formatDate } from "../members/formatters";
-import { itemName, useItemNames } from "./itemNames";
+import { durabilityText, enchantmentName, itemName, useItemNames } from "./itemNames";
 
 const KIND = { all: "전체", direct: "직접", market: "자유시장" } as const;
 const RESULT = { all: "전체", pending: "대기", done: "체결", failed: "결렬" } as const;
@@ -214,7 +214,7 @@ function Side({ person, names }: { person: { uuid: string | null; name: string |
       ) : (
         <span className="flex flex-wrap gap-1">
           {person.items.map((item, index) => (
-            <Item key={index} item={item} name={itemName(item, names)} />
+            <Item key={index} item={item} names={names} />
           ))}
         </span>
       )}
@@ -222,7 +222,10 @@ function Side({ person, names }: { person: { uuid: string | null; name: string |
   );
 }
 
-function Item({ item, name }: { item: TradeItem; name: string }) {
+function Item({ item, names }: { item: TradeItem; names: Names }) {
+  const name = itemName(item, names);
+  const durability = durabilityText(item);
+  const enchantments = item.enchs?.map((text) => enchantmentName(text, names)).join(", ") ?? (item.ench ? "마법 부여" : "");
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-background py-0.5 pl-1 pr-2 text-xs">
       {item.icon ? (
@@ -235,10 +238,11 @@ function Item({ item, name }: { item: TradeItem; name: string }) {
       ) : (
         <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-sm bg-muted" />
       )}
-      <span className={cn("min-w-0 truncate", item.ench && "text-primary")} title={item.ench ? `${name} (마법 부여)` : name}>
+      <span className={cn("min-w-0 truncate", enchantments && "text-primary")} title={enchantments ? `${name} (${enchantments})` : name}>
         {name}
       </span>
       <b>×{item.n}</b>
+      {durability ? <span className="shrink-0 text-muted-foreground">{durability}</span> : null}
     </span>
   );
 }

@@ -177,7 +177,18 @@ export type MemberStatisticsOverview = {
   categories: MemberStatisticsCategory[];
 };
 
-export type TradeItem = { id: string; n: number; name?: string; ench?: boolean; icon: string | null };
+/** kind: "strong_swiftness" or "sharpness:5". dur: the least durability a want takes; left: that of a worn item (percent). */
+export type TradeItem = {
+  id: string;
+  n: number;
+  name?: string;
+  ench?: boolean;
+  kind?: string;
+  enchs?: string[];
+  dur?: number;
+  left?: number;
+  icon: string | null;
+};
 
 export type TradeLogItem = {
   id: number;
