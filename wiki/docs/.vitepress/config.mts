@@ -24,7 +24,7 @@ const slugify = (text: string) =>
 
 export default defineConfig({
   lang: 'ko-KR',
-  title: '편들 마크 위키',
+  title: 'Pyundlekit Wiki',
   description: '편들(Pyundle) 마인크래프트 서버 플레이어 안내서',
   base,
   cleanUrls: false,
@@ -47,7 +47,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    siteTitle: '편들 마크 위키',
+    siteTitle: 'Pyundlekit Wiki',
     nav: [
       { text: '다운로드', link: '/guide/install' },
       { text: '서버 개요', link: '/guide/overview' },

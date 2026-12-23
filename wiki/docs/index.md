@@ -2,12 +2,12 @@
 layout: home
 
 hero:
-  name: 편들 마크 위키
+  name: Pyundlekit Wiki
   text: 편들 서버 플레이어 안내서
   tagline: 바닐라 마인크래프트와 무엇이 다른지, 메뉴와 기능을 어떻게 쓰는지 한곳에 정리했습니다.
   actions:
     - theme: brand
-      text: 다운로드
+      text: Pyundlekit 다운로드
       link: /guide/install
     - theme: alt
       text: 서버 소개
