@@ -106,7 +106,7 @@ public final class PyundleMenuScreen extends Screen {
     private int pw;
     private int ph;
 
-    /** Tab and scroll of a menu that a hit closed; the next M reopens it there. */
+    /** Tab, view within it and scroll of a menu that a hit closed; the next M reopens it there. */
     private static String reopenTab;
     private static double reopenScroll;
     private double pendingScroll = -1;
@@ -114,6 +114,7 @@ public final class PyundleMenuScreen extends Screen {
     public PyundleMenuScreen(MenuData data, String tab) {
         super(Component.literal("편들 메뉴"));
         this.data = data;
+        boolean reopened = tab != null && tab.equals(reopenTab);
         if ("voice".equals(tab)) {
             settingsSub = "voice";
         } else if (tab != null && tab.startsWith("settings:")) {
@@ -124,23 +125,34 @@ public final class PyundleMenuScreen extends Screen {
             tradeView = tab.substring("trade:".length());
             tab = "trade";
         }
+        rankingPage |= "ranking".equals(tab);
         statsPage = "stats".equals(tab);
         titlesPage = "titles".equals(tab);
         tab = mergedTab(tab);
         if (tab != null && isTabVisible(tab)) {
             this.tab = tab;
-            if (tab.equals(reopenTab)) {
+            if (reopened) {
                 pendingScroll = reopenScroll;
             }
         }
         reopenTab = null;
     }
 
-    /** Getting hit closes the menu (no hiding in it during a fight); M brings back the same tab and scroll. */
+    /** Getting hit closes the menu (no hiding in it during a fight); M brings back the same view and scroll. */
     public void closeByHit() {
-        reopenTab = tab;
+        reopenTab = view();
         reopenScroll = scroll;
         onClose();
+    }
+
+    /** The tab with the view open in it, as the constructor takes it: trade:mine, settings:hud, ranking. */
+    private String view() {
+        return switch (tab) {
+            case "trade" -> "trade:" + tradeView;
+            case "settings" -> "settings:" + settingsSub;
+            case "achievements" -> titlesPage ? "titles" : statsPage ? "stats" : rankingPage ? "ranking" : tab;
+            default -> tab;
+        };
     }
 
     /** Test hook: scroll the content (clamped on the next frame). */
@@ -164,9 +176,9 @@ public final class PyundleMenuScreen extends Screen {
         return searchBox == null ? "none" : searchBox.getValue() + (getFocused() == searchBox ? "|focused" : "|unfocused");
     }
 
-    /** Tests: the visible tab, with the trade view (e.g. trade:market). */
+    /** Tests: the visible tab, with the view open in it (e.g. trade:market). */
     public String testTab() {
-        return "trade".equals(tab) ? "trade:" + tradeView : tab;
+        return view();
     }
 
     /** Tests: open a dialog (buy:<id>, send:<id>, ...) as if its button was pressed. */
@@ -2188,7 +2200,7 @@ public final class PyundleMenuScreen extends Screen {
         if ("voice".equals(id)) {
             return "settings";
         }
-        if ("stats".equals(id) || "titles".equals(id)) {
+        if ("ranking".equals(id) || "stats".equals(id) || "titles".equals(id)) {
             return "achievements";
         }
         return "rules".equals(id) || "updates".equals(id) || "intro".equals(id) ? "home" : id;
