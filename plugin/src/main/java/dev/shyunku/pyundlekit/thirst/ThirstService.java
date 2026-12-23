@@ -208,7 +208,10 @@ public final class ThirstService implements Listener {
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
         State state = states.get(event.getPlayer().getUniqueId());
-        if (state != null) {
+        if (state != null && event.getRespawnReason() == PlayerRespawnEvent.RespawnReason.END_PORTAL) {
+            // coming back from the End is no death: thirst stays, as hunger does
+            state.sent = -1;
+        } else if (state != null) {
             state.thirst = ThirstSettings.MAX;
             state.exhaustion = 0;
             state.zeroTimer = 0;
