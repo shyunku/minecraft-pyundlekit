@@ -492,6 +492,7 @@ public final class BossService implements Listener {
     void sendHome(Player p) {
         String key = "origin." + p.getUniqueId();
         Location home = data.getLocation(key);
+        boolean away = data.contains(key);
         if (home == null || home.getWorld() == null) {
             home = Bukkit.getWorlds().getFirst().getSpawnLocation();
         }
@@ -501,6 +502,9 @@ public final class BossService implements Listener {
             p.setGameMode(org.bukkit.GameMode.SURVIVAL);
         }
         p.setInvulnerable(false);
+        if (!away && !ArenaWorld.is(p.getWorld())) {
+            return; // closed during the countdown: they never left their place
+        }
         p.setFireTicks(0);
         p.setFallDistance(0);
         teleport(p, home);
