@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Follows the server log and tells Discord about errors and lag (mc-logwatch.service).
 
-An error is sent when it first appears, with its cause lines. The same kind is then only counted, and the
-count follows 5 minutes later, then after 10, 20, 40 and 60 minutes. Lag warnings are collected for a minute and sent as one alert of their own.
+An error is sent when it first appears, as the log has it. The same kind is then only counted, and the
+count follows 5 minutes later, then after 10, 20, 40 and 60 minutes. Lag warnings are collected for a minute
+and sent as one alert.
 """
 import re
 import selectors
@@ -18,7 +19,6 @@ QUIET = 60 * 60
 MOST_PER_WINDOW = 4
 LAG_WAIT = 60
 HEAD = re.compile(r"^\[\d\d:\d\d:\d\d ([A-Z]+)\]: (.*)")
-OURS = "dev.shyunku.pyundlekit"
 
 
 class Problem:
@@ -28,28 +28,10 @@ class Problem:
     def lines(self):
         return [self.text, *self.trace]
 
-    def plugin(self):
-        whole = "\n".join(self.lines())
-        if OURS in whole:
-            return "편들 플러그인"
-        for pattern in (r"^\[([\w .-]{2,40})\] ", r"\bto ([\w-]+) v\d", r"\bfor ([\w-]+) v\d", r"\bplugin ([\w-]+) v\d", r"\bat ([\w-]+?)[\w.+-]*\.jar//"):
-            if match := re.search(pattern, whole, re.M):
-                return "편들 플러그인" if match[1] == "PyundleKit" else match[1]
-        return "마인크래프트 (플러그인 이름 없음)"
-
     def kind(self):
         """The same for every repeat: numbers and quoted names don't matter."""
         causes = [line.split(":")[0] for line in self.trace if not line.lstrip().startswith("at ")]
         return re.sub(r"'[^']*'|\d+", "#", self.text)[:160] + "|" + "|".join(causes[:3])
-
-    def causes(self, most=10):
-        """What went wrong, then where: our plugin's lines, or the first ones if it is not in there."""
-        told = [line.strip() for line in self.trace if not re.match(r"\s*(at |\.\.\. \d+ more)", line)]
-        places = [line.strip() for line in self.trace if OURS in line and line.lstrip().startswith("at ")]
-        places = places or [line.strip() for line in self.trace if line.lstrip().startswith("at ")][:3]
-        # the deepest cause says the most
-        told = told if len(told) <= 4 else [told[0], *told[-3:]]
-        return [*told, *places[: most - len(told)]][:most]
 
 
 class Watch:
@@ -75,8 +57,7 @@ class Watch:
         if "Can't keep up!" in text:
             if not self.lag:
                 self.lag_from = self.clock()
-            match = re.search(r"Running (\d+)ms or (\d+) ticks", text)
-            self.lag.append((int(match[1]), int(match[2])) if match else (0, 0))
+            self.lag.append(text)
         elif level in ("ERROR", "FATAL", "SEVERE"):
             self.open = Problem(text, self.clock())
 
@@ -113,55 +94,14 @@ class Watch:
             return
         self.sent.append(now)
         self.kinds[kind] = [problem, 0, now, WINDOW]
-        name = re.search(r"Username '([^']{1,16})' tried to join with an invalid session", problem.text)
-        if name:
-            alert.send("ℹ️ 정품 확인에 실패한 접속 시도", f"{name[1]} 이름으로 접속하려 했지만 마인크래프트 로그인 확인에 실패해 막았습니다. 서버에는 문제가 없습니다.",
-                       [*alert.facts(disk_too=False), ("할 일", "모르는 이름이면 없음. 친구라면 게임을 껐다가 다시 로그인하면 됩니다.")], "info")
-            return
-        plugin = problem.plugin()
-        fields = [("어디서", plugin), ("오류", alert.code([problem.text]))]
-        if causes := problem.causes():
-            fields.append(("원인", alert.code(causes, first=True)))
-        fields += [*alert.facts(), ("서버가 켜진 지", self.uptime())]
-        fields.append(("할 일", self.todo(plugin)))
-        alert.send("⚠️ 서버에서 오류가 났습니다", "기능 하나가 제대로 안 됐을 수 있지만, 서버를 끄는 오류는 아닙니다. 같은 오류가 또 나면 5분 뒤에 몇 번인지 알려 줍니다.", fields, "warn")
-
-    @staticmethod
-    def uptime():
-        started = alert.epoch(alert.show("ExecMainStartTimestamp").get("ExecMainStartTimestamp"))
-        return alert.span(time.time() - started) if started else "모름"
-
-    @staticmethod
-    def todo(plugin):
-        who = "편들 플러그인 쪽이라" if plugin == "편들 플러그인" else "원인이 분명하지 않으면"
-        return f"서버가 켜져 있으면 급하지 않습니다. {who} 이 알림을 작업자에게 보여 주세요."
+        alert.send("⚠️ 서버 오류", problem.lines(), "warn")
 
     def repeated(self, problem, count, seconds):
-        fields = [("어디서", problem.plugin()), ("횟수", f"{alert.span(seconds)} 동안 {count}번"),
-                  ("오류", alert.code([problem.text, *problem.causes(6)], first=True)), *alert.facts(), ("서버가 켜진 지", self.uptime()),
-                  ("할 일", "계속 반복되면 확인이 필요합니다." if count >= 20 else "급하지 않습니다. 작업자에게 보여 주세요.")]
-        alert.send("⚠️ 같은 오류가 반복됩니다", "앞에서 알린 오류가 또 났거나, 한꺼번에 난 여러 오류 가운데 하나입니다.", fields, "warn")
+        alert.send(f"⚠️ 서버 오류 {count}번 (최근 {alert.span(seconds)})", problem.lines(), "warn")
 
     def lagged(self, now):
         lag, self.lag, self.lag_sent = self.lag, [], now
-        worst, ticks = max(lag)
-        started = alert.epoch(alert.show("ExecMainStartTimestamp").get("ExecMainStartTimestamp"))
-        fresh = started and now - started < 300
-        heavy = not fresh and (len(lag) >= 4 or worst >= 10000)
-        fields = [("시각", alert.stamp()), ("가장 길게", f"{worst / 1000:.1f}초 ({ticks}틱)"), ("횟수", f"{alert.span(max(LAG_WAIT, now - self.lag_from))} 동안 {len(lag)}번")]
-        playing, speed = alert.now_playing(), alert.tps()
-        if playing is not None:
-            fields.append(("접속자", f"{playing}명"))
-        if speed:
-            fields.append(("지금 TPS", f"{speed[0]:.1f} (20이 정상)"))
-        if fresh:
-            todo = "없음. 서버를 켠 직후에는 흔합니다."
-        elif heavy:
-            todo = "잠깐이면 그냥 둬도 됩니다. 10분 넘게 이어지면 확인이 필요합니다."
-        else:
-            todo = "없음. 새 땅을 열거나 저장할 때 잠깐 생기는 정도라 무시해도 됩니다."
-        alert.send("🐢 서버가 버벅입니다" if heavy else "🐢 서버가 잠깐 버벅였습니다",
-                   "서버가 제시간에 처리하지 못해 게임이 잠깐 느려졌습니다.", [*fields, ("할 일", todo)], "warn" if heavy else "info")
+        alert.send(f"🐢 서버 지연 {len(lag)}번", lag, "warn")
 
 
 def main():

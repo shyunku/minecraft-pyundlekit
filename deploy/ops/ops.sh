@@ -67,8 +67,7 @@ apply_alerts() {
   systemctl daemon-reload
   systemctl restart mc-logwatch
   check_alerts
-  if ! /usr/local/bin/mc-notify --strict --title "🔔 서버 알림이 새 형식으로 바뀌었습니다" --level info \
-    --field "할 일=없음" "이제 알림마다 이유, 지금 상태, 할 일이 함께 옵니다."; then
+  if ! /usr/local/bin/mc-notify --strict --level info "🔔 알림 시험"; then
     say "Discord did not take the test message: undoing"
     undo_alerts
     return 1

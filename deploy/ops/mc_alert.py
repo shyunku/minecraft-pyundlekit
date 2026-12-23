@@ -1,7 +1,7 @@
 """Discord alerts of the Minecraft host. Installed to /usr/local/lib/pyundle-ops and used by the mc-* scripts.
 
-An alert says what happened, why, how things are now and whether the owner has to do anything. Everything
-sent goes through clean(), which drops addresses, web hooks and passwords and cuts paths to file names.
+Every alert has the same shape: a short title, the error as the program wrote it, and how the server is now.
+Everything sent goes through clean(), which drops addresses, web hooks and passwords and cuts paths to file names.
 """
 import ipaddress
 import json
@@ -12,13 +12,12 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 ENV_FILE = os.environ.get("MC_DISCORD_ENV", "/etc/mc-discord.env")
 SERVER = "/opt/minecraft/server"
 BACKUPS = "/opt/minecraft/backups"
 STATE = "/var/lib/mc-watch"
-KST = timezone(timedelta(hours=9))
 COLORS = {"bad": 15158332, "warn": 15105570, "ok": 3066993, "info": 3447003}
 
 
@@ -27,9 +26,9 @@ COLORS = {"bad": 15158332, "warn": 15105570, "ok": 3066993, "info": 3447003}
 def clean(text):
     text = str(text).replace("\x1b", "")
     text = re.sub(r"\[[0-9;]*m", "", text)
-    text = re.sub(r"https?://\S*(?:webhook|token|key)\S*", "<주소>", text, flags=re.I)
-    text = re.sub(r"(?i)\b(password|passwd|secret|token)\b\s*[=:]\s*\S+", r"\1=<숨김>", text)
-    text = re.sub(r"/?\b(?:\d{1,3}\.){3}\d{1,3}\b(?::\d+)?", "<주소>", text)
+    text = re.sub(r"https?://\S*(?:webhook|token|key)\S*", "<hidden>", text, flags=re.I)
+    text = re.sub(r"(?i)\b(password|passwd|secret|token)\b\s*[=:]\s*\S+", r"\1=<hidden>", text)
+    text = re.sub(r"/?\b(?:\d{1,3}\.){3}\d{1,3}\b(?::\d+)?", "<hidden>", text)
     text = re.sub(r"\[?(?<![\w:.])[0-9a-f:]*:[0-9a-f:]*:[0-9a-f:]*(?![\w])\]?(?::\d+)?", hide_v6, text, flags=re.I)
     # /opt/a/b.txt and world/a/b.mca become b.txt and b.mca
     return re.sub(r"(?<![\w/:])/?(?:[\w.@+-]+/){2,}([\w.@+-]+)", r"\1", text)
@@ -42,7 +41,7 @@ def hide_v6(match):
         ipaddress.IPv6Address(re.sub(r"^\[|\](?::\d+)?$", "", found))
     except ValueError:
         return found
-    return "<주소>"
+    return "<hidden>"
 
 
 def cut(text, limit):
@@ -50,46 +49,35 @@ def cut(text, limit):
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def build(title, text, fields=(), color=COLORS["bad"]):
-    """The web hook's JSON, inside Discord's limits (title 256, text 4096, field 256/1024, 25 fields, 6000 in all)."""
-    embed = {"color": color, "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    left = 5900
-    if title:
-        embed["title"] = cut(title, 256)
-        left -= len(embed["title"])
-    if text:
-        embed["description"] = cut(text, 4096 if not fields else 2000)
-        left -= len(embed["description"])
-    shown = []
-    for name, value in list(fields)[:25]:
-        name, value = cut(name, 256) or "-", str(value)
-        room = min(1024, left - len(name))
-        if room < 20:
-            break
-        value = cut_block(value, room) if value.startswith("```") else cut(value, room) or "-"
-        left -= len(name) + len(value)
-        # short facts sit next to each other, long ones get their own line
-        shown.append({"name": name, "value": value, "inline": len(value) <= 40 and "\n" not in value})
-    if shown:
-        embed["fields"] = shown
-    return {"username": "편들 서버", "allowed_mentions": {"parse": []}, "embeds": [embed]}
-
-
-def code(lines, most=10, first=False):
-    """The last lines of a program's output (or the first ones) as a code block that fits into a field;
-    empty when there are none."""
+def code(lines, limit=3500):
+    """Program output as a code block. Of a long one the beginning and the end stay: Java names the real
+    cause last, and so do most programs."""
     lines = [clean(line).rstrip().replace("```", "'''").replace("\t", "  ") for line in lines if line.strip()]
-    lines = [line if len(line) <= 240 else line[:239] + "…" for line in lines]
-    lines = lines[:most] if first else lines[-most:]
-    while sum(len(line) + 1 for line in lines) > 1000:
-        lines.pop(-1 if first else 0)
-    return "```\n" + "\n".join(lines) + "\n```" if lines else ""
+    lines = [line if len(line) <= 400 else line[:399] + "…" for line in lines]
+    head, tail, room = [], [], limit
+    while lines:
+        # two lines of the end for each line of the beginning
+        first = len(tail) >= 2 * (len(head) + 1)
+        line = lines[0] if first else lines[-1]
+        if len(line) + 1 > room:
+            break
+        room -= len(line) + 1
+        if first:
+            head.append(lines.pop(0))
+        else:
+            tail.insert(0, lines.pop())
+    cut_out = [f"… {len(lines)} more lines …"] if lines else []
+    shown = [*head, *cut_out, *tail]
+    return "```\n" + "\n".join(shown) + "\n```" if shown else ""
 
 
-def cut_block(value, limit):
-    inner = clean(value[3:-3].strip("\n"))
-    room = limit - 9
-    return "```\n" + (inner if len(inner) <= room else inner[: room - 1] + "…") + "\n```"
+def build(title, detail, state, color):
+    """The web hook's JSON. Discord takes 256 characters of title, 4096 of text and 1024 in a field."""
+    embed = {"title": cut(title, 256), "color": color, "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "fields": [{"name": "서버 상태", "value": cut(state, 1024)}]}
+    if text := code(detail):
+        embed["description"] = text
+    return {"username": "편들 서버", "allowed_mentions": {"parse": []}, "embeds": [embed]}
 
 
 def web_hook():
@@ -104,12 +92,13 @@ def web_hook():
     return ""
 
 
-def send(title, text, fields=(), level="bad", color=None, tries=3):
-    """Returns whether Discord took it. Never raises: an alert must not break what it reports on."""
+def send(title, detail=(), level="bad", color=None, tries=3, state=None):
+    """detail: the lines of the error, unchanged. Returns whether Discord took it. Never raises: an alert
+    must not break what it reports on."""
     url = web_hook()
     if not url:
         return False
-    body = json.dumps(build(title, text, fields, color or COLORS[level])).encode()
+    body = json.dumps(build(title, detail, state or server_state(), color or COLORS[level])).encode()
     request = urllib.request.Request(url, body, {"Content-Type": "application/json", "User-Agent": "pyundle-ops"})
     problem = ""
     for attempt in range(tries):
@@ -124,7 +113,7 @@ def send(title, text, fields=(), level="bad", color=None, tries=3):
                 break
         except Exception as error:  # no network, time out, bad address
             problem = type(error).__name__
-    log(f"Discord alert not sent ({problem}): {cut(title or text, 120)}")
+    log(f"Discord alert not sent ({problem}): {cut(title, 120)}")
     return False
 
 
@@ -193,8 +182,9 @@ def mc(command):
 
 
 def now_playing():
-    match = re.search(r"There are (\d+)", mc("list"))
-    return int(match[1]) if match else None
+    """"3명 (A, B, C)", or "" when the server does not answer."""
+    match = re.search(r"There are \d+ of a max of \d+ players online:(.*)", mc("list"))
+    return names([name.strip() for name in match[1].split(",") if name.strip()]) if match else ""
 
 
 def tps():
@@ -209,39 +199,39 @@ def disk():
     return (int(values[0]), int(values[1].rstrip("%"))) if len(values) == 2 and values[0].isdigit() else (0, 0)
 
 
-def condition():
-    """"켜짐 · 접속자 2명 · TPS 20.0" for "지금 서버"."""
-    if show("ActiveState").get("ActiveState") != "active":
-        return "꺼짐"
-    playing, speed = now_playing(), tps()
-    if playing is None and speed is None:
-        return "켜져 있지만 대답이 없음"
-    parts = ["켜짐"]
-    if playing is not None:
-        parts.append(f"접속자 {playing}명")
-    if speed:
-        parts.append(f"TPS {speed[0]:.1f}")
-    return " · ".join(parts)
+def memory():
+    """(used by Minecraft, free on the machine) in bytes."""
+    def read(path, name):
+        try:
+            with open(path, encoding="utf-8") as file:
+                match = re.search(rf"^{name}:\s+(\d+) kB", file.read(), re.M)
+                return int(match[1]) * 1024 if match else 0
+        except OSError:
+            return 0
+    return read(f"/proc/{show('MainPID').get('MainPID') or 0}/status", "VmRSS"), read("/proc/meminfo", "MemAvailable")
 
 
-def facts(disk_too=True):
-    """The fields every error alert ends with: when, how the server is, and the disk."""
-    fields = [("시각", stamp()), ("지금 서버", condition())]
-    if disk_too:
-        free, used = disk()
-        if free:
-            fields.append(("디스크 남은 용량", f"{size(free)} ({used}% 사용)"))
-    return fields
-
-
-def version():
-    """The version every player needs, "0.13"."""
-    try:
-        with open(f"{SERVER}/plugins/PyundleKit/config.yml", encoding="utf-8") as file:
-            match = re.search(r"^\s*minVersion:\s*[\"']?(\d+\.\d+)", file.read(), re.M)
-            return match[1] if match else ""
-    except OSError:
-        return ""
+def server_state(stopped=""):
+    """How the server is now, one fact per line. stopped: what to say about a server that just went down."""
+    unit = show("ActiveState", "ExecMainStartTimestamp")
+    running = not stopped and unit.get("ActiveState") == "active"
+    started = epoch(unit.get("ExecMainStartTimestamp"))
+    lines = [f"켜짐 · {span(time.time() - started)}째" if running and started else "켜짐" if running else stopped or "꺼짐"]
+    if running:
+        playing, speed = now_playing(), tps()
+        lines.append(f"접속자 {playing}" if playing else "명령에 대답 없음")
+        if speed:
+            lines.append(f"TPS {speed[0]:.1f} · 5분 평균 {speed[1]:.1f}")
+    used, free = memory()
+    parts = [f"마크 {size(used)}"] if used else []
+    if free:
+        parts.append(f"여유 {size(free)}")
+    if parts:
+        lines.append("메모리 " + " · ".join(parts))
+    room, percent = disk()
+    if room:
+        lines.append(f"디스크 {percent}% 사용 · 여유 {size(room)}")
+    return "\n".join(lines)
 
 
 # ---- wording ----
@@ -260,19 +250,6 @@ def span(seconds):
 
 def size(count):
     return f"{count / 1024 ** 3:.1f} GB" if count >= 1024 ** 3 else f"{count / 1024 ** 2:.0f} MB"
-
-
-def clock(when):
-    """"오늘 09:00", "어제 23:00", "12월 20일 09:00" in Korean time."""
-    then, today = datetime.fromtimestamp(when, KST), datetime.now(KST).date()
-    days = (today - then.date()).days
-    day = {0: "오늘", 1: "어제", -1: "내일"}.get(days, f"{then.month}월 {then.day}일")
-    return f"{day} {then:%H:%M}"
-
-
-def stamp(when=None):
-    then = datetime.fromtimestamp(time.time() if when is None else when, KST)
-    return f"{then.month}월 {then.day}일 {then:%H:%M:%S} (한국 시간)"
 
 
 def names(players):

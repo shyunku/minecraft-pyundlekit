@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Sends a Discord alert to the web hook in /etc/mc-discord.env. No-op if that is missing.
 
-mc-notify [--title TITLE] [--level bad|warn|ok|info] [--field NAME=VALUE]... [--log NAME=LINES]... [--strict] TEXT [COLOR]
+mc-notify [--level bad|warn|ok|info] [--detail LINES] [--strict] TITLE [COLOR]
 
---log shows its value as a code block. TEXT with an optional color number alone still works.
+LINES is an error text, shown unchanged. The state of the server is always added.
 A message Discord did not take leaves one line in the journal; the exit code is 0 anyway, or 1 with --strict.
 """
 import argparse
@@ -12,24 +12,12 @@ import sys
 sys.path.insert(0, "/usr/local/lib/pyundle-ops")
 import mc_alert as alert
 
-
-class Field(argparse.Action):
-    def __call__(self, parser, namespace, value, option=None):
-        name, _, content = value.partition("=")
-        if option == "--log":
-            content = alert.code(content.splitlines())
-        if content.strip():
-            namespace.fields.append((name, content))
-
-
 parser = argparse.ArgumentParser()
-parser.add_argument("--title", default="")
 parser.add_argument("--level", choices=alert.COLORS, default="bad")
-parser.add_argument("--field", "--log", action=Field, default=None)
+parser.add_argument("--detail", default="")
 parser.add_argument("--strict", action="store_true")
-parser.add_argument("text")
+parser.add_argument("title")
 parser.add_argument("color", nargs="?", type=int)
-parser.set_defaults(fields=[])
 options = parser.parse_args()
-sent = alert.send(options.title, options.text, options.fields, options.level, options.color)
+sent = alert.send(options.title, options.detail.splitlines(), options.level, options.color)
 sys.exit(0 if sent or not options.strict else 1)
