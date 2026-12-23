@@ -94,6 +94,11 @@ final class EliteSight implements Listener {
         if (next.equals(m.getTarget()) || !(next instanceof LivingEntity le)) {
             return;
         }
+        // elites never turn on each other (owner 2026-12-23)
+        if (EliteMobs.kind(next) != null) {
+            event.setCancelled(true);
+            return;
+        }
         TargetReason reason = event.getReason();
         boolean allowed = reason == TargetReason.TARGET_ATTACKED_ENTITY
             || reason == TargetReason.TARGET_ATTACKED_NEARBY_ENTITY || reason == TargetReason.CUSTOM;

@@ -552,7 +552,8 @@ public final class EliteMobs implements Listener {
     /**
      * Every jump attack is the big one (owner 2026-12-21): the vanilla short leap goal is taken out, and 3-10.5 blocks
      * from its target it crouches 0.6 s with a hiss, then leaps in a high arc (about 3.5 blocks up) that lands on the
-     * target; a hit slows for 1 s. 3 s between leaps, 1.5 s gap after landing. Held in place with slowness rather
+     * target; a hit slows for 1 s. 2 s between leaps, 0.5 s gap after landing (owner
+     * 2026-12-23: the gap between attacks was too long; it was 3 s and 1.5 s). Held in place with slowness rather
      * than by switching the AI off, which made it lose its facing and turn away after the leap.
      */
     private void leaper(Spider s) {
@@ -575,7 +576,7 @@ public final class EliteMobs implements Listener {
         if (d < 3 || d > 10.5 || !s.hasLineOfSight(target)) {
             return;
         }
-        later(s, 60);
+        later(s, 40);
         s.getWorld().playSound(s.getLocation(), Sound.ENTITY_SPIDER_AMBIENT, 1.2f, 0.6f);
         s.getWorld().spawnParticle(Particle.CRIT, s.getLocation().add(0, 0.5, 0), 10, 0.4, 0.2, 0.4, 0);
         hold(s, 12);
@@ -627,7 +628,7 @@ public final class EliteMobs implements Listener {
                         }
                         s.removeScoreboardTag("pyundle_leaping");
                         // the gap after landing, still looking at its target
-                        hold(s, 30);
+                        hold(s, 10);
                         face(s, to);
                         cancel();
                     }
@@ -695,6 +696,7 @@ public final class EliteMobs implements Listener {
             return;
         }
         Location here = z.getLocation();
+        keepAttacking(z, t.getLocation().distanceSquared(here) < STAY_RANGE * STAY_RANGE && z.hasLineOfSight(t));
         Location before = lastSpot.put(id, here);
         if (before == null || before.getWorld() != here.getWorld() || before.distanceSquared(here) > 0.04
             || t.getLocation().distanceSquared(here) < 4) {
@@ -900,14 +902,23 @@ public final class EliteMobs implements Listener {
     public void onHit(EntityDamageByEntityEvent event) {
         Entity damager = event.getDamager();
         String kind = kind(damager);
+        // elites do nothing to each other (owner 2026-12-23): a stray arrow or blast made them fight
+        Entity from = damager instanceof Projectile shot && shot.getShooter() instanceof Entity shooter ? shooter : damager;
+        if (kind(from) != null && kind(event.getEntity()) != null) {
+            event.setCancelled(true);
+            return;
+        }
         if (BERSERKER.equals(kind)) {
             // a hit every 1.25 s (vanilla 1 s; was 2 s until owner 2026-12-21 asked for faster elites)
             long last = lastHit.getOrDefault(damager.getUniqueId(), -100L);
-            if (tick - last < 25) {
+            if (tick - last < HIT_GAP - 1) {
                 event.setCancelled(true);
                 return;
             }
             lastHit.put(damager.getUniqueId(), tick);
+            if (damager instanceof Zombie z) {
+                nextSwing(z);
+            }
         } else if (BLAST.equals(kind)) {
             // the bigger blast reaches further; at the same distance it hits at most about 1.2x a vanilla creeper
             event.setDamage(event.getDamage() * 0.72);
@@ -949,6 +960,8 @@ public final class EliteMobs implements Listener {
                 }
             }, 85L);
         }
+        // shots of a volley closer together (owner 2026-12-23): vanilla waits 6 ticks for the next one
+        Bukkit.getScheduler().runTaskLater(plugin, () -> hurryVolley(blaze), 1L);
         // shorter rest between volleys (owner 2026-12-21: cooldown -25%): after the third shot vanilla rests 100
         // ticks and charges 60 before the next shot; take 40 off the rest so 8 s between volleys becomes 6 s
         Bukkit.getScheduler().runTaskLater(plugin, () -> shortenBlazeRest(blaze), 7L);
@@ -959,7 +972,7 @@ public final class EliteMobs implements Listener {
             Vector spread = dir.clone().add(new Vector(ThreadLocalRandom.current().nextGaussian() * 0.05, 0,
                 ThreadLocalRandom.current().nextGaussian() * 0.05));
             blaze.launchProjectile(SmallFireball.class, spread, f -> f.addScoreboardTag("pyundle_twin"));
-        }, 3L);
+        }, VOLLEY_GAP / 2);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -1069,10 +1082,18 @@ public final class EliteMobs implements Listener {
     }
 
     private static final int BLAZE_REST_CUT = 40;
+    /** Ticks between the blaze's own shots in a volley (vanilla 6); the twins fly halfway between. */
+    private static final int VOLLEY_GAP = 4;
     /** The marksman's bow range: vanilla 15 blocks x2.5. */
     private static final float MARKSMAN_RANGE = 37.5f;
     private boolean goalsBroken;
     private java.lang.reflect.Field goalSelectorField;
+    private java.lang.reflect.Field attackStays;
+    private java.lang.reflect.Field swingTimer;
+    /** Ticks between two hits of the berserker. */
+    private static final int HIT_GAP = 25;
+    /** Blocks within which a berserker that sees its target does not break off its attack. */
+    private static final double STAY_RANGE = 4;
 
     /**
      * A vanilla goal object of this mob whose class name ends with the suffix, or null. Goals have no API for their
@@ -1118,6 +1139,24 @@ public final class EliteMobs implements Listener {
         return f;
     }
 
+    /** One tick after a shot of a volley: the next one comes VOLLEY_GAP ticks after it. */
+    private void hurryVolley(Blaze blaze) {
+        Object goal = vanillaGoal(blaze, "BlazeAttackGoal");
+        if (goal == null) {
+            return;
+        }
+        try {
+            java.lang.reflect.Field time = goalField(goal, "attackTime");
+            int step = goalField(goal, "attackStep").getInt(goal);
+            if (step >= 2 && step <= 4 && time.getInt(goal) > VOLLEY_GAP) {
+                time.setInt(goal, VOLLEY_GAP);
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+        }
+    }
+
     /** Cuts the vanilla blaze's rest right after a volley (step back to 0 with most of the 100-tick rest left). */
     private void shortenBlazeRest(Blaze blaze) {
         Object goal = vanillaGoal(blaze, "BlazeAttackGoal");
@@ -1131,6 +1170,52 @@ public final class EliteMobs implements Listener {
             if (step.getInt(goal) == 0 && t > 100 - BLAZE_REST_CUT) {
                 time.setInt(goal, Math.max(1, t - BLAZE_REST_CUT));
             }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+        }
+    }
+
+    /**
+     * Close to its target and seeing it, the berserker stays in its attack (owner 2026-12-23: it wandered off between
+     * hits). Vanilla ends a zombie's attack as soon as its path is walked, and at 1.5x speed it gets to the player's
+     * spot before the next path, then stood or strolled off for a second or two. Further away vanilla's rule stays, so
+     * digging, climbing and bridging (BerserkerAi) keep the walk to themselves.
+     */
+    private void keepAttacking(Zombie z, boolean close) {
+        Object goal = vanillaGoal(z, "ZombieAttackGoal");
+        if (goal == null) {
+            return;
+        }
+        try {
+            if (attackStays == null) {
+                attackStays = goal.getClass().getSuperclass().getDeclaredField("followingTargetEvenIfNotSeen");
+                attackStays.setAccessible(true);
+            }
+            if (attackStays.getBoolean(goal) != close) {
+                attackStays.setBoolean(goal, close);
+            }
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            goalsBroken = true;
+            plugin.getLogger().warning("elite goal tuning off: " + ex);
+        }
+    }
+
+    /**
+     * The berserker's next swing comes when its next hit may land. Vanilla swings every 20 ticks, so with a hit allowed
+     * every 25 each second swing was empty and it really hit every 40.
+     */
+    private void nextSwing(Zombie z) {
+        Object goal = vanillaGoal(z, "ZombieAttackGoal");
+        if (goal == null) {
+            return;
+        }
+        try {
+            if (swingTimer == null) {
+                swingTimer = goal.getClass().getSuperclass().getDeclaredField("ticksUntilNextAttack");
+                swingTimer.setAccessible(true);
+            }
+            swingTimer.setInt(goal, HIT_GAP);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             goalsBroken = true;
             plugin.getLogger().warning("elite goal tuning off: " + ex);
