@@ -777,9 +777,11 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
 
     // ---------------------------------------------------------------- keys
 
-    private static boolean isDigit(KeyEvent event) {
+    /** The digit of a number key, or -1. Both rows go 1 to 9 and then 0. */
+    private static int digit(KeyEvent event) {
         int key = event.key();
-        return key >= InputConstants.KEY_1 && key <= InputConstants.KEY_0 || key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD0;
+        return key >= InputConstants.KEY_1 && key <= InputConstants.KEY_0 ? (key - InputConstants.KEY_1 + 1) % 10
+            : key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD0 ? (key - InputConstants.KEY_NUMPAD1 + 1) % 10 : -1;
     }
 
     @Override
@@ -795,8 +797,10 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
         }
         Want want = counting ? selectedWant() : null;
         if (want != null) {
-            if (isDigit(event)) {
-                // typed in charTyped; must not swap the hovered slot with the hotbar
+            int digit = digit(event);
+            if (digit >= 0) {
+                // the key itself: typed text only comes while a text box has the focus
+                type(digit);
                 return true;
             }
             if (event.key() == InputConstants.KEY_BACKSPACE) {
@@ -818,14 +822,7 @@ public final class MarketPostScreen extends AbstractContainerScreen<DispenserMen
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (counting && selectedWant() != null) {
-            int digit = Character.digit(event.codepoint(), 10);
-            if (digit >= 0) {
-                type(digit);
-            }
-            return true;
-        }
-        return super.charTyped(event);
+        return counting && selectedWant() != null || super.charTyped(event);
     }
 
     // ---------------------------------------------------------------- tests
