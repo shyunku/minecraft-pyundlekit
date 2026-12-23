@@ -362,13 +362,12 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
         clickAt("want", 0, LEFT, 0);
         over(9);
         String before = state().toString();
-        context.getInput().typeChars("5");
         context.getInput().pressKey(InputConstants.KEY_5);
-        context.getInput().typeChars("8");
+        context.getInput().pressKey(InputConstants.KEY_8);
         context.waitTicks(2);
         check(wants().get(0).endsWith(" 58"), "typed 58, got " + wants().get(0));
         check(state().toString().equals(before), "digits typed into the number do not move items");
-        context.getInput().typeChars("9");
+        context.getInput().pressKey(InputConstants.KEY_NUMPAD9);
         check(wants().get(0).endsWith(" 64"), "never above 64");
         context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
         check(wants().get(0).endsWith(" 6"), "backspace");
@@ -407,7 +406,7 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
         clickAt("slot", slotOf("minecraft:diamond"), LEFT, SHIFT);
         clickAt("slot", 9 + 9, LEFT, SHIFT);
         want(list, "pyundlekit:adamantite_fragment", 0);
-        context.getInput().typeChars("5");
+        context.getInput().pressKey(InputConstants.KEY_5);
         want(list, "minecraft:iron_ingot", SHIFT);
         scrollTo(list, "minecraft:netherite_sword");
         context.getInput().setCursorPos(2, 2);
@@ -701,7 +700,7 @@ public final class MarketWindowLiveTest implements FabricClientGameTest {
         clickAt("wear", 0, RIGHT, 0);
         clickAt("wear", 0, RIGHT, 0);
         want(list, "minecraft:potion/strong_swiftness", 0);
-        context.getInput().typeChars("3");
+        context.getInput().pressKey(InputConstants.KEY_3);
         clickAt("wear", 0, LEFT, 0);
         check(wants().equals(List.of("minecraft:diamond_sword 1 75%", "minecraft:potion/strong_swiftness 3")), "a potion has no durability to choose: " + wants());
         want(list, "minecraft:enchanted_book/sharpness:5", 0);

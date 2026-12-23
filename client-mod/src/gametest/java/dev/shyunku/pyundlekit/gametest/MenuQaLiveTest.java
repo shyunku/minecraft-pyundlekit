@@ -8,19 +8,22 @@ import dev.shyunku.pyundlekit.client.PyundleKitClient;
 import dev.shyunku.pyundlekit.client.PyundleMenuScreen;
 import dev.shyunku.pyundlekit.client.SocialHud;
 import dev.shyunku.pyundlekit.client.Toasts;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 /**
- * Final QA of the menu (#47): a hit closes it and the next key press reopens the same tab, settings survive a restart
+ * Final QA of the menu (#47): a hit closes it and the next key press reopens the same view, settings survive a restart
  * of the game, a friend who hides from me is gone from the screen with their pings, a coordinate someone sends arrives
  * and can be saved, the live menu fits at GUI scales 1 to 4 in three window sizes, and Korean typed through the input
  * method reaches the market search. Runs only when PYUNDLE_MENUQA_LIVE (host:port) is set; dev user op, and the server
@@ -63,6 +66,7 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
 
         hit();
         settings();
+        names();
         hiding();
         coordinates();
         sizes();
@@ -78,8 +82,7 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
     }
 
     private void hit() {
-        for (String tab : List.of("coords", "friends", "trade:mine", "settings:hud")) {
-            String name = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
+        for (String tab : List.of("coords", "friends", "trade:mine", "trade:inbox", "settings:hud", "settings:alerts", "ranking", "stats", "titles")) {
             context.runOnClient(client -> Toasts.clear());
             context.runOnClient(client -> PyundleKitClient.requestMenu(tab));
             waitFor("menu opens at " + tab, client -> client.gui.screen() instanceof PyundleMenuScreen);
@@ -92,7 +95,7 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
             context.getInput().pressKey(PyundleKitClient.openMenuKey());
             waitFor("menu opens again after " + tab, client -> client.gui.screen() instanceof PyundleMenuScreen);
             String now = context.computeOnClient(client -> client.gui.screen() instanceof PyundleMenuScreen screen ? screen.testTab() : "(closed)");
-            check("the same tab after a hit at " + tab + ", got " + now, now.startsWith(name));
+            check("the same view after a hit at " + tab + ", got " + now, now.equals(tab));
             context.setScreen(() -> null);
             context.waitTicks(12);
         }
@@ -120,6 +123,20 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
             ClientSettings again = ClientSettings.get();
             check("settings are read back", again != settings && !again.compassStrip && !again.friendMarkers && !again.pingShow
                 && !again.navArriveAlerts && again.pingVolume == 15 && again.pingKey.equals("wheel") && again.menuSize.equals("small") && again.navFlag);
+            Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pyundlekit-client.json");
+            Path link = file.resolveSibling("menuqa-link.json");
+            try {
+                // a second name for the same file: it only changes when the file is written over instead of replaced
+                Files.deleteIfExists(link);
+                Files.createLink(link, file);
+                again.pingVolume = 16;
+                again.save();
+                check("the settings file is replaced as a whole", Files.readString(file).contains("\"pingVolume\": 16") && Files.readString(link).contains("\"pingVolume\": 15"));
+                check("nothing is left beside it", !Files.exists(file.resolveSibling(file.getFileName() + ".tmp")));
+                Files.delete(link);
+            } catch (java.io.IOException exception) {
+                throw new AssertionError(exception);
+            }
         });
         context.waitTicks(5);
         context.takeScreenshot("menuqa-hud-off");
@@ -136,6 +153,38 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
         });
         context.waitTicks(5);
         context.takeScreenshot("menuqa-hud-on");
+    }
+
+    /** A friend with a registered name has it in the party tab and in the party panel too. */
+    private void names() {
+        String name = context.computeOnClient(client -> person(client).name());
+        check("the bot has a registered name, " + name, !name.equals(BOT));
+        context.runOnClient(client -> PyundleKitClient.requestMenu("party"));
+        waitFor("the party tab", client -> client.gui.screen() instanceof PyundleMenuScreen);
+        String friend = context.computeOnClient(client -> party(client).friends().stream().filter(row -> row.uuid().equals(person(client).uuid())).map(row -> row.name()).findFirst().orElse("nobody"));
+        check("the friend to invite is " + friend, friend.equals(name));
+        context.runOnClient(client -> send("party", "a", "invite", "target", person(client).uuid(), "refresh", "party"));
+        context.waitTicks(10);
+        bot("{\"t\":\"party\",\"a\":\"accept\",\"target\":\"" + me() + "\"}");
+        context.waitTicks(20);
+        String member = context.computeOnClient(client -> party(client).members().stream().filter(row -> row.uuid().equals(person(client).uuid())).map(row -> row.name()).findFirst().orElse("nobody"));
+        check("the party member is " + member, member.equals(name));
+        context.takeScreenshot("menuqa-party-names");
+        context.setScreen(() -> null);
+        context.waitTicks(20);
+        context.takeScreenshot("menuqa-party-panel");
+        // the button sends the player, and the server still finds them by the account name
+        context.runOnClient(client -> send("party", "a", "kick", "target", person(client).uuid()));
+        context.waitTicks(10);
+        context.runOnClient(client -> PyundleKitClient.requestMenu("party"));
+        waitFor("the party tab", client -> client.gui.screen() instanceof PyundleMenuScreen);
+        context.waitTicks(5);
+        check("the member can be sent away", context.computeOnClient(client -> party(client).members().isEmpty()));
+        context.setScreen(() -> null);
+    }
+
+    private static dev.shyunku.pyundlekit.client.MenuData.Party party(Minecraft client) {
+        return ((PyundleMenuScreen) client.gui.screen()).data().social().party();
     }
 
     private void hiding() {
@@ -179,6 +228,22 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         int after = saved();
         check("accepting saves it: " + before + " -> " + after, after == before + 1);
+
+        // the button pressed while the last syllable of the name is still being written
+        context.runOnClient(client -> client.gui.screen().setFocused(box(client)));
+        context.runOnClient(client -> client.keyboardHandler.textInput(client.getWindow().handle(), "우리 "));
+        compose("지");
+        compose("집");
+        int[] button = context.computeOnClient(client -> new int[] {box(client).getRight() + 14, box(client).getY() + 8});
+        context.getInput().setCursorPos(button[0] * 2, button[1] * 2);
+        context.waitTicks(1);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(10);
+        List<String> names = context.computeOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).data().social().waypoints().stream().map(point -> point.name()).toList());
+        check("the coordinate has its whole name, " + names, names.contains("우리 집"));
+        check("the name field is empty again, '" + typed() + "'", typed().isEmpty());
+        context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).data().social().waypoints().stream().filter(point -> point.name().startsWith("우리"))
+            .forEach(point -> send("wp", "a", "delete", "id", String.valueOf(point.id()))));
         context.setScreen(() -> null);
     }
 
@@ -234,28 +299,110 @@ public final class MenuQaLiveTest implements FabricClientGameTest {
         context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);
         int all = list();
-        for (String text : List.of("ㅊ", "처", "철")) {
-            compose(text);
-        }
+        compose("ㅊ");
+        check("the first letter of a syllable hides nothing: " + list() + " of " + all, list() == all);
+        compose("처");
+        compose("철");
         context.takeScreenshot("menuqa-market-composing");
         int during = list();
+        check("the syllable being written is in the search box, " + typed(), typed().equals("철"));
         context.runOnClient(client -> client.keyboardHandler.textInput(client.getWindow().handle(), "철"));
         context.waitTicks(3);
         int found = list();
-        check("a syllable being written does not break the list: " + during + " of " + all, during > 0);
-        check("the finished syllable searches: " + found + " of " + all, found > 0 && found < all);
+        check("the finished syllable searches: " + found + " of " + all + ", box " + typed(), found > 0 && found < all && typed().equals("철"));
+        check("it searches already while being written: " + during, during == found);
         context.runOnClient(client -> client.keyboardHandler.textInput(client.getWindow().handle(), " 주괴"));
         context.waitTicks(3);
         check("'철 주괴' finds the iron ingot, " + list() + " found", context.computeOnClient(client ->
             ((MarketPostScreen) client.gui.screen()).testList().stream().anyMatch(line -> line.startsWith("minecraft:iron_ingot "))));
         check("the window is still open", context.computeOnClient(client -> client.gui.screen() instanceof MarketPostScreen));
         context.takeScreenshot("menuqa-market-search");
+
+        // taken back letter by letter, then given up
+        compose("가");
+        compose("ㄱ");
+        check("a letter less while writing, " + typed(), typed().equals("철 주괴ㄱ"));
+        compose("");
+        check("nothing is left of a syllable that is given up, " + typed(), typed().equals("철 주괴"));
+
+        // in the middle of the text, and over selected text
+        context.runOnClient(client -> box(client).setCursorPosition(1));
+        context.runOnClient(client -> box(client).setHighlightPos(1));
+        compose("강");
+        check("written at the cursor, " + typed(), typed().equals("철강 주괴"));
+        context.runOnClient(client -> client.keyboardHandler.textInput(client.getWindow().handle(), "강"));
+        check("and finished there, " + typed(), typed().equals("철강 주괴"));
+        context.runOnClient(client -> box(client).setCursorPosition(0));
+        context.runOnClient(client -> box(client).setHighlightPos(5));
+        compose("석");
+        compose("서");
+        compose("석");
+        check("selected text is replaced once, " + typed(), typed().equals("석"));
+        context.runOnClient(client -> client.keyboardHandler.textInput(client.getWindow().handle(), "석"));
+
+        // a click on the list while a syllable is being written takes the item that is under the mouse
+        compose("타");
+        compose("탄");
+        String first = context.computeOnClient(client -> ((MarketPostScreen) client.gui.screen()).testList().getFirst());
+        int[] item = context.computeOnClient(client -> ((MarketPostScreen) client.gui.screen()).testPlace("list", 0));
+        context.getInput().setCursorPos(item[0] * 2, item[1] * 2);
+        context.waitTicks(1);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        List<String> wants = context.computeOnClient(client -> ((MarketPostScreen) client.gui.screen()).testWants());
+        check("clicked " + first + ", wanted " + wants, wants.size() == 1 && first.startsWith(wants.getFirst().split(" ")[0] + " "));
+        check("the search stays as it was, " + typed(), typed().equals("석탄"));
+        // The number field has no text box, so the game gets no typed text for it from a real keyboard, only keys.
+        boolean text = context.computeOnClient(client -> org.lwjgl.sdl.SDLKeyboard.SDL_TextInputActive(client.getWindow().handle()));
+        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_2);
+        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD5);
+        context.waitTicks(2);
+        String count = context.computeOnClient(client -> ((MarketPostScreen) client.gui.screen()).testWants().getFirst());
+        check("the number keys type the count, " + count + ", typed text comes: " + text, count.endsWith(" 25"));
+        context.getInput().setCursorPos(at[0] * 2, at[1] * 2);
+        context.waitTicks(1);
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        check("nor is it doubled when the box is clicked again, " + typed(), typed().equals("석탄"));
+
+        // a full box
+        context.runOnClient(client -> box(client).setValue("가".repeat(40)));
+        compose("나");
+        compose("");
+        check("a full box takes nothing more, " + typed().length(), typed().equals("가".repeat(40)));
         context.runOnClient(client -> client.player.closeContainer());
+        context.waitTicks(10);
+
+        // the search of the menu's market list, also when new data arrives meanwhile
+        context.setScreen(() -> null);
+        context.runOnClient(client -> PyundleKitClient.requestMenu("trade:market"));
+        waitFor("the market list", client -> client.gui.screen() instanceof PyundleMenuScreen);
+        context.runOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testFocusSearch());
+        compose("다");
+        check("written in the menu's search too, " + typed(), typed().equals("다"));
+        context.runOnClient(client -> {
+            PyundleMenuScreen screen = (PyundleMenuScreen) client.gui.screen();
+            screen.refresh(screen.data());
+        });
+        context.waitTicks(2);
+        String state = context.computeOnClient(client -> ((PyundleMenuScreen) client.gui.screen()).testSearchState());
+        check("new data keeps it once, " + state, state.equals("다|focused"));
+        context.setScreen(() -> null);
     }
 
+    /** What the input method has of a syllable so far; empty when it is given up. */
     private void compose(String text) {
-        context.runOnClient(client -> client.keyboardHandler.textEditing(client.getWindow().handle(), new net.minecraft.client.input.PreeditEvent(text, text.length(), List.of(text), 0)));
+        context.runOnClient(client -> client.keyboardHandler.textEditing(client.getWindow().handle(),
+            text.isEmpty() ? null : new net.minecraft.client.input.PreeditEvent(text, text.length(), List.of(text), 0)));
         context.waitTicks(2);
+    }
+
+    private static EditBox box(Minecraft client) {
+        return client.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
+    }
+
+    private String typed() {
+        return context.computeOnClient(client -> box(client).getValue());
     }
 
     private int list() {
