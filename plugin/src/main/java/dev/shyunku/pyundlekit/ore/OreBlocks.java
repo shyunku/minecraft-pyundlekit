@@ -492,6 +492,26 @@ public final class OreBlocks implements Listener {
 
     // ---------- placing ----------
 
+    /** Interactable for Bukkit, but a click with a plain block in hand does nothing to them, so vanilla places the block. */
+    private static final Set<Material> PLACED_AGAINST = EnumSet.of(Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.COMPOSTER,
+        Material.PUMPKIN, Material.TNT, Material.REDSTONE_ORE, Material.DEEPSLATE_REDSTONE_ORE, Material.IRON_DOOR, Material.IRON_TRAPDOOR);
+
+    static {
+        for (org.bukkit.Tag<Material> tag : List.of(org.bukkit.Tag.FENCES, org.bukkit.Tag.CAULDRONS, org.bukkit.Tag.CANDLES, org.bukkit.Tag.BEEHIVES)) {
+            PLACED_AGAINST.addAll(tag.getValues());
+        }
+    }
+
+    /** Does a click on this block use it (open, press ...) before the block in hand is placed? */
+    public static boolean usedFirst(Block clicked) {
+        return clicked.getType().isInteractable() && !PLACED_AGAINST.contains(clicked.getType());
+    }
+
+    /** Adventure and spectator players place nothing, as in vanilla. */
+    public static boolean canBuild(Player player) {
+        return player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.CREATIVE;
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onPlace(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null || event.getHand() == null) {
@@ -504,7 +524,11 @@ public final class OreBlocks implements Listener {
         }
         Player player = event.getPlayer();
         Block clicked = event.getClickedBlock();
-        if (!player.isSneaking() && clicked.getType().isInteractable() && event.useInteractedBlock() != org.bukkit.event.Event.Result.DENY) {
+        Spec on = at(clicked);
+        if (!canBuild(player) || on != null && on.drop() == null && !player.isSneaking()) {
+            return; // the cooking pot opens instead
+        }
+        if (!player.isSneaking() && usedFirst(clicked) && event.useInteractedBlock() != org.bukkit.event.Event.Result.DENY) {
             return; // open the chest, press the button, ...
         }
         event.setCancelled(true);

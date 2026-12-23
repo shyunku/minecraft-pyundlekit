@@ -722,8 +722,11 @@ public final class CookingPots implements Listener {
         }
         if (hand != null && items.isPot(hand)) {
             // like any block in hand: a chest, door or button is used first unless sneaking
-            if (!player.isSneaking() && clicked.getType().isInteractable() && event.useInteractedBlock() != Event.Result.DENY) {
+            if (!player.isSneaking() && OreBlocks.usedFirst(clicked) && event.useInteractedBlock() != Event.Result.DENY) {
                 event.setUseItemInHand(Event.Result.DENY);
+                return;
+            }
+            if (!OreBlocks.canBuild(player)) {
                 return;
             }
             event.setCancelled(true);
