@@ -37,9 +37,9 @@
 혼자 잡기는 어렵습니다. [파티](/social/menu#탭)를 맺고 여럿이 가세요.
 
 <div class="boss-shots">
-<figure><a href="/dex/mobs/gravekeeper.html"><img src="/shots/boss-gravekeeper.png" alt="무덤지기"><figcaption>무덤지기</figcaption></a></figure>
-<figure><a href="/dex/mobs/ember_lord.html"><img src="/shots/boss-ember_lord.png" alt="잿불 골렘"><figcaption>잿불 골렘</figcaption></a></figure>
-<figure><a href="/dex/mobs/void_hunter.html"><img src="/shots/boss-void_hunter.png" alt="공허의 사냥꾼"><figcaption>공허의 사냥꾼</figcaption></a></figure>
+<figure><a href="/dex/mobs/gravekeeper.html"><img src="/shots/boss-gravekeeper.png" alt="그레이브키퍼"><figcaption>그레이브키퍼</figcaption></a></figure>
+<figure><a href="/dex/mobs/ember_lord.html"><img src="/shots/boss-ember_lord.png" alt="신더 타이탄"><figcaption>신더 타이탄</figcaption></a></figure>
+<figure><a href="/dex/mobs/void_hunter.html"><img src="/shots/boss-void_hunter.png" alt="보이드 리퍼"><figcaption>보이드 리퍼</figcaption></a></figure>
 </div>
 
 ### 소환 인장 만들기

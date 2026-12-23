@@ -227,7 +227,7 @@ public final class BossRewardCheck implements FabricClientGameTest {
             context.waitTicks(60);
             int xp = xp();
             kill();
-            context.waitFor(c -> chatHas("공허의 사냥꾼을 쓰러뜨렸습니다"), 20 * 10);
+            context.waitFor(c -> chatHas("보이드 리퍼를 쓰러뜨렸습니다"), 20 * 10);
             context.waitTicks(20);
             Map<String, Integer> got = bag();
             check("void hunter kill " + run + ": trophy " + (run == 1 ? "comes " : "does not come again ") + got,

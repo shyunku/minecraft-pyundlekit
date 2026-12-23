@@ -100,7 +100,7 @@ export const OWN_ITEMS = {
 for (const [id, name] of Object.entries({ rotten_heart: '썩은 심장', unstable_gunpowder: '불안정한 화약', marksman_feather: '명사수의 깃', tough_web: '질긴 거미줄', deep_scale: '심해 비늘', glowing_rod: '백열 막대' })) {
   OWN_ITEMS[id] = { name, ways: '강화 몹', guide: ELITE, intro: '강화 몹에게서 나오는 특수 조합 재료입니다.', get: ['[[/play/bosses#강화-몹|강화 몹]]이 가끔 떨어뜨립니다. 플레이어가 피해의 절반 이상을 주고 잡아야 합니다.'] }
 }
-for (const [boss, name] of [['gravekeeper', '무덤지기'], ['ember_lord', '잿불 골렘'], ['void_hunter', '공허의 사냥꾼']]) {
+for (const [boss, name] of [['gravekeeper', '그레이브키퍼'], ['ember_lord', '신더 타이탄'], ['void_hunter', '보이드 리퍼']]) {
   OWN_ITEMS[`${boss}_seal`] = { stack: 16, guide: SEAL, intro: `[[mob:${boss}|${name}]]에게 도전할 때 쓰는 인장입니다.`, use: ['손에 들고 우클릭하면 입장 창이 뜹니다. 파티에서는 파티장이 씁니다.', '파티에 하나만 있으면 됩니다.'], tips: ['전투에서 지면 인장은 돌아오지 않습니다.', '혼자 잡기는 어렵습니다. [[/social/menu#파티|파티]]를 맺고 가세요.'], words: ['소환 인장'] }
 }
 for (const id of Object.keys(POT_DISHES)) OWN_ITEMS[id] = { stack: 16, ways: '조리 냄비', guide: DISH, pot: true, ...OWN_ITEMS[id] }
@@ -141,7 +141,7 @@ export const OWN_MOBS = {
   leaping_spider: elite('spider', '도약 거미', 32, '머리에 붉은 무늬가 있는 거미입니다. 평범한 거미 사이에 드물게 섞여 나오는 강화 몹입니다.'),
   deep_drowned: elite('drowned', '심해 드라운드', 40, '산호가 붙은 짙푸른 몸에 삼지창을 든 드라운드입니다. 평범한 드라운드 사이에 드물게 섞여 나오는 강화 몹입니다.'),
   frenzy_blaze: elite('blaze', '폭주 블레이즈', 40, '막대 끝이 하얗게 달아오른 블레이즈입니다. 평범한 블레이즈 사이에 드물게 섞여 나오는 강화 몹입니다.'),
-  gravekeeper: boss('gravekeeper', '무덤지기', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 큰 삽과 푸른 등불을 든, 망토를 두른 묘지기입니다.'),
-  ember_lord: boss('ember_lord', '잿불 골렘', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 몸 틈으로 불길이 새어 나오는 거대한 블랙스톤 골렘입니다.'),
-  void_hunter: boss('void_hunter', '공허의 사냥꾼', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 뿔 달린 흰 가면을 쓰고 낫을 든 사냥꾼입니다.'),
+  gravekeeper: boss('gravekeeper', '그레이브키퍼', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 큰 삽과 푸른 등불을 든, 망토를 두른 거한입니다.'),
+  ember_lord: boss('ember_lord', '신더 타이탄', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 몸 틈으로 불길이 새어 나오는 거대한 블랙스톤 거인입니다.'),
+  void_hunter: boss('void_hunter', '보이드 리퍼', '소환 인장으로 도전하는 새 보스 셋 가운데 하나입니다. 뿔 달린 흰 가면을 쓰고 낫을 든 사신입니다.'),
 }

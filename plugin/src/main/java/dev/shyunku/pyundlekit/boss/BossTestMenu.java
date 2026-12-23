@@ -75,7 +75,7 @@ public final class BossTestMenu implements Listener {
     }
 
     private static final List<Boss> BOSSES = List.of(
-        new Boss("gravekeeper", "무덤지기", Material.IRON_SHOVEL, "gk", 0.39, 2.13, 1.4, 3.625, List.of(
+        new Boss("gravekeeper", "그레이브키퍼", Material.IRON_SHOVEL, "gk", 0.39, 2.13, 1.4, 3.625, List.of(
             new Motion("idle", "대기", Material.LANTERN, 0, List.of(new Cue(0.3, "idle", false))),
             new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("shovel_slam", "삽 내려찍기", Material.IRON_SHOVEL, 2.5, List.of(new Cue(1.1, "shovel_slam", true))),
@@ -86,7 +86,7 @@ public final class BossTestMenu implements Listener {
             new Motion("stun", "기절", Material.SOUL_TORCH, 0, List.of()),
             new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         )),
-        new Boss("ember_lord", "잿불 골렘", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.8, 4.81, List.of(
+        new Boss("ember_lord", "신더 타이탄", Material.MAGMA_BLOCK, "el", 0.26, 2.67, 3.8, 4.81, List.of(
             new Motion("idle", "대기", Material.CAMPFIRE, 0, List.of(new Cue(0.3, "idle", false))),
             new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("fist_slam", "주먹 내려찍기", Material.ANVIL, 3.4, List.of(new Cue(1.32, "fist_slam", true))),
@@ -95,7 +95,7 @@ public final class BossTestMenu implements Listener {
             new Motion(CORE_FULL, "코어 열기(전체)", Material.BLAZE_POWDER, 0, List.of(new Cue(0.0, "core_open", false))),
             new Motion("death", "사망", Material.SKELETON_SKULL, 0, List.of(new Cue(0.0, "death", false)))
         )),
-        new Boss("void_hunter", "공허의 사냥꾼", Material.ENDER_EYE, "vh", 3.54, 1.33, 1.5, 4.0, List.of(
+        new Boss("void_hunter", "보이드 리퍼", Material.ENDER_EYE, "vh", 3.54, 1.33, 1.5, 4.0, List.of(
             new Motion("idle", "대기", Material.ENDER_PEARL, 0, List.of(new Cue(0.3, "idle", false))),
             new Motion("walk", "걷기", Material.LEATHER_BOOTS, WALK_DUMMY, List.of()),
             new Motion("scythe_dash", "낫 돌진", Material.NETHERITE_HOE, 2.2,

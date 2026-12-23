@@ -860,7 +860,7 @@
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:ember_lord_seal": {
-      "name": "잿불 골렘 소환 인장",
+      "name": "신더 타이탄 소환 인장",
       "model": "pyundlekit:ember_lord_seal",
       "base": "minecraft:netherite_scrap"
     },
@@ -875,7 +875,7 @@
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:gravekeeper_seal": {
-      "name": "무덤지기 소환 인장",
+      "name": "그레이브키퍼 소환 인장",
       "model": "pyundlekit:gravekeeper_seal",
       "base": "minecraft:netherite_scrap"
     },
@@ -935,7 +935,7 @@
       "base": "minecraft:netherite_scrap"
     },
     "pyundlekit:void_hunter_seal": {
-      "name": "공허의 사냥꾼 소환 인장",
+      "name": "보이드 리퍼 소환 인장",
       "model": "pyundlekit:void_hunter_seal",
       "base": "minecraft:netherite_scrap"
     }

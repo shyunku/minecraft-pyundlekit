@@ -25,12 +25,12 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
 
     // Lambdas, not GravekeeperBrain::new: a constructor reference links the brain (and BetterModel's classes) as soon as
     // this class is read, which crashed servers without BetterModel on "/pyundle give" suggestions.
-    public static final BossKind GRAVEKEEPER = new BossKind("gravekeeper", "무덤지기", "gk", 0.39, 1.2, BossBar.Color.BLUE,
+    public static final BossKind GRAVEKEEPER = new BossKind("gravekeeper", "그레이브키퍼", "gk", 0.39, 1.2, BossBar.Color.BLUE,
         "minecraft:echo_shard", BossKind::gravekeeperPlace, fight -> new GravekeeperBrain(fight));
-    public static final BossKind EMBER_LORD = new BossKind("ember_lord", "잿불 골렘", "el", 0.26, 0.9, BossBar.Color.RED,
+    public static final BossKind EMBER_LORD = new BossKind("ember_lord", "신더 타이탄", "el", 0.26, 0.9, BossBar.Color.RED,
         "minecraft:magma_cream", BossKind::emberPlace,
         fight -> new EmberLordBrain(fight));
-    public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "공허의 사냥꾼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
+    public static final BossKind VOID_HUNTER = new BossKind("void_hunter", "보이드 리퍼", "vh", 3.54, 3.54, BossBar.Color.PURPLE,
         "minecraft:ender_eye", BossKind::voidPlace,
         fight -> new VoidHunterBrain(fight));
 
@@ -86,11 +86,11 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     private static String gravekeeperPlace(Location at) {
         World world = at.getWorld();
         if (world.getEnvironment() != World.Environment.NORMAL) {
-            return "무덤지기는 오버월드에서만 부를 수 있습니다.";
+            return "그레이브키퍼는 오버월드에서만 부를 수 있습니다.";
         }
         long time = world.getTime() % 24000;
         if (time < 13000 || time >= 23000) {
-            return "무덤지기는 밤에만 부를 수 있습니다.";
+            return "그레이브키퍼는 밤에만 부를 수 있습니다.";
         }
         if (world.getHighestBlockYAt(at) >= at.getBlockY()) {
             return "하늘이 보이는 곳에서만 부를 수 있습니다.";
@@ -101,10 +101,10 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     /** Nether, Y 32-110. */
     private static String emberPlace(Location at) {
         if (at.getWorld().getEnvironment() != World.Environment.NETHER) {
-            return "잿불 골렘은 네더에서만 부를 수 있습니다.";
+            return "신더 타이탄은 네더에서만 부를 수 있습니다.";
         }
         if (at.getBlockY() < 32 || at.getBlockY() > 110) {
-            return "잿불 골렘은 Y 32~110에서만 부를 수 있습니다.";
+            return "신더 타이탄은 Y 32~110에서만 부를 수 있습니다.";
         }
         return null;
     }
@@ -113,10 +113,10 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     private static String voidPlace(Location at) {
         World world = at.getWorld();
         if (world.getEnvironment() != World.Environment.THE_END) {
-            return "공허의 사냥꾼은 엔드에서만 부를 수 있습니다.";
+            return "보이드 리퍼는 엔드에서만 부를 수 있습니다.";
         }
         if (Math.hypot(at.getX(), at.getZ()) < 1000) {
-            return "공허의 사냥꾼은 엔드 바깥 섬에서만 부를 수 있습니다.";
+            return "보이드 리퍼는 엔드 바깥 섬에서만 부를 수 있습니다.";
         }
         if (world.getEnderDragonBattle() != null && !world.getEnderDragonBattle().hasBeenPreviouslyKilled()) {
             return "엔더 드래곤을 한 번 잡은 뒤에 부를 수 있습니다.";

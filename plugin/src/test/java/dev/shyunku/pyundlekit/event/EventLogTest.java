@@ -34,7 +34,7 @@ class EventLogTest {
             log.bloodStarted();
             log.meteorLanded(1);
             log.meteorLanded(2);
-            log.boss("무덤지기", 581, "killed", List.of("Gildong", "Chunhyang"));
+            log.boss("그레이브키퍼", 581, "killed", List.of("Gildong", "Chunhyang"));
             log.meteorMined(2);
             log.bloodEnded(true);
             log.bloodStarted();

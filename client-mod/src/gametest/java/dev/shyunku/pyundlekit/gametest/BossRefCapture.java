@@ -102,9 +102,9 @@ public final class BossRefCapture implements FabricClientGameTest {
         lineup(context, "summon iron_golem %.1f -60 %.1f {NoAI:1b,Silent:1b,Rotation:[0f,0f],Tags:[\"ref\"]}", 395.0);
         lineup(context, "summon warden %.1f -60 %.1f {NoAI:1b,Silent:1b,Rotation:[0f,0f],Tags:[\"ref\"]}", 397.5);
         lineup(context, "summon wither %.1f -60 %.1f {NoAI:1b,Silent:1b,Rotation:[0f,0f],Tags:[\"ref\"]}", 400.5);
-        pillar(context, 403.5, 3.5, "gray_concrete", "무덤지기 3.5칸");
+        pillar(context, 403.5, 3.5, "gray_concrete", "그레이브키퍼 3.5칸");
         pillar(context, 405.5, 5.0, "orange_concrete", "잿불 군주 5칸");
-        pillar(context, 407.5, 2.8, "purple_concrete", "공허의 사냥꾼 2.8칸");
+        pillar(context, 407.5, 2.8, "purple_concrete", "보이드 리퍼 2.8칸");
         cmd(context, String.format("tp @s 400.25 -59.2 %.2f 180 -2", Z + 13.0));
         context.waitTicks(40);
         context.takeScreenshot("ref-size-lineup");
