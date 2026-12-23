@@ -3,6 +3,7 @@ package dev.shyunku.pyundlekit.social;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.ore.OreItems;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -120,13 +121,20 @@ public final class ItemCodec {
         return material == null || !material.isItem() || material.isAir() ? null : material.getKey().toString();
     }
 
-    /** How many of each item the player carries in the 36 main slots. */
+    /** A shulker box or bundle with items in it: never taken as payment, its contents would go along unseen. */
+    private static boolean filled(ItemStack stack) {
+        var box = stack.getData(DataComponentTypes.CONTAINER);
+        var bundle = stack.getData(DataComponentTypes.BUNDLE_CONTENTS);
+        return box != null && box.contents().stream().anyMatch(item -> !item.isEmpty()) || bundle != null && !bundle.contents().isEmpty();
+    }
+
+    /** How many of each item the player can pay with from the 36 main slots. */
     public static Map<String, Integer> carried(Player player) {
         Map<String, Integer> counts = new HashMap<>();
         PlayerInventory inventory = player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack != null && !stack.getType().isAir()) {
+            if (stack != null && !stack.getType().isAir() && !filled(stack)) {
                 counts.merge(itemId(stack), stack.getAmount(), Integer::sum);
             }
         }
@@ -147,7 +155,7 @@ public final class ItemCodec {
             for (int pass = 0; pass < 2 && left > 0; pass++) {
                 for (int slot = 0; slot < 36 && left > 0; slot++) {
                     ItemStack stack = inventory.getItem(slot);
-                    if (stack == null || stack.getType().isAir() || !itemId(stack).equals(want.id())) {
+                    if (stack == null || stack.getType().isAir() || !itemId(stack).equals(want.id()) || filled(stack)) {
                         continue;
                     }
                     boolean plain = !stack.hasItemMeta() || !stack.getItemMeta().hasEnchants() && !stack.getItemMeta().hasDisplayName();

@@ -21,6 +21,13 @@ final class ItemIds {
         return ours == null ? BuiltInRegistries.ITEM.getKey(stack.getItem()).toString() : "pyundlekit:" + ours;
     }
 
+    /** A shulker box or bundle with items in it. */
+    static boolean filled(ItemStack stack) {
+        var box = stack.get(DataComponents.CONTAINER);
+        var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+        return box != null && box.nonEmptyItems().iterator().hasNext() || bundle != null && !bundle.isEmpty();
+    }
+
     /** One of the item, to draw; empty when there is no such item. */
     static ItemStack stack(String id) {
         if (id.equals(BOILED_WATER)) {

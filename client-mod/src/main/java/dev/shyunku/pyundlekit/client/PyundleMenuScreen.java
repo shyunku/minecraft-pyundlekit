@@ -1829,7 +1829,7 @@ public final class PyundleMenuScreen extends Screen {
         }
     }
 
-    /** How many of an item the player carries in the 36 main slots. */
+    /** How many of an item the player can pay with from the 36 main slots; like the server, no filled boxes or bundles. */
     private int carried(String id) {
         if (minecraft.player == null) {
             return 0;
@@ -1838,7 +1838,7 @@ public final class PyundleMenuScreen extends Screen {
         var inventory = minecraft.player.getInventory();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && ItemIds.of(stack).equals(id)) {
+            if (!stack.isEmpty() && ItemIds.of(stack).equals(id) && !ItemIds.filled(stack)) {
                 count += stack.getCount();
             }
         }
