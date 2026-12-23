@@ -8,6 +8,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Projectile;
@@ -75,6 +77,8 @@ public final class AchievementListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         boolean placedByPlayer = placedBlocks.isPlaced(event.getBlock());
+        boolean column = PlacedBlocks.COLUMN_PLANTS.contains(event.getBlock().getType());
+        int harvested = column ? takeColumn(event.getBlock()) : 0;
         if (placedByPlayer) {
             placedBlocks.clear(event.getBlock());
         }
@@ -83,10 +87,28 @@ public final class AchievementListener implements Listener {
         }
 
         // a pumpkin or melon set down and broken again is not a harvest; other crops are planted and have to grow
-        boolean harvestedCrop = achievementService.isHarvestableCrop(event.getBlock())
-            && !(placedByPlayer && !(event.getBlock().getBlockData() instanceof org.bukkit.block.data.Ageable));
+        if (!column && achievementService.isHarvestableCrop(event.getBlock())
+            && !(placedByPlayer && !(event.getBlock().getBlockData() instanceof org.bukkit.block.data.Ageable))) {
+            harvested = 1;
+        }
         boolean nearLava = achievementService.isNearLava(event.getBlock(), 3);
-        achievementService.recordBlockBreak(event.getPlayer(), event.getBlock(), harvestedCrop, nearLava, placedByPlayer);
+        achievementService.recordBlockBreak(event.getPlayer(), event.getBlock(), harvested, nearLava, placedByPlayer);
+    }
+
+    /**
+     * Sugar cane, cactus, bamboo and kelp: how many of this block and the ones above it, which fall with it, grew by
+     * themselves. The placed marks of the falling ones go, so what grows there next counts.
+     */
+    private int takeColumn(Block block) {
+        int grown = 0;
+        for (Block part = block; PlacedBlocks.COLUMN_PLANTS.contains(part.getType()); part = part.getRelative(BlockFace.UP)) {
+            if (placedBlocks.isPlaced(part)) {
+                placedBlocks.clear(part);
+            } else {
+                grown++;
+            }
+        }
+        return grown;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

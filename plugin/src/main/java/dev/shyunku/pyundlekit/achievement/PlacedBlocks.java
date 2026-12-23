@@ -2,7 +2,9 @@ package dev.shyunku.pyundlekit.achievement;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import org.bukkit.Chunk;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -13,9 +15,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -30,6 +34,9 @@ import org.bukkit.plugin.Plugin;
  * Crops are planted by players too, so farming does not look at this.
  */
 public final class PlacedBlocks implements Listener {
+    /** Plants that grow upwards block by block: breaking one part brings down everything above it. */
+    static final Set<Material> COLUMN_PLANTS = Set.of(Material.SUGAR_CANE, Material.CACTUS, Material.BAMBOO, Material.KELP, Material.KELP_PLANT);
+
     private final NamespacedKey key;
 
     public PlacedBlocks(Plugin plugin) {
@@ -154,6 +161,22 @@ public final class PlacedBlocks implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityChange(EntityChangeBlockEvent event) {
         clear(event.getBlock());
+    }
+
+    /** A new part of a sugar cane or cactus; an old mark there is from a plant that is gone (water, a piston). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlantGrow(BlockGrowEvent event) {
+        if (COLUMN_PLANTS.contains(event.getNewState().getType()) && !COLUMN_PLANTS.contains(event.getBlock().getType())) {
+            clear(event.getBlock());
+        }
+    }
+
+    /** The same for bamboo and kelp, which grow with this event. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlantSpread(BlockSpreadEvent event) {
+        if (COLUMN_PLANTS.contains(event.getNewState().getType()) && !COLUMN_PLANTS.contains(event.getBlock().getType())) {
+            clear(event.getBlock());
+        }
     }
 
     /** A sapling that grows into a tree is no longer a placed block. */

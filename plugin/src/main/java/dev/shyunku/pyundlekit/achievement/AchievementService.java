@@ -259,12 +259,11 @@ public final class AchievementService {
         }
     }
 
-    public void recordBlockBreak(Player player, Block block, boolean harvestedCrop, boolean nearLava) {
-        recordBlockBreak(player, block, harvestedCrop, nearLava, false);
-    }
-
-    /** placedByPlayer: the block was put there by a player, so it does not count as mined, chopped or broken. */
-    public void recordBlockBreak(Player player, Block block, boolean harvestedCrop, boolean nearLava, boolean placedByPlayer) {
+    /**
+     * harvested: how many crops this break harvests. placedByPlayer: the block was put there by a player, so it does not
+     * count as mined, chopped or broken.
+     */
+    public void recordBlockBreak(Player player, Block block, int harvested, boolean nearLava, boolean placedByPlayer) {
         SessionState session = sessions.get(player.getUniqueId());
         if (session == null) {
             return;
@@ -309,8 +308,8 @@ public final class AchievementService {
         if (natural && LOG_BLOCKS.contains(material)) {
             incrementStat(player, session.playerKey, session.playerName, "wood_chop", 1L, now);
         }
-        if (harvestedCrop) {
-            incrementStat(player, session.playerKey, session.playerName, "farm_harvest", 1L, now);
+        if (harvested > 0) {
+            incrementStat(player, session.playerKey, session.playerName, "farm_harvest", harvested, now);
         }
         if (isWrongToolBreak(block, player.getInventory().getItemInMainHand())) {
             incrementStat(player, session.playerKey, session.playerName, "wrong_tool", 1L, now);
@@ -321,7 +320,7 @@ public final class AchievementService {
         trackStraightDownBreak(session, player, block);
         trackPlaceBreakPattern(player, session, block, false, now);
 
-        awardBlockBreakScore(player, session, material, harvestedCrop, now);
+        awardBlockBreakScore(player, session, material, harvested > 0, now);
         if (natural && blockBreakValue % 2L == 0L) {
             addGameplayScore(player, session, 1L, now);
         }
@@ -2566,13 +2565,14 @@ public final class AchievementService {
         });
     }
 
+    /** A fully grown crop, a pumpkin or a melon. Plants that grow upwards are counted by AchievementListener. */
     public boolean isHarvestableCrop(Block block) {
         if (block.getBlockData() instanceof Ageable ageable) {
             return ageable.getAge() >= ageable.getMaximumAge();
         }
 
         return switch (block.getType()) {
-            case SUGAR_CANE, CACTUS, BAMBOO, KELP, KELP_PLANT, PUMPKIN, MELON -> true;
+            case PUMPKIN, MELON -> true;
             default -> false;
         };
     }
