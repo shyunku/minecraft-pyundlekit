@@ -57,6 +57,8 @@ public final class SocialService implements Listener {
     private final ZoneId zoneId;
     /** "a|b" pairs already known to have met (both orders), so the meeting check skips the database. */
     private final Set<String> metCache = new HashSet<>();
+    /** Inbox rows whose item could not be read, so the log says it once. */
+    private final Set<Long> unreadable = new HashSet<>();
     private int ticks;
 
     public SocialService(PyundleKitPlugin plugin, SocialRepository repository, ZoneId zoneId) {
@@ -641,7 +643,16 @@ public final class SocialService implements Listener {
             }
             int moved = 0;
             for (SocialRepository.InboxItem item : items) {
-                ItemStack stack = ItemCodec.decode(item.item());
+                ItemStack stack;
+                try {
+                    stack = ItemCodec.decode(item.item());
+                } catch (RuntimeException exception) {
+                    // it stays in the inbox; the others still come
+                    if (unreadable.add(item.id())) {
+                        plugin.getLogger().warning("Inbox item " + item.id() + " of " + player.getName() + " can't be read: " + exception.getMessage());
+                    }
+                    continue;
+                }
                 if (!fits(player, stack)) {
                     continue;
                 }
