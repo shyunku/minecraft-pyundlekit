@@ -310,7 +310,7 @@ public final class BossService implements Listener {
     // ---- the arena (#36 plan 3) ----
 
     /** Null when this player may take a party (or themselves) into an arena now. */
-    private String whyNotEnter(Player player) {
+    private String whyNotEnter(Player player, List<Player> who) {
         if (!settings.enabled) {
             return "보스 소환이 꺼져 있습니다.";
         }
@@ -324,7 +324,7 @@ public final class BossService implements Listener {
         if (party != null && !party.leader().equals(player.getUniqueId())) {
             return "파티장만 아레나에 들어갈 수 있습니다.";
         }
-        for (Player p : entrants(player)) {
+        for (Player p : who) {
             if (arenaOf(p) != null) {
                 return p.getName() + "님이 이미 다른 아레나에 있습니다.";
             }
@@ -349,7 +349,7 @@ public final class BossService implements Listener {
 
     /** Asks first (window or chat, then the party's ready check); the seal is taken only when the party goes. */
     private void askEntry(Player player, BossKind kind) {
-        String why = whyNotEnter(player);
+        String why = whyNotEnter(player, entrants(player));
         if (why != null) {
             player.sendActionBar(Component.text(why, NamedTextColor.RED));
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.PLAYERS, 1f, 0.6f);
@@ -366,8 +366,9 @@ public final class BossService implements Listener {
         entry.answer(player, payload);
     }
 
-    private void enter(Player player, BossKind kind) {
-        String why = whyNotEnter(player);
+    private void enter(Player player, BossKind kind, List<UUID> asked) {
+        List<Player> who = ArenaEntry.asked(entrants(player), asked);
+        String why = whyNotEnter(player, who);
         if (why != null) {
             player.sendMessage(Component.text(why, NamedTextColor.RED));
             return;
@@ -377,7 +378,6 @@ public final class BossService implements Listener {
             player.sendMessage(Component.text(kind.label() + " 인장이 없습니다.", NamedTextColor.RED));
             return;
         }
-        List<Player> who = entrants(player);
         BossArena arena = new BossArena(plugin, this, arenaWorld, kind, player.getUniqueId(), seal, who);
         arenas.add(arena);
         arena.open();
@@ -1202,7 +1202,7 @@ public final class BossService implements Listener {
                     sender.sendMessage(Component.text("/pyundle boss enter <gravekeeper|ember_lord|void_hunter> [파티장] (인장 없이 아레나)", NamedTextColor.RED));
                     return true;
                 }
-                String why = whyNotEnter(target);
+                String why = whyNotEnter(target, entrants(target));
                 if (why != null) {
                     sender.sendMessage(Component.text(why, NamedTextColor.RED));
                     return true;

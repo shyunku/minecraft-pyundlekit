@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -52,12 +51,16 @@ final class ArenaEntry {
 
     private final JavaPlugin plugin;
     private final java.util.function.Supplier<BossSettings> settings;
-    /** Goes ahead: the leader and the kind; the caller checks again and takes the seal. */
-    private final BiConsumer<Player, BossKind> go;
+    /** Goes ahead with the players who were asked; the caller checks again and takes the seal. */
+    interface Go {
+        void go(Player leader, BossKind kind, List<UUID> asked);
+    }
+
+    private final Go go;
     private final Map<Long, Pending> pending = new HashMap<>();
     private long nextId = 1;
 
-    ArenaEntry(JavaPlugin plugin, java.util.function.Supplier<BossSettings> settings, BiConsumer<Player, BossKind> go) {
+    ArenaEntry(JavaPlugin plugin, java.util.function.Supplier<BossSettings> settings, Go go) {
         this.plugin = plugin;
         this.settings = settings;
         this.go = go;
@@ -80,6 +83,11 @@ final class ArenaEntry {
         pending.put(p.id, p);
         p.timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> cancel(p, null), CONFIRM_SECONDS * 20L);
         show(leader, p, "leader");
+    }
+
+    /** Those of the party (as it is now) who were asked: whoever joined it since has not said yes. */
+    static List<Player> asked(List<Player> party, List<UUID> asked) {
+        return party.stream().filter(p -> asked.contains(p.getUniqueId())).toList();
     }
 
     /** An answer from a window ("arena" message: a = enter, ready, cancel; id). */
@@ -155,7 +163,7 @@ final class ArenaEntry {
         }
         Player leader = Bukkit.getPlayer(p.leader);
         if (leader != null) {
-            go.accept(leader, p.kind);
+            go.go(leader, p.kind, p.members);
         }
     }
 
