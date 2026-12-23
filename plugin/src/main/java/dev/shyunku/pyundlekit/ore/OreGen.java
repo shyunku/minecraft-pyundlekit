@@ -11,8 +11,9 @@ import org.bukkit.generator.LimitedRegion;
 import org.bukkit.generator.WorldInfo;
 
 /**
- * Adamantite ore in new Nether chunks, only in netherrack whose top face touches a lava source, at Y 28 or below.
- * Each such spot starts a cluster with a fixed chance (config ores.adamantite.chance). A cluster is 2 to 6 ores
+ * Adamantite ore in new Nether chunks, only in netherrack whose top face touches a lava source, between Y 4 and 32.
+ * Each such spot starts a cluster with the chance from the config (ores.adamantite.chance) times {@link #weight}:
+ * most at Y 24, less and less up and down, none at Y 4 and 32. A cluster is 2 to 6 ores
  * (2: 25%, 3: 25%, 4: 20%, 5: 15%, 6: 15%, 3.7 on average) spreading sideways on the same layer, so every block
  * of it has lava right above. A cluster never starts or grows next to another one, so touching ore is at most
  * 6 blocks; a spot with room for fewer than 2 is skipped, and a cluster with less room than rolled stays smaller.
@@ -20,7 +21,14 @@ import org.bukkit.generator.WorldInfo;
  * The chance is tuned so the total is about 160% of the ancient debris (in blocks) in the same area.
  */
 public final class OreGen extends BlockPopulator {
-    public static final int MAX_Y = 28;
+    public static final int MIN_Y = 4;
+    public static final int PEAK_Y = 24;
+    public static final int MAX_Y = 32;
+    /**
+     * Keeps the total the same as with the even chance at Y 28 or below that came before. Taken from the ore placed
+     * in the same 2178 chunks with both rules, not from the spots: wide lava floors have room for more of it.
+     */
+    static final double SCALE = 1.23;
     /** Average ores per cluster, from the size chances in populate. */
     public static final double MEAN_CLUSTER = 3.7;
     private static final int MIN_SIZE = 2;
@@ -40,11 +48,10 @@ public final class OreGen extends BlockPopulator {
     public void populate(WorldInfo worldInfo, Random random, int chunkX, int chunkZ, LimitedRegion region) {
         int bx = chunkX << 4;
         int bz = chunkZ << 4;
-        int minY = worldInfo.getMinHeight();
         for (int x = bx; x < bx + 16; x++) {
             for (int z = bz; z < bz + 16; z++) {
-                for (int y = minY; y <= MAX_Y; y++) {
-                    if (!spot(region, x, y, z) || random.nextDouble() >= chance) {
+                for (int y = MIN_Y + 1; y < MAX_Y; y++) {
+                    if (!spot(region, x, y, z) || random.nextDouble() >= chance * weight(y)) {
                         continue;
                     }
                     List<int[]> cluster = plan(region, random, bx, bz, x, y, z, size(random));
@@ -56,6 +63,14 @@ public final class OreGen extends BlockPopulator {
                 }
             }
         }
+    }
+
+    /** What the config chance is multiplied by at this height: a straight line up to PEAK_Y and down again. */
+    public static double weight(int y) {
+        if (y <= MIN_Y || y >= MAX_Y) {
+            return 0;
+        }
+        return SCALE * (y <= PEAK_Y ? (y - MIN_Y) / (double) (PEAK_Y - MIN_Y) : (MAX_Y - y) / (double) (MAX_Y - PEAK_Y));
     }
 
     private static int size(Random random) {

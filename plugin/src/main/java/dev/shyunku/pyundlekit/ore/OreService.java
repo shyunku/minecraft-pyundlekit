@@ -244,7 +244,7 @@ public final class OreService implements Listener {
         AtomicInteger debris = new AtomicInteger();
         AtomicInteger ore = new AtomicInteger();
         AtomicInteger chunks = new AtomicInteger();
-        AtomicInteger spots = new AtomicInteger();
+        java.util.concurrent.atomic.DoubleAdder spots = new java.util.concurrent.atomic.DoubleAdder();
         java.util.Set<Long> orePos = java.util.concurrent.ConcurrentHashMap.newKeySet();
         AtomicInteger noLava = new AtomicInteger();
         var oreData = blocks.spec("adamantite_ore").carrier();
@@ -262,9 +262,9 @@ public final class OreService implements Listener {
         CompletableFuture.allOf(all).thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> {
             int[] sizes = clusterSizes(orePos);
             sender.sendMessage(Component.text(
-                String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 후보 자리 %d, 125%%에 맞는 확률 %.4f)",
+                String.format("청크 %d개: 고대 잔해 %d, 아다만타이트 광석 %d (비율 %.2f, 설정 확률 %.4f, 높이를 반영한 후보 자리 %.0f, 125%%에 맞는 확률 %.4f)",
                     chunks.get(), debris.get(), ore.get(), debris.get() == 0 ? 0.0 : ore.get() / (double) debris.get(), chance,
-                    spots.get(), spots.get() == 0 ? 0.0 : 1.6 * debris.get() / spots.get() / OreGen.MEAN_CLUSTER),
+                    spots.sum(), spots.sum() == 0 ? 0.0 : 1.6 * debris.get() / spots.sum() / OreGen.MEAN_CLUSTER),
                 NamedTextColor.GREEN));
             StringBuilder sb = new StringBuilder("덩어리 크기:");
             for (int n = 1; n < sizes.length; n++) {
@@ -308,7 +308,8 @@ public final class OreService implements Listener {
         return out;
     }
 
-    private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore, AtomicInteger spots,
+    private static void tally(Chunk chunk, org.bukkit.block.data.BlockData oreData, AtomicInteger debris, AtomicInteger ore,
+        java.util.concurrent.atomic.DoubleAdder spots,
         java.util.Set<Long> orePos, AtomicInteger noLava) {
         World world = chunk.getWorld();
         var snap = chunk.getChunkSnapshot(false, false, false);
@@ -320,16 +321,16 @@ public final class OreService implements Listener {
                         debris.incrementAndGet();
                     } else if (type == Material.PETRIFIED_OAK_SLAB && snap.getBlockData(x, y, z).equals(oreData)) {
                         ore.incrementAndGet();
-                        spots.incrementAndGet();
+                        spots.add(OreGen.weight(y));
                         orePos.add(key((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
                         if (!(snap.getBlockType(x, y + 1, z) == Material.LAVA
                             && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled l && l.getLevel() == 0)) {
                             noLava.incrementAndGet();
                         }
-                    } else if (type == Material.NETHERRACK && y <= OreGen.MAX_Y && y + 1 < 128
+                    } else if (type == Material.NETHERRACK && OreGen.weight(y) > 0
                         && snap.getBlockData(x, y + 1, z) instanceof org.bukkit.block.data.Levelled lv
                         && snap.getBlockType(x, y + 1, z) == Material.LAVA && lv.getLevel() == 0) {
-                        spots.incrementAndGet();
+                        spots.add(OreGen.weight(y));
                     }
                 }
             }

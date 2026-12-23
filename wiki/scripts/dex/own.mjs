@@ -56,10 +56,10 @@ const NO_MENDING = '수선 마법은 붙일 수 없습니다. 모루에서 [[ast
 export const OWN_ITEMS = {
   adamantite_ore: {
     name: '아다만타이트 광석', ways: '가져올 수 없음', guide: ORES.adamantite,
-    info: [['나오는 높이', 'Y 28 이하'], ['캐는 도구', '네더라이트 곡괭이 이상']],
+    info: [['나오는 높이', 'Y 4~32 (24에서 가장 많음)'], ['캐는 도구', '네더라이트 곡괭이 이상']],
     intro: '네더의 용암 바다 바닥에 묻힌 광석입니다. 캐면 광석 대신 [[adamantite_fragment]]이 나옵니다.',
     get: ['네더 용암 바다 바닥에서만 나옵니다. 광석 바로 위가 늘 용암이라 위에서는 보이지 않습니다.', '2~6개가 같은 층에 옆으로 붙어 있습니다.', '캐면 [[adamantite_fragment]] 2~5개가 나옵니다. 행운은 적용되지 않습니다.'],
-    tips: ['캐는 순간 그 자리로 용암이 흘러듭니다. 화염 저항 물약을 마시거나 막을 블록을 들고 가세요.', '폭발에 맞으면 아무것도 떨어뜨리지 않고 깨집니다.', '새로 만들어지는 네더 땅에만 생깁니다.'],
+    tips: ['캐는 순간 그 자리로 용암이 흘러듭니다. 화염 저항 물약을 마시거나 막을 블록을 들고 가세요.', '폭발에 맞으면 아무것도 떨어뜨리지 않고 깨집니다.'],
   },
   adamantite_fragment: { ways: '캐기', guide: ORES.adamantite, intro: '[[adamantite_ore]]을 캐면 나오는 조각입니다. 9개를 모아 주괴 하나를 만듭니다.', get: ['네더라이트 곡괭이 이상으로 [[adamantite_ore]]을 캐면 2~5개가 나옵니다.'], tips: [FIREPROOF] },
   adamantite_ingot: { guide: ORES.adamantite, intro: '방어용 종결 장비를 만드는 재료입니다.', use: ['모루에서 아다만타이트 장비를 고칩니다.'], tips: [FIREPROOF] },
