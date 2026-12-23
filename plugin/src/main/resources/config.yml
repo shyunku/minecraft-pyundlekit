@@ -14,7 +14,7 @@ spawn:
   slots: 8
   slotDistance: 1500
   minDistance: 300
-  maxRadius: 0
+  maxRadius: 4000
 
 # Share of the players in a world that must sleep to skip the night (game rule
 # players_sleeping_percentage, set on every start). -1 leaves the game rule alone.
