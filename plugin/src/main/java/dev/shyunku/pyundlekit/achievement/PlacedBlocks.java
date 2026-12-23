@@ -9,6 +9,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -160,7 +161,19 @@ public final class PlacedBlocks implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityChange(EntityChangeBlockEvent event) {
-        clear(event.getBlock());
+        Block block = event.getBlock();
+        if (event.getEntity() instanceof FallingBlock falling) {
+            // sand, gravel and the like that a player placed stay placed where they land
+            PersistentDataContainer data = falling.getPersistentDataContainer();
+            boolean starts = block.getType() == falling.getBlockData().getMaterial();
+            if (starts && isPlaced(block)) {
+                data.set(key, PersistentDataType.BYTE, (byte) 1);
+            } else if (!starts && data.has(key, PersistentDataType.BYTE)) {
+                markPlaced(block);
+                return;
+            }
+        }
+        clear(block);
     }
 
     /** A new part of a sugar cane or cactus; an old mark there is from a plant that is gone (water, a piston). */
