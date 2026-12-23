@@ -647,7 +647,7 @@ public final class BossService implements Listener {
                     .append(Component.text((stack.getAmount() > 1 ? " " + stack.getAmount() + "개" : "") + "를 얻었습니다! (" + fight.kind.label() + " 전설 보상)", NamedTextColor.GOLD));
                 Bukkit.broadcast(got);
             }
-            if (p != null) {
+            if (p != null && !p.isDead()) {
                 give(p, items);
                 p.giveExp(xp);
                 SocialService.save(p); // the first kill is on record now: its trophy must not be lost in a crash
@@ -667,7 +667,7 @@ public final class BossService implements Listener {
 
     private void giveSeal(UUID who, ItemStack seal) {
         Player p = Bukkit.getPlayer(who);
-        if (p != null) {
+        if (p != null && !p.isDead()) {
             give(p, List.of(seal));
             SocialService.save(p);
             p.sendMessage(Component.text("소환 인장을 돌려받았습니다.", NamedTextColor.GRAY));
@@ -689,11 +689,11 @@ public final class BossService implements Listener {
 
     /**
      * What is kept for the player goes into the bag, and both files are written at once: a crash before the next
-     * autosave would lose it otherwise.
+     * autosave would lose it otherwise. Not on the death screen, where the experience would be gone.
      */
     private void deliverPending(Player p) {
         String key = "pending." + p.getUniqueId();
-        if (!data.contains(key)) {
+        if (!data.contains(key) || p.isDead()) {
             return;
         }
         List<ItemStack> items = new ArrayList<>();
