@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="80">
+<meta name="doc-state" content="open">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위키 도감에 우리 것 시안 1차</title>
+<meta name="claude:search" content="Interactive mock of a game wiki's mob list and item list with the server's own mobs and items put between the vanilla ones: the reader compares name colours in light and dark, how much to tell about health and drops, and whether boss rewards are listed, then copies the choices as text. Wiki page at real size with a side panel of options.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #0d0e11; color: #e9ecef; font: 14px/1.5 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; word-break: keep-all; overflow-wrap: break-word; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; }
+
+  /* the wiki, 1280 px wide like the measured page */
+  .w { --bg: #fff; --alt: #f6f6f7; --soft: #f6f6f7; --t1: #3c3c43; --t2: #67676c; --t3: #929295; --line: #e2e2e3; --gut: #e2e2e3; --brand: #2f7fd8; --tip: rgba(100,108,255,.14); --grey: rgba(142,150,170,.14); --sw: #c2c2c4;
+    position: relative; flex: none; width: 1280px; height: calc(100vh - 32px); background: var(--bg); color: var(--t1); overflow: hidden; border-radius: 4px; font-size: 16px; line-height: 24px; }
+  .w.dark { --bg: #1b1b1f; --alt: #161618; --soft: #202127; --t1: #dfdfd6; --t2: #98989f; --t3: #6a6a71; --line: #2e2e32; --gut: #000; --brand: #6cc4ff; --tip: rgba(100,108,255,.16); --grey: rgba(101,117,133,.16); --sw: #3c3f44; }
+  .nav { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 64px; display: flex; align-items: center; padding: 0 32px; background: linear-gradient(90deg, var(--alt) 272px, var(--bg) 272px); }
+  .nav .ti { width: 240px; font-weight: 600; cursor: pointer; }
+  .nav .sp { flex: 1; border-bottom: 1px solid var(--gut); }
+  .nav::after { content: ""; position: absolute; left: 272px; right: 0; bottom: 0; border-bottom: 1px solid var(--gut); }
+  .sbtn { width: 280px; height: 40px; border-radius: 8px; border: 1px solid transparent; background: var(--alt); color: var(--t2); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; font-weight: 500; cursor: pointer; margin-left: auto; }
+  .sbtn i { margin-left: auto; font-style: normal; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  .nl { padding: 0 12px; font-size: 14px; font-weight: 500; line-height: 64px; cursor: pointer; }
+  .nl:hover, .nl.on { color: var(--brand); }
+  .sw { width: 40px; height: 22px; border-radius: 11px; border: 1px solid var(--sw); background: var(--grey); margin-left: 16px; position: relative; cursor: pointer; padding: 0; }
+  .sw::after { content: ""; position: absolute; left: 1px; top: 1px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .dark .sw::after { left: 19px; background: #000; }
+
+  .side { position: absolute; left: 0; top: 64px; bottom: 0; width: 272px; overflow: auto; background: var(--alt); padding: 0 32px 60px; scrollbar-width: thin; }
+  .grp { padding: 10px 0 24px; border-top: 1px solid var(--line); }
+  .grp:first-child { border-top: 0; }
+  .grp > b { display: block; font-size: 14px; padding: 4px 0; font-weight: 700; }
+  .grp > b.tog { cursor: pointer; display: flex; justify-content: space-between; }
+  .grp > b.tog span { color: var(--t3); font-weight: 400; }
+  .sl { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 14px; font-weight: 500; color: var(--t2); cursor: pointer; }
+  .sl:hover { color: var(--t1); } .sl.on { color: var(--brand); }
+  .sl .ic { margin-top: 4px; }
+  .back { display: block; padding: 14px 0; font-size: 13px; color: var(--t2); cursor: pointer; }
+
+  .main { position: absolute; left: 272px; right: 0; top: 64px; bottom: 0; overflow: auto; }
+  .doc { margin-left: 64px; width: 624px; padding: 48px 0 96px; }
+  .doc.wide { width: 912px; }
+  .out { position: absolute; left: 752px; top: 48px; width: 224px; border-left: 1px solid var(--line); padding-left: 16px; font-size: 14px; }
+  .out b { display: block; line-height: 32px; font-weight: 600; }
+  .out a { display: block; line-height: 32px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .out a.h3 { padding-left: 16px; } .out a:hover { color: var(--t1); }
+
+  .crumb { font-size: 13px; color: var(--t2); margin: -28px 0 4px; }
+  .crumb a { cursor: pointer; } .crumb a:hover { color: var(--brand); }
+  .doc h1 { font-size: 32px; line-height: 40px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; letter-spacing: -.02em; }
+  .doc h1 small { font-size: 14px; font-weight: 400; color: var(--t3); letter-spacing: 0; }
+  .doc h2 { font-size: 24px; line-height: 32px; font-weight: 600; margin: 48px 0 16px; padding-top: 24px; border-top: 1px solid var(--line); clear: both; }
+  .doc h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 32px 0 0; }
+  .doc p { margin: 16px 0; line-height: 28.8px; }
+  .doc ul { margin: 16px 0; padding-left: 20px; } .doc li { line-height: 28.8px; } .doc li + li { margin-top: 8px; }
+  .lk { color: var(--brand); font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .doc table { border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+  .doc th { background: var(--soft); color: var(--t2); font-weight: 600; text-align: left; }
+  .doc th, .doc td { border: 1px solid var(--line); padding: 8px 16px; line-height: 25.2px; }
+  .doc td:first-child { white-space: nowrap; } .doc td.n, .doc th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .doc tr:nth-child(2n) td { background: var(--soft); }
+  .cell { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+  details.box { background: var(--grey); } details.box summary { font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+
+
+  .hp { display: inline-flex; align-items: center; gap: 6px; } .hp img { width: 18px; height: 18px; image-rendering: pixelated; }
+  /* a vanilla value the server changed: grey and struck, clear on hover with a tip */
+  .van { position: relative; color: var(--t3); text-decoration: line-through; cursor: help; margin-right: 2px; }
+  .van:hover, .van:focus { text-decoration: none; outline: 0; }
+  .van .t { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; padding: 3px 7px; font-size: 13px; line-height: 20px; font-weight: 400; color: #fff; background: rgba(16,0,16,.94); border: 2px solid #2d0a63; border-radius: 3px; z-index: 10; }
+  .van:hover .t, .van:focus .t { display: block; }
+  .drops { display: flex; flex-wrap: wrap; gap: 2px 14px; } .drops .cell { gap: 6px; }
+
+  /* lists */
+  .find { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 8px; background: var(--alt); color: var(--t1); padding: 0 14px; font: inherit; font-size: 14px; margin-top: 20px; }
+  .find:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+  .doc.wide h2 span { font-size: 14px; font-weight: 400; color: var(--t3); margin-left: 6px; }
+  .doc table.full { width: 100%; } .doc table.full td { padding: 5px 16px; } .doc table.full tr { cursor: pointer; }
+  .void { border: 1px dashed var(--t3); border-radius: 8px; color: var(--t2); padding: 40px; text-align: center; margin: 24px 0; }
+
+  /* search */
+
+  /* shift helpers */
+  body.shift .clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .cand { outline: 2px dashed #ffa24d; outline-offset: 2px; }
+  body.shownew .isnew { box-shadow: 0 0 0 3px #2fbf5b, 0 0 14px rgba(47,191,91,.7); border-radius: 6px; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 380px; display: none; font-size: 13px; line-height: 1.4; color: #e9ecef; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; }
+  .ctip .d { color: #9aa3ab; font-size: 12px; }
+
+  /* side note */
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  .it, .mb { --s: 32px; display: inline-block; flex: none; width: var(--s); height: var(--s); background: url(../../.local/wiki-own-mock/items.png) calc(var(--x) * var(--s) * -1) calc(var(--y) * var(--s) * -1) / calc(40 * var(--s)) auto no-repeat; image-rendering: pixelated; vertical-align: middle; }
+  .it.o { background-image: url(../../.local/wiki-own-mock/own-items.png); background-size: auto var(--s); }
+  .it.sm { --s: 16px; }
+  .mb { --s: 40px; background-image: url(../../.local/wiki-own-mock/mobs.png); background-size: calc(10 * var(--s)) auto; image-rendering: auto; }
+  .mb.o { background-image: url(../../.local/wiki-own-mock/own-mobs.png); background-size: auto var(--s); }
+  .sl img { width: 16px; height: 16px; margin-top: 4px; image-rendering: pixelated; }
+  .doc table.full { table-layout: fixed; } .doc table.full .cell + .cell { margin-left: 0; }
+  .doc table.full th:nth-child(1) { width: 330px; } .doc table.full.mob th:nth-child(1) { width: 230px; } .doc table.full th:nth-child(2) { width: 130px; }
+  .doc table.full tr:hover td { color: var(--brand); }
+  /* our own names */
+  .w { --own: #0e7490; } .w.dark { --own: #22d3ee; }
+  .w[data-color="vivid"] { --own: #0097a7; } .w.dark[data-color="vivid"] { --own: #00ffff; }
+  .w[data-color="none"] { --own: inherit; }
+  .doc .own, .doc table.full tr:hover .own { color: var(--own); }
+  .hid { color: var(--t3); }
+  .q { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 1px dashed var(--t3); border-radius: 4px; color: var(--t3); }
+</style>
+</head>
+<body>
+<div class="w" id="w">
+  <div class="nav" id="nav"></div>
+  <div class="side" id="side"></div>
+  <div class="main" id="main"></div>
+</div>
+<aside class="note">
+  <div class="note-top">
+    <button id="copy">결과 복사</button>
+    <p>왼쪽 메뉴의 몹 도감과 아이템 도감을 눌러 볼 수 있고, 오른쪽 위 스위치로 밝은 화면도 볼 수 있습니다. Shift를 누른 채 주황 점선에 올리면 후보가 뜹니다.</p>
+  </div>
+  <div class="manual" id="manual">자동 복사가 막혀 있습니다. 아래 글이 선택되어 있으니 Ctrl+C를 누르세요.<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="noteList"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</aside>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+<script src="../../.local/wiki-own-mock/data.js"></script>
+<script>
+const OPTS = {
+  color: { title: "우리 것 이름의 색", page: null, list: [
+    { id: "soft", name: "부드러운 하늘색", rec: true, desc: "어두운 화면은 밝은 cyan, 밝은 화면은 진한 cyan. 두 화면 모두 글자가 잘 읽힘" },
+    { id: "vivid", name: "쨍한 하늘색", desc: "순수한 cyan(#00FFFF). 가장 눈에 띄고 링크의 파란색과 확실히 다름. 밝은 화면에서는 조금 흐리게 읽힘" },
+    { id: "none", name: "색 없음", old: true, desc: "바닐라와 같은 글자색" },
+  ]},
+  mob: { title: "우리 몹의 체력과 떨어뜨리는 것", page: "mobs", list: [
+    { id: "hide", name: "둘 다 비공개로 적음", rec: true, desc: "지금 강화 몹·보스 페이지처럼 직접 알아내게 함" },
+    { id: "base", name: "원래 몹이 주는 것만 적음", desc: "강화 몹은 원래 몹의 드롭만 보이고 특수 재료와 체력은 비공개" },
+    { id: "open", name: "전부 공개", desc: "체력과 특수 재료까지 적음. 비공개로 정했던 것이 바뀜" },
+    { id: "none", name: "우리 몹 없음", old: true, desc: "지금 목록 그대로" },
+  ]},
+  boss: { title: "보스에게서만 나오는 물건 (등불, 화로, 진주, 트로피)", page: "items", list: [
+    { id: "way", name: "넣고 '보스 보상'으로만 적음", rec: true, desc: "물건은 보이고 어느 보스인지는 안 적음" },
+    { id: "q", name: "이름과 그림을 가림", desc: "???로 적어서 숨은 물건이 있다는 것만 알림" },
+    { id: "none", name: "안 넣음", old: true, desc: "지금처럼 위키에 이름이 안 나옴" },
+  ]},
+  all: { title: "시안 전체", page: null, list: [
+    { id: "ok", name: "이대로 확정", desc: "위키에 넣고, 말하면 배포함" },
+    { id: "fix", name: "고칠 것 있음", desc: "아래 칸에 적어 주면 고쳐서 다시 보여 줌" },
+  ]},
+};
+const KEY = "wiki-own-mock-1";
+let pick = { color: "soft", mob: "hide", boss: "way", all: null }, notes = {};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { for (const k in pick) if (OPTS[k].list.some(o => o.id === s.pick[k])) pick[k] = s.pick[k]; notes = s.notes || {}; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+
+const el = id => document.getElementById(id);
+const P = "../../.local/wiki-own-mock/", ICONS = "../../wiki/docs/public/icons/";
+const MENU = [["시작하기", [["oak_door", "서버 소개·접속"], ["map", "서버 개요 (바닐라와 다른 점)"], ["bundle", "설치·다운로드"], ["amethyst_shard", "셰이더 켜기 (선택)"]]], ["생존", [["iron_sword", "생존 규칙"], ["water_bottle", "갈증"], ["beef_stew", "음식·조리 냄비"], ["knowledge_book", "업적"], ["adamantite_ingot", "새 광물"], ["pistol", "권총"], ["gravekeeper_seal", "강화 몹·보스"], ["meteor_core", "운석·블러드문"]]], ["도감", [["iron_golem_spawn_egg", "몹 도감", "mobs"], ["diamond", "아이템 도감", "items"]]], ["편들 모드 기능", [["nether_star", "편들 메뉴"], ["player_head", "친구·만난 사람·평판"], ["compass", "위치 표시줄·친구 표시"], ["filled_map", "좌표 저장·공유"], ["spyglass", "조준 메뉴 (Shift)"], ["spyglass", "핑 (위치 찍기)"], ["emerald", "거래·자유시장·받을 물건함"], ["note_block", "음성 채팅"], ["bell", "알림"]]], ["안내", [["writable_book", "이용 수칙"], ["clock", "업데이트 내역"], ["map", "향후 계획"], ["name_tag", "출처·크레딧"]]]];
+let page = "mobs", find = "";
+
+function navHtml() {
+  return `<span class="ti">Pyundlekit Wiki</span><button class="sbtn">검색<i>Ctrl K</i></button><a class="nl">다운로드</a><a class="nl">서버 개요</a><a class="nl">업데이트 내역</a><button class="sw clk" id="sw" aria-label="테마"></button><span class="sp"></span>`.replace('<span class="sp"></span>', "");
+}
+function sideHtml() {
+  return MENU.map(([t, l]) => `<div class="grp"><b>${t}</b>${l.map(([i, n, go]) => `<a class="sl${go ? " clk" : ""}${go === page ? " on" : ""}" ${go ? `data-go="${go}"` : ""}><img src="${ICONS}${i}.png" alt=""><span>${n}</span></a>`).join("")}</div>`).join("");
+}
+const spot = (cls, r) => `<i class="${cls}${r.own ? " o" : ""}" style="--x:${r.own ? r.o : r.i[0]};--y:${r.own ? 0 : r.i[1]}"></i>`;
+const hp = h => `<span class="hp"><img src="${P}heart.png" alt="체력">${h}</span>`;
+const drop = ([x, y, n]) => x === "o" ? `<span class="cell"><i class="it sm o" style="--x:${y};--y:0"></i><span class="own">${n}</span></span>` : `<span class="cell"><i class="it sm" style="--x:${x};--y:${y}"></i>${n}</span>`;
+const hidden = `<span class="hid">비공개</span>`;
+function mobCells(r) {
+  if (!r.own) return [hp(r.h), r.d.length ? `<span class="drops">${r.d.map(drop).join("")}</span>` : "없음"];
+  const c = x => `<span class="cand" data-k="mob">${x}</span>`;
+  if (pick.mob === "open") return [c(hp(r.h)), c(`<span class="drops">${[...r.d, ...r.x].map(drop).join("")}</span>`)];
+  if (pick.mob === "base" && r.d.length) return [c(hidden), c(`<span class="drops">${r.d.map(drop).join("")}</span>`)];
+  return [c(hidden), c(hidden)];
+}
+function itemCells(r) {
+  const n = r.v ? `<span class="van" tabindex="0">${r.s}<span class="t">바닐라 마인크래프트 설정입니다.</span></span> <b>${r.v}</b>` : r.s;
+  if (r.boss) return [pick.boss === "q" ? hidden : n, `<span class="cand" data-k="boss">${r.w}</span>`];
+  return [n, r.w];
+}
+function listHtml() {
+  const mob = page === "mobs", q = find.trim();
+  const body = DATA[page].map(([g, l]) => {
+    const m = l.filter(x => (!x.own || pick.mob !== "none" || !mob) && (!x.boss || pick.boss !== "none") && (!q || x.n.includes(q) || x.k?.includes(q)));
+    if (!m.length) return "";
+    return `<h2>${g}<span>${m.length}${mob ? "종" : "개"}</span></h2><table class="full ${mob ? "mob" : "list"}"><tr><th>이름</th><th>${mob ? "체력" : "한 칸에"}</th><th>${mob ? "떨어뜨리는 것" : "얻는 방법"}</th></tr>${m.map(x => {
+      const c = mob ? mobCells(x) : itemCells(x), q = x.boss && pick.boss === "q";
+      const name = x.own ? `<span class="own cand" data-k="color">${q ? "???" : x.n}</span>` : x.n;
+      return `<tr class="${x.own ? "ours isnew " : ""}clk" data-n="${q ? "???" : x.n}" data-to="${x.to || ""}"><td><span class="cell">${q ? `<span class="q">?</span>` : spot(mob ? "mb" : "it", x)}${name}</span></td><td>${c[0]}</td><td>${c[1]}</td></tr>`; }).join("")}</table>`;
+  }).join("");
+  const own = pick.color === "none" ? "" : ` 이름이 <span class="own">하늘색</span>인 것은 편들 서버에만 있습니다.`;
+  return `<h1>${mob ? "몹 도감" : "아이템 도감"}</h1><p>${mob ? "몹을 성격별로 모았습니다. 체력 2가 하트 한 칸입니다." : "아이템과 블록을 종류별로 모았습니다. 색이나 나무 종류만 다른 것은 한 페이지에 있습니다."}${own}</p><input class="find" id="find" type="search" placeholder="${mob ? "몹" : "아이템"} 이름으로 찾기" value="${find.replace(/"/g, "&quot;")}" aria-label="이름으로 찾기">${body || `<div class="void">찾는 이름이 없습니다.</div>`}`;
+}
+function render(keep) {
+  const m = el("main"), y = m.scrollTop, sy = el("side").scrollTop;
+  el("w").dataset.color = pick.color;
+  el("nav").innerHTML = navHtml(); el("side").innerHTML = sideHtml(); el("side").scrollTop = sy;
+  m.innerHTML = `<div class="doc wide">${listHtml()}</div>`;
+  m.scrollTop = keep ? y : 0;
+  renderNotes(); save();
+}
+/* brings a place where the choice can be seen into view */
+function look(k) {
+  const t = [...el("main").querySelectorAll("tr.ours")].find(r => r.querySelector(`[data-k="${k}"]`) && (k !== "boss" || /\?\?\?|등불/.test(r.dataset.n)));
+  if (t) el("main").scrollTop = Math.max(0, t.offsetTop - 200 + (t.offsetParent === el("main") ? 0 : t.closest("table").offsetTop));
+}
+function go(p) { page = p; find = ""; render(); }
+function toast(t) { const e = el("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 1800); }
+el("w").addEventListener("click", e => {
+  if (e.target.id === "sw") return el("w").classList.toggle("dark");
+  const g = e.target.closest("[data-go]"); if (g) return go(g.dataset.go);
+  const r = e.target.closest("tr[data-n]"); if (r && !e.target.closest(".van")) toast(r.dataset.to ? `지금 위키의 "${r.dataset.to}"로 갑니다` : `"${r.dataset.n}" 도감 페이지로 갑니다`);
+});
+el("w").addEventListener("input", e => { if (e.target.id === "find") { find = e.target.value; const p = e.target.selectionStart; render(true); const f = el("find"); f.focus(); f.setSelectionRange(p, p); } });
+
+/* Shift: what can be clicked, and the choices */
+let tipOpen = false; const ctip = el("ctip"), typing = () => /TEXTAREA|INPUT/.test(document.activeElement.tagName) && document.activeElement.type !== "checkbox";
+addEventListener("keydown", e => { if (e.key === "Shift" && !typing()) document.body.classList.add("shift"); });
+addEventListener("keyup", e => { if (e.key === "Shift") document.body.classList.remove("shift"); });
+addEventListener("blur", () => document.body.classList.remove("shift"));
+el("w").addEventListener("mousemove", e => {
+  if (!document.body.classList.contains("shift")) return;
+  const t = e.target.closest(".cand"); if (!t || (tipOpen && ctip.dataset.k === t.dataset.k)) return;
+  showTip(t.dataset.k, e.clientX, e.clientY);
+});
+document.addEventListener("mousedown", e => { if (tipOpen && !ctip.contains(e.target)) hideTip(); });
+function showTip(k, x, y) {
+  ctip.dataset.k = k;
+  ctip.innerHTML = `<h4>${OPTS[k].title}</h4>` + OPTS[k].list.map(o => `<div class="o${pick[k] === o.id ? " cur" : ""}" data-k="${k}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+  ctip.style.display = "block";
+  ctip.style.left = Math.max(4, Math.min(x + 4, innerWidth - ctip.offsetWidth - 8)) + "px";
+  ctip.style.top = Math.max(4, Math.min(y + 4, innerHeight - ctip.offsetHeight - 8)) + "px";
+  tipOpen = true;
+}
+function hideTip() { ctip.style.display = "none"; tipOpen = false; ctip.dataset.k = ""; }
+ctip.addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return; const r = ctip.getBoundingClientRect(); pick[o.dataset.k] = o.dataset.id; render(true); showTip(o.dataset.k, r.left - 4, r.top - 4); });
+
+/* side note */
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function renderNotes() {
+  const list = el("noteList"), f = document.activeElement?.dataset?.key, y = list.scrollTop;
+  list.innerHTML = Object.entries(OPTS).map(([k, it]) => `<div class="item"><h3>${it.title}</h3>${it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><div class="n">${o.name}${badges(o)}</div><div class="d">${o.desc}</div><textarea rows="1" data-key="${k}:${o.id}" placeholder="의견 (선택)">${esc(notes[k + ":" + o.id] || "")}</textarea></div>`).join("")}</div>`).join("");
+  list.querySelectorAll("textarea").forEach(t => { grow(t); if (t.dataset.key === f) t.focus(); });
+  list.scrollTop = y;
+}
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+el("noteList").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const r = e.target.closest(".orow"); if (!r) return;
+  const k = r.dataset.k, p = OPTS[k].page, same = !p || page === p; pick[k] = r.dataset.id;
+  if (!same) { page = p; find = ""; }
+  render(same); if (!same || k === "boss") look(k);
+  document.querySelector(`textarea[data-key="${k}:${r.dataset.id}"]`)?.focus();
+});
+el("noteList").addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") { notes[e.target.dataset.key] = e.target.value; grow(e.target); save(); } });
+
+/* copy: some frames refuse the clipboard API, so try the old way first and show the text if both fail */
+function oldCopy(text) {
+  const t = document.createElement("textarea"); t.value = text; t.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok;
+}
+el("copy").addEventListener("click", async () => {
+  const out = ["[위키 도감에 우리 것 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => { const o = it.list.find(x => x.id === pick[k]); if (!o) return `- ${it.title}: (안 고름)`; const n = notes[k + ":" + o.id]; return `- ${it.title}: ${o.name}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`; })).join("\n");
+  let ok = oldCopy(out);
+  if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) toast("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+if (matchMedia("(prefers-color-scheme: dark)").matches) el("w").classList.add("dark");
+render();
+</script>
+</body>
+</html>
