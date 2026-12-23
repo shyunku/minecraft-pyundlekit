@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.OfflineMembers;
 import dev.shyunku.pyundlekit.boss.ArenaWorld;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -79,6 +81,8 @@ public final class PartyService implements Listener {
     };
     /** Whether two players are friends (the social service); everyone is until it is set. */
     private BiPredicate<UUID, UUID> friends = (a, b) -> true;
+    /** The name to show for a player (the social service, as on the other screens); the account name until it is set. */
+    private Function<UUID, String> names = PartyService::accountName;
     private double idleMinutes = 5;
     private BukkitTask task;
     /** Players whose mod shows the party panel now. */
@@ -140,6 +144,10 @@ public final class PartyService implements Listener {
         this.friends = friends;
     }
 
+    public void names(Function<UUID, String> names) {
+        this.names = names;
+    }
+
     public Party partyOf(UUID player) {
         return byPlayer.get(player);
     }
@@ -170,7 +178,7 @@ public final class PartyService implements Listener {
             return;
         }
         if (byPlayer.containsKey(to.getUniqueId())) {
-            tell(from, to.getName() + "님은 이미 다른 파티에 있습니다.", NamedTextColor.RED);
+            tell(from, nameOf(to.getUniqueId()) + "님은 이미 다른 파티에 있습니다.", NamedTextColor.RED);
             return;
         }
         if (party == null) {
@@ -189,14 +197,14 @@ public final class PartyService implements Listener {
         List<Invite> list = invites.computeIfAbsent(to.getUniqueId(), k -> new ArrayList<>());
         list.removeIf(i -> i.party.equals(partyId));
         list.add(new Invite(partyId, from.getUniqueId(), System.currentTimeMillis() + INVITE_MILLIS));
-        tell(from, to.getName() + "님을 파티에 초대했습니다.", NamedTextColor.GREEN);
-        to.sendMessage(Component.text(from.getName() + "님이 파티에 초대했습니다. ", NamedTextColor.YELLOW)
+        tell(from, nameOf(to.getUniqueId()) + "님을 파티에 초대했습니다.", NamedTextColor.GREEN);
+        to.sendMessage(Component.text(nameOf(from.getUniqueId()) + "님이 파티에 초대했습니다. ", NamedTextColor.YELLOW)
             .append(button("[수락]", NamedTextColor.GREEN, "/파티 수락 " + from.getName()))
             .append(Component.text(" "))
             .append(button("[거절]", NamedTextColor.RED, "/파티 거절 " + from.getName())));
         // a card at the bottom right too; M opens the party tab (arena mock round 2)
         if (plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getMenuChannel() != null) {
-            kit.getMenuChannel().toast(to, "minecraft:totem_of_undying", from.getName() + "님이 파티에 초대",
+            kit.getMenuChannel().toast(to, "minecraft:totem_of_undying", nameOf(from.getUniqueId()) + "님이 파티에 초대",
                 "파티 탭에서 수락·거절 · 60초", "party");
         }
         onChange.run();
@@ -226,7 +234,7 @@ public final class PartyService implements Listener {
         party.members.add(player.getUniqueId());
         party.usedAt = System.currentTimeMillis();
         byPlayer.put(player.getUniqueId(), party);
-        tellParty(party, player.getName() + "님이 파티에 들어왔습니다.", NamedTextColor.GREEN);
+        tellParty(party, nameOf(player.getUniqueId()) + "님이 파티에 들어왔습니다.", NamedTextColor.GREEN);
         onChange.run();
     }
 
@@ -240,7 +248,7 @@ public final class PartyService implements Listener {
         tell(player, "파티 초대를 거절했습니다.", NamedTextColor.GRAY);
         Player from = Bukkit.getPlayer(invite.from);
         if (from != null) {
-            tell(from, player.getName() + "님이 파티 초대를 거절했습니다.", NamedTextColor.GRAY);
+            tell(from, nameOf(player.getUniqueId()) + "님이 파티 초대를 거절했습니다.", NamedTextColor.GRAY);
         }
         onChange.run();
     }
@@ -253,7 +261,7 @@ public final class PartyService implements Listener {
         }
         remove(party, player.getUniqueId());
         tell(player, "파티에서 나왔습니다.", NamedTextColor.GRAY);
-        tellParty(party, player.getName() + "님이 파티에서 나갔습니다.", NamedTextColor.GRAY);
+        tellParty(party, nameOf(player.getUniqueId()) + "님이 파티에서 나갔습니다.", NamedTextColor.GRAY);
         onChange.run();
     }
 
@@ -304,7 +312,7 @@ public final class PartyService implements Listener {
         } catch (IllegalArgumentException ignored) {
             // bad target: the actions below say so
         }
-        String name = target == null ? "" : nameOf(target);
+        String name = target == null ? "" : accountName(target);
         switch (action) {
             case "invite" -> invite(player, target == null ? null : Bukkit.getPlayer(target));
             case "accept" -> accept(player, target == null ? null : name);
@@ -426,7 +434,7 @@ public final class PartyService implements Listener {
         if (party == null) {
             return;
         }
-        tellParty(party, event.getPlayer().getName() + "님이 접속을 끊어 파티에서 나갔습니다.", NamedTextColor.GRAY);
+        tellParty(party, nameOf(id) + "님이 접속을 끊어 파티에서 나갔습니다.", NamedTextColor.GRAY);
         remove(party, id);
         onChange.run();
     }
@@ -495,7 +503,7 @@ public final class PartyService implements Listener {
                     }
                     JsonObject row = new JsonObject();
                     row.addProperty("u", id.toString());
-                    row.addProperty("n", p.getName());
+                    row.addProperty("n", nameOf(id));
                     row.addProperty("hp", p.isDead() ? 0 : p.getHealth());
                     row.addProperty("maxHp", p.getAttribute(Attribute.MAX_HEALTH).getValue());
                     if (!p.getWorld().equals(viewer.getWorld())) {
@@ -592,16 +600,22 @@ public final class PartyService implements Listener {
         if (fromName == null) {
             return list.get(list.size() - 1);
         }
-        for (Invite invite : list) {
-            if (nameOf(invite.from).equalsIgnoreCase(fromName)) {
-                return invite;
-            }
-        }
-        return null;
+        UUID from = named(list.stream().map(Invite::from).toList(), fromName);
+        return list.stream().filter(invite -> invite.from.equals(from)).findFirst().orElse(null);
     }
 
-    private static UUID memberNamed(Party party, String name) {
-        for (UUID id : party.members) {
+    private UUID memberNamed(Party party, String name) {
+        return named(party.members, name);
+    }
+
+    /** Who a command means: the account name, which nobody shares, or else the name that is shown. */
+    private UUID named(Collection<UUID> ids, String name) {
+        for (UUID id : ids) {
+            if (accountName(id).equalsIgnoreCase(name)) {
+                return id;
+            }
+        }
+        for (UUID id : ids) {
             if (nameOf(id).equalsIgnoreCase(name)) {
                 return id;
             }
@@ -609,7 +623,11 @@ public final class PartyService implements Listener {
         return null;
     }
 
-    private static String nameOf(UUID id) {
+    private String nameOf(UUID id) {
+        return names.apply(id);
+    }
+
+    private static String accountName(UUID id) {
         String name = OfflineMembers.name(id);
         return name == null ? id.toString().substring(0, 8) : name;
     }

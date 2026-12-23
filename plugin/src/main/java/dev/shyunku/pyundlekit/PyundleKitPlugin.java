@@ -256,6 +256,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
                 return false;
             }
         });
+        partyService.names(id -> socialService == null ? String.valueOf(Bukkit.getOfflinePlayer(id).getName()) : socialService.nameOf(id.toString()));
         partyService.onChange(() -> {
             if (menuChannel != null) {
                 menuChannel.menuChangedForAll();
