@@ -101,10 +101,10 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
     /** Nether, Y 32-110. */
     private static String emberPlace(Location at) {
         if (at.getWorld().getEnvironment() != World.Environment.NETHER) {
-            return "잿불 골렘는 네더에서만 부를 수 있습니다.";
+            return "잿불 골렘은 네더에서만 부를 수 있습니다.";
         }
         if (at.getBlockY() < 32 || at.getBlockY() > 110) {
-            return "잿불 골렘는 Y 32~110에서만 부를 수 있습니다.";
+            return "잿불 골렘은 Y 32~110에서만 부를 수 있습니다.";
         }
         return null;
     }

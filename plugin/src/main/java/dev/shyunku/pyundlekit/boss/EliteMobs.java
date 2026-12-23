@@ -909,7 +909,7 @@ public final class EliteMobs implements Listener {
             return;
         }
         if (BERSERKER.equals(kind)) {
-            // a hit every 1.25 s (vanilla 1 s; was 2 s until owner 2026-12-21 asked for faster elites)
+            // a hit every 1.5 s (owner 2026-12-23; vanilla 1 s)
             long last = lastHit.getOrDefault(damager.getUniqueId(), -100L);
             if (tick - last < HIT_GAP - 1) {
                 event.setCancelled(true);
@@ -1091,7 +1091,7 @@ public final class EliteMobs implements Listener {
     private java.lang.reflect.Field attackStays;
     private java.lang.reflect.Field swingTimer;
     /** Ticks between two hits of the berserker. */
-    private static final int HIT_GAP = 25;
+    private static final int HIT_GAP = 30;
     /** Blocks within which a berserker that sees its target does not break off its attack. */
     private static final double STAY_RANGE = 4;
 
@@ -1203,7 +1203,7 @@ public final class EliteMobs implements Listener {
 
     /**
      * The berserker's next swing comes when its next hit may land. Vanilla swings every 20 ticks, so with a hit allowed
-     * every 25 each second swing was empty and it really hit every 40.
+     * less often than that every second swing was empty and it really hit every 40.
      */
     private void nextSwing(Zombie z) {
         Object goal = vanillaGoal(z, "ZombieAttackGoal");
