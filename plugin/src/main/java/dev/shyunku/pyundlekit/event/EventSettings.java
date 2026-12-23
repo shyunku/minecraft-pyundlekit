@@ -16,7 +16,7 @@ public record EventSettings(boolean meteor, double meteorPerPlayer, double meteo
         long full = 1200L * Math.max(0, c.getInt(m + "smokeFullMinutes", 10));
         return new EventSettings(
             c.getBoolean(m + "enabled", true),
-            c.getDouble(m + "chancePerPlayer", 0.15),
+            c.getDouble(m + "chancePerPlayer", 0.12),
             c.getDouble(m + "chanceMax", 0.60),
             Math.max(32, c.getInt(m + "minDistance", 100)),
             Math.max(64, c.getInt(m + "maxDistance", 1500)),

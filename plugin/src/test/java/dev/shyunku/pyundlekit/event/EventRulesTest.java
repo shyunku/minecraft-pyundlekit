@@ -9,11 +9,11 @@ import org.junit.jupiter.api.Test;
 class EventRulesTest {
     @Test
     void meteorChanceGrowsPerPlayerUpToTheCap() {
-        assertEquals(0, EventRules.meteorChance(0, 0.15, 0.6), 1e-9);
-        assertEquals(0.15, EventRules.meteorChance(1, 0.15, 0.6), 1e-9);
-        assertEquals(0.45, EventRules.meteorChance(3, 0.15, 0.6), 1e-9);
-        assertEquals(0.6, EventRules.meteorChance(4, 0.15, 0.6), 1e-9);
-        assertEquals(0.6, EventRules.meteorChance(10, 0.15, 0.6), 1e-9);
+        assertEquals(0, EventRules.meteorChance(0, 0.12, 0.6), 1e-9);
+        assertEquals(0.12, EventRules.meteorChance(1, 0.12, 0.6), 1e-9);
+        assertEquals(0.36, EventRules.meteorChance(3, 0.12, 0.6), 1e-9);
+        assertEquals(0.6, EventRules.meteorChance(5, 0.12, 0.6), 1e-9);
+        assertEquals(0.6, EventRules.meteorChance(10, 0.12, 0.6), 1e-9);
     }
 
     @Test

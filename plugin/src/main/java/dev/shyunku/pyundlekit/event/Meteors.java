@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.PlacedBlocks;
 import dev.shyunku.pyundlekit.ore.OreBlocks;
+import dev.shyunku.pyundlekit.ore.OreItems;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -43,22 +45,29 @@ import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Meteors (#39.6, owner 2026-12-20 / 12-22). Once per game day: 15% per player online (at most 60%), at a random time
- * of that day, somewhere within 1,500 blocks of a player. Nobody is told where: it is seen and heard falling, chat
+ * Meteors (#39.6, owner 2026-12-20 / 12-22). From the first visit to the End on (owner 2026-12-23), once per game
+ * day: 12% per player online (at most 60%), at a random time of that day, somewhere within 1,500 blocks of a player. Nobody is told where: it is seen and heard falling, chat
  * says only that one fell, and the crater smokes for 20 minutes (seen from about 500 blocks). For two minutes
  * everything in it is too hot to mine. The blocks and the core belong to whoever mines them first; the core gives one to
  * three astrite upgrade templates (60/30/10%). The fall and the smoke are drawn by the client mod.
  */
 final class Meteors implements Listener {
     private static final int FALL_TICKS = 200;
+    /** How steep it comes down, in degrees above the ground (owner 2026-12-23). */
+    private static final double SLOPE_MIN = 30;
+    private static final double SLOPE_MAX = 45;
     private static final int RETRY_SECONDS = 60;
+    /** On the overworld, so a new world starts without meteors again. */
+    private static final NamespacedKey END_SEEN = new NamespacedKey(OreItems.NS, "meteor_end_seen");
     private static final double TIMER_RANGE = 10;
     private static final int SITE_CAP = 200;
 
@@ -103,6 +112,17 @@ final class Meteors implements Listener {
 
     // ---- when ----
 
+    boolean unlocked() {
+        return service.world().getPersistentDataContainer().has(END_SEEN);
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent event) {
+        if (event.getPlayer().getWorld().getEnvironment() == World.Environment.THE_END) {
+            service.world().getPersistentDataContainer().set(END_SEEN, PersistentDataType.BYTE, (byte) 1);
+        }
+    }
+
     void second() {
         World w = service.world();
         long now = w.getFullTime();
@@ -110,7 +130,7 @@ final class Meteors implements Listener {
         if (state.meteorAt > now + EventRules.DAY) {
             state.meteorAt = now + ThreadLocalRandom.current().nextLong(EventRules.DAY); // the clock was set back
         }
-        if (settings.meteor() && state.meteorDay != day) {
+        if (settings.meteor() && unlocked() && state.meteorDay != day) {
             draw(now, day);
         }
         if (state.meteorAt >= 0 && now >= state.meteorAt && !busy && state.clock >= retryAt) {
@@ -174,6 +194,7 @@ final class Meteors implements Listener {
         m.addProperty("y", at.getY());
         m.addProperty("z", at.getZ() + 0.5);
         m.addProperty("angle", angle);
+        m.addProperty("slope", ThreadLocalRandom.current().nextDouble(SLOPE_MIN, SLOPE_MAX));
         m.addProperty("ticks", FALL_TICKS);
         m.addProperty("seed", ThreadLocalRandom.current().nextInt());
         w.getPlayers().forEach(p -> service.send(p, m));

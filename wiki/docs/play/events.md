@@ -4,7 +4,7 @@
 
 ## 운석
 
-[아스트라이트](/play/ores#아스트라이트)를 얻는 유일한 방법입니다. 접속한 사람이 많을수록 자주 떨어집니다.
+[아스트라이트](/play/ores#아스트라이트)를 얻는 유일한 방법입니다. 서버에서 누군가 **엔드**에 처음 들어간 뒤부터 떨어지고, 접속한 사람이 많을수록 자주 떨어집니다.
 
 <div class="event-shots">
 <figure><img src="/shots/event-meteor-fall.png" alt="밤하늘을 가로질러 떨어지는 운석"><figcaption>떨어지는 운석</figcaption></figure>

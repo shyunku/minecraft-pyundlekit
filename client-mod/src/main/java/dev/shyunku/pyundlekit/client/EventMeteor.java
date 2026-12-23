@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
@@ -46,9 +47,12 @@ import org.joml.Vector3f;
  */
 public final class EventMeteor {
     private static final Identifier ROCK = Identifier.fromNamespaceAndPath("pyundlekit", "textures/block/meteor_hot.png");
-    /** Where the fall starts, seen from the landing place. */
-    private static final double START_UP = 600;
-    private static final double START_SIDE = 500;
+    /** How far from the landing place the fall starts. */
+    private static final double START = 780;
+    /** It fades in over the first two seconds instead of popping up in the sky. */
+    private static final double FADE_TICKS = 40;
+    /** About this many squares of the tail lie over each other. */
+    private static final double TAIL_LAYERS = 8;
     private static final float RADIUS = 3.5f;
     private static final float STRETCH = 1.3f;
     private static final int TAIL_TICKS = 36;
@@ -122,8 +126,10 @@ public final class EventMeteor {
             case "blood" -> EventSky.handle(m);
             case "fall" -> {
                 double angle = m.get("angle").getAsDouble();
-                fall = new Fall(m.get("x").getAsDouble(), m.get("y").getAsDouble(), m.get("z").getAsDouble(), Math.cos(angle) * START_SIDE, START_UP,
-                    Math.sin(angle) * START_SIDE, System.currentTimeMillis(), m.get("ticks").getAsInt(), m.get("seed").getAsInt());
+                double slope = Math.toRadians(m.get("slope").getAsDouble());
+                double side = Math.cos(slope) * START;
+                fall = new Fall(m.get("x").getAsDouble(), m.get("y").getAsDouble(), m.get("z").getAsDouble(), Math.cos(angle) * side, Math.sin(slope) * START,
+                    Math.sin(angle) * side, System.currentTimeMillis(), m.get("ticks").getAsInt(), m.get("seed").getAsInt());
                 Vec3 ear = client.gameRenderer.mainCamera().position();
                 client.getSoundManager().playDelayed(new FallSound(fall, ear), soundTicks(fall.at(0).distanceTo(ear)));
             }
@@ -197,6 +203,12 @@ public final class EventMeteor {
         return (float) Math.clamp(distance / 450, 1, 2.6);
     }
 
+    /** How much of it shows t ticks into the fall: 0 to 1, slow at both ends. */
+    private static double shown(double t) {
+        double p = Math.clamp(t / FADE_TICKS, 0, 1);
+        return p * p * (3 - 2 * p);
+    }
+
     private static void drawFall(LevelRenderContext context, Vec3 cam, Quaternionf facing, double t, double far) {
         Vec3 at = fall.at(t);
         double distance = at.distanceTo(cam);
@@ -215,7 +227,8 @@ public final class EventMeteor {
             Vec3 p = fall.at(born).add(back.x * RADIUS * big, back.y * RADIUS * big, back.z * RADIUS * big)
                 .add((hash(fall.seed, i, 0) - 0.5) * 5 * big, (hash(fall.seed, i, 1) - 0.5) * 5 * big, (hash(fall.seed, i, 2) - 0.5) * 5 * big);
             float size = (float) (9.5 + hash(fall.seed, i, 3) * 1.5 - 7.2 * age / TAIL_TICKS) * big;
-            quads.add(new Quad(p, size / 2, fire(age)));
+            // squares over each other add up, so each one is fainter than the whole tail should be
+            quads.add(new Quad(p, size / 2, faded(fire(age), 1 - Math.pow(1 - shown(born), 1 / TAIL_LAYERS))));
         }
         double f = Math.min(1, far / Math.max(distance, at.add(new Vec3(back).scale(60)).distanceTo(cam)));
         squares(context, cam, facing, quads, f);
@@ -225,8 +238,12 @@ public final class EventMeteor {
         pose.translate((at.x - cam.x) * f, (at.y - cam.y) * f, (at.z - cam.z) * f);
         float s = (float) (f * big);
         pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), back)).rotateY((float) (t * 0.12)).scale(s, s * STRETCH, s));
-        context.submitNodeCollector().submitCustomGeometry(pose, rockType(), EventMeteor::ball);
+        context.submitNodeCollector().submitCustomGeometry(pose, rockType(), (entry, vc) -> ball(entry, vc, shown(t)));
         pose.popPose();
+    }
+
+    private static int faded(int color, double share) {
+        return (int) Math.round((color >>> 24) * share) << 24 | color & 0xFFFFFF;
     }
 
     private static int fire(double age) {
@@ -327,7 +344,7 @@ public final class EventMeteor {
                 .withVertexShader("core/position_tex_color")
                 .withFragmentShader("core/position_tex_color")
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-                .withColorTargetState(ColorTargetState.DEFAULT)
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
@@ -343,7 +360,7 @@ public final class EventMeteor {
     }
 
     /** A ball of whole blocks. y points away from where it flies, so its low side glows. */
-    private static void ball(PoseStack.Pose pose, VertexConsumer vc) {
+    private static void ball(PoseStack.Pose pose, VertexConsumer vc, double share) {
         int r = (int) RADIUS;
         for (int x = -r; x <= r; x++) {
             for (int y = -r; y <= r; y++) {
@@ -353,22 +370,22 @@ public final class EventMeteor {
                     }
                     float hot = Math.clamp(0.55f - y / (2f * RADIUS), 0f, 1f);
                     if (!solid(x, y - 1, z)) {
-                        face(pose, vc, x, y, z, 0, -1, 0, tint(hot, 1f));
+                        face(pose, vc, x, y, z, 0, -1, 0, faded(tint(hot, 1f), share));
                     }
                     if (!solid(x, y + 1, z)) {
-                        face(pose, vc, x, y, z, 0, 1, 0, tint(hot, 0.6f));
+                        face(pose, vc, x, y, z, 0, 1, 0, faded(tint(hot, 0.6f), share));
                     }
                     if (!solid(x - 1, y, z)) {
-                        face(pose, vc, x, y, z, -1, 0, 0, tint(hot, 0.75f));
+                        face(pose, vc, x, y, z, -1, 0, 0, faded(tint(hot, 0.75f), share));
                     }
                     if (!solid(x + 1, y, z)) {
-                        face(pose, vc, x, y, z, 1, 0, 0, tint(hot, 0.75f));
+                        face(pose, vc, x, y, z, 1, 0, 0, faded(tint(hot, 0.75f), share));
                     }
                     if (!solid(x, y, z - 1)) {
-                        face(pose, vc, x, y, z, 0, 0, -1, tint(hot, 0.87f));
+                        face(pose, vc, x, y, z, 0, 0, -1, faded(tint(hot, 0.87f), share));
                     }
                     if (!solid(x, y, z + 1)) {
-                        face(pose, vc, x, y, z, 0, 0, 1, tint(hot, 0.87f));
+                        face(pose, vc, x, y, z, 0, 0, 1, faded(tint(hot, 0.87f), share));
                     }
                 }
             }

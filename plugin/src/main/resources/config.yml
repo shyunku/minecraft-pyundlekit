@@ -156,12 +156,12 @@ ores:
 # Server events (#39). Players count while they are in survival and did something in the last afkMinutes.
 events:
   afkMinutes: 5
-  # Once per game day (20 minutes): chancePerPlayer for each player, at most chanceMax, at a random time of that day,
+  # Once somebody has been to the End, once per game day (20 minutes): chancePerPlayer for each player, at most chanceMax, at a random time of that day,
   # minDistance to maxDistance blocks from one of the players. For hotSeconds the crater burns, cannot be mined and
   # hurts whoever is in it (hotDamage a second, 2 is one heart; armour and fire resistance help). It smokes for smokeMinutes (fading after smokeFullMinutes), seen from smokeRange blocks.
   meteor:
     enabled: true
-    chancePerPlayer: 0.15
+    chancePerPlayer: 0.12
     chanceMax: 0.6
     minDistance: 100
     maxDistance: 1500
