@@ -51,11 +51,14 @@ final class PyundleBrigadier {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> tree(String permission, PyundleTab tab,
-                                                          BiFunction<CommandSourceStack, String[], Boolean> run) {
+                                                          BiFunction<CommandSourceStack, String[], Boolean> run,
+                                                          List<String> testPaths) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("pyundle")
             .requires(src -> src.getSender().hasPermission(permission));
         Node top = new Node(root);
-        for (String path : PATHS) {
+        List<String> paths = new java.util.ArrayList<>(PATHS);
+        paths.addAll(testPaths);
+        for (String path : paths) {
             Node at = top;
             for (String word : path.split(" ")) {
                 at = at.child(word, tab);

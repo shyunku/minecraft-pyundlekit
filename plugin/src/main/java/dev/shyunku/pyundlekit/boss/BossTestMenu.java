@@ -22,8 +22,6 @@ import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
@@ -135,30 +133,18 @@ public final class BossTestMenu implements Listener {
         this.plugin = plugin;
     }
 
-    /** Registers /보스테스트 and returns the shutdown hook. */
-    public static Runnable enable(JavaPlugin plugin) {
+    /** Registers /pyundle test bossmenu and returns the shutdown hook. */
+    public static Runnable enable(dev.shyunku.pyundlekit.PyundleKitPlugin plugin) {
         BossTestMenu menu = new BossTestMenu(plugin);
         plugin.getServer().getPluginManager().registerEvents(menu, plugin);
-        Command command = new Command("보스테스트", "보스 모델 모션 테스트 메뉴 (로컬 테스트 서버 전용)", "/보스테스트", List.of("bosstest")) {
-            @Override
-            public boolean execute(CommandSender sender, String label, String[] args) {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage("플레이어만 쓸 수 있습니다.");
-                    return true;
-                }
-                if (!player.isOp()) {
-                    player.sendMessage(Component.text("op만 쓸 수 있습니다.", NamedTextColor.RED));
-                    return true;
-                }
+        plugin.addTestCommand("bossmenu", List.of(), (sender, args) -> {
+            if (sender instanceof Player player) {
                 menu.open(player);
-                return true;
+            } else {
+                sender.sendMessage("플레이어만 쓸 수 있습니다.");
             }
-        };
-        plugin.getServer().getCommandMap().register("pyundlekit", command);
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.updateCommands();
-        }
-        plugin.getLogger().info("/보스테스트 registered (dev.bossTest).");
+        });
+        plugin.getLogger().info("/pyundle test bossmenu registered (dev.bossTest).");
         return () -> {
             menu.stopMotion();
             menu.removeAll();

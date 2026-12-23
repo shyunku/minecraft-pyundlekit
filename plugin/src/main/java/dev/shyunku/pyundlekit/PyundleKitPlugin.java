@@ -103,6 +103,35 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private String kickReason;
     private NamespacedKey menuItemKey;
 
+    /** One tool under /pyundle test: the words it takes (none for a tool without any) and what runs it. */
+    private record TestCommand(List<String> words, java.util.function.BiConsumer<CommandSender, String[]> run) {
+    }
+
+    private final Map<String, TestCommand> testCommands = new java.util.LinkedHashMap<>();
+
+    /**
+     * Puts a tool of a local test server under /pyundle test (owner 2026-12-23: no test commands of their own). Call it
+     * while plugins are being enabled. The live server registers none, so it has no "test" at all.
+     */
+    public void addTestCommand(String name, List<String> words, java.util.function.BiConsumer<CommandSender, String[]> run) {
+        testCommands.put(name, new TestCommand(words, run));
+    }
+
+    private List<String> testPaths() {
+        List<String> paths = new java.util.ArrayList<>();
+        testCommands.forEach((name, c) -> {
+            paths.add("test " + name);
+            c.words().forEach(w -> paths.add("test " + name + " " + w));
+        });
+        return paths;
+    }
+
+    /** Without the "pyundlekit:" twin the server makes of every command in the suggestions. */
+    @EventHandler
+    public void onCommandSend(org.bukkit.event.player.PlayerCommandSendEvent event) {
+        event.getCommands().removeIf(c -> c.startsWith("pyundlekit:"));
+    }
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -118,7 +147,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
             event -> event.registrar().register(PyundleBrigadier.tree(ADMIN_PERMISSION,
                 new PyundleTab(() -> foodService != null ? foodService.foodIds() : List.of(), items::ids),
-                (src, args) -> onCommand(src.getSender(), null, "pyundle", args)).build(), "Pyundle admin commands."));
+                (src, args) -> onCommand(src.getSender(), null, "pyundle", args), testPaths()).build(), "Pyundle admin commands."));
         // /boss leave (= /보스 나가기) for everyone: out of the boss arena at once
         getLifecycleManager().registerEventHandler(io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents.COMMANDS,
             event -> {
@@ -225,13 +254,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    // Boss motion test menu (/보스테스트): local test servers only (dev.bossTest), needs BetterModel.
+    // Boss motion test menu (/pyundle test bossmenu): local test servers only (dev.bossTest), needs BetterModel.
     private void enableBossTest() {
         if (!getConfig().getBoolean("dev.bossTest", false)) {
             return;
         }
         if (!getServer().getPluginManager().isPluginEnabled("BetterModel")) {
-            getLogger().warning("dev.bossTest is on but BetterModel is not loaded; /보스테스트 is not registered.");
+            getLogger().warning("dev.bossTest is on but BetterModel is not loaded; /pyundle test bossmenu is not registered.");
             return;
         }
         bossTestShutdown = dev.shyunku.pyundlekit.boss.BossTestMenu.enable(this);
@@ -621,6 +650,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length >= 2 && args[0].equalsIgnoreCase("test") && testCommands.get(args[1]) != null) {
+            testCommands.get(args[1]).run().accept(sender, java.util.Arrays.copyOfRange(args, 2, args.length));
+            return true;
+        }
         if (args.length >= 1 && args[0].equalsIgnoreCase("give")) {
             return giveCommand(sender, args);
         }

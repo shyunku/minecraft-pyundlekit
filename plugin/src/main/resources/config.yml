@@ -445,7 +445,7 @@ guns:
 
 # Developer tools. Keep off on the live server.
 dev:
-  # /보스테스트 (op): boss model motion test menu with a target dummy. Needs BetterModel.
+  # /pyundle test bossmenu (op): boss model motion test menu with a target dummy. Needs BetterModel.
   bossTest: false
 
 # Boss fights (#36.5, docs/tasks/0036.md 3.1). Needs BetterModel. Shared rules for every new boss; the boss
