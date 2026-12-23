@@ -593,7 +593,7 @@ public final class BossFight {
             Player hitter = damager instanceof Player p ? p
                 : damager instanceof Projectile pr && !BossService.isHarmlessProjectile(pr) && pr.getShooter() instanceof Player s ? s : null;
             if (hitter != null) {
-                boolean shot = damager instanceof Projectile || event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE;
+                boolean shot = damager instanceof Projectile || pistolShot(event);
                 brain.onAnyHit(hitter, damager instanceof Projectile pr ? pr.getLocation() : null, shot);
                 if (brain.focusing()) {
                     blocked(damager instanceof Projectile pr ? pr.getLocation() : null, hitter);
@@ -620,8 +620,7 @@ public final class BossFight {
                 }
             } else if (damager instanceof Player p) {
                 attacker = p;
-                // pistol shots (#35) come as arrow damage from the player itself
-                ranged = event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE;
+                ranged = pistolShot(event);
             } else if (damager instanceof LivingEntity) {
                 amount *= settings.mobMultiplier;
             }
@@ -685,6 +684,11 @@ public final class BossFight {
         } else {
             updateBar();
         }
+    }
+
+    /** A pistol shot (#35): arrow damage dealt by the player itself, which the server reports as a melee attack. */
+    private static boolean pistolShot(EntityDamageEvent event) {
+        return event.getDamageSource().getDamageType() == DamageType.ARROW;
     }
 
     /** Too far away, or high above and the boss has no way up (docs 3.1). */
