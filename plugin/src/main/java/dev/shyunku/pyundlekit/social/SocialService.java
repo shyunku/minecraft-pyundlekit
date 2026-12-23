@@ -2,6 +2,7 @@ package dev.shyunku.pyundlekit.social;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.OfflineMembers;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import dev.shyunku.pyundlekit.achievement.TitleDefs;
@@ -112,8 +113,8 @@ public final class SocialService implements Listener {
             if (display != null) {
                 return display;
             }
-            OfflinePlayer offline = Bukkit.getOfflinePlayer(id);
-            return offline.getName() == null ? "?" : offline.getName();
+            String name = OfflineMembers.name(id);
+            return name == null ? "?" : name;
         } catch (IllegalArgumentException exception) {
             return "?";
         }
@@ -868,6 +869,8 @@ public final class SocialService implements Listener {
         Set<String> iHide = repository.hiddenFrom(me);
         Map<String, Long> met = repository.meetings(me);
         Map<String, String> requests = requestStates(me);
+        Set<String> votedToday = repository.votedOn(me, today());
+        long tomorrow = LocalDate.now(zoneId).plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
 
         JsonObject social = new JsonObject();
         social.addProperty("rep", reputation.getOrDefault(me, 0));
@@ -904,14 +907,13 @@ public final class SocialService implements Listener {
                 row.addProperty("world", worldLabel(online.getWorld()));
             } else {
                 try {
-                    row.addProperty("lastSeen", Bukkit.getOfflinePlayer(UUID.fromString(other)).getLastSeen());
+                    row.addProperty("lastSeen", OfflineMembers.lastSeen(UUID.fromString(other)));
                 } catch (IllegalArgumentException ignored) {
                     // not a UUID key
                 }
             }
-            long nextVote = nextVoteAt(me, other);
-            if (nextVote > 0) {
-                row.addProperty("voteAt", nextVote);
+            if (votedToday.contains(other)) {
+                row.addProperty("voteAt", tomorrow);
             }
             if (friends.contains(other)) {
                 row.addProperty("hide", iHide.contains(other));

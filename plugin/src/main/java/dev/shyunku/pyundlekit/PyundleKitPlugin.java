@@ -147,6 +147,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         ));
         initializeAchievements();
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new OfflineMembers(), this);
         dev.shyunku.pyundlekit.achievement.OreFoodAchievements oreFoodAchievements = null;
         PlacedBlocks placedBlocks = null;
         if (achievementService != null) {

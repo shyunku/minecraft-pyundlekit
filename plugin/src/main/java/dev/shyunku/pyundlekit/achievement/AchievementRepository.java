@@ -11,12 +11,20 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class AchievementRepository implements Closeable {
     private static final String BLOCK_BREAK_SCORE_REBALANCE_V2_STAT = "migration:block_break_score_v2";
     private static final String BLOCK_BREAK_SCORE_REBALANCE_V3_STAT = "migration:block_break_score_v3";
     private final Connection connection;
+    // What every menu shows, kept until an unlock or a name changes it. Reading it took most of the time a menu costs.
+    private final Map<String, List<UnlockedAchievementEntry>> unlockedOf = new HashMap<>();
+    private final Map<String, List<VisibleAchievementEntry>> visibleOf = new HashMap<>();
+    private List<LeaderboardEntry> ranking;
+    /** SQLite's number for writes by other programs. */
+    private long outsideWrites = -1L;
 
     public AchievementRepository(Path databasePath) throws SQLException {
         this.connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
@@ -31,6 +39,22 @@ public final class AchievementRepository implements Closeable {
     public synchronized void flush() throws SQLException {
         if (!connection.isClosed()) {
             connection.commit();
+        }
+    }
+
+    private void unlocksChanged() {
+        unlockedOf.clear();
+        visibleOf.clear();
+        ranking = null;
+    }
+
+    private void noticeOutsideWrites() throws SQLException {
+        try (Statement statement = connection.createStatement(); ResultSet resultSet = statement.executeQuery("PRAGMA data_version")) {
+            long now = resultSet.next() ? resultSet.getLong(1) : 0L;
+            if (now != outsideWrites) {
+                outsideWrites = now;
+                unlocksChanged();
+            }
         }
     }
 
@@ -77,6 +101,7 @@ public final class AchievementRepository implements Closeable {
     }
 
     public synchronized void createProfile(String playerKey, String playerName, Instant now, LocalDate today) throws SQLException {
+        ranking = null;
         try (PreparedStatement statement = connection.prepareStatement("""
             INSERT INTO player_profiles (
                 player_key, player_name, first_joined_at, last_joined_at, last_quit_at, last_seen_date, consecutive_days, last_death_at
@@ -99,6 +124,7 @@ public final class AchievementRepository implements Closeable {
         LocalDate seenDate,
         int consecutiveDays
     ) throws SQLException {
+        ranking = null;
         try (PreparedStatement statement = connection.prepareStatement("""
             UPDATE player_profiles
             SET player_name = ?, last_joined_at = ?, last_seen_date = ?, consecutive_days = ?
@@ -114,6 +140,7 @@ public final class AchievementRepository implements Closeable {
     }
 
     public synchronized void updateQuitState(String playerKey, String playerName, Instant quitAt) throws SQLException {
+        ranking = null;
         try (PreparedStatement statement = connection.prepareStatement("""
             UPDATE player_profiles
             SET player_name = ?, last_quit_at = ?
@@ -135,6 +162,7 @@ public final class AchievementRepository implements Closeable {
         int deathY,
         int deathZ
     ) throws SQLException {
+        ranking = null;
         try (PreparedStatement statement = connection.prepareStatement("""
             UPDATE player_profiles
             SET player_name = ?, last_death_at = ?, last_death_world = ?, last_death_x = ?, last_death_y = ?, last_death_z = ?
@@ -167,6 +195,20 @@ public final class AchievementRepository implements Closeable {
                 return resultSet.getLong("stat_value");
             }
         }
+    }
+
+    /** All of a player's stats in one read. */
+    public synchronized Map<String, Long> getStats(String playerKey) throws SQLException {
+        Map<String, Long> stats = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement("SELECT stat_key, stat_value FROM player_stats WHERE player_key = ?")) {
+            statement.setString(1, playerKey);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    stats.put(resultSet.getString(1), resultSet.getLong(2));
+                }
+            }
+        }
+        return stats;
     }
 
     public synchronized boolean hasStat(String playerKey, String statKey) throws SQLException {
@@ -252,6 +294,7 @@ public final class AchievementRepository implements Closeable {
         if (hasUnlocked(playerKey, definition.id())) {
             return null;
         }
+        unlocksChanged();
 
         boolean firstUnlock = !hasAnyUnlock(definition.id());
         int awardedPoints = definition.points() * (firstUnlock ? 2 : 1);
@@ -419,6 +462,10 @@ public final class AchievementRepository implements Closeable {
     }
 
     public synchronized List<LeaderboardEntry> getAllLeaderboardEntries() throws SQLException {
+        noticeOutsideWrites();
+        if (ranking != null) {
+            return ranking;
+        }
         List<LeaderboardEntry> entries = new ArrayList<>();
 
         try (PreparedStatement statement = connection.prepareStatement("""
@@ -458,7 +505,8 @@ public final class AchievementRepository implements Closeable {
             }
         }
 
-        return entries;
+        ranking = List.copyOf(entries);
+        return ranking;
     }
 
     public synchronized LeaderboardEntry getLeaderboardEntry(String playerKey) throws SQLException {
@@ -506,6 +554,11 @@ public final class AchievementRepository implements Closeable {
     }
 
     public synchronized List<UnlockedAchievementEntry> getUnlockedAchievements(String playerKey) throws SQLException {
+        noticeOutsideWrites();
+        List<UnlockedAchievementEntry> known = unlockedOf.get(playerKey);
+        if (known != null) {
+            return known;
+        }
         List<UnlockedAchievementEntry> entries = new ArrayList<>();
 
         try (PreparedStatement statement = connection.prepareStatement("""
@@ -553,10 +606,16 @@ public final class AchievementRepository implements Closeable {
             }
         }
 
-        return entries;
+        unlockedOf.put(playerKey, List.copyOf(entries));
+        return unlockedOf.get(playerKey);
     }
 
     public synchronized List<VisibleAchievementEntry> getVisibleLockedAchievements(String playerKey) throws SQLException {
+        noticeOutsideWrites();
+        List<VisibleAchievementEntry> known = visibleOf.get(playerKey);
+        if (known != null) {
+            return known;
+        }
         List<VisibleAchievementEntry> entries = new ArrayList<>();
 
         try (PreparedStatement statement = connection.prepareStatement("""
@@ -594,7 +653,8 @@ public final class AchievementRepository implements Closeable {
             }
         }
 
-        return entries;
+        visibleOf.put(playerKey, List.copyOf(entries));
+        return visibleOf.get(playerKey);
     }
 
     private boolean hasAnyUnlock(String achievementId) throws SQLException {
@@ -649,6 +709,7 @@ public final class AchievementRepository implements Closeable {
      * so they leave the list, the scores and the ranking but the records are kept.
      */
     public synchronized int retireRemovedAchievements(java.util.Collection<String> knownIds) throws SQLException {
+        unlocksChanged();
         try (Statement statement = connection.createStatement()) {
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS achievement_unlocks_retired (

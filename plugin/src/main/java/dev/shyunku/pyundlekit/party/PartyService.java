@@ -2,6 +2,7 @@ package dev.shyunku.pyundlekit.party;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.shyunku.pyundlekit.OfflineMembers;
 import dev.shyunku.pyundlekit.boss.ArenaWorld;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +18,6 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.command.Command;
@@ -610,8 +610,8 @@ public final class PartyService implements Listener {
     }
 
     private static String nameOf(UUID id) {
-        OfflinePlayer p = Bukkit.getOfflinePlayer(id);
-        return p.getName() == null ? id.toString().substring(0, 8) : p.getName();
+        String name = OfflineMembers.name(id);
+        return name == null ? id.toString().substring(0, 8) : name;
     }
 
     private static void tell(Player p, String text, NamedTextColor color) {

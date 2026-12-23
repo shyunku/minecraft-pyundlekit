@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.AppConstants;
+import dev.shyunku.pyundlekit.OfflineMembers;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.UpdateNotes;
 import dev.shyunku.pyundlekit.achievement.AchievementDef;
@@ -121,13 +122,19 @@ public final class MenuChannel implements PluginMessageListener {
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             refreshScheduled.set(false);
-            for (UUID id : List.copyOf(menuDirty)) {
-                menuDirty.remove(id);
-                Player player = Bukkit.getPlayer(id);
-                if (player != null && player.isOnline() && menuOpen.contains(id)) {
-                    sendMenu(player, null, true);
+            // one player a tick: a menu takes a few milliseconds to make
+            java.util.Iterator<UUID> due = List.copyOf(menuDirty).iterator();
+            Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+                while (due.hasNext()) {
+                    UUID id = due.next();
+                    Player player = Bukkit.getPlayer(id);
+                    if (menuDirty.remove(id) && player != null && player.isOnline() && menuOpen.contains(id)) {
+                        sendMenu(player, null, true);
+                        return;
+                    }
                 }
-            }
+                task.cancel();
+            }, 0L, 1L);
         }, LIVE_REFRESH_TICKS);
     }
 
@@ -435,6 +442,7 @@ public final class MenuChannel implements PluginMessageListener {
 
     private JsonObject buildSnapshot(Player player) throws SQLException {
         String playerKey = plugin.getPlayerKey(player);
+        Map<String, Long> stats = repository.getStats(playerKey);
         // Points and ranking are shown only inside the menu, never on the game screen.
         List<LeaderboardEntry> ranking = repository.getAllLeaderboardEntries();
         Map<String, LeaderboardEntry> board = new HashMap<>();
@@ -445,17 +453,17 @@ public final class MenuChannel implements PluginMessageListener {
         JsonObject root = new JsonObject();
         root.addProperty("version", AppConstants.VERSION);
         root.addProperty("admin", plugin.isAdminPlayer(player));
-        root.add("me", buildMe(player, playerKey, board.get(playerKey)));
+        root.add("me", buildMe(player, playerKey, board.get(playerKey), stats));
         root.addProperty("notice", plugin.getConfig().getString("menu.notice", ""));
         Map<String, UnlockedAchievementEntry> unlocked = new HashMap<>();
         for (UnlockedAchievementEntry entry : repository.getUnlockedAchievements(playerKey)) {
             unlocked.put(entry.achievementId(), entry);
         }
-        root.add("achievements", buildAchievements(playerKey, unlocked));
+        root.add("achievements", buildAchievements(playerKey, unlocked, stats));
         if (plugin.getTitleService() != null) {
             root.add("titles", plugin.getTitleService().buildSnapshot(player, unlocked.keySet()));
         }
-        root.add("stats", buildStats(player, playerKey));
+        root.add("stats", buildStats(player, playerKey, stats));
         root.add("online", buildOnline(board));
         root.add("ranking", buildRanking(ranking));
         if (plugin.getSocialService() != null) {
@@ -474,7 +482,7 @@ public final class MenuChannel implements PluginMessageListener {
         return root;
     }
 
-    private JsonObject buildMe(Player player, String playerKey, LeaderboardEntry entry) throws SQLException {
+    private JsonObject buildMe(Player player, String playerKey, LeaderboardEntry entry, Map<String, Long> stats) throws SQLException {
         JsonObject me = new JsonObject();
         me.addProperty("name", plugin.getTrackedPlayerName(player));
         me.addProperty("profile", player.getName());
@@ -483,7 +491,7 @@ public final class MenuChannel implements PluginMessageListener {
         me.addProperty("score", entry == null ? 0 : entry.score());
         me.addProperty("unlocked", repository.getUnlockedCount(playerKey));
         me.addProperty("total", AchievementDefs.getUnlockableCount());
-        me.addProperty("playtimeMinutes", repository.getStat(playerKey, "playtime") / 60L);
+        me.addProperty("playtimeMinutes", stats.getOrDefault("playtime", 0L) / 60L);
         me.addProperty("world", worldLabel(player.getWorld()));
 
         JsonArray recent = new JsonArray();
@@ -502,7 +510,7 @@ public final class MenuChannel implements PluginMessageListener {
      * locked ones that someone on the server already found show their name;
      * the rest stay hidden ("???"), as on the original server.
      */
-    private JsonArray buildAchievements(String playerKey, Map<String, UnlockedAchievementEntry> unlocked) throws SQLException {
+    private JsonArray buildAchievements(String playerKey, Map<String, UnlockedAchievementEntry> unlocked, Map<String, Long> stats) throws SQLException {
         Set<String> discovered = new HashSet<>();
         for (VisibleAchievementEntry entry : repository.getVisibleLockedAchievements(playerKey)) {
             discovered.add(entry.achievementId());
@@ -545,7 +553,7 @@ public final class MenuChannel implements PluginMessageListener {
                     item.remove("icon");
                     item.remove("tier");
                 } else if (definition.threshold() > 1L) {
-                    item.addProperty("prog", Math.min(definition.threshold(), repository.getStat(playerKey, definition.statKey())));
+                    item.addProperty("prog", Math.min(definition.threshold(), stats.getOrDefault(definition.statKey(), 0L)));
                     item.addProperty("goal", definition.threshold());
                 }
             }
@@ -554,24 +562,24 @@ public final class MenuChannel implements PluginMessageListener {
         return array;
     }
 
-    private JsonObject buildStats(Player player, String playerKey) throws SQLException {
+    private JsonObject buildStats(Player player, String playerKey, Map<String, Long> values) throws SQLException {
         PlayerAchievementProfile profile = repository.loadProfile(playerKey);
-        long dragon = repository.getStat(playerKey, "dragon_kill");
-        long wither = repository.getStat(playerKey, "wither_kill");
-        long warden = repository.getStat(playerKey, "warden_kill");
+        long dragon = values.getOrDefault("dragon_kill", 0L);
+        long wither = values.getOrDefault("wither_kill", 0L);
+        long warden = values.getOrDefault("warden_kill", 0L);
 
         JsonArray cards = new JsonArray();
-        addCard(cards, "플레이 시간", formatPlaytime(repository.getStat(playerKey, "playtime")));
+        addCard(cards, "플레이 시간", formatPlaytime(values.getOrDefault("playtime", 0L)));
         addCard(cards, "참가일", profile == null || profile.firstJoinedAt() == null ? "-" : DATE_FORMAT.format(profile.firstJoinedAt().atZone(zoneId)));
         addCard(cards, "연속 접속", (profile == null ? 0 : profile.consecutiveDays()) + "일");
-        addCard(cards, "죽은 횟수", number(repository.getStat(playerKey, "death_count")) + "회");
-        addCard(cards, "처치한 몹", number(repository.getStat(playerKey, "mob_kill")) + "마리");
+        addCard(cards, "죽은 횟수", number(values.getOrDefault("death_count", 0L)) + "회");
+        addCard(cards, "처치한 몹", number(values.getOrDefault("mob_kill", 0L)) + "마리");
         addCard(cards, "보스 처치", number(dragon + wither + warden) + "마리");
-        addCard(cards, "캔 블록", number(repository.getStat(playerKey, "block_break")) + "개");
-        addCard(cards, "캔 다이아", number(repository.getStat(playerKey, "diamond_mine")) + "개");
-        addCard(cards, "이동 거리", formatDistance(repository.getStat(playerKey, "travel_distance")));
-        addCard(cards, "요리", number(repository.getStat(playerKey, "cook_count")) + "회");
-        addCard(cards, "주민 거래", number(repository.getStat(playerKey, "trade_count")) + "회");
+        addCard(cards, "캔 블록", number(values.getOrDefault("block_break", 0L)) + "개");
+        addCard(cards, "캔 다이아", number(values.getOrDefault("diamond_mine", 0L)) + "개");
+        addCard(cards, "이동 거리", formatDistance(values.getOrDefault("travel_distance", 0L)));
+        addCard(cards, "요리", number(values.getOrDefault("cook_count", 0L)) + "회");
+        addCard(cards, "주민 거래", number(values.getOrDefault("trade_count", 0L)) + "회");
         addCard(cards, "현재 바이옴", biomeLabel(player.getLocation()));
 
         JsonArray week = new JsonArray();
@@ -580,7 +588,7 @@ public final class MenuChannel implements PluginMessageListener {
             LocalDate day = today.minusDays(offset);
             JsonObject point = new JsonObject();
             point.addProperty("day", day.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.KOREAN));
-            point.addProperty("minutes", repository.getStat(playerKey, "playtime_day:" + day) / 60L);
+            point.addProperty("minutes", values.getOrDefault("playtime_day:" + day, 0L) / 60L);
             week.add(point);
         }
 
@@ -617,7 +625,7 @@ public final class MenuChannel implements PluginMessageListener {
                 String displayName = plugin.getMemberDirectory().getDisplayName(member.getUniqueId());
                 item.addProperty("name", displayName != null ? displayName : String.valueOf(member.getName()));
                 item.addProperty("profile", String.valueOf(member.getName()));
-                item.addProperty("lastSeen", member.getLastSeen());
+                item.addProperty("lastSeen", OfflineMembers.lastSeen(member.getUniqueId()));
                 offline.add(item);
             });
 

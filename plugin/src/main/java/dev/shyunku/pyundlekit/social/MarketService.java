@@ -7,7 +7,9 @@ import com.google.gson.JsonParser;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -29,6 +31,14 @@ public final class MarketService {
     private final SocialService social;
     private final MarketItems items;
     private final MarketWindow window;
+    /** The offers as the menu shows them, the same for everyone, until an offer changes. */
+    private long shownVersion = -1L;
+    private List<Shown> shownOpen;
+    private final Map<String, List<Shown>> shownMine = new HashMap<>();
+
+    /** give, want: shared by every menu they are in, so never changed. */
+    private record Shown(SocialRepository.Offer offer, JsonArray give, JsonArray want) {
+    }
 
     public MarketService(PyundleKitPlugin plugin, SocialService social) {
         this.plugin = plugin;
@@ -330,9 +340,24 @@ public final class MarketService {
     public JsonObject buildSnapshot(Player player) throws SQLException {
         String me = SocialService.key(player);
         Set<String> friends = repo().friends(me);
+        long version = repo().offersVersion();
+        if (version != shownVersion) {
+            shownOpen = null;
+            shownMine.clear();
+            shownVersion = version;
+        }
+        if (shownOpen == null) {
+            shownOpen = shown(repo().offers("status = 'open'"));
+        }
+        List<Shown> myOffers = shownMine.get(me);
+        if (myOffers == null) {
+            myOffers = shown(repo().offers("owner = ? AND status != 'deleted'", me));
+            shownMine.put(me, myOffers);
+        }
         JsonArray market = new JsonArray();
-        for (SocialRepository.Offer offer : repo().offers("status = 'open'")) {
-            JsonObject row = offerJson(offer);
+        for (Shown shown : shownOpen) {
+            SocialRepository.Offer offer = shown.offer();
+            JsonObject row = offerJson(shown);
             boolean mine = offer.owner().equals(me);
             row.addProperty("who", mine ? "나" : friends.contains(offer.owner()) ? social.nameOf(offer.owner()) : "익명");
             row.addProperty("mine", mine);
@@ -340,8 +365,9 @@ public final class MarketService {
             market.add(row);
         }
         JsonArray mine = new JsonArray();
-        for (SocialRepository.Offer offer : repo().offers("owner = ? AND status != 'deleted'", me)) {
-            JsonObject row = offerJson(offer);
+        for (Shown shown : myOffers) {
+            SocialRepository.Offer offer = shown.offer();
+            JsonObject row = offerJson(shown);
             row.addProperty("who", "나");
             row.addProperty("mine", true);
             if ("done".equals(offer.status()) && offer.buyer() != null) {
@@ -355,13 +381,19 @@ public final class MarketService {
         return result;
     }
 
-    private static JsonObject offerJson(SocialRepository.Offer offer) {
+    private static List<Shown> shown(List<SocialRepository.Offer> offers) {
+        return offers.stream().map(offer -> new Shown(offer, JsonParser.parseString(offer.giveView()).getAsJsonArray(),
+            JsonParser.parseString(offer.want()).getAsJsonArray())).toList();
+    }
+
+    private static JsonObject offerJson(Shown shown) {
+        SocialRepository.Offer offer = shown.offer();
         JsonObject row = new JsonObject();
         row.addProperty("id", offer.id());
         row.addProperty("status", offer.status());
         row.addProperty("at", offer.status().equals("done") ? offer.doneAt() : offer.createdAt());
-        row.add("give", JsonParser.parseString(offer.giveView()));
-        row.add("want", JsonParser.parseString(offer.want()));
+        row.add("give", shown.give());
+        row.add("want", shown.want());
         return row;
     }
 

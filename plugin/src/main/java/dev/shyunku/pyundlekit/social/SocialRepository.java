@@ -22,6 +22,11 @@ import java.util.Set;
  */
 public final class SocialRepository implements Closeable {
     private final Connection connection;
+    /** SQLite's number for writes by other programs (the admin page never does, a person with a tool may). */
+    private long outsideWrites = -1L;
+    private long offersVersion;
+    /** Everyone's reputation, kept until a vote changes it: it is read about twice a second. */
+    private Map<String, Integer> reputation;
 
     public SocialRepository(Path databasePath) throws SQLException {
         connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
@@ -227,6 +232,10 @@ public final class SocialRepository implements Closeable {
     }
 
     public synchronized Map<String, Integer> allReputation() throws SQLException {
+        noticeOutsideWrites();
+        if (reputation != null) {
+            return reputation;
+        }
         Map<String, Integer> result = new HashMap<>();
         try (Statement statement = connection.createStatement();
              ResultSet rs = statement.executeQuery("SELECT target, SUM(value) FROM votes GROUP BY target")) {
@@ -234,7 +243,8 @@ public final class SocialRepository implements Closeable {
                 result.put(rs.getString(1), rs.getInt(2));
             }
         }
-        return result;
+        reputation = java.util.Collections.unmodifiableMap(result);
+        return reputation;
     }
 
     public synchronized int votesReceived(String player, int value) throws SQLException {
@@ -247,8 +257,9 @@ public final class SocialRepository implements Closeable {
         }
     }
 
-    public synchronized boolean votedOn(String voter, String day) throws SQLException {
-        return exists("SELECT 1 FROM votes WHERE voter = ? AND day = ?", voter, day);
+    /** Whom the voter voted on that day. */
+    public synchronized Set<String> votedOn(String voter, String day) throws SQLException {
+        return keys("SELECT DISTINCT target FROM votes WHERE voter = ? AND day = ?", voter, day);
     }
 
     public synchronized boolean votedOn(String voter, String target, String day) throws SQLException {
@@ -280,6 +291,7 @@ public final class SocialRepository implements Closeable {
     }
 
     public synchronized void addVote(String voter, String target, int value, String day, long at) throws SQLException {
+        reputation = null;
         try (PreparedStatement statement = connection.prepareStatement(
             "INSERT INTO votes(voter, target, value, day, at) VALUES (?, ?, ?, ?, ?)")) {
             statement.setString(1, voter);
@@ -386,6 +398,23 @@ public final class SocialRepository implements Closeable {
                         long createdAt, String buyer, long doneAt) {
     }
 
+    /** Another number after each change to any offer, so what was made from the offers can be kept until then. */
+    public synchronized long offersVersion() throws SQLException {
+        noticeOutsideWrites();
+        return offersVersion;
+    }
+
+    private void noticeOutsideWrites() throws SQLException {
+        try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery("PRAGMA data_version")) {
+            long now = rs.next() ? rs.getLong(1) : 0L;
+            if (now != outsideWrites) {
+                outsideWrites = now;
+                offersVersion++;
+                reputation = null;
+            }
+        }
+    }
+
     public synchronized List<Offer> offers(String where, String... args) throws SQLException {
         List<Offer> result = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(
@@ -410,6 +439,7 @@ public final class SocialRepository implements Closeable {
     }
 
     public synchronized long addOffer(String owner, String give, String giveView, String want, long at) throws SQLException {
+        offersVersion++;
         try (PreparedStatement statement = connection.prepareStatement(
             "INSERT INTO market_offers(owner, give, give_view, want, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)",
             Statement.RETURN_GENERATED_KEYS)) {
@@ -427,6 +457,7 @@ public final class SocialRepository implements Closeable {
 
     /** Rewrites an open offer; false if it was no longer open. */
     public synchronized boolean updateOffer(long id, String give, String giveView, String want) throws SQLException {
+        offersVersion++;
         try (PreparedStatement statement = connection.prepareStatement(
             "UPDATE market_offers SET give = ?, give_view = ?, want = ? WHERE id = ? AND status = 'open'")) {
             statement.setString(1, give);
@@ -439,6 +470,7 @@ public final class SocialRepository implements Closeable {
 
     /** Moves an open offer to a final status; false if it was no longer open. */
     public synchronized boolean closeOffer(long id, String status, String buyer, long at) throws SQLException {
+        offersVersion++;
         try (PreparedStatement statement = connection.prepareStatement(
             "UPDATE market_offers SET status = ?, buyer = ?, done_at = ? WHERE id = ? AND status = 'open'")) {
             statement.setString(1, status);
@@ -633,10 +665,12 @@ public final class SocialRepository implements Closeable {
         }
     }
 
-    private Set<String> keys(String sql, String arg) throws SQLException {
+    private Set<String> keys(String sql, String... args) throws SQLException {
         Set<String> result = new HashSet<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, arg);
+            for (int i = 0; i < args.length; i++) {
+                statement.setString(i + 1, args[i]);
+            }
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
                     result.add(rs.getString(1));
