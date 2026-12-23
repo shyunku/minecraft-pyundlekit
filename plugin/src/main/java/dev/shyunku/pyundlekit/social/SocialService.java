@@ -6,6 +6,7 @@ import dev.shyunku.pyundlekit.OfflineMembers;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import dev.shyunku.pyundlekit.achievement.TitleDefs;
+import dev.shyunku.pyundlekit.ore.OreItems;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -34,6 +36,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
  * 0.4.0 join features: meeting people, friends, reputation votes, location sharing between friends,
@@ -46,6 +49,8 @@ public final class SocialService implements Listener {
     /** Dislikes a player can give per day; likes are unlimited, but each person gets one vote a day. */
     public static final int DAILY_DISLIKES = 3;
     private static final int NAME_MAX = 24;
+    /** On a player: the items they have in an open trade or market window. */
+    private static final NamespacedKey IN_WINDOW = new NamespacedKey(OreItems.NS, "in_window");
 
     private final PyundleKitPlugin plugin;
     private final SocialRepository repository;
@@ -713,6 +718,42 @@ public final class SocialService implements Listener {
         }
     }
 
+    /**
+     * Keeps a note on the player of the items they have in an open trade or market window. It goes into the
+     * player's file together with the inventory, so an autosave while the window is open loses nothing when the
+     * server then crashes: {@link #returnFromWindow} gives the items back at the next login. An empty list
+     * removes the note; do that in the same tick as the items leave the window.
+     */
+    static void inWindow(Player player, List<ItemStack> items) {
+        if (items.isEmpty()) {
+            player.getPersistentDataContainer().remove(IN_WINDOW);
+        } else {
+            player.getPersistentDataContainer().set(IN_WINDOW, PersistentDataType.LIST.strings(), items.stream().map(ItemCodec::encode).toList());
+        }
+    }
+
+    /** The server crashed while the player had items in a window. */
+    private void returnFromWindow(Player player) {
+        List<String> noted = player.getPersistentDataContainer().get(IN_WINDOW, PersistentDataType.LIST.strings());
+        if (noted == null) {
+            return;
+        }
+        List<ItemStack> items;
+        try {
+            items = noted.stream().map(ItemCodec::decode).toList();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Items from a window could not be read for " + player.getName() + ": " + exception.getMessage());
+            return;
+        }
+        inWindow(player, List.of());
+        give(key(player), items, "window:crash");
+        save(player);
+        player.sendMessage(Component.text()
+            .append(Component.text("[거래] ", NamedTextColor.AQUA))
+            .append(Component.text("서버가 갑자기 꺼져서, 거래창에 올려 둔 물건 " + items.size() + "개 묶음을 돌려받았습니다.", NamedTextColor.WHITE))
+            .build());
+    }
+
     // ---------------------------------------------------------------- live data for the client
 
     /** Who is around (relation and reputation) and where friends are, about twice a second. */
@@ -970,6 +1011,7 @@ public final class SocialService implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        returnFromWindow(player);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) {
                 return;

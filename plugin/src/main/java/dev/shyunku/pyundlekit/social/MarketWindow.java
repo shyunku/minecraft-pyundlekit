@@ -28,7 +28,8 @@ import org.bukkit.persistence.PersistentDataType;
  * The window for posting or changing a market offer (#62). It is a real 3×3 container holding what the
  * player gives, so every click, drag and key works as in a chest without any code here; the client draws
  * it with the wanted items and the item list beside it. Until the offer is stored the items belong to the
- * player: closing the window for whatever reason gives them back.
+ * player: closing the window for whatever reason gives them back, and they are noted on the player, so a
+ * server crash does not lose them.
  *
  * <p>When changing an offer, the stacks it already holds are shown as marked copies the player can't
  * move. The real stacks stay in the offer, and the copies never leave the window.
@@ -86,6 +87,16 @@ public final class MarketWindow implements Listener {
         void taken() {
             over = true;
             view.clear();
+            SocialService.inWindow(player, List.of());
+        }
+
+        /** Once a click or drag went through. */
+        private void note() {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!over) {
+                    SocialService.inWindow(player, added());
+                }
+            });
         }
 
         private void giveBack() {
@@ -94,7 +105,11 @@ public final class MarketWindow implements Listener {
             }
             List<ItemStack> back = added();
             taken();
-            int boxed = back.isEmpty() ? 0 : social.give(SocialService.key(player), back, "market:window");
+            if (back.isEmpty()) {
+                return;
+            }
+            int boxed = social.give(SocialService.key(player), back, "market:window");
+            SocialService.save(player);
             if (boxed > 0) {
                 player.sendMessage(Component.text()
                     .append(Component.text("[거래] ", NamedTextColor.AQUA))
@@ -133,15 +148,21 @@ public final class MarketWindow implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(InventoryClickEvent event) {
-        if (event.getView().getTopInventory().getHolder(false) instanceof Session session && (session.over || isKept(event.getCurrentItem()))) {
-            event.setCancelled(true);
+        if (event.getView().getTopInventory().getHolder(false) instanceof Session session) {
+            if (session.over || isKept(event.getCurrentItem())) {
+                event.setCancelled(true);
+            }
+            session.note();
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder(false) instanceof Session session && session.over) {
-            event.setCancelled(true);
+        if (event.getView().getTopInventory().getHolder(false) instanceof Session session) {
+            if (session.over) {
+                event.setCancelled(true);
+            }
+            session.note();
         }
     }
 

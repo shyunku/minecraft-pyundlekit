@@ -39,7 +39,8 @@ import org.bukkit.scheduler.BukkitTask;
  * Each side's own 3×3 in its window works like a vanilla container (pick up, place, split, shift-click,
  * drag, double-click, number keys, offhand swap); everything else in the window is locked. After every
  * allowed change the window's 3×3 is copied into the session's arrays, which are what gets swapped or
- * returned, and both windows are redrawn from them.
+ * returned, and both windows are redrawn from them. Each side's items are also noted on the player, so a
+ * server crash does not lose them.
  */
 public final class TradeService implements Listener {
     public static final int RANGE = 16;
@@ -257,6 +258,7 @@ public final class TradeService implements Listener {
                 if (side.view == null) {
                     continue;
                 }
+                boolean mine = false;
                 for (int i = 0; i < 9; i++) {
                     ItemStack now = side.view.getItem(MINE[i]);
                     if (now != null && now.getType().isAir()) {
@@ -264,8 +266,12 @@ public final class TradeService implements Listener {
                     }
                     if (!java.util.Objects.equals(now, side.items[i])) {
                         side.items[i] = now == null ? null : now.clone();
-                        changed = true;
+                        mine = true;
                     }
+                }
+                if (mine) {
+                    SocialService.inWindow(side.player, side.list());
+                    changed = true;
                 }
             }
             return changed;
@@ -371,6 +377,9 @@ public final class TradeService implements Listener {
             closeBoth();
             for (Side side : new Side[] {a, b}) {
                 int back = side == a ? backA.size() : backB.size();
+                if (back > 0) {
+                    SocialService.save(side.player);
+                }
                 if (side.player.isOnline()) {
                     side.player.sendMessage(Component.text()
                         .append(Component.text("[거래] ", NamedTextColor.AQUA))
@@ -396,6 +405,7 @@ public final class TradeService implements Listener {
                         side.view.setItem(MINE[i], null);
                     }
                 }
+                SocialService.inWindow(side.player, List.of());
             }
         }
 
