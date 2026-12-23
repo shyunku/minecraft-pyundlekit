@@ -322,14 +322,14 @@ public final class BossArena {
             p.setGameMode(GameMode.SURVIVAL);
             return;
         }
-        if (e.down) {
-            // was waiting to come back: the timer died with the logout
-            if (e.respawn != null) {
-                e.respawn.cancel();
-            }
-            e.down = false;
+        if (e.down && e.lives > 0 && e.backIn > 0) {
+            // was waiting to come back: the rest of the wait is still to go, watching
+            p.setGameMode(GameMode.SPECTATOR);
+            service.teleport(p, center.clone().add(0, 6, 0));
+            return;
         }
         if (e.lives > 0) {
+            e.down = false;
             standUp(p);
             p.sendMessage(Component.text("다시 들어왔습니다. 목숨 " + e.lives + "개 남음.", NamedTextColor.YELLOW));
         } else {
@@ -357,23 +357,30 @@ public final class BossArena {
         int[] wait = settings.arenaRespawnSeconds;
         int seconds = wait[Math.min(e.deaths - 1, wait.length - 1)];
         int[] left = {seconds};
+        e.backIn = seconds;
         e.respawn = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            Player now = Bukkit.getPlayer(e.id);
-            if (now == null || closed || state != State.FIGHT) {
+            if (closed || state != State.FIGHT) {
                 e.respawn.cancel();
                 return;
             }
+            // the wait runs on while the player is out of the game; onJoin puts them back up when it is over
+            Player now = Bukkit.getPlayer(e.id);
             e.backIn = left[0];
             if (left[0] <= 0) {
                 e.respawn.cancel();
-                e.down = false;
-                standUp(now);
+                if (now != null) {
+                    e.down = false;
+                    standUp(now);
+                }
                 return;
             }
-            now.showTitle(Title.title(Component.text(left[0] + "", NamedTextColor.YELLOW),
+            left[0]--;
+            if (now == null) {
+                return;
+            }
+            now.showTitle(Title.title(Component.text(e.backIn + "", NamedTextColor.YELLOW),
                 Component.text("부활까지 · 목숨 " + e.lives + "개 남음", NamedTextColor.GRAY),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ZERO)));
-            left[0]--;
         }, 0L, 20L);
         checkWipe();
     }
