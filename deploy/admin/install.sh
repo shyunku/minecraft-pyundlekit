@@ -11,7 +11,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 MC_VERSION=26.3
 
 echo "== packages"
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q nodejs caddy >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -q nodejs caddy >/dev/null
 
 echo "== user and folders"
 id pyundle-admin >/dev/null 2>&1 \

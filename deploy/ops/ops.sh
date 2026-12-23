@@ -208,7 +208,7 @@ apply_fail2ban() {
   chmod 600 "$JAIL_FILE"
   if ! command -v fail2ban-client >/dev/null; then
     # needrestart must not restart other services after the install
-    NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends fail2ban python3-systemd >/dev/null
+    NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -q --no-install-recommends fail2ban python3-systemd >/dev/null
   fi
   if ! fail2ban-client -t >/dev/null; then
     say "fail2ban rejects the settings: undoing"
@@ -250,7 +250,8 @@ apply_ssh() {
     put_back "$SSH_FILE"
     return 1
   fi
-  if ! sshd -T | grep -qx 'permitrootlogin no'; then
+  # not grep -q: it ends early, sshd then dies of SIGPIPE and pipefail reports that as a failure
+  if ! sshd -T | grep -x 'permitrootlogin no' > /dev/null; then
     say "another file overrides the setting: undoing"
     put_back "$SSH_FILE"
     return 1
