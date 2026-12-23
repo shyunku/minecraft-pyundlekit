@@ -622,9 +622,9 @@ public final class SocialService implements Listener {
         player.sendActionBar(Component.text("'" + point.name() + "' 좌표를 저장했어요 (" + (count + 1) + "/" + MAX_WAYPOINTS + ")", NamedTextColor.GREEN));
     }
 
-    private static String cleanName(String raw) {
+    static String cleanName(String raw) {
         String name = raw.replaceAll("[\\p{Cntrl}§]", "").trim();
-        return name.length() > NAME_MAX ? name.substring(0, NAME_MAX) : name;
+        return name.length() > NAME_MAX ? name.substring(0, NAME_MAX).trim() : name;
     }
 
     // ---------------------------------------------------------------- inbox
