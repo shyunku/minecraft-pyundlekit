@@ -1241,6 +1241,13 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             lastServerStateSnapshot = serverSettingsService.snapshot();
             menuChannel = new MenuChannel(this, achievementRepository, zoneId);
             menuChannel.register();
+            Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+                try {
+                    achievementRepository.flush();
+                } catch (SQLException exception) {
+                    getLogger().warning("Failed to save achievement records, trying again in a second: " + exception.getMessage());
+                }
+            }, 20L, 20L);
         } catch (SQLException exception) {
             getLogger().warning("Failed to initialize achievement repository: " + exception.getMessage());
         }

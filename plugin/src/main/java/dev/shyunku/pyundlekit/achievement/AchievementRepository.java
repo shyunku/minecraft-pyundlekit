@@ -22,6 +22,16 @@ public final class AchievementRepository implements Closeable {
         this.connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
         this.connection.setAutoCommit(true);
         initializeSchema();
+        // Every write on its own waits for the disk (about 5 ms), and the counters write on the main thread for each
+        // block broken: writes are grouped and flush() stores them once a second.
+        this.connection.setAutoCommit(false);
+    }
+
+    /** Stores the writes made since the last call. After a failure they stay pending for the next call. */
+    public synchronized void flush() throws SQLException {
+        if (!connection.isClosed()) {
+            connection.commit();
+        }
     }
 
     public synchronized PlayerAchievementProfile loadProfile(String playerKey) throws SQLException {
@@ -766,6 +776,10 @@ public final class AchievementRepository implements Closeable {
 
     @Override
     public synchronized void close() {
+        try {
+            flush();
+        } catch (SQLException ignored) {
+        }
         try {
             connection.close();
         } catch (SQLException ignored) {
