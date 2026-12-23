@@ -103,6 +103,13 @@ public final class OreGuards implements Listener {
             }
             return;
         }
+        // Astrite gear never has Mending: diamond gear that carries it loses it here, as the preview shows
+        OreItems.Def made = OreItems.def(result);
+        if (made != null && made.mat() == OreItems.Mat.ASTRITE && hasMending(result)) {
+            result = result.clone();
+            result.removeEnchantment(Enchantment.MENDING);
+            event.setResult(result);
+        }
         // diamond gear has more durability than Astrite gear: keep the same share of wear
         if (base != null) {
             Integer damage = base.getData(DataComponentTypes.DAMAGE);
