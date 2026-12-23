@@ -236,7 +236,7 @@ public final class MarketService {
         }
         List<ItemCodec.Want> wants = ItemCodec.parseWant(JsonParser.parseString(offer.want()).getAsJsonArray());
         if (!ItemCodec.has(player, wants)) {
-            player.sendActionBar(Component.text("원하는 물건이 인벤토리에 다 있어야 거래할 수 있어요", NamedTextColor.RED));
+            player.sendActionBar(Component.text("원하는 물건이 인벤토리에 다 있어야 해요 (닳거나 인챈트된 장비는 안 돼요)", NamedTextColor.RED));
             return;
         }
         if (!repo().closeOffer(id, "done", me, System.currentTimeMillis())) {
