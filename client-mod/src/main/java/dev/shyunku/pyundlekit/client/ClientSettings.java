@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Personal settings from the menu's settings tab, saved in config/pyundlekit-client.json. */
@@ -80,11 +82,16 @@ public final class ClientSettings {
         pingVolume = Math.max(0, Math.min(100, pingVolume));
     }
 
+    /** Written beside the file and then put in its place, so the game or the PC going off meanwhile leaves the old file whole. */
     public void save() {
         normalize();
+        Path path = file();
+        Path next = path.resolveSibling(path.getFileName() + ".tmp");
         try {
-            Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(this), StandardCharsets.UTF_8);
+            Files.createDirectories(path.getParent());
+            Files.writeString(next, GSON.toJson(this), StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE, StandardOpenOption.DSYNC);
+            Files.move(next, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException ignored) {
             // settings still apply for this session
         }
