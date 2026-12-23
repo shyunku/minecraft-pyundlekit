@@ -16,7 +16,7 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
  * it hides, behind a stone wall or under the floor it stays. Needs the TestBot "Minsu" as a friend (the
  * social live test makes them friends). Then the three stages: near (12 blocks), vanilla draws the name
  * tag and our marker is gone; far but in sight (80 blocks), name + distance without the dot; behind a
- * stone wall out of vanilla's tag range, the dot too. Runs only when PYUNDLE_SIGHT_LIVE (host:port) is
+ * stone wall, from 8 blocks on, the dot too. Runs only when PYUNDLE_SIGHT_LIVE (host:port) is
  * set; dev user op.
  */
 public final class SightLiveTest implements FabricClientGameTest {
@@ -69,6 +69,14 @@ public final class SightLiveTest implements FabricClientGameTest {
         cmd(context, "tp " + BOT + " 46 -60 44 180 0");
         stage(context, "back near: vanilla name tag again", 3);
         context.takeScreenshot("marker-stage3");
+        cmd(context, "fill 43 -60 36 49 -56 36 minecraft:stone");
+        stage(context, "12 blocks behind stone: the marker instead of vanilla's faint tag", 1);
+        context.takeScreenshot("marker-near-behind");
+        cmd(context, "tp " + BOT + " 46 -60 39 180 0");
+        stage(context, "7 blocks behind stone: vanilla name tag", 3);
+        context.takeScreenshot("marker-close-behind");
+        cmd(context, "fill 43 -60 36 49 -56 36 air");
+        cmd(context, "tp " + BOT + " 46 -60 44 180 0");
 
         context.runOnClient(Minecraft::disconnectWithProgressScreen);
         context.waitFor(client -> client.level == null, 20 * 20);

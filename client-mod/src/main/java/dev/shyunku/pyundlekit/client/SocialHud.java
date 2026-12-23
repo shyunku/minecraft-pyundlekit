@@ -308,6 +308,25 @@ public final class SocialHud {
         return frame != null && frame == frameNo;
     }
 
+    /** From here on a friend behind blocks gets the marker instead of vanilla's faint name tag (owner 2026-12-23). */
+    private static final double BEHIND_BLOCKS_RANGE = 8;
+
+    /** Whether the marker stands in for this player's name tag: a friend at least 8 blocks away who can't be seen. */
+    public static boolean markedBehindBlocks(net.minecraft.world.entity.Entity entity) {
+        String uuid = entity.getUUID().toString();
+        Sight sight = sights.get(uuid);
+        if (sight == null || sight.visible || !ClientSettings.get().friendMarkers) {
+            return false;
+        }
+        for (Person person : drawn) {
+            if (person.uuid().equals(uuid)) {
+                return person.friend() && person.hasPos() && new Vec3(person.x(), person.y() + 2.3, person.z())
+                    .distanceTo(Minecraft.getInstance().gameRenderer.mainCamera().position()) >= BEHIND_BLOCKS_RANGE;
+            }
+        }
+        return false;
+    }
+
     /** Bearing like the strip: 0 = north, 90 = east. */
     static double bearing(double dx, double dz) {
         double yaw = Math.toDegrees(Math.atan2(-dx, dz));
@@ -348,6 +367,7 @@ public final class SocialHud {
      * Name + distance over friends within 1000 blocks, and a flag over the guided waypoint. Three stages
      * per friend: far or out of sight, dot + name + distance; in sight but without vanilla's name tag yet,
      * name + distance only; once vanilla draws their name tag (same frame, same rule), nothing of ours.
+     * Vanilla's tag is left out for a friend behind blocks from 8 blocks on, so the first stage shows there too.
      */
     /** The last drawn friend marker label's background {x, y, w, h} in GUI units (tests). */
     public static volatile double[] lastMarkerBox;

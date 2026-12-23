@@ -12,13 +12,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Name tags above players show the server's display name alone, instead of "[display] account". Also
- * tells the friend markers which players have a vanilla name tag this frame.
+ * tells the friend markers which players have a vanilla name tag this frame, and leaves the tag out for a friend
+ * behind blocks, who gets the far marker instead.
  */
 @Mixin(EntityRenderer.class)
 public class EntityRendererNameMixin {
     @Inject(method = "getNameTag", at = @At("RETURN"), cancellable = true)
     private void pyundlekit$displayName(Entity entity, CallbackInfoReturnable<Component> cir) {
         if (!(entity instanceof Player) || cir.getReturnValue() == null) {
+            return;
+        }
+        if (SocialHud.markedBehindBlocks(entity)) {
+            cir.setReturnValue(null);
             return;
         }
         // only called when vanilla shows the tag this frame: the friend marker steps aside for it
