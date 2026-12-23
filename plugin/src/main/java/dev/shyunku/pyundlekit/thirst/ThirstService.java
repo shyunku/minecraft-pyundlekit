@@ -3,7 +3,6 @@ package dev.shyunku.pyundlekit.thirst;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -115,7 +114,8 @@ public final class ThirstService implements Listener {
             world.setGameRule(GameRules.NATURAL_HEALTH_REGENERATION, false);
         }
         Bukkit.addRecipe(new FurnaceRecipe(recipeKey, boiledWater(1),
-            new RecipeChoice.ExactChoice(List.of(waterBottle(1), plainWaterBottle())), 0.1F, 200));
+            // any water bottle, whatever name an anvil gave it (vanilla furnaces do not mind names either)
+            RecipeChoice.predicateChoice(item -> isPlainWater(item) && !isBoiled(item), plainWaterBottle()), 0.1F, 200));
         for (Player player : Bukkit.getOnlinePlayers()) {
             load(player);
             player.discoverRecipe(recipeKey);
