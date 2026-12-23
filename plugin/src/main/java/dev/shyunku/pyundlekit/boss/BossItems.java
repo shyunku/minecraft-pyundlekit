@@ -44,9 +44,9 @@ public final class BossItems {
 
     /** The Gravekeeper's lantern: placed, natural hostile spawns within 32 blocks are halved (BossBlocks). */
     public static ItemStack gravekeeperLantern() {
-        ItemStack stack = unique("gravekeeper_lantern", "그레이브키퍼 등불", Material.SOUL_LANTERN);
+        ItemStack stack = unique("gravekeeper_lantern", "센티넬 등불", Material.SOUL_LANTERN);
         stack.setData(DataComponentTypes.LORE, lore("놓아 두면 반경 32칸에 적대 몹이 절반만 생깁니다.",
-            "여러 개를 겹쳐 놓아도 한 번만 적용됩니다.", "그레이브키퍼에게서만 얻을 수 있습니다."));
+            "여러 개를 겹쳐 놓아도 한 번만 적용됩니다.", "센티넬에게서만 얻을 수 있습니다."));
         return stack;
     }
 
@@ -54,7 +54,7 @@ public final class BossItems {
     public static ItemStack emberFurnace() {
         ItemStack stack = unique("ember_furnace", "잿불 화로", Material.FURNACE);
         stack.setData(DataComponentTypes.LORE, lore("연료 없이 계속 탑니다. 용광로·훈연기만큼 빠르고,", "화로·용광로·훈연기로 굽는 것은 모두 구울 수 있습니다.",
-            "신더 타이탄에게서만 얻을 수 있습니다."));
+            "네더 타이탄에게서만 얻을 수 있습니다."));
         return stack;
     }
 
@@ -64,7 +64,7 @@ public final class BossItems {
         stack.setData(DataComponentTypes.USE_COOLDOWN, io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(15f)
             .cooldownGroup(Key.key(OreItems.NS, BossBlocks.PEARL)).build());
         stack.setData(DataComponentTypes.LORE, lore("던져도 사라지지 않는 엔더 진주입니다. 15초마다 던질 수 있습니다.",
-            "보이드 리퍼에게서만 얻을 수 있습니다."));
+            "엔더 리퍼에게서만 얻을 수 있습니다."));
         return stack;
     }
 

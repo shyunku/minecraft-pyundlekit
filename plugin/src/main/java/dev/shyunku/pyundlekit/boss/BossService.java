@@ -981,9 +981,9 @@ public final class BossService implements Listener {
         }
         String name = nameOf(plugin, event.getPlayer().getUniqueId());
         String line = switch (fight.kind.id()) {
-            case "gravekeeper" -> name + "님이 그레이브키퍼에게 묻혔습니다";
-            case "ember_lord" -> name + "님이 신더 타이탄에게 불타 쓰러졌습니다";
-            case "void_hunter" -> name + "님이 보이드 리퍼에게 사냥당했습니다";
+            case "gravekeeper" -> name + "님이 센티넬에게 묻혔습니다";
+            case "ember_lord" -> name + "님이 네더 타이탄에게 불타 쓰러졌습니다";
+            case "void_hunter" -> name + "님이 엔더 리퍼에게 사냥당했습니다";
             default -> name + "님이 " + fight.kind.label() + "에게 당했습니다";
         };
         event.deathMessage(Component.text(line));
