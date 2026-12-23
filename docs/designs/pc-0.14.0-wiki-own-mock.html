@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="80">
-<meta name="doc-state" content="open">
+<meta name="doc-state" content="fixed">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>위키 도감에 우리 것 시안 1차</title>
 <meta name="claude:search" content="Interactive mock of a game wiki's mob list and item list with the server's own mobs and items put between the vanilla ones: the reader compares name colours in light and dark, how much to tell about health and drops, and whether boss rewards are listed, then copies the choices as text. Wiki page at real size with a side panel of options.">
@@ -160,7 +160,7 @@ const OPTS = {
     { id: "none", name: "색 없음", old: true, desc: "바닐라와 같은 글자색" },
   ]},
   mob: { title: "우리 몹의 체력과 떨어뜨리는 것", page: "mobs", list: [
-    { id: "hide", name: "둘 다 비공개로 적음", rec: true, desc: "지금 강화 몹·보스 페이지처럼 직접 알아내게 함" },
+    { id: "hide", name: "둘 다 추후 공개로 적음", rec: true, desc: "지금 강화 몹·보스 페이지처럼 직접 알아내게 함" },
     { id: "base", name: "원래 몹이 주는 것만 적음", desc: "강화 몹은 원래 몹의 드롭만 보이고 특수 재료와 체력은 비공개" },
     { id: "open", name: "전부 공개", desc: "체력과 특수 재료까지 적음. 비공개로 정했던 것이 바뀜" },
     { id: "none", name: "우리 몹 없음", old: true, desc: "지금 목록 그대로" },
@@ -176,7 +176,7 @@ const OPTS = {
   ]},
 };
 const KEY = "wiki-own-mock-1";
-let pick = { color: "soft", mob: "hide", boss: "way", all: null }, notes = {};
+let pick = { color: "soft", mob: "hide", boss: "q", all: "ok" }, notes = {};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { for (const k in pick) if (OPTS[k].list.some(o => o.id === s.pick[k])) pick[k] = s.pick[k]; notes = s.notes || {}; } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
 
@@ -194,7 +194,7 @@ function sideHtml() {
 const spot = (cls, r) => `<i class="${cls}${r.own ? " o" : ""}" style="--x:${r.own ? r.o : r.i[0]};--y:${r.own ? 0 : r.i[1]}"></i>`;
 const hp = h => `<span class="hp"><img src="${P}heart.png" alt="체력">${h}</span>`;
 const drop = ([x, y, n]) => x === "o" ? `<span class="cell"><i class="it sm o" style="--x:${y};--y:0"></i><span class="own">${n}</span></span>` : `<span class="cell"><i class="it sm" style="--x:${x};--y:${y}"></i>${n}</span>`;
-const hidden = `<span class="hid">비공개</span>`;
+const hidden = `<span class="hid">추후 공개</span>`;
 function mobCells(r) {
   if (!r.own) return [hp(r.h), r.d.length ? `<span class="drops">${r.d.map(drop).join("")}</span>` : "없음"];
   const c = x => `<span class="cand" data-k="mob">${x}</span>`;
