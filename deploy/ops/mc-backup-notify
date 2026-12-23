@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Discord alerts of mc-backup and mc-offsite.
+
+mc-backup-notify failed KIND STEP WHY ERROR TRIES CODE SECONDS   a backup failed (KIND: auto or manual)
+mc-backup-notify partial ERROR           only the world was saved
+mc-backup-notify done                    a backup worked; says so when the one before failed
+mc-backup-notify offsite-failed STEP ERROR CODE SECONDS
+mc-backup-notify offsite-done
+"""
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/pyundle-ops")
+import mc_alert as alert
+
+# What an error text means, for someone who doesn't know the programs.
+MEANING = [
+    (r"No space left|quota.*exceed|storageQuotaExceeded", "저장할 공간이 없습니다."),
+    (r"invalid_grant|token.*expired|oauth2|Error 401", "구글 로그인이 풀렸습니다. 다시 연결해야 합니다."),
+    (r"rateLimit|Error 429|Error 403", "구글이 요청을 잠시 막았습니다."),
+    (r"no such host|network is unreachable|i/o timeout|TLS handshake|connection reset", "인터넷 연결이 잠시 끊겼습니다."),
+    (r"Connection refused|Connection failed|Authentication failed", "서버가 명령에 대답하지 않았습니다. 켜지는 중이거나 멈춘 상태일 수 있습니다."),
+    (r"Permission denied", "파일을 읽거나 쓸 권한이 없습니다."),
+    (r"didn't find section in config|directory not found", "구글 드라이브 연결 설정을 찾지 못했습니다."),
+]
+
+
+def meaning(error):
+    return next((text for pattern, text in MEANING if re.search(pattern, error, re.I)), "")
+
+
+def archives():
+    return sorted((path.stat() for folder in ("hourly", "daily") for path in Path(alert.BACKUPS, folder).glob("world-*.tar.gz")),
+                  key=lambda item: item.st_mtime)
+
+
+def last_backup():
+    items = archives()
+    if not items:
+        return "없음"
+    last = items[-1]
+    return f"{alert.clock(last.st_mtime)} ({alert.size(last.st_size)}, {alert.span(time.time() - last.st_mtime)} 전)"
+
+
+def next_try(timer="mc-backup.timer"):
+    """The timer's next time. While it runs its own job it still shows the past one: then the next full hour."""
+    when = alert.epoch(alert.show("NextElapseUSecRealtime", unit=timer).get("NextElapseUSecRealtime"))
+    now = int(time.time())
+    return alert.clock(when if when > now else now - now % 3600 + 3600)
+
+
+def ended(code, seconds):
+    return [("종료 코드", code or "없음 (시작하지 못함)"), ("걸린 시간", f"{alert.span(int(seconds))} 만에 실패")]
+
+
+def failed(kind, step, why, error, tries, code, seconds):
+    count = alert.read_state("backup-failed") + 1
+    alert.write_state("backup-failed", count)
+    free, _ = alert.disk()
+    fields = [("멈춘 단계", step), ("이유", " ".join(part for part in (f"{why}.", meaning(error)) if part))]
+    if output := alert.code(error.splitlines()):
+        fields.append(("실제 오류 출력", output))
+    fields += [
+        *ended(code, seconds), ("시도", f"{tries}번" + (" (10초 쉬고 한 번 더)" if int(tries) > 1 else "")),
+        ("시작한 방법", "매시간 자동" if kind == "auto" else "직접 누름"), *alert.facts(),
+        ("다음 자동 시도", next_try()),
+    ]
+    if count > 1:
+        fields.append(("할 일", f"확인이 필요합니다. {count}번 연속으로 실패해서 저절로 풀리지 않을 수 있습니다."))
+    elif free < 5 * 1024 ** 3:
+        fields.append(("할 일", "확인이 필요합니다. 디스크에 남은 공간이 거의 없습니다."))
+    else:
+        fields.append(("할 일", "없음. 다음 자동 백업 때 다시 시도합니다. 2번 연속 실패하면 확인이 필요합니다."))
+    last = f"마지막으로 성공한 백업은 {last_backup()}입니다." if archives() else "아직 성공한 백업이 하나도 없습니다."
+    title = "❌ 백업에 실패했습니다" if count == 1 else f"❌ 백업이 {count}번 연속 실패했습니다"
+    alert.send(title, f"게임 서버에는 영향이 없습니다. 전에 만든 백업은 건드리지 않았습니다. {last}", fields, "bad")
+
+
+def partial(error):
+    alert.send("⚠️ 백업에서 플러그인 데이터가 빠졌습니다",
+               "월드는 백업했지만 업적·거래·멤버 기록은 복사하지 못했습니다. 게임에는 문제가 없습니다.",
+               [("멈춘 단계", "플러그인 데이터 복사"), ("실제 오류 출력", alert.code(error.splitlines()) or "없음"), *alert.facts(), ("다음 자동 시도", next_try()),
+                ("할 일", "한 번이면 없음. 다음 백업에서도 또 오면 확인이 필요합니다.")], "warn")
+
+
+def done():
+    count = alert.read_state("backup-failed")
+    if not count:
+        return
+    alert.clear_state("backup-failed")
+    alert.send("🟢 백업이 다시 정상입니다", f"{count}번 실패한 뒤 새 백업을 만들었습니다.",
+               [("새 백업", last_backup()), *alert.facts(), ("할 일", "없음")], "ok")
+
+
+def offsite_failed(step, error, code, seconds):
+    count = alert.read_state("offsite-failed") + 1
+    alert.write_state("offsite-failed", count)
+    synced = alert.read_file_time(".offsite-ok")
+    items = archives()
+    told = meaning(error)
+    fields = [
+        ("멈춘 단계", step), ("이유", told or "아래 오류 출력을 봐야 압니다."),
+        ("실제 오류 출력", alert.code(error.splitlines()) or "없음"), *ended(code, seconds),
+        ("드라이브 복사 마지막 성공", f"{alert.clock(synced)} · {alert.span(time.time() - synced)} 전" if synced else "기록 없음"),
+        ("서버 안 백업", f"{len(items)}개 있음, 최근 {last_backup()}" if items else "없음"),
+        *alert.facts(), ("다음 자동 시도", f"다음 백업 때, 늦어도 {next_try('mc-offsite.timer')}"),
+    ]
+    if "로그인" in told or "설정" in told:
+        todo = "확인이 필요합니다. 구글 드라이브를 다시 연결해야 합니다."
+    elif count > 2:
+        todo = f"확인이 필요합니다. {count}번 연속으로 실패했습니다."
+    else:
+        todo = "없음. 다음 백업 때 밀린 것까지 다시 올립니다. 3번 연속 실패하면 확인이 필요합니다."
+    title = "❌ 구글 드라이브 복사에 실패했습니다" if count == 1 else f"❌ 구글 드라이브 복사가 {count}번 연속 실패했습니다"
+    alert.send(title, "서버 밖에 두는 백업 사본을 올리지 못했습니다. 게임과 서버 안 백업에는 문제가 없습니다.", [*fields, ("할 일", todo)], "bad")
+
+
+def offsite_done():
+    count = alert.read_state("offsite-failed")
+    if not count:
+        return
+    alert.clear_state("offsite-failed")
+    alert.clear_state("offsite")  # mc-watch need not say it again
+    alert.send("🟢 구글 드라이브 복사가 다시 정상입니다", f"{count}번 실패한 뒤 밀린 백업까지 모두 올렸습니다. 이제 서버 컴퓨터가 고장 나도 백업이 남습니다.", [*alert.facts(), ("할 일", "없음")], "ok")
+
+
+ACTIONS = {"failed": (failed, 7), "partial": (partial, 1), "done": (done, 0), "offsite-failed": (offsite_failed, 4), "offsite-done": (offsite_done, 0)}
+action, expected = ACTIONS.get(sys.argv[1] if len(sys.argv) > 1 else "", (None, 0))
+if not action or len(sys.argv) - 2 != expected:
+    sys.exit(__doc__)
+action(*sys.argv[2:])

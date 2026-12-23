@@ -1,0 +1,75 @@
+#!/bin/bash
+# Copies local backups to Google Drive and prunes old remote copies.
+# Remote layout: $REMOTE/hourly (7 days), $REMOTE/daily (the newest 7), $REMOTE/weekly (4 weeks: the first
+# daily archive of a week moves there when it leaves "daily"). mc-backup makes no archive while nobody
+# plays, so quiet days take no place in these counts. Existing files are skipped, so running it often is
+# cheap. Google Drive keeps deleted files in its trash for 30 days.
+export LC_ALL=C
+. /etc/mc-offsite.conf
+[ -n "$REMOTE" ] || { echo "REMOTE not set; skipping off-site upload."; exit 0; }
+BASE=/opt/minecraft/backups
+KEEP_DAILY=7
+KEEP_WEEKLY=4
+LOG=$(mktemp /var/tmp/mc-offsite.XXXXXX) || exit 1
+trap 'unlink "$LOG"' EXIT
+
+# rclone; what it reports goes to the journal and stays in LOG for the alert.
+drive() {
+  local code=0
+  nice -n 19 ionice -c3 rclone --config /root/.config/rclone/rclone.conf "$@" 2>"$LOG" || code=$?
+  cat "$LOG" >&2
+  return "$code"
+}
+# fail <step> [reason]: without a reason, what rclone wrote last (without the times and the remote's name)
+fail() {
+  local code=$? error=${2:-}
+  [ -z "$error" ] || code=""
+  [ -n "$error" ] || error=$(tail -n 10 "$LOG" | sed -E 's#^[0-9/]+ [0-9:]+ ##')
+  error=${error//"$REMOTE"/Google Drive}
+  echo "Off-site backup failed: $1" >&2
+  /usr/local/bin/mc-backup-notify offsite-failed "$1" "$error" "$code" "$SECONDS"
+  exit 1
+}
+
+exec 9>/run/mc-offsite.lock
+flock -w 1800 9 || fail "시작" "앞선 복사가 30분이 지나도 끝나지 않음"
+
+names() { grep -E '^world-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$' | sort -r; }
+week() { local day=${1#world-}; date -d "${day%.tar.gz}" +%G-%V; }
+
+drive copy "$BASE/hourly" "$REMOTE/hourly" --include 'world-*.tar.gz' || fail "매시간 백업 올리기"
+
+# The newest days of both sides together; an older local archive is not sent again after it was pruned.
+drive mkdir "$REMOTE/daily" && drive mkdir "$REMOTE/weekly" || fail "드라이브에 연결하기"
+remote=$(drive lsf "$REMOTE/daily" --files-only) || fail "드라이브의 하루치 목록 읽기"
+remote=$(names <<<"$remote")
+keep=$({ ls -1 "$BASE/daily"; echo "$remote"; } | names | uniq | head -n "$KEEP_DAILY")
+[ -n "$keep" ] || fail "서버 안 백업 찾기" "서버 안에 하루치 백업이 하나도 없음"
+for file in $keep; do
+  if [ -f "$BASE/daily/$file" ]; then
+    drive copyto "$BASE/daily/$file" "$REMOTE/daily/$file" || fail "하루치 백업 올리기"
+  fi
+done
+
+weekly=$(drive lsf "$REMOTE/weekly" --files-only) || fail "드라이브의 주간 목록 읽기"
+weekly=$(names <<<"$weekly")
+for file in $(sort <<<"$remote"); do
+  grep -qxF "$file" <<<"$keep" && continue
+  taken=0
+  for other in $weekly; do
+    [ "$(week "$other")" != "$(week "$file")" ] || taken=1
+  done
+  if [ "$taken" -eq 1 ]; then
+    drive deletefile "$REMOTE/daily/$file" || fail "오래된 하루치 백업 지우기"
+  else
+    drive moveto "$REMOTE/daily/$file" "$REMOTE/weekly/$file" || fail "주간 백업으로 옮기기"
+    weekly=$(printf '%s\n%s\n' "$weekly" "$file" | names)
+  fi
+done
+for file in $(tail -n +$((KEEP_WEEKLY + 1)) <<<"$weekly"); do
+  drive deletefile "$REMOTE/weekly/$file" || fail "오래된 주간 백업 지우기"
+done
+drive delete "$REMOTE/hourly" --min-age 7d || fail "오래된 매시간 백업 지우기"
+date +%s > "$BASE/.offsite-ok"
+/usr/local/bin/mc-backup-notify offsite-done
+echo "Off-site sync done"

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Tells Discord that the server stopped. Called from minecraft.service ExecStopPost, which passes
+SERVICE_RESULT, EXIT_STATUS and INVOCATION_ID."""
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, "/usr/local/lib/pyundle-ops")
+import mc_alert as alert
+
+# EXIT_STATUS is a number, or a signal's name when the process was killed.
+MEANING = {
+    "137": "강제 종료(KILL). 메모리가 모자라 운영체제가 껐을 수 있습니다.",
+    "KILL": "강제 종료(KILL). 메모리가 모자라 운영체제가 껐을 수 있습니다.",
+    "134": "자바 프로그램이 스스로 멈춤(ABRT). 자바나 부품의 심각한 오류입니다.",
+    "ABRT": "자바 프로그램이 스스로 멈춤(ABRT). 자바나 부품의 심각한 오류입니다.",
+    "139": "자바 프로그램이 잘못된 메모리를 읽음(SEGV). 자바나 부품의 심각한 오류입니다.",
+    "SEGV": "자바 프로그램이 잘못된 메모리를 읽음(SEGV). 자바나 부품의 심각한 오류입니다.",
+    "1": "서버 프로그램이 오류로 끝남. 아래 기록에 이유가 있습니다.",
+}
+RESULT = {
+    "oom-kill": "메모리가 모자라 운영체제가 껐습니다.",
+    "timeout": "끄는 데 3분이 넘어 강제로 껐습니다. 마지막 몇 분의 저장이 빠졌을 수 있습니다.",
+}
+
+
+def private(text):
+    """Chat and commands have no place in an alert."""
+    return re.match(r"(\[Not Secure\] )?<|\w+ (issued server command|whispers)|\[\w+: ", text)
+
+
+def troubles(lines, count=10):
+    """The last errors and exceptions before the end."""
+    end = lines[-1][0] if lines else 0
+    pattern = r" (?:ERROR|FATAL|SEVERE)\]|^Caused by:|^\S*(?:Exception|Error)\b|OutOfMemory|has stopped responding|^# "
+    return [alert.message(line) for when, line in lines if end - when <= 600 and re.search(pattern, line)][-count:]
+
+
+def main():
+    now = int(time.time())
+    result, status = os.environ.get("SERVICE_RESULT", "success"), os.environ.get("EXIT_STATUS", "")
+    unit = alert.show("ExecMainStartTimestamp", "NRestarts")
+    jobs = alert.run("systemctl", "list-jobs", "--no-legend", "--plain", "minecraft.service")
+    going_down = alert.run("systemctl", "is-system-running").strip() == "stopping"
+    lines = alert.server_log(os.environ.get("INVOCATION_ID", ""))
+    started = alert.epoch(unit.get("ExecMainStartTimestamp")) or (lines[0][0] if lines else 0)
+    alert.write_state("stopped", now)
+
+    fields = [("시각", alert.stamp(now))]
+    if started:
+        fields.append(("켜져 있던 시간", alert.span(now - started)))
+    fields.append(("꺼질 때 접속자", alert.names(alert.players_in(lines))))
+
+    if result == "success":
+        if going_down:
+            title, text = "🟡 서버 컴퓨터가 꺼지는 중", "컴퓨터를 끄거나 다시 켜는 중이라 마인크래프트도 정상으로 저장하고 꺼졌습니다."
+            todo = "다시 켜지면 알림이 옵니다. 10분이 지나도 없으면 확인이 필요합니다."
+        elif re.search(r"\brestart\b", jobs):
+            title, text = "🔄 서버 재시작 중", "관리 작업으로 서버를 다시 켜는 중입니다. 월드는 정상으로 저장했습니다."
+            todo = "없음. 보통 1분 안에 다시 켜지고, 접속할 수 있게 되면 알림이 옵니다."
+        elif re.search(r"\bstop\b", jobs):
+            title, text = "🟡 서버를 껐습니다", "관리 작업으로 서버를 껐습니다. 월드는 정상으로 저장했습니다."
+            todo = "다시 켤 때까지 접속할 수 없습니다. 일부러 끈 것이 아니면 확인이 필요합니다."
+        else:
+            title, text = "🟡 서버가 정상으로 꺼졌습니다", "게임이나 콘솔에서 stop 명령을 썼습니다. 월드는 정상으로 저장했습니다."
+            todo = "저절로 다시 켜지지 않습니다. 켜려면 서버에서 `sudo systemctl start minecraft`를 실행합니다."
+        alert.send(title, text, [*fields, ("할 일", todo)], "info" if title.startswith("🔄") else "warn", tries=1)
+        return
+
+    # NRestarts counts since the last start by hand; a crash after a long run is a new one.
+    again = int(unit.get("NRestarts") or 0) if started and now - started < 3600 else 0
+    why = RESULT.get(result) or MEANING.get(status) or "알 수 없는 이유로 끝났습니다."
+    fields += [("이유", why), ("종료 코드", f"{status or '없음'} ({result})")]
+    if again:
+        fields.append(("이번이 몇 번째", f"{again + 1}번째 (다시 켜진 지 {alert.span(now - started)} 만에 또 꺼짐)"))
+    fields.append(("마지막 오류 기록", alert.code(troubles(lines)) or "남은 오류 기록이 없습니다."))
+    last = [text for text in (alert.message(line) for _, line in lines[-40:]) if not private(text)]
+    fields.append(("꺼지기 직전 기록", alert.code(last) or "없음"))
+    free, used = alert.disk()
+    if free:
+        fields.append(("디스크 남은 용량", f"{alert.size(free)} ({used}% 사용)"))
+    if again:
+        todo = "저절로 다시 켜는 중이지만 반복되고 있어 확인이 필요합니다."
+    else:
+        todo = "15초 뒤 저절로 다시 켜집니다. 켜졌다는 알림이 오면 그대로 두면 되고, 또 꺼지면 확인이 필요합니다."
+    alert.send("🔴 서버가 갑자기 꺼졌습니다", "마인크래프트 서버가 비정상으로 끝나 접속하던 사람은 모두 튕겼습니다. 마지막 자동 저장 뒤의 몇 분은 되돌아갔을 수 있습니다.",
+               [*fields, ("할 일", todo)], "bad", tries=1)
+
+
+main()

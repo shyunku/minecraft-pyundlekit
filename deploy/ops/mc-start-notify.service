@@ -1,0 +1,6 @@
+[Unit]
+Description=Tells Discord when players can join the Minecraft server
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/mc-start-notify

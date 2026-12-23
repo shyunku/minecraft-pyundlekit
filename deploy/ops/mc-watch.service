@@ -1,0 +1,6 @@
+[Unit]
+Description=Minecraft host checks (disk, TPS, off-site copies)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mc-watch

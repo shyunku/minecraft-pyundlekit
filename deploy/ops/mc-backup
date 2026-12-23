@@ -1,0 +1,146 @@
+#!/bin/bash
+# Hourly backup of the world and the plugin's own data. Skips when nobody played since the last backup.
+# Keeps the newest 24 hourly archives plus one archive per day for 7 days.
+# Discord alert on failure and when it works again (mc-backup-notify). Pass --force to back up regardless
+# of activity.
+#
+# An archive unpacks over the server folder: world/, plugins/PyundleKit/, whitelist.json, ops.json.
+# It is written under a temporary name and gets its backup name only after the check, so a failed run
+# leaves the older backups and the off-site copies alone. Paper still writes small files (level.dat,
+# player data) while saving is off, and tar then ends with code 1 ("file changed as we read it"). Such an
+# archive is good when it passes the check and no region file changed. Anything else is tried once more.
+set -o pipefail
+export LC_ALL=C
+SERVER=/opt/minecraft/server
+BASE=/opt/minecraft/backups
+LAST="$BASE/.last"
+PART=/opt/minecraft/backups/.world.part
+WORK=""
+SAVING_OFF=0
+TRIES=1
+# What the alert says about a failed archive() try: the step, the reason and the program's own words.
+STEP=""
+WHY=""
+ERROR=""
+CODE=""
+KIND=auto
+[ "$1" != "--force" ] || KIND=manual
+
+# fail <step> <reason> <error text> [exit code]; SECONDS counts from the start of this script
+fail() {
+  echo "Backup failed: $1: $2 (code ${4:-none}) $3" >&2
+  /usr/local/bin/mc-backup-notify failed "$KIND" "$1" "$2" "$3" "$TRIES" "${4:-}" "$SECONDS"
+  exit 1
+}
+save_on() {
+  [ "$SAVING_OFF" -eq 0 ] || /usr/local/bin/mc save-on >/dev/null 2>&1
+  SAVING_OFF=0
+}
+cleanup() {
+  save_on
+  rm -f /opt/minecraft/backups/.world.part
+  [ -z "$WORK" ] || rm -rf "/var/tmp/mc-backup.${WORK:?}"
+}
+
+# One backup at a time: a second run would turn saving back on in the middle of this one.
+exec 9>/run/mc-backup.lock
+flock -w 1200 9 || fail "시작" "앞선 백업이 20분이 지나도 끝나지 않음" ""
+trap cleanup EXIT
+NOW=$(date +%s)
+
+if [ "$1" != "--force" ] && [ -f "$LAST" ]; then
+  SINCE="@$(cat "$LAST")"
+  ONLINE=$(/usr/local/bin/mc list 2>/dev/null | grep -oE 'There are [0-9]+' | grep -oE '[0-9]+')
+  # "left" counts too: someone online at the last backup may have played on and left since.
+  PLAYED=$(journalctl -u minecraft --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -cE '(joined|left) the game')
+  if [ "${ONLINE:-0}" -eq 0 ] && [ "${PLAYED:-0}" -eq 0 ]; then
+    echo "No players since last backup; skipping."
+    exit 0
+  fi
+fi
+
+# The plugin's files. SQLite's online backup is used for the databases: a plain copy of a database the
+# server is writing can be broken.
+plugin_data() {
+  mkdir -p "$STAGE/data/plugins/PyundleKit" || return 1
+  cp -p "$SERVER/whitelist.json" "$SERVER/ops.json" "$STAGE/data/" || return 1
+  python3 - "$SERVER/plugins/PyundleKit" "$STAGE/data/plugins/PyundleKit" <<'PY' || return 1
+import pathlib, shutil, sqlite3, sys
+source, target = map(pathlib.Path, sys.argv[1:])
+for path in sorted(source.iterdir()):
+    if path.suffix in (".yml", ".txt"):
+        shutil.copy2(path, target)
+    elif path.suffix == ".sqlite3":
+        live = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+        copy = sqlite3.connect(target / path.name)
+        live.backup(copy)
+        if copy.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            sys.exit(f"{path.name}: quick_check failed")
+        copy.close()
+        live.close()
+PY
+  chown -R --reference="$SERVER" "$STAGE/data"
+}
+
+archive() {
+  local code
+  nice -n 19 ionice -c3 tar -czf "$PART" -C "$SERVER" world "${EXTRA[@]}" 2>"$STAGE/tar.log"
+  code=$?
+  CODE=$code
+  if [ "$code" -gt 1 ]; then
+    STEP="압축 파일 만들기" WHY="압축 프로그램이 오류로 끝남" ERROR=$(tail -n 10 "$STAGE/tar.log")
+    return 1
+  fi
+  if grep -q '\.mca: ' "$STAGE/tar.log"; then
+    STEP="압축 파일 만들기" WHY="복사하는 동안 월드 파일이 바뀜" ERROR=$(grep '\.mca: ' "$STAGE/tar.log" | tail -n 10)
+    return 1
+  fi
+  nice -n 19 tar -tzf "$PART" >"$STAGE/list" 2>"$STAGE/tar.log"
+  CODE=$?
+  if [ "$CODE" -ne 0 ]; then
+    STEP="만든 파일 확인" WHY="압축 파일이 끝까지 읽히지 않음" ERROR=$(tail -n 10 "$STAGE/tar.log")
+    return 1
+  fi
+  if ! grep -qx 'world/level.dat' "$STAGE/list" || ! grep -q '^world/.*\.mca$' "$STAGE/list"; then
+    STEP="만든 파일 확인" WHY="압축 파일에 월드 파일이 빠져 있음" ERROR=""
+    return 1
+  fi
+  [ "$code" -eq 0 ] || echo "tar code 1 accepted: only small files changed, the archive is complete"
+}
+
+STAGE=$(mktemp -d /var/tmp/mc-backup.XXXXXX) || fail "임시 폴더 만들기" "임시 폴더를 만들지 못함" "" "$?"
+WORK=${STAGE##*.}
+if systemctl is-active --quiet minecraft; then
+  SAVING_OFF=1
+  answer=$(/usr/local/bin/mc save-off 2>&1) || fail "자동 저장 잠시 멈추기" "서버에 명령을 보내지 못함" "$answer" "$?"
+  answer=$(/usr/local/bin/mc "save-all flush" 2>&1) || fail "월드를 디스크에 저장" "서버에 명령을 보내지 못함" "$answer" "$?"
+  sleep 5
+fi
+EXTRA=(-C "$STAGE/data" plugins whitelist.json ops.json)
+if ! plugin_data 2>"$STAGE/plugin.log"; then
+  # The world is still worth keeping.
+  EXTRA=()
+  cat "$STAGE/plugin.log" >&2
+  /usr/local/bin/mc-backup-notify partial "$(tail -n 10 "$STAGE/plugin.log")"
+fi
+if ! archive; then
+  echo "First try failed ($WHY: $ERROR); trying again."
+  sleep 10
+  TRIES=2
+  archive || fail "$STEP" "$WHY" "$ERROR" "$CODE"
+fi
+save_on
+
+STAMP=$(TZ=Asia/Seoul date +%F_%H%M)
+FILE="$BASE/hourly/world-$STAMP.tar.gz"
+answer=$(mv -f "$PART" "$FILE" 2>&1) || fail "백업 폴더에 넣기" "만든 파일을 옮기지 못함" "$answer" "$?"
+echo "$NOW" > "$LAST"
+
+DAY="$BASE/daily/world-$(TZ=Asia/Seoul date +%F).tar.gz"
+[ -f "$DAY" ] || answer=$(ln "$FILE" "$DAY" 2>&1) || fail "하루치 백업 만들기" "사본을 만들지 못함" "$answer" "$?"
+ls -1t "$BASE"/hourly/world-*.tar.gz 2>/dev/null | tail -n +25 | xargs -r rm -f
+ls -1t "$BASE"/daily/world-*.tar.gz 2>/dev/null | tail -n +8 | xargs -r rm -f
+echo "Backup done: $FILE ($(du -h "$FILE" | cut -f1))"
+exec 9>&-
+/usr/local/bin/mc-backup-notify done
+/usr/local/bin/mc-offsite || true

@@ -1,0 +1,7 @@
+[Unit]
+Description=Drop CoreProtect records older than 90 days
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl is-active --quiet minecraft
+ExecStart=/usr/local/bin/mc "co purge t:90d"

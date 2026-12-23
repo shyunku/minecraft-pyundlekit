@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Waits until players can join and tells Discord (mc-start-notify.service, started from
+minecraft.service ExecStartPost without waiting). Says so once when the start takes too long."""
+import re
+import socket
+import sys
+import time
+
+sys.path.insert(0, "/usr/local/lib/pyundle-ops")
+import mc_alert as alert
+
+SLOW = 5 * 60
+GIVE_UP = 30 * 60
+PORT = 25565
+
+
+def joinable():
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=3):
+            return True
+    except OSError:
+        return False
+
+
+def paper(lines):
+    for _, line in lines:
+        if match := re.search(r"running Paper version (\d+(?:\.\d+)+)-(\d+)", line):
+            return f"Paper {match[1]} (빌드 {match[2]})"
+    return "모름"
+
+
+def errors(lines):
+    return [alert.message(line) for _, line in lines if re.search(r" (?:ERROR|FATAL|SEVERE)\]", line)]
+
+
+def ready(lines, started):
+    now = int(time.time())
+    fields = [("시각", alert.stamp(now)), ("켜는 데 걸린 시간", alert.span(now - started)), ("마인크래프트", alert.clean(paper(lines)))]
+    if version := alert.version():
+        fields.append(("편들 버전", version))
+    # Without a stop on record after the last start, the whole machine went down.
+    stopped, before = alert.read_state("stopped"), alert.read_state("started")
+    if stopped and stopped >= before:
+        fields.append(("꺼져 있던 시간", alert.span(now - stopped)))
+    elif before:
+        fields.append(("꺼져 있던 시간", "모름 (서버 컴퓨터가 갑자기 꺼진 것으로 보임)"))
+    alert.write_state("started", now)
+    wrong = errors(lines)
+    if wrong:
+        fields.append((f"켜는 동안 난 오류 {len(wrong)}건", alert.code(wrong, first=True)))
+        fields.append(("할 일", "접속은 됩니다. 이상한 점이 보이면 이 알림을 작업자에게 보여 주세요."))
+        alert.send("🟢 서버가 켜졌습니다 (오류 있음)", "이제 접속할 수 있지만, 켜는 동안 오류가 있었습니다.", fields, "warn")
+    else:
+        fields.append(("할 일", "없음"))
+        alert.send("🟢 서버가 켜졌습니다", "이제 접속할 수 있습니다. 켜는 동안 오류는 없었습니다.", fields, "ok")
+
+
+def main():
+    current, begun, told = None, time.time(), False
+    while time.time() - begun < GIVE_UP:
+        unit = alert.show("ActiveState", "InvocationID", "ExecMainStartTimestamp")
+        if unit.get("ActiveState") not in ("active", "activating"):
+            # It stopped again: mc-stop-notify reports that, and a restart may follow.
+            if time.time() - begun > 60:
+                return
+            time.sleep(2)
+            continue
+        if unit.get("InvocationID") != current:
+            current, begun, told = unit.get("InvocationID"), time.time(), False
+        lines = alert.server_log(current, 3000)
+        started = alert.epoch(unit.get("ExecMainStartTimestamp")) or int(begun)
+        if any(re.match(r"Done \([\d.]+s\)!", alert.message(line)) for _, line in lines) and joinable():
+            ready(lines, started)
+            return
+        if not told and time.time() - begun > SLOW:
+            told = True
+            last = [alert.message(line) for _, line in lines[-10:]]
+            alert.send("⏳ 서버가 아직 안 켜졌습니다", "보통 30초면 켜지는데 5분이 지나도 접속할 수 없습니다.",
+                       [("시작한 시각", alert.stamp(started)), ("마지막 기록", alert.code(last) or "없음"),
+                        ("할 일", "계속 기다리는 중이고, 켜지면 알림이 옵니다. 10분이 더 지나도 없으면 확인이 필요합니다.")], "warn")
+        time.sleep(2)
+
+
+main()

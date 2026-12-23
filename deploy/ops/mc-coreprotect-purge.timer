@@ -1,0 +1,8 @@
+[Unit]
+Description=Monthly CoreProtect purge (1st, 05:30 KST)
+
+[Timer]
+OnCalendar=*-*-01 05:30:00 Asia/Seoul
+
+[Install]
+WantedBy=timers.target
