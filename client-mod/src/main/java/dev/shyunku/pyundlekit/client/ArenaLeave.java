@@ -120,8 +120,8 @@ public final class ArenaLeave {
             g.outline(x, y, W, BH, BORDER);
             g.fill(x + 1, y + 21, x + W - 1, y + 22, LINE);
             g.text(ui, ArenaHud.bossName() + " 아레나를 포기할까요?", x + 9, y + 7, TEXT, false);
-            g.text(ui, "포기하면 이번 판엔 다시 들어올 수 없고,", x + 9, y + 29, TEXT, false);
-            g.text(ui, "인장은 돌아오지 않습니다.", x + 9, y + 41, TEXT, false);
+            g.text(ui, "포기하면 보상도 인장도 받지 못하고,", x + 9, y + 29, TEXT, false);
+            g.text(ui, "이번 판엔 다시 들어올 수 없습니다.", x + 9, y + 41, TEXT, false);
             // lives, time and party left
             int ky = y + 56;
             int kx = x + 9;
