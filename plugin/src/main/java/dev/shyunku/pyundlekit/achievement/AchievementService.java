@@ -76,7 +76,7 @@ public final class AchievementService {
     private static final Set<Material> LOG_BLOCKS = Set.of(
         Material.OAK_LOG, Material.SPRUCE_LOG, Material.BIRCH_LOG, Material.JUNGLE_LOG,
         Material.ACACIA_LOG, Material.DARK_OAK_LOG, Material.MANGROVE_LOG, Material.CHERRY_LOG,
-        Material.CRIMSON_STEM, Material.WARPED_STEM
+        Material.PALE_OAK_LOG, Material.POPLAR_LOG, Material.CRIMSON_STEM, Material.WARPED_STEM
     );
     private static final Set<Material> COOKED_FOODS = Set.of(
         Material.COOKED_BEEF, Material.COOKED_PORKCHOP, Material.COOKED_CHICKEN,
