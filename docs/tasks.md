@@ -35,6 +35,7 @@
 
 | Index | Tag | Updated | Status | Completed | Deps | 항목 | 완료 조건 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [82](tasks/0082.md) | client/fresh-animations | 26.12.23 12:35 | 🔴 TODO |  | #51 | Fresh Animations 적용 | 강화 몹이 우리 스킨 그대로 나오는지 시험하고, 모드팩에 넣을지와 보스 움직임을 어떻게 할지 정해 반영한다. |
 | [79](tasks/0079.md) | plugin/boss-balance | 26.12.23 11:31 | 🔴 TODO |  | #51 | 보스 밸런스 조정 | 엔더 드래곤과 종결 보스 3종의 체력·회복·난이도를 사용자가 확정한 수치로 맞춘다. |
 | [78](tasks/0078.md) | plugin/gun-types | 26.12.23 11:31 | 🔴 TODO |  | #51 | 총 종류 추가 | 돌격소총과 저격총(스코프)을 넣는다. |
 | [77](tasks/0077.md) | plugin/bullet-types | 26.12.23 11:31 | 🔴 TODO |  | #51 | 총알 종류 | 구리·다이아몬드·아스트라이트 총알을 넣는다. |
