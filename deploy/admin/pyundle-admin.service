@@ -14,7 +14,7 @@ ExecStart=/usr/bin/node /opt/pyundle-admin/pyundle-admin.mjs
 Restart=on-failure
 RestartSec=5
 MemoryMax=256M
-# sudo is used for the two backup commands in /etc/sudoers.d/pyundle-admin,
+# sudo is used for the fixed commands in /etc/sudoers.d/pyundle-admin,
 # so NoNewPrivileges stays off; /usr, /boot and /etc stay read-only.
 ProtectSystem=full
 ProtectHome=true

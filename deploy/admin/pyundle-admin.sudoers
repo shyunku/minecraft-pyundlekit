@@ -1,3 +1,3 @@
-# The admin page may list backups, start one forced backup and delete one local
-# backup file (the script checks the name), nothing else.
-pyundle-admin ALL=(root) NOPASSWD: /usr/local/bin/mc-backup-list, /usr/local/bin/mc-backup-delete, /usr/bin/systemctl start --no-block mc-backup-now.service
+# The admin page may list backups, start one forced backup, delete one local backup file
+# (the script checks the name) and send the fixed "logins are locked" alert, nothing else.
+pyundle-admin ALL=(root) NOPASSWD: /usr/local/bin/mc-backup-list, /usr/local/bin/mc-backup-delete, /usr/local/bin/mc-login-alert "", /usr/bin/systemctl start --no-block mc-backup-now.service

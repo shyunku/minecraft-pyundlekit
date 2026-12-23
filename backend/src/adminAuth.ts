@@ -2,7 +2,7 @@ import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 
 const authCookieName = "pyundle_admin_session";
-const tokenLifetimeSeconds = 60 * 60 * 24 * 30;
+const tokenLifetimeSeconds = 60 * 60 * 24 * 7;
 
 type SessionPayload = {
   sub: "root";
@@ -136,7 +136,9 @@ export function verifyAdminSessionToken(token: string) {
 
   try {
     const payload = JSON.parse(base64UrlDecode(encodedPayload)) as SessionPayload;
-    return payload.sub === "root" && payload.exp > Math.floor(Date.now() / 1000);
+    const now = Math.floor(Date.now() / 1000);
+    // iat too: a login from when they lasted longer ends after the current lifetime.
+    return payload.sub === "root" && payload.exp > now && payload.iat + tokenLifetimeSeconds > now;
   } catch {
     return false;
   }

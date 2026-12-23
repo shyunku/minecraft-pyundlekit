@@ -73,6 +73,8 @@ chmod -R u=rwX,go=rX /opt/pyundle-admin/mc
 echo "== backup helpers and sudoers"
 install -m 755 -o root -g root mc-backup-list /usr/local/bin/mc-backup-list
 install -m 755 -o root -g root mc-backup-delete /usr/local/bin/mc-backup-delete
+install -m 755 -o root -g root mc-login-alert /usr/local/bin/mc-login-alert
+[ -f /usr/local/lib/pyundle-ops/mc_alert.py ] || echo "NOTE: the login alert needs deploy/ops (ops.sh apply alerts)"
 install -m 755 -o root -g root pyundle-admin-passwd /usr/local/sbin/pyundle-admin-passwd
 install -m 644 mc-backup-now.service /etc/systemd/system/mc-backup-now.service
 install -m 440 -o root -g root pyundle-admin.sudoers "/etc/sudoers.d/.pyundle-admin.check"
