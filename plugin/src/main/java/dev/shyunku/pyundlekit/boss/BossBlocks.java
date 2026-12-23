@@ -377,7 +377,9 @@ public final class BossBlocks implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (!FURNACE.equals(at(event.getBlock())) && event.getBlock().getState(false) instanceof Furnace furnace) {
+        // blast furnaces and smokers light only for their own recipes, such as the meteor block
+        if (event.getBlock().getType() == Material.FURNACE && !FURNACE.equals(at(event.getBlock()))
+            && event.getBlock().getState(false) instanceof Furnace furnace) {
             ItemStack input = furnace.getInventory().getSmelting();
             if (input != null && !input.isEmpty() && emberOnlyInput(input)) {
                 event.setCancelled(true);
