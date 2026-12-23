@@ -107,7 +107,7 @@ public final class BossArena {
     }
 
     /**
-     * The loading screen of players with the client mod (arena mock round 2): the arena's blurred picture, the boss's name and a bar
+     * The loading screen of players with the client mod (arena mock round 2): the arena's blurred picture, the place's name and a bar
      * over the countdown; the client keeps it up until it stands in the arena. on false takes it down (nobody goes).
      */
     private void loading(Player p, boolean on) {
@@ -118,7 +118,7 @@ public final class BossArena {
         m.addProperty("t", "arenaLoad");
         if (on) {
             m.addProperty("boss", kind.id());
-            m.addProperty("name", kind.label());
+            m.addProperty("name", kind.arenaName());
             m.addProperty("color", kind.mood());
             m.addProperty("seconds", countdown);
         } else {
@@ -138,7 +138,7 @@ public final class BossArena {
                         if (mod(p)) {
                             continue;
                         }
-                        p.showTitle(Title.title(Component.text(kind.label(), NamedTextColor.RED),
+                        p.showTitle(Title.title(Component.text(kind.arenaName(), NamedTextColor.RED),
                             Component.text(countdown + "초 뒤 아레나로 들어갑니다", NamedTextColor.GRAY),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(200))));
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, SoundCategory.PLAYERS, 1f, 1f);

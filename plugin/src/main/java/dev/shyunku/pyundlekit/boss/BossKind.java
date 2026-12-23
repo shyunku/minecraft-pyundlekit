@@ -63,6 +63,16 @@ public record BossKind(String id, String label, String sound, double footSpeed, 
         };
     }
 
+    /** The place's name: the loading screen shows it in place of the boss's (owner 2026-12-23). */
+    public String arenaName() {
+        return switch (id) {
+            case "gravekeeper" -> "침묵의 안식처";
+            case "ember_lord" -> "마그마 심연";
+            case "void_hunter" -> "차원의 틈";
+            default -> label;
+        };
+    }
+
     /** The label with the subject particle (이/가). */
     public String subject() {
         return label + (batchim() ? "이" : "가");
