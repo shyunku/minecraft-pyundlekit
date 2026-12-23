@@ -82,6 +82,12 @@ public final class SocialRepository implements Closeable {
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS pending_notices (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)""");
+            // Past events for the admin page (#52). kind: boss, blood, meteor. result is null while it lasts, then
+            // boss: killed, failed, closed; blood: dawn, stopped; meteor: mined. people: names, JSON array. ref: the meteor's number.
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS event_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, started_at INTEGER NOT NULL,
+                    ended_at INTEGER, result TEXT, people TEXT NOT NULL, ref INTEGER)""");
         }
     }
 
@@ -543,6 +549,36 @@ public final class SocialRepository implements Closeable {
             statement.setString(1, aItems);
             statement.setString(2, bItems);
             statement.setLong(3, offerId);
+            statement.executeUpdate();
+        }
+    }
+
+    // ---------------------------------------------------------------- past events
+
+    /** endedAt and result are null for an event that has just begun; {@link #finishEvent} fills them in. */
+    public synchronized void logEvent(String kind, String name, long startedAt, Long endedAt, String result, String people, Long ref)
+        throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "INSERT INTO event_log(kind, name, started_at, ended_at, result, people, ref) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setString(1, kind);
+            statement.setString(2, name);
+            statement.setLong(3, startedAt);
+            statement.setObject(4, endedAt);
+            statement.setString(5, result);
+            statement.setString(6, people);
+            statement.setObject(7, ref);
+            statement.executeUpdate();
+        }
+    }
+
+    /** Ends the running event of this kind; ref null means the kind has no numbers (blood moon). */
+    public synchronized void finishEvent(String kind, Long ref, long endedAt, String result) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "UPDATE event_log SET ended_at = ?, result = ? WHERE kind = ? AND ref IS ? AND result IS NULL")) {
+            statement.setLong(1, endedAt);
+            statement.setString(2, result);
+            statement.setString(3, kind);
+            statement.setObject(4, ref);
             statement.executeUpdate();
         }
     }

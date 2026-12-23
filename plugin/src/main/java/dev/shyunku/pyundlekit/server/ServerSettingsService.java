@@ -29,7 +29,7 @@ import org.bukkit.command.ConsoleCommandSender;
 
 public final class ServerSettingsService {
     private static final PlainTextComponentSerializer PLAIN_TEXT = PlainTextComponentSerializer.plainText();
-    private static final Path SERVER_PROPERTIES_PATH = Path.of("/data/server.properties");
+    private static final Path SERVER_PROPERTIES_PATH = Path.of("server.properties");
 
     public static final List<String> BOOLEAN_KEYS = List.of(
         "keepInventory",

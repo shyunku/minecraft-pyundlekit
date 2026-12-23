@@ -769,6 +769,10 @@ public final class BossFight {
         return ended;
     }
 
+    int seconds() {
+        return ticks / 20;
+    }
+
     /** Players who can be targeted: alive, survival or adventure, inside the arena. */
     public List<Player> targets() {
         List<Player> list = new ArrayList<>();

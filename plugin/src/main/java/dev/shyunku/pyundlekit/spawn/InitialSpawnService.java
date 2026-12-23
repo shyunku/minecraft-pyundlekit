@@ -121,8 +121,8 @@ public final class InitialSpawnService {
         used.addAll(pending);
         SpawnSlots.Spot target = slots.next(center, spots, used, random);
         pending.add(target);
-        plugin.getLogger().info("First spawn target for " + playerKey + ": " + Math.round(target.x()) + ", " + Math.round(target.z())
-            + " (" + used.size() + " spawns so far)");
+        // The admin page shows this log and the admin plays too: spots stay in spawn-points.yml only.
+        plugin.getLogger().info("First spawn target picked for " + playerKey + " (" + used.size() + " spawns so far)");
         tryCandidate(playerKey, world, worldSpawn, target, 0, location -> {
             pending.remove(target);
             callback.accept(location);
@@ -137,7 +137,7 @@ public final class InitialSpawnService {
             spots = slots.layout(center, random);
             configuration.set(path, SpawnSlots.write(spots));
             write();
-            plugin.getLogger().info("Drew " + spots.size() + " first spawn spots for " + world.getName() + ": " + SpawnSlots.write(spots));
+            plugin.getLogger().info("Drew " + spots.size() + " first spawn spots for " + world.getName());
         }
         return spots;
     }

@@ -344,8 +344,7 @@ public final class OreBlocks implements Listener {
         }
         OreRegistry.markScanned(chunk);
         if ((found > 0 || excluded > 0) && plugin != null) {
-            plugin.getLogger().info("ore registry: chunk " + chunk.getWorld().getName() + " " + chunk.getX() + "," + chunk.getZ()
-                + " registered " + found + " old block(s), made " + excluded + " excluded block(s) vanilla");
+            plugin.getLogger().info("ore registry: a chunk of " + chunk.getWorld().getName() + " registered " + found + " old block(s), made " + excluded + " excluded block(s) vanilla");
         }
         return found;
     }

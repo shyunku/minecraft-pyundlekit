@@ -96,6 +96,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private dev.shyunku.pyundlekit.food.FoodService foodService;
     private dev.shyunku.pyundlekit.gun.GunService gunService;
     private dev.shyunku.pyundlekit.event.EventService eventService;
+    private dev.shyunku.pyundlekit.event.EventLog eventLog;
     private ServerSettingsService serverSettingsService;
     private dev.shyunku.pyundlekit.server.EmptyServerPause emptyServerPause;
     private volatile ServerStateSnapshot lastServerStateSnapshot;
@@ -183,6 +184,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskTimer(this, this::refreshRegisteredPlayerUtilities, 20L, 20L);
         disableAdvancementMessages();
         initializeSocial();
+        eventLog = new dev.shyunku.pyundlekit.event.EventLog(socialRepository, getLogger());
         enableBossTest();
         enableBosses();
         eventService = new dev.shyunku.pyundlekit.event.EventService(this, oreService.blocks(), achievementService, placedBlocks);
@@ -267,6 +269,10 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
             bossService.leaveArena(p, confirmed);
         }
         return com.mojang.brigadier.Command.SINGLE_SUCCESS;
+    }
+
+    public dev.shyunku.pyundlekit.event.EventLog getEventLog() {
+        return eventLog;
     }
 
     public dev.shyunku.pyundlekit.boss.BossService getBossService() {

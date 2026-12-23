@@ -131,8 +131,9 @@ final class Meteors implements Listener {
             state.meteorAt = now + ThreadLocalRandom.current().nextLong(Math.max(1, (day + 1) * EventRules.DAY - now));
         }
         state.meteorToday = state.meteorAt >= 0;
+        // The admin page shows this log and the admin plays too: no times or places of meteors in it.
         plugin.getLogger().info(String.format("meteor: day %d, %d player(s), chance %.0f%% -> %s", day, players, chance * 100,
-            state.meteorAt >= 0 ? "at time " + EventRules.timeOfDay(state.meteorAt) : "no"));
+            state.meteorAt >= 0 ? "planned" : "no"));
         state.save();
     }
 
@@ -149,7 +150,7 @@ final class Meteors implements Listener {
         long begin = System.currentTimeMillis();
         SiteFinder finder = new SiteFinder(plugin, ground, settings.meteorMinDistance(), settings.meteorMaxDistance());
         finder.find(around, block -> {
-            plugin.getLogger().info("meteor: place " + (block == null ? "not found" : block.getX() + " " + block.getY() + " " + block.getZ())
+            plugin.getLogger().info("meteor: place " + (block == null ? "not found" : "found")
                 + " after " + (System.currentTimeMillis() - begin) + " ms, refused " + finder.refused());
             if (block == null) {
                 busy = false;
@@ -219,7 +220,8 @@ final class Meteors implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
         Bukkit.getScheduler().runTaskLater(plugin, () ->
             Bukkit.broadcast(Component.text("[시스템] 어딘가에 운석이 떨어졌습니다.", NamedTextColor.GOLD)), 40L);
-        plugin.getLogger().info("meteor: landed at " + core.getX() + " " + core.getY() + " " + core.getZ());
+        service.log().meteorLanded(site.id);
+        plugin.getLogger().info("meteor: landed");
     }
 
     /** Whoever stands right there is hurt and thrown off. */
@@ -476,7 +478,8 @@ final class Meteors implements Listener {
                 b.getWorld().playSound(at, "pyundlekit:event.meteor_core_break", SoundCategory.BLOCKS, 1.4f, 1f);
                 b.getWorld().spawnParticle(Particle.WITCH, at, 40, 0.4, 0.4, 0.4, 0.1);
                 b.getWorld().spawnParticle(Particle.END_ROD, at, 20, 0.2, 0.2, 0.2, 0.08);
-                plugin.getLogger().info("meteor: core at " + s.x + " " + s.y + " " + s.z + " mined by " + event.getPlayer().getName());
+                service.log().meteorMined(s.id);
+                plugin.getLogger().info("meteor: core mined by " + event.getPlayer().getName());
                 return;
             }
         }
@@ -582,6 +585,10 @@ final class Meteors implements Listener {
             default -> say(sender, "/pyundle event meteor now [플레이어 | x z] | list | age <번호> <초>", NamedTextColor.YELLOW);
         }
         return true;
+    }
+
+    boolean falling() {
+        return busy;
     }
 
     void list(CommandSender sender) {

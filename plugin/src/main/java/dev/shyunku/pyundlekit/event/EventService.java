@@ -1,5 +1,6 @@
 package dev.shyunku.pyundlekit.event;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
@@ -68,6 +69,10 @@ public final class EventService implements Listener {
 
     World world() {
         return Bukkit.getWorlds().get(0);
+    }
+
+    EventLog log() {
+        return plugin.getEventLog();
     }
 
     /** How many times more often a natural spawn becomes an elite here now. */
@@ -158,6 +163,7 @@ public final class EventService implements Listener {
         String action = args.length < 3 ? "" : args[2].toLowerCase(Locale.ROOT);
         switch (what) {
             case "status" -> status(sender);
+            case "json" -> sender.sendMessage(Component.text(json().toString()));
             case "bloodmoon" -> {
                 switch (action) {
                     case "start" -> {
@@ -166,7 +172,7 @@ public final class EventService implements Listener {
                         }
                         bloodMoon.start();
                     }
-                    case "stop" -> bloodMoon.stop();
+                    case "stop" -> bloodMoon.stop(false);
                     case "chance" -> {
                         try {
                             state.bloodChance = Math.clamp(Double.parseDouble(args.length < 4 ? "" : args[3]) / 100, 0, 1);
@@ -189,6 +195,27 @@ public final class EventService implements Listener {
             }
         }
         return true;
+    }
+
+    /** What the admin page's event tab shows (#52). Meteor places and times are left out on purpose. */
+    private JsonObject json() {
+        long now = world().getFullTime();
+        JsonObject blood = new JsonObject();
+        blood.addProperty("on", state.bloodActive);
+        blood.addProperty("night", EventRules.night(now));
+        blood.addProperty("left", state.bloodActive ? Math.max(0, EventRules.NIGHT_END - EventRules.timeOfDay(now)) / 20 : 0);
+        blood.addProperty("chance", Math.round(state.bloodChance * 100));
+        blood.addProperty("unlocked", bloodMoon.unlocked());
+        JsonObject meteor = new JsonObject();
+        meteor.addProperty("today", state.meteorAt >= 0 ? "planned" : state.meteorToday ? "fallen" : "none");
+        meteor.addProperty("cores", state.sites.stream().filter(s -> s.core).count());
+        meteor.addProperty("falling", meteors.falling());
+        JsonObject root = new JsonObject();
+        root.add("blood", blood);
+        root.add("meteor", meteor);
+        root.add("arenas", plugin.getBossService() == null ? new JsonArray() : plugin.getBossService().arenasJson());
+        root.addProperty("overworld", world().getPlayers().size());
+        return root;
     }
 
     private void status(CommandSender sender) {

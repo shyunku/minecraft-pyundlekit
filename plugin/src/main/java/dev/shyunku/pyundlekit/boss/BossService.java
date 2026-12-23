@@ -454,6 +454,22 @@ public final class BossService implements Listener {
         return null;
     }
 
+    /** The open arenas for the admin page (#52): boss, players, state (opening, fight, done) and the time left. */
+    public com.google.gson.JsonArray arenasJson() {
+        com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+        for (BossArena arena : arenas) {
+            com.google.gson.JsonObject m = new com.google.gson.JsonObject();
+            m.addProperty("boss", arena.kind.label());
+            m.addProperty("state", arena.state().name().toLowerCase(java.util.Locale.ROOT));
+            m.addProperty("left", arena.timeLeft());
+            com.google.gson.JsonArray people = new com.google.gson.JsonArray();
+            arena.names().forEach(people::add);
+            m.add("people", people);
+            list.add(m);
+        }
+        return list;
+    }
+
     void closeArena(BossArena arena) {
         arenas.remove(arena);
     }
@@ -572,6 +588,11 @@ public final class BossService implements Listener {
             }
         }
         save();
+        if (plugin instanceof dev.shyunku.pyundlekit.PyundleKitPlugin kit && kit.getEventLog() != null) {
+            kit.getEventLog().boss(fight.kind.label(), fight.seconds(),
+                end == BossFight.End.KILLED ? "killed" : end == BossFight.End.LEFT ? "failed" : "closed",
+                fight.arena != null ? fight.arena.names() : fight.contributors().stream().map(p -> p.name).toList());
+        }
         if (fight.arena != null) {
             fight.arena.onFightEnded(end);
         }

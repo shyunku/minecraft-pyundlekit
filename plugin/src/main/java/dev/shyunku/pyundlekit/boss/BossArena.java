@@ -597,6 +597,10 @@ public final class BossArena {
         return list;
     }
 
+    List<String> names() {
+        return entries.values().stream().map(e -> e.name).toList();
+    }
+
     public String info() {
         StringBuilder s = new StringBuilder(String.format("#%d %s %s", slot, kind.label(), state));
         if (timeLeft() != null) {

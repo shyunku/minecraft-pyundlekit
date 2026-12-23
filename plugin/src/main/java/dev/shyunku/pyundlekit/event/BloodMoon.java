@@ -104,7 +104,7 @@ final class BloodMoon implements Listener {
         long now = world.getFullTime();
         if (state.bloodActive) {
             if (!EventRules.night(now)) {
-                stop();
+                stop(true);
                 return;
             }
             for (Player p : world.getPlayers()) {
@@ -154,18 +154,21 @@ final class BloodMoon implements Listener {
         }
         service.syncBlood();
         state.save();
+        service.log().bloodStarted();
     }
 
-    void stop() {
+    /** dawn: the night is over; otherwise an admin ended it. */
+    void stop(boolean dawn) {
         if (!state.bloodActive) {
             return;
         }
         state.bloodActive = false;
         crowd(false);
         dealt.clear();
-        Bukkit.broadcast(Component.text("[시스템] 날이 밝아 블러드문이 졌습니다.", NamedTextColor.GRAY));
+        Bukkit.broadcast(Component.text(dawn ? "[시스템] 날이 밝아 블러드문이 졌습니다." : "[시스템] 블러드문이 사라졌습니다.", NamedTextColor.GRAY));
         service.syncBlood();
         state.save();
+        service.log().bloodEnded(dawn);
     }
 
     private boolean fighting(Player p) {
