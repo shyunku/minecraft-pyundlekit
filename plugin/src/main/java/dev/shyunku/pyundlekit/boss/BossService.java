@@ -1025,6 +1025,22 @@ public final class BossService implements Listener {
         }
     }
 
+    /** Boats, minecarts, armour stands and the like. */
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaEntityPlace(org.bukkit.event.entity.EntityPlaceEvent event) {
+        if (ArenaWorld.is(event.getEntity().getWorld()) && (event.getPlayer() == null || !bypass(event.getPlayer()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Item frames and paintings. */
+    @EventHandler(ignoreCancelled = true)
+    public void onArenaHang(org.bukkit.event.hanging.HangingPlaceEvent event) {
+        if (ArenaWorld.is(event.getEntity().getWorld()) && (event.getPlayer() == null || !bypass(event.getPlayer()))) {
+            event.setCancelled(true);
+        }
+    }
+
     /** What a player throws down goes back to them when the arena closes. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onArenaDrop(org.bukkit.event.player.PlayerDropItemEvent event) {
