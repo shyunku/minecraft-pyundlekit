@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.ore;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import org.bukkit.Keyed;
@@ -49,10 +50,39 @@ public final class OreGuards implements Listener {
         }
         for (ItemStack stack : event.getInventory().getMatrix()) {
             if (OreItems.id(stack) != null) {
-                event.getInventory().setResult(null);
+                event.getInventory().setResult(merged(event.getInventory().getMatrix()));
                 return;
             }
         }
+    }
+
+    /**
+     * Two pieces of the same gear of ours and nothing else become one, as vanilla does with its gear: both durabilities
+     * and 5% more, only curses are kept. Null for anything else.
+     */
+    private static ItemStack merged(ItemStack[] matrix) {
+        List<ItemStack> pieces = Arrays.stream(matrix).filter(stack -> stack != null && !stack.getType().isAir()).toList();
+        if (pieces.size() != 2) {
+            return null;
+        }
+        ItemStack a = pieces.get(0);
+        ItemStack b = pieces.get(1);
+        OreItems.Def def = OreItems.def(a);
+        if (def == null || def.kind() != OreItems.Kind.TOOL && def.kind() != OreItems.Kind.ARMOR || !def.id().equals(OreItems.id(b))) {
+            return null;
+        }
+        ItemStack result = OreItems.create(def.id(), 1);
+        int max = result.getDataOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
+        int left = 2 * max - a.getDataOrDefault(DataComponentTypes.DAMAGE, 0) - b.getDataOrDefault(DataComponentTypes.DAMAGE, 0) + max * 5 / 100;
+        result.setData(DataComponentTypes.DAMAGE, Math.max(0, max - left));
+        for (ItemStack piece : pieces) {
+            piece.getEnchantments().forEach((enchantment, level) -> {
+                if (enchantment.isCursed() && level > result.getEnchantmentLevel(enchantment)) {
+                    result.addUnsafeEnchantment(enchantment, level);
+                }
+            });
+        }
+        return result;
     }
 
     /**
@@ -79,7 +109,12 @@ public final class OreGuards implements Listener {
         }
         for (ItemStack stack : crafter.getInventory().getContents()) {
             if (OreItems.id(stack) != null) {
-                event.setCancelled(true);
+                ItemStack merged = merged(crafter.getInventory().getContents());
+                if (merged == null) {
+                    event.setCancelled(true);
+                } else {
+                    event.setResult(merged);
+                }
                 return;
             }
         }
