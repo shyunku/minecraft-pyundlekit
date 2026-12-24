@@ -3,6 +3,7 @@ package dev.shyunku.pyundlekit.thirst;
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -30,6 +32,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -63,6 +66,9 @@ public final class ThirstService implements Listener {
     private static final Set<String> HOT_BIOMES = Set.of("desert", "badlands", "eroded_badlands", "wooded_badlands");
     private static final int OASIS_SECONDS = 60 * 60;
     private static final int SYNC_INTERVAL_TICKS = 100;
+    /** Ticks after a use click in which another click still counts as the same held press (it repeats every 4). */
+    private static final int PRESS_GAP = 10;
+    private static final int OFF_HAND_SLOT = 40;
 
     private final PyundleKitPlugin plugin;
     private final ThirstSettings settings;
@@ -85,6 +91,7 @@ public final class ThirstService implements Listener {
         int zeroTimer;
         int rainTimer;
         long handReadyAt;
+        long pressUsedUntil;
         int sent = -1;
         int sentRelief = -1;
         Location last;
@@ -251,6 +258,7 @@ public final class ThirstService implements Listener {
         if (!active(player)) {
             return;
         }
+        pressUsed(player);
         ItemStack item = event.getItem();
         Integer custom = customThirst == null ? null : customThirst.apply(item);
         if (custom != null) {
@@ -289,9 +297,49 @@ public final class ThirstService implements Listener {
             || (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR)) {
             return;
         }
-        if (tryHandDrink(event.getPlayer())) {
+        Player player = event.getPlayer();
+        if (!active(player)) {
+            return;
+        }
+        if (event.getItem() != null || Tag.ITEMS_BOATS.isTagged(player.getInventory().getItemInOffHand().getType())
+            || tick <= state(player).pressUsedUntil) {
+            pressUsed(player);
+            return;
+        }
+        if (tryHandDrink(player)) {
             event.setCancelled(true);
         }
+    }
+
+    /** A bottle is about to be filled (water or cauldron): put it into the player's stack right after, not at the next second. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFillBottle(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (event.getMaterial() == Material.GLASS_BOTTLE && event.getAction().isRightClick() && active(player)) {
+            // the last bottle of the held stack is filled in the hand
+            boolean inHand = event.getHand() == EquipmentSlot.HAND && event.getItem().getAmount() == 1;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && active(player)) {
+                    normalizeWater(player, inHand);
+                }
+            });
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        if (active(event.getPlayer())) {
+            pressUsed(event.getPlayer());
+        }
+    }
+
+    /**
+     * A held use key clicks again every 4 ticks. When a press placed or boarded a boat or ate the last food, the
+     * clicks that follow come with an empty hand: they must not drink. The client mod's own message is not held
+     * back, it already waits for a new press.
+     */
+    private void pressUsed(Player player) {
+        state(player).pressUsedUntil = tick + PRESS_GAP;
     }
 
     /** Empty hand on a water block. Also called for the client mod's "drink" message (deep water sends no click). */
@@ -440,7 +488,7 @@ public final class ThirstService implements Listener {
         } else {
             state.rainTimer = 0;
         }
-        normalizeWater(player);
+        normalizeWater(player, false);
         if (tick % SYNC_INTERVAL_TICKS == 0) {
             save(player);
         }
@@ -668,13 +716,17 @@ public final class ThirstService implements Listener {
         return item;
     }
 
-    /** Water bottles stack up to waterStackSize: tag new ones and merge them into existing stacks. */
-    private void normalizeWater(Player player) {
+    /**
+     * Water bottles stack up to waterStackSize: tag new ones and move them into the stacks the player already has.
+     * Only water: other potions keep their own stack size. The new ones move, the stacks stay where they are, except
+     * that a stack further right comes to the hand when the last held bottle was just filled there (inHand).
+     */
+    private void normalizeWater(Player player, boolean inHand) {
         PlayerInventory inventory = player.getInventory();
-        boolean changed = false;
+        Set<Integer> fresh = new LinkedHashSet<>();
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             ItemStack item = inventory.getItem(slot);
-            if (item == null || item.getType() != Material.POTION || !(isPlainWater(item) || isBoiled(item))) {
+            if (item == null || !(isPlainWater(item) || isBoiled(item))) {
                 continue;
             }
             ItemMeta meta = item.getItemMeta();
@@ -682,28 +734,35 @@ public final class ThirstService implements Listener {
                 meta.setMaxStackSize(settings.waterStackSize);
                 item.setItemMeta(meta);
                 inventory.setItem(slot, item);
-                changed = true;
+                fresh.add(slot);
             }
         }
-        if (!changed) {
-            return;
-        }
-        for (int slot = 0; slot < 36; slot++) {
-            ItemStack item = inventory.getItem(slot);
-            if (item == null || item.getType() != Material.POTION) {
+        for (int slot : fresh) {
+            if (slot == OFF_HAND_SLOT) {
                 continue;
             }
-            for (int target = 0; target < slot && item.getAmount() > 0; target++) {
-                ItemStack into = inventory.getItem(target);
-                if (into == null || !into.isSimilar(item) || into.getAmount() >= settings.waterStackSize) {
-                    continue;
-                }
-                int moved = Math.min(settings.waterStackSize - into.getAmount(), item.getAmount());
-                into.setAmount(into.getAmount() + moved);
-                item.setAmount(item.getAmount() - moved);
-                inventory.setItem(target, into);
+            // the game's own order: the off hand, then the slots from the left
+            moveWater(inventory, slot, OFF_HAND_SLOT);
+            for (int other = 0; other < 36; other++) {
+                boolean toHand = inHand && slot == inventory.getHeldItemSlot() && other > slot;
+                moveWater(inventory, toHand ? other : slot, toHand ? slot : other);
             }
-            inventory.setItem(slot, item.getAmount() > 0 ? item : null);
+        }
+    }
+
+    /** Moves as many bottles as fit from one slot onto the same bottles in another. */
+    private void moveWater(PlayerInventory inventory, int from, int to) {
+        ItemStack item = inventory.getItem(from);
+        ItemStack into = inventory.getItem(to);
+        if (from == to || item == null || into == null || !into.isSimilar(item)) {
+            return;
+        }
+        int moved = Math.min(settings.waterStackSize - into.getAmount(), item.getAmount());
+        if (moved > 0) {
+            into.setAmount(into.getAmount() + moved);
+            item.setAmount(item.getAmount() - moved);
+            inventory.setItem(to, into);
+            inventory.setItem(from, item.getAmount() > 0 ? item : null);
         }
     }
 }

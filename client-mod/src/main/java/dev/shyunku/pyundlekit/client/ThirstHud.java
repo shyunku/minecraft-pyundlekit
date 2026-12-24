@@ -12,6 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -33,6 +36,8 @@ public final class ThirstHud {
     /** Ticks left of the starter half drain ("갈증 완화"); the server resends it every 10 s. */
     private static int reliefTicks = Integer.getInteger("pyundlekit.test.relief", 0) * 20;
     private static int drinkCooldown;
+    /** This press of the use key already did something else (placed or boarded a boat, ate): no drinking until it is let go. */
+    private static boolean pressUsed;
 
     private ThirstHud() {
     }
@@ -87,6 +92,16 @@ public final class ThirstHud {
     }
 
     /**
+     * A use click did something in the game. An off-hand item that is only held up (a shield) does not count,
+     * so an empty main hand still drinks next to it.
+     */
+    public static void onUse(Player player, InteractionHand hand, InteractionResult result) {
+        if (result.consumesAction() && !(hand == InteractionHand.OFF_HAND && player.isUsingItem())) {
+            pressUsed = true;
+        }
+    }
+
+    /**
      * Client tick: drives the shake animation, and asks the server to drink when the use key is held
      * with an empty hand on water (clicks on deep water reach the server as nothing at all).
      */
@@ -99,8 +114,11 @@ public final class ThirstHud {
         if (drinkCooldown > 0) {
             drinkCooldown--;
         }
+        if (!client.options.keyUse.isDown()) {
+            pressUsed = false;
+        }
         if (thirst < 0 || client.player == null || client.level == null || client.gui.screen() != null
-            || !client.options.keyUse.isDown() || drinkCooldown > 0 || !client.player.getMainHandItem().isEmpty()) {
+            || !client.options.keyUse.isDown() || pressUsed || drinkCooldown > 0 || !client.player.getMainHandItem().isEmpty()) {
             return;
         }
         HitResult hit = client.player.pick(4.5D, 1.0F, true);
