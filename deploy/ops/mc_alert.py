@@ -170,9 +170,10 @@ def players_in(lines):
         text = message(line)
         if text == "Stopping server":
             break
-        if match := re.fullmatch(r"(\w{1,16}) joined the game", text):
+        # PyundleKit hides "joined the game" and "left the game", so Paper's own lines are read. The address is hidden by now.
+        if match := re.match(r"(\w{1,16})\[\S*\] logged in with entity id ", text):
             online.append(match[1])
-        elif (match := re.fullmatch(r"(\w{1,16}) left the game", text)) and match[1] in online:
+        elif (match := re.match(r"(\w{1,16}) lost connection: ", text)) and match[1] in online:
             online.remove(match[1])
     return online
 

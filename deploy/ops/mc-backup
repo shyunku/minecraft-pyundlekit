@@ -49,8 +49,9 @@ NOW=$(date +%s)
 if [ "$1" != "--force" ] && [ -f "$LAST" ]; then
   SINCE="@$(cat "$LAST")"
   ONLINE=$(/usr/local/bin/mc list 2>/dev/null | grep -oE 'There are [0-9]+' | grep -oE '[0-9]+')
-  # "left" counts too: someone online at the last backup may have played on and left since.
-  PLAYED=$(journalctl -u minecraft --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -cE '(joined|left) the game')
+  # Paper's own lines: PyundleKit hides "joined the game" and "left the game". Leaving counts too: someone
+  # online at the last backup may have played on since. A refused login has its address after the name.
+  PLAYED=$(journalctl -u minecraft --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -cE ': \w+(\[/.*\] logged in with entity id| lost connection:) ')
   if [ "${ONLINE:-0}" -eq 0 ] && [ "${PLAYED:-0}" -eq 0 ]; then
     echo "No players since last backup; skipping."
     exit 0
