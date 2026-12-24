@@ -65,7 +65,6 @@ thirst:
   hotBiomeMultiplier: 2.0
   netherMultiplier: 3.0
   zeroDamageSeconds: 4
-  regenThirstPer10Hp: 4
   # Stomach upset from a river/sea water bottle: one roll, at most one level hits.
   # tierChances[0] is level I, [1] level II, ... (default total 38%).
   # Drinking a water block by hand uses the same table times handScale.

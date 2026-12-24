@@ -24,8 +24,6 @@ public final class ThirstSettings {
     final double hotBiomeMultiplier;
     final double netherMultiplier;
     final int zeroDamageSeconds;
-    /** Thirst points spent for 10 HP of natural regeneration. */
-    final double regenThirstPer10Hp;
     final double[] sickTierChances;
     final double handSickScale;
     final double netherSickScale;
@@ -62,7 +60,6 @@ public final class ThirstSettings {
         hotBiomeMultiplier = s.getDouble("hotBiomeMultiplier", 2.0D);
         netherMultiplier = s.getDouble("netherMultiplier", 3.0D);
         zeroDamageSeconds = Math.max(1, s.getInt("zeroDamageSeconds", 4));
-        regenThirstPer10Hp = s.getDouble("regenThirstPer10Hp", 4.0D);
         sickTierChances = tierChances(s, "sick.tierChances", new double[] {0.20, 0.10, 0.05, 0.02, 0.01});
         handSickScale = s.getDouble("sick.handScale", 0.5D);
         netherSickScale = s.getDouble("sick.netherScale", 0.5D);

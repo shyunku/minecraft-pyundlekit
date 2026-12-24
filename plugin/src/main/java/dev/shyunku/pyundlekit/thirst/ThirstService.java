@@ -236,10 +236,10 @@ public final class ThirstService implements Listener {
         }
         double amount = event.getExhaustion();
         switch (event.getExhaustionReason()) {
-            case SPRINT, JUMP_SPRINT -> drain(player, amount * settings.sprintWeight, true);
-            case JUMP, SWIM, WALK_UNDERWATER, WALK_ON_WATER, BLOCK_MINED, ATTACK, DAMAGED -> drain(player, amount, true);
+            case SPRINT, JUMP_SPRINT -> drain(player, amount * settings.sprintWeight);
+            case JUMP, SWIM, WALK_UNDERWATER, WALK_ON_WATER, BLOCK_MINED, ATTACK, DAMAGED -> drain(player, amount);
             default -> {
-                // Walking and sneaking are measured in tick(); regen costs are added there too.
+                // Walking and sneaking are measured in tick(). Regeneration costs hunger only, no thirst (#87).
             }
         }
     }
@@ -361,7 +361,7 @@ public final class ThirstService implements Listener {
             return;
         }
         double perMeter = player.isSneaking() ? settings.sneakPerMeter : settings.walkPerMeter;
-        drain(player, perMeter * distance, true);
+        drain(player, perMeter * distance);
     }
 
     /** Vanilla FoodData regeneration, with the interval taken from the hunger x thirst table. */
@@ -404,8 +404,6 @@ public final class ThirstService implements Listener {
             player.sendHealthUpdate();
         }
         player.setExhaustion(player.getExhaustion() + hungerExhaustion);
-        double thirstPoints = hp * settings.regenThirstPer10Hp / 10.0D;
-        drain(player, thirstPoints * settings.exhaustionPerPoint, false);
     }
 
     private void dehydrate(Player player, State state) {
@@ -468,12 +466,12 @@ public final class ThirstService implements Listener {
     /** Extra drain from other systems (the Ember Lord's arena: x5). Set by the boss service. */
     public static java.util.function.ToDoubleFunction<Player> extraMultiplier = p -> 1.0D;
 
-    private void drain(Player player, double amount, boolean scaled) {
+    private void drain(Player player, double amount) {
         if (amount <= 0) {
             return;
         }
         State state = state(player);
-        double multiplier = scaled ? biomeMultiplier(player) : 1.0D;
+        double multiplier = biomeMultiplier(player);
         if (state.protectSeconds > 0) {
             multiplier *= 0.5D;
         }
