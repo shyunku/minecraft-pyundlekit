@@ -5,8 +5,8 @@
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="93">
 <meta name="doc-state" content="open">
-<title>좌표·죽은 자리 표시 시안 1차</title>
-<meta name="claude:search" content="Interactive mock for a Minecraft client mod: a pillar of light over the place where a player died while the dropped items last, a show toggle for saved coordinates, and a walkable path drawn on the ground to the guided place. The reader picks looks on real game captures, leaves comments in the side note and copies the result as text.">
+<title>좌표·사망 지점 표시 시안 2차</title>
+<meta name="claude:search" content="Interactive mock for a Minecraft client mod: a coordinates menu with typed X Y Z entry, show and guide switches and icon buttons, a pillar of light over the place of death, and a dotted walkable path to the guided place. The reader picks looks on real game captures, leaves comments in the side note and copies the result as text.">
 <meta name="viewport" content="width=device-width">
 <style>
   /* the pictures are captures of the real client (1280x720, GUI 2), kept in .local */
@@ -65,11 +65,18 @@
   .row.guide { box-shadow: inset 0 0 0 2px #ff8a8a; }
   .row .nm { position: absolute; left: 12px; top: 5px; } .row .xyz { position: absolute; left: 240px; top: 5px; color: #aeb6be; word-spacing: 5px; } .row .xyz b { font-weight: 400; color: #878f97; }
   .row .st { position: absolute; left: 360px; top: 5px; color: #ff8a8a; }
-  .row .bs { position: absolute; right: 8px; top: 6px; display: flex; gap: 6px; }
+  .row .bs { position: absolute; right: 8px; top: 0; height: 40px; display: flex; gap: 6px; align-items: center; }
   .btn { height: 28px; padding: 0 10px; background: rgba(255,255,255,.15); cursor: pointer; white-space: nowrap; }
   .btn:hover { background: rgba(255,255,255,.28); } .btn.red { color: #ff8a8a; box-shadow: inset 0 0 0 2px #ff8a8a; } .btn.on { color: var(--c, #7ee08f); box-shadow: inset 0 0 0 2px var(--c, #7ee08f); }
-  .sw { display: flex; gap: 8px; align-items: center; cursor: pointer; color: #aeb6be; padding-right: 6px; } .sw u { position: relative; width: 36px; height: 18px; background: #11141a; box-shadow: inset 0 0 0 2px #59616a; } .sw u::after { content: ""; position: absolute; left: 4px; top: 4px; width: 12px; height: 10px; background: #8d959d; }
+  .sw { height: 32px; margin-right: 8px; display: flex; gap: 8px; align-items: center; cursor: pointer; color: #aeb6be; } .sw u { position: relative; width: 36px; height: 18px; background: #11141a; box-shadow: inset 0 0 0 2px #59616a; } .sw u::after { content: ""; position: absolute; left: 4px; top: 4px; width: 12px; height: 10px; background: #8d959d; }
   .sw.on { color: var(--c); } .sw.on u { box-shadow: inset 0 0 0 2px var(--c); } .sw.on u::after { left: 20px; background: var(--c); }
+  .btn.ic { width: 36px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; } .btn.ic img { position: static; inset: auto; image-rendering: pixelated; flex: none; } .gap { visibility: hidden; display: flex; gap: 6px; }
+  .btn.cb { position: absolute; top: 200px; } .btn.off { opacity: .4; cursor: default; } .sub { margin-left: 8px; color: #878f97; } .sub.err { color: #ff8a8a; }
+  #menu input.mc { position: absolute; z-index: 3; top: 198px; height: 32px; box-sizing: border-box; margin: 0; padding: 0 7px; background: #000; border: 2px solid #a0a0a0; border-radius: 0; outline: none; color: #e0e0e0; font: 17.3px num, ui, sans-serif; }
+  #menu input.mc:focus { border-color: #fff; } #menu input.mc.bad { border-color: #ff8a8a; } #menu input.mc::placeholder { color: #6d6d6d; }
+  body.shift #menu input.mc { pointer-events: none; }
+  #uitip { display: none; position: absolute; z-index: 6; pointer-events: none; white-space: nowrap; padding: 3px 9px; font: 16px/22px num, ui, sans-serif; color: #fff; background: rgba(16,0,16,.94); box-shadow: inset 0 0 0 2px #2a0a5e; }
+  body.shift #uitip { display: none !important; }
 </style>
 </head>
 <body>
@@ -80,6 +87,7 @@
   <div id="menu"></div>
   <div id="zones"></div>
   <div class="lbl" id="lbl"></div>
+  <div id="uitip"></div>
 </div>
 
 <div class="note">
@@ -95,77 +103,56 @@
 <script>
 const IMG = "../../.local/marker-mock/web/";
 const SCENES = [
-  { id: "field", name: "들판에서 본 모습" },
   { id: "menu", name: "좌표 메뉴" },
+  { id: "field", name: "들판에서 본 모습" },
 ];
 const OPTS = {
-  look: { scene: "field", title: "죽은 자리: 빛기둥 모습", list: [
-    { id: "none", name: "기둥 없음", old: 1, desc: "지금처럼 아무 표시도 없음" },
-    { id: "thin", name: "가는 선", desc: "하늘까지 뻗는 가는 줄 하나. 화면은 덜 가리지만 멀면 놓치기 쉬움" },
-    { id: "beam", name: "빛기둥", rec: 1, desc: "밝은 심에 옅은 빛이 둘러쌈. 멀리서도 바로 보임" },
-    { id: "wide", name: "굵은 빛기둥", desc: "제일 잘 보이지만 가까이 가면 화면을 많이 가림" },
+  input: { scene: "menu", title: "좌표 저장: 위치 직접 입력", list: [
+    { id: "now", name: "지금 위치만", old: 1, desc: "서 있는 곳만 저장됨" },
+    { id: "boxes", name: "X Y Z 칸이 항상 보임", rec: 1, desc: "지금 위치가 미리 채워져 있어 그대로 저장해도 되고, 숫자를 고치면 그 좌표로 저장됨" },
+    { id: "open", name: "'직접 입력'을 눌러야 칸이 나옴", desc: "평소에는 지금 화면과 같음. 직접 적을 때 한 번 더 눌러야 함" },
+    { id: "one", name: "한 칸에 이어서 적기", desc: "'100 64 -200'처럼 적음. 채팅에서 복사해 붙여 넣기 좋지만 순서를 알아야 함" },
   ]},
-  death: { scene: "field", title: "죽은 자리: 글자", list: [
-    { id: "none", name: "글자 없음", old: 1, desc: "기둥만 서 있음" },
-    { id: "dist", name: "거리만", desc: "죽은 자리까지 남은 거리" },
-    { id: "time", name: "거리 + 남은 시간", rec: 1, desc: "아이템이 사라질 때까지 남은 시간. 근처에 사람이 있을 때만 줄어듦" },
-    { id: "count", name: "아이템 수 + 거리 + 남은 시간", desc: "아직 몇 개 남았는지도 나옴. 글자가 길어짐" },
+  icon: { scene: "menu", title: "보내기·지우기 아이콘", list: [
+    { id: "text", name: "글자 버튼", old: 1, desc: "지금 모습" },
+    { id: "mail", name: "편지 봉투와 X", rec: 1, desc: "마크 친구 화면에 있는 아이콘. 마우스를 올리면 '보내기', '지우기'가 뜸" },
+    { id: "item", name: "종이와 용암 양동이", desc: "왼쪽 메뉴처럼 아이템 그림. 분위기는 맞지만 뜻을 바로 알기 어려움" },
   ]},
-  strip: { scene: "field", title: "죽은 자리: 위쪽 방향띠", list: [
-    { id: "none", name: "방향띠에는 없음", old: 1, desc: "빛기둥만 있음. 기둥이 등 뒤에 있으면 돌아봐야 보임" },
-    { id: "on", name: "방향띠에도 표시", rec: 1, desc: "노란 마름모와 거리가 뜸. 등 뒤에 있어도 어느 쪽인지 알 수 있음" },
+  drow: { scene: "menu", title: "사망 지점 줄의 모양", list: [
+    { id: "none", name: "줄 없음", old: 1, desc: "메뉴에서 숨기거나 길 안내를 켤 수 없음" },
+    { id: "sw", name: "저장한 좌표와 같은 스위치", rec: 1, desc: "표시와 안내 스위치. 처음에는 표시가 켜져 있고, 숨긴 뒤에도 다시 켤 수 있음" },
+    { id: "btn", name: "'길 안내' / '숨기기' 버튼", desc: "1차에서 고른 모양. 숨기면 줄도 사라져 다시 켤 수 없음" },
   ]},
-  color: { scene: "field", title: "표시한 좌표: 깃발 색", list: [
-    { id: "none", name: "표시 기능 없음", old: 1, desc: "저장한 좌표는 길 안내를 켜야만 화면에 나옴" },
-    { id: "green", name: "연두색", rec: 1, desc: "빨간 길 안내 깃발과 바로 구분되고 하늘 앞에서도 글자가 잘 보임" },
-    { id: "blue", name: "하늘색", desc: "길 안내와 구분은 되지만 낮에는 방향띠 글자가 하늘에 묻힘" },
-    { id: "same", name: "길 안내와 같은 빨강", desc: "지금 깃발과 똑같음. 어느 것이 안내 중인지는 이름을 봐야 앎" },
-    { id: "each", name: "좌표마다 다른 색", desc: "여러 개를 켜도 서로 구분됨. 색은 저장한 순서대로 정해짐" },
-  ]},
-  path: { scene: "field", title: "길 안내: 경로 모습", list: [
-    { id: "none", name: "경로 없음", old: 1, desc: "지금처럼 목적지에 깃발만 뜸" },
-    { id: "dots", name: "빛나는 점", rec: 1, desc: "바닥을 따라 작은 빛이 목적지 쪽으로 흘러감" },
-    { id: "arrow", name: "화살표", desc: "바닥에 화살표가 이어짐. 방향은 제일 분명하지만 눈에 많이 띔" },
-    { id: "line", name: "이어진 선", desc: "바닥에 선 하나가 쭉 이어짐" },
-  ]},
-  far: { scene: "field", title: "길 안내: 목적지가 멀 때 (약 120칸 밖)", list: [
-    { id: "flag", name: "깃발만", old: 1, desc: "목적지까지 길을 다 찾을 수 있을 만큼 가까워져야 경로가 나옴. 모드는 내 주변 약 120칸 지형만 알기 때문" },
-    { id: "go", name: "아는 데까지 그리고 걸으면서 이어 감", rec: 1, desc: "멀어도 바로 경로가 나옴. 그 너머 지형은 몰라서 가다가 막히면 길이 바뀌거나 사라질 수 있음" },
-  ]},
-  toggle: { scene: "menu", title: "저장한 좌표: 표시/숨기기 버튼", list: [
-    { id: "none", name: "버튼 없음", old: 1, desc: "저장한 좌표는 길 안내로만 볼 수 있음" },
-    { id: "btn", name: "'표시' / '숨기기'", rec: 1, desc: "옆의 '길 안내 / 안내 끄기'와 같은 방식. 누르면 할 일이 적혀 있고, 표시 중이면 테두리에 색이 들어옴" },
-    { id: "onoff", name: "'표시 OFF' / '표시 ON'", desc: "지금 상태가 적혀 있음. 버튼이 길어서 줄에 있던 '안내 중' 글자가 빠짐 (빨간 테두리는 남음)" },
-    { id: "switch", name: "좌우 스위치", desc: "켜고 끄는 것임이 제일 분명함. 메뉴의 다른 버튼과 모양이 다르고 '안내 중' 글자가 빠짐" },
-  ]},
-  hide: { scene: "menu", title: "죽은 자리: 빛기둥을 직접 없애는 방법", list: [
-    { id: "none", name: "따로 없음", old: 1, desc: "아이템을 다 줍거나 사라질 때까지 계속 보임. 안 주우러 가면 시간이 멈춰 있어 기둥도 계속 남음" },
-    { id: "row", name: "좌표 메뉴 맨 위에 '숨기기'", rec: 1, desc: "죽은 자리가 한 줄로 나오고 숨기기를 누르면 그 기둥만 사라짐" },
-    { id: "nav", name: "'숨기기' + '길 안내'", desc: "같은 줄에서 죽은 자리까지 길 안내(깃발 + 경로)도 켤 수 있음" },
-    { id: "set", name: "설정에서 켜고 끄기", desc: "설정의 화면 표시 탭에 한 줄이 생김. 끄면 앞으로 죽어도 기둥이 안 뜸" },
+  dot: { scene: "field", title: "길 안내 점의 밝기", list: [
+    { id: "d100", name: "1차 시안 그대로", old: 1, desc: "최대 불투명도 100%" },
+    { id: "d85", name: "15% 낮춤", rec: 1, desc: "말한 대로 최대 85%" },
+    { id: "d70", name: "30% 낮춤", desc: "최대 70%. 낮에 풀밭에서는 멀리 있는 점이 잘 안 보임" },
   ]},
   all: { title: "시안 전체", list: [
     { id: "ok", name: "이대로 확정", desc: "고른 대로 구현을 시작함" },
     { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
   ]},
 };
-const KEY = "pyundle-marker-mock-2";
-let pick = { look: "beam", death: "time", strip: "on", color: "green", path: "dots", far: "go", toggle: "btn", hide: "row" }, notes = {};
-/* the places in the menu: name, x, y, z, shown, where the pillar stands on the screen (x at the horizon), distance */
+const KEY = "pyundle-marker-mock-3";
+let pick = { input: "boxes", icon: "mail", drow: "sw", dot: "d85" }, notes = {};
+/* the places in the menu: name, x y z, shown, where it is on the screen (x at the horizon), distance */
 const PLACES = [
   { n: "집", p: [-212, 71, 1140], on: true, at: 200, d: 340 },
   { n: "마을", p: [-880, 70, 455], on: false, at: 948, d: 612 },
   { n: "다이아 동굴", p: [96, -54, 1518], on: false, at: 1160, d: 455, h: -110 },
   { n: "용암 호수", p: [1234, 12, -2210], on: false, at: 66, d: 2840 },
 ];
-let guide = 1, dead = true, setOff = false;
+const HERE = [400, -61, 400], VILLAGE = PLACES[1];
+/* guide: a place, "dead" or null */
+let guide = VILLAGE, dead = true, deadOn = true, form = { v: HERE.map(String), one: HERE.join(" "), name: "", open: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
 const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
 const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
-const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ","), esc = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
 const pics = {}; ["field", "front", "menu"].forEach(n => { const i = pics[n] = new Image(); i.onload = () => { i.ok = true; if (n === "menu") draw(); }; i.src = IMG + n + ".webp"; });
 el("hud").src = IMG + "hud.webp";
 const g = el("bg").getContext("2d");
+const YELLOW = "255,214,82", NAV = "255,138,138", GREEN = "160,240,124";
 
 /* ---- the camera of the capture: 70 degrees, looking 20.6 degrees down, eyes 1.62 over the ground */
 const F = 514, P = 20.6 * Math.PI / 180, C = Math.cos(P), S = Math.sin(P), EYE = 1.62;
@@ -173,66 +160,42 @@ const view = (x, y, z) => [x, y * C + z * S, z * C - y * S], pr = (x, y, z) => {
 /** The spot on the ground of that height under a pixel. */
 function ground(sx, sy, level) { const a = (sx - 640) / F, b = (360 - sy) / F, dy = b * C - S, t = (level - EYE) / dy; return [a * t, level - EYE, (b * S + C) * t]; }
 
-/* ---- pillars: from the place itself up to the sky, always at least a few pixels wide */
-const LOOK = { thin: [2, 0], beam: [4, 14], wide: [12, 34] };
-const YELLOW = "255,214,82", NAV = "255,138,138", EACH = ["160,240,124", "127,212,255", "201,160,255", "255,180,92"];
-const colorOf = i => pick.color === "same" ? NAV : pick.color === "each" ? EACH[i % 4] : pick.color === "blue" ? EACH[1] : EACH[0];
+/* ---- the pillar: from the place itself up to the sky, always at least a few pixels wide */
 function spot(sx, d, y) { const a = (sx - 640) / F, z = d / Math.hypot(1, a / C); return [a * z / C, y - EYE, z]; }
 function pillar(m, color, k) {
-  const l = LOOK[pick.look]; if (!l) return;
   const lo = pr(...m), hi = pr(m[0], m[2] * 0.9, m[2]), top = hi[0] + (hi[0] - lo[0]) * (hi[1] + 40) / (lo[1] - hi[1]);
   const band = (w, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(top - w / 2, -40); g.lineTo(top + w / 2, -40); g.lineTo(lo[0] + w / 2, lo[1]); g.lineTo(lo[0] - w / 2, lo[1]); g.fill(); };
-  if (l[1]) { band(l[1], `rgba(${color},${.30 * k})`); band((l[0] + l[1]) / 2, `rgba(${color},${.34 * k})`); }
-  band(l[0], pick.look === "thin" ? `rgba(${color},${k})` : `rgba(255,255,255,${.92 * k})`);
+  band(34, `rgba(${color},${.30 * k})`); band(23, `rgba(${color},${.34 * k})`); band(12, `rgba(255,255,255,${.92 * k})`);
 }
-
 function pillarBox(m) { const lo = pr(...m), hi = pr(m[0], m[2] * 0.9, m[2]), top = hi[0] + (hi[0] - lo[0]) * hi[1] / (lo[1] - hi[1]), x = Math.max(0, Math.min(top, lo[0]) - 14); return { x, y: 0, w: Math.min(1280, Math.max(top, lo[0]) + 14) - x, h: lo[1] + 4 }; }
 
 /* ---- the path: over the edge, down one block, over the meadow, up the ledge and up the next one */
-const PATH = (() => {
+const measure = out => { const len = [0]; for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(...out[i].map((v, k) => v - out[i - 1][k]))); return { pts: out, len, all: len[len.length - 1] }; };
+/** To the place of death: only its start is in sight, the rest goes down behind the edge. */
+const TO_DEATH = measure([[640, 712], [634, 610], [614, 525], [584, 462], [552, 425], [524, 404]].map(p => ground(p[0], p[1], 0)));
+const TO_PLACE = (() => {
   const out = [], leg = (level, pts) => pts.forEach(p => out.push(ground(p[0], p[1], level)));
   leg(0, [[640, 712], [643, 560], [650, 470], [658, 402]]); const e = out[out.length - 1]; out.push([e[0], e[1] - 1, e[2] + .1]);
   leg(-1, [[676, 372], [706, 326], [738, 290], [757, 273]]); let f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
   leg(0, [[782, 229], [826, 229], [874, 225], [917, 219]]); f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
   leg(1, [[938, 188], [972, 185], [1006, 183]]);
-  const len = [0]; for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(...out[i].map((v, k) => v - out[i - 1][k])));
-  return { pts: out, len, all: len[len.length - 1] };
+  return measure(out);
 })();
-function along(d) {
-  let i = 1; while (i < PATH.len.length - 1 && PATH.len[i] < d) i++;
-  const a = PATH.pts[i - 1], b = PATH.pts[i], w = PATH.len[i] - PATH.len[i - 1], t = w ? (d - PATH.len[i - 1]) / w : 0;
-  return { at: a.map((v, k) => v + (b[k] - v) * t), dir: b.map((v, k) => (v - a[k]) / (w || 1)), hidden: false };
+function along(P, d) {
+  let i = 1; while (i < P.len.length - 1 && P.len[i] < d) i++;
+  const a = P.pts[i - 1], b = P.pts[i], w = P.len[i] - P.len[i - 1], t = w ? (d - P.len[i - 1]) / w : 0;
+  return a.map((v, k) => v + (b[k] - v) * t);
 }
 /** Behind the near edge the lower ground cannot be seen. */
 const hidden = p => p[1] < -EYE - .05 && p[2] < 6 && pr(...p)[1] > 399;
-function path(now) {
-  if (pick.path === "none" || pick.far === "flag") return;
-  const fade = d => Math.min(1, d / 1.2) * Math.min(1, (PATH.all - d) / 5);
-  if (pick.path === "line") {
-    for (const [w, a, c] of [[.34, .28, NAV], [.13, .95, "255,214,214"]]) for (let d = .3; d < PATH.all; d += .1) {
-      const p = along(d), q = along(Math.min(PATH.all, d + .12)); if (hidden(p.at)) continue;
-      const s = pr(p.at[0], p.at[1] + .04, p.at[2]), t = pr(q.at[0], q.at[1] + .04, q.at[2]), up = Math.abs(p.dir[1]) > .5, v = Math.hypot(p.dir[0], p.dir[2]) || 1;
-      const sd = up ? [w / 2, 0] : [p.dir[2] / v * w / 2, -p.dir[0] / v * w / 2];
-      const l = pr(p.at[0] - sd[0], p.at[1] + .04, p.at[2] - sd[1]), r = pr(p.at[0] + sd[0], p.at[1] + .04, p.at[2] + sd[1]), l2 = pr(q.at[0] - sd[0], q.at[1] + .04, q.at[2] - sd[1]), r2 = pr(q.at[0] + sd[0], q.at[1] + .04, q.at[2] + sd[1]);
-      g.fillStyle = `rgba(${c},${a * fade(d)})`; g.beginPath(); g.moveTo(l[0], l[1]); g.lineTo(r[0], r[1]); g.lineTo(r2[0], r2[1]); g.lineTo(l2[0], l2[1]); g.fill();
-      if (s[2] > 14) { g.fillRect(s[0] - .8, Math.min(s[1], t[1]) - .8, 1.6, Math.abs(t[1] - s[1]) + 1.6); }
-    }
-    return;
-  }
-  const gap = pick.path === "dots" ? .55 : .95, move = now / 1000 * 1.3 % gap;
-  for (let d = PATH.all; d > .4; d -= gap) {
+function path(P, now) {
+  const most = { d100: 1, d85: .85, d70: .7 }[pick.dot], gap = .55, move = now / 1000 * 1.3 % gap, end = Math.min(5, P.all * .4);
+  for (let d = P.all; d > .4; d -= gap) {
     const at = d - gap + move; if (at < .4) continue;
-    const p = along(at); if (hidden(p.at)) continue; const a = fade(at);
-    if (pick.path === "dots") {
-      const s = pr(p.at[0], p.at[1] + .14, p.at[2]), px = Math.max(1.6, F * .085 / s[2]);
-      g.fillStyle = `rgba(${NAV},${.30 * a})`; g.fillRect(s[0] - px * 1.1, s[1] - px * 1.1, px * 2.2, px * 2.2);
-      g.fillStyle = `rgba(255,205,205,${a})`; g.fillRect(s[0] - px / 2, s[1] - px / 2, px, px);
-    } else {
-      const up = Math.abs(p.dir[1]) > .5, v = Math.hypot(p.dir[0], p.dir[2]) || 1, fx = p.dir[0] / v, fz = p.dir[2] / v;
-      const q = (f, s) => up ? pr(p.at[0] + s, p.at[1] + f, p.at[2] - .03) : pr(p.at[0] + fx * f + fz * s, p.at[1] + .04, p.at[2] + fz * f - fx * s);
-      const poly = [q(.34, 0), q(0, .34), q(-.18, .34), q(.14, 0), q(-.18, -.34), q(0, -.34)];
-      g.fillStyle = `rgba(${NAV},${.95 * a})`; g.strokeStyle = `rgba(90,20,24,${.55 * a})`; g.lineWidth = 1; g.beginPath(); poly.forEach((c, i) => i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1])); g.closePath(); g.fill(); if (F / poly[0][2] > 60) g.stroke();
-    }
+    const p = along(P, at); if (hidden(p)) continue;
+    const a = most * Math.min(1, at / 1.2) * Math.min(1, (P.all - at) / end), s = pr(p[0], p[1] + .14, p[2]), px = Math.max(1.6, F * .085 / s[2]);
+    g.fillStyle = `rgba(${NAV},${.30 * a})`; g.fillRect(s[0] - px * 1.1, s[1] - px * 1.1, px * 2.2, px * 2.2);
+    g.fillStyle = `rgba(255,205,205,${a})`; g.fillRect(s[0] - px / 2, s[1] - px / 2, px, px);
   }
 }
 
@@ -240,7 +203,7 @@ function path(now) {
 const K = 230.4 / 60;
 function band(flags) {
   const items = flags.map(f => ({ m: posOf(f.p), c: f.c, n: f.p.n, d: f.p.d, first: f.nav }));
-  if (deathShown() && pick.look !== "none" && pick.strip === "on") items.push({ m: DEATH, c: YELLOW, n: "죽은 자리", d: 148, first: 1, dia: 1 });
+  if (deadOn) items.push({ m: DEATH, c: YELLOW, n: "사망 지점", d: 148, first: 1, dia: 1 });
   const used = []; let h = "";
   items.sort((a, b) => (b.first || 0) - (a.first || 0) || a.d - b.d).forEach(o => {
     const rel = Math.atan2(o.m[0], o.m[2]) * 180 / Math.PI, x = 640 + Math.max(-60, Math.min(60, rel)) * K, w = (o.n.length * 11 + String(num(o.d)).length * 7 + 18) / 2;
@@ -252,88 +215,111 @@ function band(flags) {
 }
 
 /* ---- drawing */
-const DEATH = spot(446, 148, -58), shownPlaces = () => pick.toggle === "none" || pick.color === "none" ? [] : PLACES.map((p, i) => ({ ...p, i })).filter(p => p.on && p.i !== guide), deathShown = () => dead && !(pick.hide === "set" && setOff);
-const posOf = p => spot(p.at, p.d, (p.h || 0) + 1.5);
-let scene = "field";
+const DEATH = spot(446, 148, -58), shownPlaces = () => PLACES.filter(p => p.on && p !== guide), posOf = p => spot(p.at, p.d, (p.h || 0) + 1.5);
+let scene = "menu";
 function go(id) { scene = id; draw(); renderSecs(); }
 function tick(now) { if (scene === "field" && pics.field.ok && pics.front.ok) world(now); requestAnimationFrame(tick); }
 function world(now) {
   g.drawImage(pics.field, 0, 0);
-  if (deathShown()) pillar(DEATH, YELLOW, 1); g.drawImage(pics.front, 0, 0); if (deathShown()) pillar(DEATH, YELLOW, .34);
-  if (deathShown() && pick.look !== "none") { const s = pr(...DEATH); for (const [r, c] of [[8, "rgba(40,28,0,.8)"], [6, `rgb(${YELLOW})`]]) { g.fillStyle = c; g.beginPath(); g.moveTo(s[0], s[1] - r); g.lineTo(s[0] + r, s[1]); g.lineTo(s[0], s[1] + r); g.lineTo(s[0] - r, s[1]); g.fill(); } }
-  if (guide >= 0) path(now);
+  if (deadOn) pillar(DEATH, YELLOW, 1); g.drawImage(pics.front, 0, 0);
+  if (deadOn) { pillar(DEATH, YELLOW, .34); const s = pr(...DEATH); for (const [r, c] of [[8, "rgba(40,28,0,.8)"], [6, `rgb(${YELLOW})`]]) { g.fillStyle = c; g.beginPath(); g.moveTo(s[0], s[1] - r); g.lineTo(s[0] + r, s[1]); g.lineTo(s[0], s[1] + r); g.lineTo(s[0] - r, s[1]); g.fill(); } }
+  if (guide) path(guide === "dead" ? TO_DEATH : TO_PLACE, now);
 }
 function draw() {
-  const field = scene === "field"; el("menu").style.display = field ? "none" : "block"; el("world").style.display = el("hud").style.display = field ? "block" : "none";
+  const field = scene === "field"; el("menu").style.display = field ? "none" : "block"; el("world").style.display = el("hud").style.display = field ? "block" : "none"; el("uitip").style.display = "none";
   if (field) tags(); else { if (pics.menu.ok) g.drawImage(pics.menu, 0, 0); menu(); }
   zones();
 }
 const tagHtml = (s, dy, color, text) => `<div class="tag" style="left:${s[0]}px;top:${s[1] - dy}px;color:rgb(${color})">${text}</div>`;
 function tags() {
-  let h = "";
-  if (deathShown() && pick.look !== "none" && pick.death !== "none") h += tagHtml(pr(...DEATH), 13, YELLOW, "죽은 자리" + (pick.death === "count" ? " <i>아이템 38개</i>" : "") + " <i>148m</i>" + (pick.death === "dist" ? "" : " 4:49"));
-  const flags = shownPlaces().map(p => ({ p, c: colorOf(p.i) })); if (guide >= 0) flags.push({ p: PLACES[guide], c: NAV, nav: 1 });
-  flags.forEach(({ p, c }) => { const s = pr(...posOf(p)); h += tagHtml(s, 6, c, `${p.n} ${num(p.d)}m`) + `<div class="flag" style="left:${s[0] - 2}px;top:${s[1] - 2}px;--c:rgb(${c})"></div>`; });
-  h += band(flags);
-  el("world").innerHTML = h;
-  const seen = pick.look !== "none", on = shownPlaces().map(p => p.n);
-  el("lbl").textContent = [seen && deathShown() ? "148칸 밖 땅속에서 죽은 뒤" : "", on.length ? `'${on.join("', '")}' 표시 중` : "", guide >= 0 ? `'${PLACES[guide].n}' 길 안내 중` : ""].filter(Boolean).join(" · ") || "아무 표시도 없음";
+  const way = guide && guide !== "dead" ? guide : null, on = shownPlaces(), flags = on.map(p => ({ p, c: GREEN })); if (way) flags.push({ p: way, c: NAV, nav: 1 });
+  let h = deadOn ? tagHtml(pr(...DEATH), 13, YELLOW, "사망 지점 <i>148m</i> 4:49") : "";
+  flags.forEach(({ p, c }) => { const s = pr(...posOf(p)); h += tagHtml(s, 6, c, `${esc(p.n)} ${num(p.d)}m`) + `<div class="flag" style="left:${s[0] - 2}px;top:${s[1] - 2}px;--c:rgb(${c})"></div>`; });
+  el("world").innerHTML = h + band(flags);
+  el("lbl").textContent = [deadOn ? "148칸 밖 땅속에서 죽은 뒤" : "", on.length ? `'${on.map(p => p.n).join("', '")}' 표시 중` : "", way ? `'${way.n}' 길 안내 중` : guide ? "사망 지점 길 안내 중" : ""].filter(Boolean).join(" · ") || "아무 표시도 없음";
 }
-let ROWS = [];
+
+/* ---- the save card: typed places are checked before they can be saved */
+const boxed = () => pick.input === "boxes" || pick.input === "open" && form.open, typed = () => boxed() || pick.input === "one";
+const values = () => pick.input === "one" ? form.one.trim().split(/[\s,]+/) : boxed() ? form.v : HERE.map(String);
+const good = (s, i) => /^-?\d+$/.test(String(s).trim()) && (i === 1 ? +s >= -64 && +s <= 319 : Math.abs(+s) <= 29999983);
+const valid = () => values().length === 3 && values().every(good), mine = () => values().join() === HERE.join();
+function card() {
+  const at = (x, w, html) => `<div class="t" style="left:${x}px;top:198px;width:${w}px">${html}</div>`, field = (x, w, id, v, bad, hint) => `<input id="${id}" class="mc${bad ? " bad" : ""}" style="left:${x}px;width:${w}px" value="${esc(v)}" placeholder="${hint || ""}" maxlength="${id === "fname" ? 24 : 40}" spellcheck="false" autocomplete="off">`;
+  const btn = (x, m, text, off) => `<span class="btn cb${off ? " off" : ""}" style="left:${x}px" data-m="${m}">${text}</span>`, name = "이름 (비우면 새 좌표 N)";
+  if (!typed()) return `<div class="t mut" style="left:362px;top:166px">지금 내 위치</div><div class="t" style="left:362px;top:195px;word-spacing:5px">400 <span class="mut">-61</span> 400</div>` + (pick.input === "open" ? btn(484, "open", "직접 입력") : "") + field(714, 240, "fname", form.name, 0, name) + btn(962, "save", "이 위치 저장");
+  const bad = valid() ? "" : pick.input === "one" && values().length !== 3 ? "X Y Z 숫자 세 개를 띄어 적어 주세요" : form.v.some((s, i) => i === 1 && /^-?\d+$/.test(s) && !good(s, 1)) && boxed() ? "Y는 -64부터 319까지입니다" : "숫자로 적어 주세요";
+  let h = `<div class="t mut" style="left:362px;top:166px">저장할 위치 <span class="sub${bad ? " err" : ""}">${bad || (mine() ? "지금 내 위치" : "직접 적은 위치")}</span></div>`;
+  if (boxed()) [["X", 362, 86], ["Y", 476, 62], ["Z", 566, 86]].forEach(([n, x, w], i) => { h += at(x, 16, `<span class="mut">${n}</span>`) + field(x + 18, w, "f" + i, form.v[i], !good(form.v[i], i)); });
+  else h += field(362, 308, "fone", form.one, !valid(), "X Y Z (예: 100 64 -200)");
+  if (pick.input === "open") h += btn(682, "shut", "닫기"); else if (!mine()) h += btn(682, "here", "내 위치로");
+  return h + field(778, 238, "fname", form.name, 0, name) + btn(1026, "save", "저장", !!bad);
+}
+const ICONS = { mail: [["mail", 30], ["cross", 36]], item: [["paper", 24], ["lava", 24]] };
 function menu() {
-  let y = 248, h = '<div class="t num mut" style="left:430px;top:132px">4 / 50 · 서버에 저장</div><div class="t num" style="left:266px;top:96px;color:#8d959d">1.1v</div>'; ROWS = [];
-  const xyz = p => `<span class="xyz">${p[0]} <b>${p[1]}</b> ${p[2]}</span>`;
-  if (dead && (pick.hide === "row" || pick.hide === "nav")) {
-    h += `<div class="t mut" style="left:350px;top:${y}px">죽은 자리</div>`; y += 30;
-    h += `<div class="row" style="top:${y}px"><span class="nm num" style="color:rgb(${YELLOW})">아이템 38개 · 4:49</span>${xyz([-146, 10, 902])}<div class="bs">${pick.hide === "nav" ? '<span class="btn" data-m="dn">길 안내</span>' : ""}<span class="btn" data-m="dh">숨기기</span></div></div>`;
-    ROWS.push({ k: "dead", y }); y += 50;
+  let y = 248, h = `<div class="t mut" style="left:430px;top:130px">${PLACES.length} / 50 · 서버에 저장</div><div class="t" style="left:266px;top:94px;color:#8d959d">1.1v</div>` + card();
+  const xyz = p => `<span class="xyz">${p[0]} <b>${p[1]}</b> ${p[2]}</span>`, sw = (m, on, text, c) => `<span class="sw${on ? " on" : ""}" style="--c:rgb(${c})" data-m="${m}">${text}<u></u></span>`;
+  const pair = i => pick.icon === "text" ? `<span class="btn" data-m="send${i}">보내기</span><span class="btn" data-m="del${i}">지우기</span>` : ICONS[pick.icon].map(([n, s], k) => `<span class="btn ic" data-m="${k ? "del" : "send"}${i}" data-tip="${k ? "지우기" : "친구에게 보내기"}"><img src="${IMG}${n}.png" style="width:${s}px;height:${s}px" alt=""></span>`).join("");
+  if (dead && pick.drow !== "none") {
+    const nav = guide === "dead"; h += `<div class="t mut" style="left:350px;top:${y}px">사망 지점</div>`; y += 30;
+    h += `<div class="row${nav ? " guide" : ""}" id="deadrow" style="top:${y}px"><span class="nm" style="color:rgb(${YELLOW})">아이템 38개 · 4:49</span>${xyz([-146, 10, 902])}<div class="bs">` + (pick.drow === "sw" ? sw("ds", deadOn, "표시", YELLOW) + sw("dn", nav, "안내", NAV) + `<span class="gap">${pair("x").replace(/data-\w+="[^"]*"/g, "")}</span>` : `<span class="btn${nav ? " red" : ""}" data-m="dn">${nav ? "안내 끄기" : "길 안내"}</span><span class="btn" data-m="dh">숨기기</span>`) + "</div></div>"; y += 50;
   }
   h += `<div class="t mut" style="left:350px;top:${y}px">저장한 좌표</div>`; y += 30;
-  PLACES.forEach((p, i) => {
-    const t = pick.toggle, on = p.on && t !== "none", nav = guide === i, c = colorOf(i);
-    h += `<div class="row${nav ? " guide" : ""}" style="top:${y}px;--c:rgb(${c})"><span class="nm">${p.n}</span>${xyz(p.p)}${nav && t !== "onoff" && t !== "switch" ? '<span class="st">안내 중</span>' : ""}<div class="bs">` +
-      (t === "btn" || t === "onoff" ? `<span class="btn num${on ? " on" : ""}" data-m="s${i}">${t === "btn" ? (on ? "숨기기" : "표시") : "표시 " + (on ? "ON" : "OFF")}</span>` : t === "switch" ? `<span class="sw${on ? " on" : ""}" data-m="s${i}">표시<u></u></span>` : "") +
-      `<span class="btn${nav ? " red" : ""}" data-m="g${i}">${nav ? "안내 끄기" : "길 안내"}</span><span class="btn" data-m="x">보내기</span><span class="btn" data-m="x">지우기</span></div></div>`;
-    ROWS.push({ k: i, y }); y += 44;
-  });
-  if (pick.hide === "set") { y += 8; h += `<div class="t mut" style="left:350px;top:${y}px">설정 › 화면 표시 탭에 생기는 줄</div>`; y += 30; h += `<div class="row" style="top:${y}px"><span class="nm">죽은 자리 기둥</span><div class="bs"><span class="btn${setOff ? "" : " on"}" data-m="set">${setOff ? "꺼짐" : "켜짐"}</span></div></div>`; ROWS.push({ k: "set", y }); y += 44; }
-  h += `<div class="t" style="left:350px;top:${y + 4}px;color:#878f97">친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.</div>`;
-  el("menu").innerHTML = h; el("lbl").textContent = "편들 메뉴 › 좌표 (버튼을 누르면 들판 장면에도 반영됨)";
+  PLACES.slice(0, 5).forEach((p, i) => { h += `<div class="row${guide === p ? " guide" : ""}" style="top:${y}px"><span class="nm">${esc(p.n)}</span>${xyz(p.p)}<div class="bs">${sw("s" + i, p.on, "표시", GREEN)}${sw("g" + i, guide === p, "안내", NAV)}${pair(i)}</div></div>`; y += 44; });
+  if (y < 590) h += `<div class="t" style="left:350px;top:${y + 4}px;color:#878f97">친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.</div>`;
+  el("menu").innerHTML = h; el("lbl").textContent = "편들 메뉴 › 좌표 (켜고 끈 것은 들판 장면에도 반영됨)";
 }
+el("menu").addEventListener("input", e => {
+  const n = e.target; if (n.id === "fname") { form.name = n.value; return; }
+  if (n.id === "fone") form.one = n.value; else form.v[+n.id[1]] = n.value;
+  const id = n.id, at = n.selectionStart; draw(); const again = el(id); again.focus(); again.setSelectionRange(at, at);
+});
+el("menu").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) act("save"); });
+const home = () => { form.v = HERE.map(String); form.one = HERE.join(" "); };
 function act(m) {
-  if (m[0] === "s" && m !== "set") { const p = PLACES[+m[1]]; p.on = !p.on; }
-  else if (m[0] === "g") guide = guide === +m[1] ? -1 : +m[1];
-  else if (m === "dh") { dead = false; flash("죽은 자리 기둥을 숨김. 3초 뒤 되돌림"); setTimeout(() => { dead = true; draw(); }, 3000); }
-  else if (m === "dn") flash("죽은 자리까지 길 안내를 켬. 도착하면 꺼짐");
-  else if (m === "set") setOff = !setOff;
-  else flash("지금과 같음");
+  const i = +m.slice(1);
+  if (/^s\d/.test(m)) PLACES[i].on = !PLACES[i].on;
+  else if (/^g\d/.test(m)) guide = guide === PLACES[i] ? null : PLACES[i];
+  else if (m === "ds") deadOn = !deadOn;
+  else if (m === "dn") guide = guide === "dead" ? null : "dead";
+  else if (m === "dh") { dead = deadOn = false; if (guide === "dead") guide = null; flash("사망 지점을 숨김. 3초 뒤 되돌림"); setTimeout(() => { dead = deadOn = true; draw(); }, 3000); }
+  else if (m === "open") form.open = true; else if (m === "shut") { form.open = false; home(); } else if (m === "here") home();
+  else if (m === "save") {
+    if (!valid()) return; const p = values().map(Number), n = form.name.trim() || "새 좌표 " + (PLACES.length + 1);
+    PLACES.unshift({ n, p, on: false, at: 820, d: Math.max(1, Math.round(Math.hypot(...p.map((v, k) => v - HERE[k])))) }); flash(`'${n}'로 저장했어요`); form.name = ""; form.open = false; home();
+  }
+  else if (/^send/.test(m)) flash("받을 친구를 고르는 창이 열림 (지금과 같음)");
+  else if (/^del/.test(m)) flash("지울지 묻는 창이 열림 (지금과 같음)");
   draw();
 }
 
 /* ---- zones: c = candidates of that option, a = click, n = newly added part. x, y, w, h in screen pixels */
 const box = n => { const a = n.getBoundingClientRect(), b = el("game").getBoundingClientRect(); return { x: Math.round(a.left - b.left), y: Math.round(a.top - b.top), w: Math.round(a.width), h: Math.round(a.height) }; };
 function zones() {
-  const out = [], rel = (n, o) => out.push({ ...o, ...box(n) });
+  const out = [], rel = (n, o) => out.push({ ...o, ...box(n) }), all = s => document.querySelectorAll("#menu " + s);
   if (scene === "field") {
-    const d = pillarBox(DEATH), box1 = m => { const s = pr(...m); return { x: Math.min(1276, s[0] + 75) - 150, y: s[1] - 34, w: 150, h: 50 }; }, onStrip = (m, w) => ({ x: 640 + Math.max(-60, Math.min(60, Math.atan2(m[0], m[2]) * 180 / Math.PI)) * K - w / 2, y: 10, w, h: 44 });
-    const home = PLACES.map((p, i) => ({ ...p, i })).find(p => p.on && p.i !== guide) || PLACES[0];
-    out.push({ c: "look", ...d }, { c: "path", x: 600, y: 246, w: 190, h: 464 }, { c: "far", x: 792, y: 150, w: 230, h: 90 }, { c: "death", ...box1(DEATH) }, { c: "strip", ...onStrip(DEATH, 86) }, { c: "color", ...box1(posOf(home)) }, { c: "color", ...onStrip(posOf(home), 62) });
-    if (deathShown() && pick.look !== "none") { out.push({ n: 1, ...d }); if (pick.strip === "on") out.push({ n: 1, ...onStrip(DEATH, 86) }); }
+    const box1 = m => { const s = pr(...m); return { x: Math.min(1276, s[0] + 75) - 150, y: s[1] - 34, w: 150, h: 50 }; }, onStrip = (m, w) => ({ x: 640 + Math.max(-60, Math.min(60, Math.atan2(m[0], m[2]) * 180 / Math.PI)) * K - w / 2, y: 10, w, h: 44 });
+    const way = guide === "dead" ? { x: 500, y: 390, w: 190, h: 326 } : { x: 606, y: 178, w: 416, h: 534 };
+    if (guide) out.push({ c: "dot", ...way }, { n: 1, ...way });
+    if (deadOn) out.push({ n: 1, ...pillarBox(DEATH) }, { n: 1, ...onStrip(DEATH, 86) });
     shownPlaces().forEach(p => out.push({ n: 1, ...box1(posOf(p)) }, { n: 1, ...onStrip(posOf(p), 62) }));
-    if (guide >= 0 && pick.path !== "none" && pick.far === "go") out.push({ n: 1, x: 606, y: 178, w: 416, h: 534 });
   } else {
-    document.querySelectorAll("#menu [data-m]").forEach(n => rel(n, { a: n.dataset.m }));
-    out.push({ a: "field", x: 1078, y: 96, w: 24, h: 24 });
-    ROWS.filter(r => typeof r.k === "number").forEach(r => out.push({ c: "toggle", x: 766, y: r.y + 2, w: 96, h: 36 }));
-    const d = ROWS.find(r => r.k === "dead" || r.k === "set"); out.push(d ? { c: "hide", x: 346, y: d.y - 4, w: 752, h: 48 } : { c: "hide", x: 350, y: 246, w: 744, h: 30 });
-    if (d) out.push({ n: 1, x: 350, y: d.y, w: 744, h: 40 });
-    if (pick.toggle !== "none") document.querySelectorAll('#menu [data-m^="s"]:not([data-m="set"])').forEach(n => rel(n, { n: 1 }));
+    all("[data-m]").forEach(n => rel(n, { a: n.dataset.m, tip: n.dataset.tip })); all("input").forEach(n => rel(n, { a: "in" })); out.push({ a: "field", x: 1078, y: 96, w: 24, h: 24 });
+    out.push({ c: "input", x: 350, y: 166, w: 744, h: 76 });
+    all('[data-m^="send"]').forEach(n => { const a = box(n), b = box(n.nextElementSibling); out.push({ c: "icon", x: a.x - 3, y: a.y - 1, w: b.x + b.w - a.x + 6, h: a.h + 2 }); });
+    const d = el("deadrow"); if (d) { rel(d, { c: "drow" }); rel(d, { n: 1 }); } else out.push({ c: "drow", x: 350, y: 246, w: 744, h: 30 });
+    all('[data-m^="s"].sw').forEach(n => rel(n, { n: 1 })); if (typed()) all('input:not(#fname)').forEach(n => rel(n, { n: 1 })); else if (pick.input === "open") rel(document.querySelector('[data-m="open"]'), { n: 1 });
   }
-  el("zones").innerHTML = out.sort((a, b) => b.w * b.h - a.w * a.h).map(z => `<div class="z ${z.c ? "cand" : z.a ? "clk" : "new"}" ${z.c ? `data-c="${z.c}"` : ""} ${z.a ? `data-a="${z.a}"` : ""} style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px"></div>`).join("");
+  el("zones").innerHTML = out.sort((a, b) => b.w * b.h - a.w * a.h).map(z => `<div class="z ${z.c ? "cand" : z.a ? "clk" : "new"}" ${z.c ? `data-c="${z.c}"` : ""} ${z.a ? `data-a="${z.a}"` : ""} ${z.tip ? `data-tip="${z.tip}"` : ""} style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px"></div>`).join("");
 }
 el("zones").addEventListener("click", e => {
   const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.dataset && n.dataset.a); if (!hit) return;
   const a = hit.dataset.a; if (a === "field") go("field"); else act(a);
+});
+/* the game's own tooltip on the icon buttons */
+el("game").addEventListener("mousemove", e => {
+  const n = shift ? null : document.elementsFromPoint(e.clientX, e.clientY).find(n => n.dataset && n.dataset.tip), t = el("uitip"); t.style.display = n ? "block" : "none"; if (!n) return;
+  const b = el("game").getBoundingClientRect(); t.textContent = n.dataset.tip; t.style.left = Math.min(e.clientX - b.left + 18, 1270 - t.offsetWidth) + "px"; t.style.top = e.clientY - b.top - 30 + "px";
 });
 document.fonts.ready.then(() => draw());
 
@@ -357,7 +343,7 @@ el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if
 addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
 addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
 const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
-addEventListener("keydown", e => { if (e.key === "Shift" && !shift && e.target.tagName !== "TEXTAREA") setShift(true); });
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && !/TEXTAREA|INPUT/.test(e.target.tagName)) setShift(true); });
 addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
 addEventListener("blur", () => setShift(false));
 
@@ -390,7 +376,7 @@ el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.
 let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
 function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
 el("copy").addEventListener("click", async () => {
-  const out = ["[좌표·죽은 자리 표시 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+  const out = ["[좌표·사망 지점 표시 시안 2차]"].concat(Object.entries(OPTS).map(([k, it]) => {
     const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
     return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
   })).join("\n");
