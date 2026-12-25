@@ -60,6 +60,15 @@ public final class SocialRepository implements Closeable {
                 CREATE TABLE IF NOT EXISTS waypoints (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, name TEXT NOT NULL,
                     x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, created_at INTEGER NOT NULL)""");
+            // 1.1: a coordinate its owner keeps on screen (flag and compass strip), apart from the guide
+            addColumn(statement, "waypoints", "shown", "INTEGER NOT NULL DEFAULT 0");
+            // 1.1: where a player died, while anything they dropped there is left. stacks: JSON array of
+            // {u item entity, n amount, left ticks until it is gone, cx, cz the chunk it was last in}
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS death_places (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, world TEXT NOT NULL,
+                    x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, shown INTEGER NOT NULL DEFAULT 1,
+                    at INTEGER NOT NULL, stacks TEXT NOT NULL)""");
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS received_waypoints (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, from_key TEXT NOT NULL,
@@ -94,6 +103,18 @@ public final class SocialRepository implements Closeable {
                     id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL, started_at INTEGER NOT NULL,
                     ended_at INTEGER, result TEXT, people TEXT NOT NULL, ref INTEGER)""");
         }
+    }
+
+    /** Adds a column to a table made by an older version; does nothing when it is there. */
+    private static void addColumn(Statement statement, String table, String column, String type) throws SQLException {
+        try (ResultSet rs = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (column.equals(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
     }
 
     @Override
@@ -323,6 +344,82 @@ public final class SocialRepository implements Closeable {
 
     public synchronized List<Waypoint> receivedWaypoints(String player) throws SQLException {
         return waypointRows("SELECT id, player, name, x, y, z, at, from_key FROM received_waypoints WHERE player = ? ORDER BY id DESC", player);
+    }
+
+    /** The ids of the coordinates this player keeps on screen. */
+    public synchronized Set<Long> shownWaypoints(String player) throws SQLException {
+        Set<Long> result = new HashSet<>();
+        try (PreparedStatement statement = connection.prepareStatement("SELECT id FROM waypoints WHERE player = ? AND shown = 1")) {
+            statement.setString(1, player);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    result.add(rs.getLong(1));
+                }
+            }
+        }
+        return result;
+    }
+
+    public synchronized void showWaypoint(String player, long id, boolean shown) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("UPDATE waypoints SET shown = ? WHERE player = ? AND id = ?")) {
+            statement.setInt(1, shown ? 1 : 0);
+            statement.setString(2, player);
+            statement.setLong(3, id);
+            statement.executeUpdate();
+        }
+    }
+
+    // ---------------------------------------------------------------- places of death
+
+    public record DeathPlace(long id, String player, String world, double x, double y, double z, boolean shown, long at, String stacks) {
+    }
+
+    public synchronized List<DeathPlace> deathPlaces() throws SQLException {
+        List<DeathPlace> result = new ArrayList<>();
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("SELECT id, player, world, x, y, z, shown, at, stacks FROM death_places ORDER BY id")) {
+            while (rs.next()) {
+                result.add(new DeathPlace(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getDouble(4), rs.getDouble(5), rs.getDouble(6),
+                    rs.getInt(7) != 0, rs.getLong(8), rs.getString(9)));
+            }
+        }
+        return result;
+    }
+
+    public synchronized long addDeathPlace(String player, String world, double x, double y, double z, long at, String stacks) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "INSERT INTO death_places(player, world, x, y, z, at, stacks) VALUES (?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, player);
+            statement.setString(2, world);
+            statement.setDouble(3, x);
+            statement.setDouble(4, y);
+            statement.setDouble(5, z);
+            statement.setLong(6, at);
+            statement.setString(7, stacks);
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                return keys.next() ? keys.getLong(1) : 0L;
+            }
+        }
+    }
+
+    public synchronized void updateDeathPlace(long id, double x, double y, double z, boolean shown, String stacks) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("UPDATE death_places SET x = ?, y = ?, z = ?, shown = ?, stacks = ? WHERE id = ?")) {
+            statement.setDouble(1, x);
+            statement.setDouble(2, y);
+            statement.setDouble(3, z);
+            statement.setInt(4, shown ? 1 : 0);
+            statement.setString(5, stacks);
+            statement.setLong(6, id);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized void deleteDeathPlace(long id) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("DELETE FROM death_places WHERE id = ?")) {
+            statement.setLong(1, id);
+            statement.executeUpdate();
+        }
     }
 
     public synchronized long addWaypoint(String player, String name, int x, int y, int z, long at) throws SQLException {

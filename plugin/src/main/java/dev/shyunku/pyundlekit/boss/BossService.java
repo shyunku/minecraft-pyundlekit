@@ -823,6 +823,16 @@ public final class BossService implements Listener {
 
     // ---- the boss entity ----
 
+    /** Whether one of our bosses is fighting where this player is. */
+    public boolean nearFight(Player player) {
+        for (BossFight fight : fights.values()) {
+            if (fight.center.getWorld().equals(player.getWorld()) && BossFight.horizontal(player.getLocation(), fight.center) <= settings.barRadius) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private BossFight fightOf(Entity entity) {
         return entity == null ? null : byEntity.get(entity.getUniqueId());
     }

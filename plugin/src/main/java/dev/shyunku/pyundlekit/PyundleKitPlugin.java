@@ -86,6 +86,7 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
     private MenuChannel menuChannel;
     private dev.shyunku.pyundlekit.social.SocialRepository socialRepository;
     private dev.shyunku.pyundlekit.social.SocialService socialService;
+    private dev.shyunku.pyundlekit.boss.BossTime bossTime = new dev.shyunku.pyundlekit.boss.BossTime(null);
     private dev.shyunku.pyundlekit.social.TradeService tradeService;
     private dev.shyunku.pyundlekit.social.MarketService marketService;
     private ThirstService thirstService;
@@ -217,6 +218,8 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         eventLog = new dev.shyunku.pyundlekit.event.EventLog(socialRepository, getLogger());
         enableBossTest();
         enableBosses();
+        bossTime = new dev.shyunku.pyundlekit.boss.BossTime(bossService);
+        getServer().getPluginManager().registerEvents(bossTime, this);
         eventService = new dev.shyunku.pyundlekit.event.EventService(this, oreService.blocks(), achievementService, placedBlocks);
         eventService.enable();
         if (bossService != null) {
@@ -295,6 +298,11 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         bossService.enable();
     }
 
+    /** Whether this player is in a boss fight now. */
+    public boolean inBossFight(Player player) {
+        return bossTime.fighting(player);
+    }
+
     private int leaveCommand(io.papermc.paper.command.brigadier.CommandSourceStack src, boolean confirmed) {
         if (src.getSender() instanceof Player p && bossService != null) {
             bossService.leaveArena(p, confirmed);
@@ -346,6 +354,9 @@ public final class PyundleKitPlugin extends JavaPlugin implements Listener {
         }
         if (emptyServerPause != null) {
             emptyServerPause.stop();
+        }
+        if (socialService != null) {
+            socialService.shutdown();
         }
         if (tradeService != null) {
             tradeService.shutdown();

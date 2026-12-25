@@ -59,16 +59,26 @@ public final class SocialService implements Listener {
     private final Set<String> metCache = new HashSet<>();
     /** Inbox rows whose item could not be read, so the log says it once. */
     private final Set<Long> unreadable = new HashSet<>();
+    private final DeathPlaces deaths;
     private int ticks;
 
     public SocialService(PyundleKitPlugin plugin, SocialRepository repository, ZoneId zoneId) {
         this.plugin = plugin;
         this.repository = repository;
+        this.deaths = new DeathPlaces(plugin, repository);
         this.zoneId = zoneId;
     }
 
     public SocialRepository repository() {
         return repository;
+    }
+
+    public DeathPlaces deaths() {
+        return deaths;
+    }
+
+    public void shutdown() {
+        deaths.stop();
     }
 
     public void start() {
@@ -81,11 +91,18 @@ public final class SocialService implements Listener {
                 world.setGameRule(GameRule.PLAYERS_SLEEPING_PERCENTAGE, sleeping);
             }
         }
+        try {
+            deaths.start();
+        } catch (SQLException exception) {
+            warn("death places", exception);
+        }
+        Bukkit.getPluginManager().registerEvents(deaths, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
     }
 
     private void tick() {
         ticks++;
+        deaths.tick();
         pushPeople();
         if (ticks % 2 == 0) {
             checkMeetings();
@@ -536,7 +553,15 @@ public final class SocialService implements Listener {
         try {
             switch (string(payload, "a")) {
                 case "save" -> {
-                    if (player.getWorld().getEnvironment() != World.Environment.NORMAL) {
+                    // typed numbers are a place in the overworld wherever the player is
+                    int[] typed = null;
+                    if (payload.has("x")) {
+                        typed = typedPlace(payload);
+                        if (typed == null) {
+                            player.sendActionBar(Component.text("좌표를 다시 확인해 주세요", NamedTextColor.RED));
+                            return;
+                        }
+                    } else if (player.getWorld().getEnvironment() != World.Environment.NORMAL) {
                         player.sendActionBar(Component.text("네더·엔드 좌표는 저장할 수 없어요", NamedTextColor.RED));
                         return;
                     }
@@ -550,7 +575,8 @@ public final class SocialService implements Listener {
                         name = "새 좌표 " + (saved.size() + 1);
                     }
                     Location at = player.getLocation();
-                    repository.addWaypoint(me, name, at.getBlockX(), at.getBlockY(), at.getBlockZ(), System.currentTimeMillis());
+                    int[] place = typed != null ? typed : new int[] {at.getBlockX(), at.getBlockY(), at.getBlockZ()};
+                    repository.addWaypoint(me, name, place[0], place[1], place[2], System.currentTimeMillis());
                     player.sendActionBar(Component.text("'" + name + "'로 저장했어요 (" + (saved.size() + 1) + "/" + MAX_WAYPOINTS + ")", NamedTextColor.GREEN));
                 }
                 case "delete" -> {
@@ -562,7 +588,17 @@ public final class SocialService implements Listener {
                 }
                 case "nav" -> {
                     arriveHits.remove(me);
-                    repository.setNavigation(me, id > 0 && findWaypoint(me, id) != null ? id : null);
+                    // a place of death has its number below zero
+                    boolean known = id > 0 ? findWaypoint(me, id) != null : id < 0 && deaths.find(me, -id) != null;
+                    repository.setNavigation(me, known ? id : null);
+                }
+                case "show" -> {
+                    boolean on = payload.has("on") && payload.get("on").getAsBoolean();
+                    if (id < 0) {
+                        deaths.show(me, -id, on);
+                    } else {
+                        repository.showWaypoint(me, id, on);
+                    }
                 }
                 case "send" -> sendWaypoint(player, me, id, string(payload, "target"));
                 case "accept" -> acceptWaypoint(player, me, id);
@@ -573,6 +609,24 @@ public final class SocialService implements Listener {
         } catch (SQLException exception) {
             warn("waypoint", exception);
         }
+    }
+
+    /** Height the overworld is built between, and how far out a block can be. */
+    private static final int LOWEST = -64;
+    private static final int HIGHEST = 319;
+    private static final int FURTHEST = 29_999_983;
+
+    /** The typed x, y, z, or null when they are not whole numbers inside the world. */
+    static int[] typedPlace(JsonObject payload) {
+        int[] at = new int[3];
+        for (int i = 0; i < 3; i++) {
+            try {
+                at[i] = Integer.parseInt(string(payload, "xyz".substring(i, i + 1)).trim());
+            } catch (NumberFormatException exception) {
+                return null;
+            }
+        }
+        return Math.abs((long) at[0]) <= FURTHEST && Math.abs((long) at[2]) <= FURTHEST && at[1] >= LOWEST && at[1] <= HIGHEST ? at : null;
     }
 
     private SocialRepository.Waypoint findWaypoint(String me, long id) throws SQLException {
@@ -837,6 +891,30 @@ public final class SocialService implements Listener {
         JsonObject nav = navigationFor(viewer, me);
         if (nav != null) {
             payload.add("nav", nav);
+            if (plugin.inBossFight(viewer)) {
+                payload.addProperty("boss", true);
+            }
+        }
+        if (viewer.getWorld().getEnvironment() == World.Environment.NORMAL) {
+            Set<Long> shown = repository.shownWaypoints(me);
+            if (!shown.isEmpty()) {
+                JsonArray marks = new JsonArray();
+                for (SocialRepository.Waypoint point : repository.waypoints(me)) {
+                    if (shown.contains(point.id())) {
+                        marks.add(waypointJson(point));
+                    }
+                }
+                payload.add("show", marks);
+            }
+        }
+        JsonArray dead = new JsonArray();
+        for (DeathPlaces.Place place : deaths.of(me)) {
+            if (viewer.getWorld().equals(place.world())) {
+                dead.add(deathJson(place));
+            }
+        }
+        if (!dead.isEmpty()) {
+            payload.add("dead", dead);
         }
         return payload;
     }
@@ -847,14 +925,16 @@ public final class SocialService implements Listener {
     private final Map<String, Integer> arriveHits = new HashMap<>();
 
     /** Ends the guide like a car navigation: a toast and one chat line, or just the action bar if the alert is off. */
-    private void arrived(Player player, SocialRepository.Waypoint point) {
-        String where = point.name() == null || point.name().isBlank()
-            ? point.x() + " " + point.y() + " " + point.z() : point.name();
+    private void arrived(Player player, String where) {
+        // the switch in an open menu goes off with it
+        if (plugin.getMenuChannel() != null) {
+            plugin.getMenuChannel().menuChanged(player);
+        }
         if (plugin.getMenuChannel() != null && plugin.getMenuChannel().wants(player, "navArrive")) {
             toast(player, "minecraft:compass", "도착: " + where, "길 안내를 껐어요", "coords");
-            player.sendMessage(Component.text("도착: " + where + " (길 안내를 껐어요)", NamedTextColor.GREEN));
+            player.sendMessage(Component.text(where + "에 도착하여 길 안내를 종료합니다.", NamedTextColor.GREEN));
         } else {
-            player.sendActionBar(Component.text("도착: " + where + " (길 안내를 껐어요)", NamedTextColor.GREEN));
+            player.sendActionBar(Component.text(where + "에 도착하여 길 안내를 종료합니다.", NamedTextColor.GREEN));
         }
     }
 
@@ -863,6 +943,9 @@ public final class SocialService implements Listener {
         Long navId = repository.navigation(me);
         if (navId == null) {
             return null;
+        }
+        if (navId < 0) {
+            return deathNavigation(viewer, me, -navId);
         }
         SocialRepository.Waypoint point = findWaypoint(me, navId);
         if (point == null) {
@@ -873,18 +956,10 @@ public final class SocialService implements Listener {
             return null;
         }
         Location at = viewer.getLocation();
-        double dx = at.getX() - (point.x() + 0.5);
-        double dz = at.getZ() - (point.z() + 0.5);
-        // arrived: within 5 blocks across and 8 up or down, on two checks in a row so a flicker doesn't count
-        if (dx * dx + dz * dz <= ARRIVE_RADIUS * ARRIVE_RADIUS && Math.abs(at.getY() - point.y()) <= ARRIVE_HEIGHT) {
-            if (arriveHits.merge(me, 1, Integer::sum) >= 2) {
-                arriveHits.remove(me);
-                repository.setNavigation(me, null);
-                arrived(viewer, point);
-                return null;
-            }
-        } else {
-            arriveHits.remove(me);
+        if (reached(me, at, point.x() + 0.5, point.y(), point.z() + 0.5)) {
+            repository.setNavigation(me, null);
+            arrived(viewer, point.name() == null || point.name().isBlank() ? point.x() + " " + point.y() + " " + point.z() : point.name());
+            return null;
         }
         JsonObject nav = new JsonObject();
         nav.addProperty("id", point.id());
@@ -893,6 +968,58 @@ public final class SocialService implements Listener {
         nav.addProperty("y", point.y());
         nav.addProperty("z", point.z() + 0.5);
         return nav;
+    }
+
+    /** Within 5 blocks across and 8 up or down, on two checks in a row so a flicker doesn't count. */
+    private boolean reached(String me, Location at, double x, double y, double z) {
+        if (Math.hypot(at.getX() - x, at.getZ() - z) > ARRIVE_RADIUS || Math.abs(at.getY() - y) > ARRIVE_HEIGHT) {
+            arriveHits.remove(me);
+            return false;
+        }
+        if (arriveHits.merge(me, 1, Integer::sum) < 2) {
+            return false;
+        }
+        arriveHits.remove(me);
+        return true;
+    }
+
+    /** The guide to a place of death: in the world it is in, until its last item is gone or the player is there. */
+    private JsonObject deathNavigation(Player viewer, String me, long id) throws SQLException {
+        DeathPlaces.Place place = deaths.find(me, id);
+        if (place == null) {
+            repository.setNavigation(me, null);
+            return null;
+        }
+        if (!viewer.getWorld().equals(place.world()) || viewer.isDead()) {
+            return null;
+        }
+        if (reached(me, viewer.getLocation(), place.x(), place.y(), place.z())) {
+            repository.setNavigation(me, null);
+            arrived(viewer, DEATH_NAME);
+            return null;
+        }
+        JsonObject nav = new JsonObject();
+        nav.addProperty("id", -id);
+        nav.addProperty("n", DEATH_NAME);
+        nav.addProperty("x", place.x());
+        nav.addProperty("y", place.y());
+        nav.addProperty("z", place.z());
+        return nav;
+    }
+
+    private static final String DEATH_NAME = "사망 지점";
+
+    /** id: the place's own number; c: items left; left: ticks until the first of them is gone. */
+    private static JsonObject deathJson(DeathPlaces.Place place) {
+        JsonObject item = new JsonObject();
+        item.addProperty("id", place.id());
+        item.addProperty("x", place.x());
+        item.addProperty("y", place.y());
+        item.addProperty("z", place.z());
+        item.addProperty("c", place.items());
+        item.addProperty("left", place.left());
+        item.addProperty("on", place.shown());
+        return item;
     }
 
     /** other -> "in" (they asked me), "out" (I asked, waiting), "denied" (they said no today; can ask tomorrow). */
@@ -978,9 +1105,21 @@ public final class SocialService implements Listener {
         social.add("friends", friendRows);
         social.add("met", metRows);
 
+        JsonArray dead = new JsonArray();
+        for (DeathPlaces.Place place : deaths.of(me)) {
+            JsonObject item = deathJson(place);
+            item.addProperty("world", worldLabel(place.world()));
+            item.addProperty("here", player.getWorld().equals(place.world()));
+            dead.add(item);
+        }
+        social.add("deaths", dead);
+
         JsonArray waypoints = new JsonArray();
+        Set<Long> shown = repository.shownWaypoints(me);
         for (SocialRepository.Waypoint point : repository.waypoints(me)) {
-            waypoints.add(waypointJson(point));
+            JsonObject item = waypointJson(point);
+            item.addProperty("on", shown.contains(point.id()));
+            waypoints.add(item);
         }
         social.add("waypoints", waypoints);
         social.addProperty("waypointMax", MAX_WAYPOINTS);
