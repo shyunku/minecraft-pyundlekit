@@ -2,13 +2,13 @@
 
 플레이어가 편들 서버에 들어오는 데 필요한 클라이언트 모드 묶음과 배포 방법을 정리한다.
 
-## 구성 (1.0, 파일 버전 1.0.0)
+## 구성 (1.0.1)
 
 | 모드 | 버전 | 받는 곳 | 라이선스 | 비고 |
 | --- | --- | --- | --- | --- |
 | Fabric Loader | 0.20.1 (MC 26.3) | Fabric meta | Apache-2.0 | 런처 프로필 버전 |
 | Fabric API | 0.169.4+26.3 | Modrinth | Apache-2.0 | |
-| 편들 클라 모드 (pyundlekit-client) | 1.0.0 | 키트·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 1.0.0 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`). 0.6부터는 막힐 때 키트를 켜서 자동 업데이트 |
+| 편들 클라 모드 (pyundlekit-client) | 1.0.1 | 키트·mrpack에 포함 | 자체 | 서버 접속에 필수. 서버가 1.0.1 미만이면 업데이트 안내와 함께 막음(`clientMod.minVersion`). 0.6부터는 막힐 때 키트를 켜서 자동 업데이트 |
 | Simple Voice Chat | fabric-2.6.28+26.3 (beta) | Modrinth | All Rights Reserved | 재배포 금지라 Modrinth에서 직접 받음. 26.3용은 아직 beta만 있음 |
 | Sodium | 0.9.4+mc26.3 | Modrinth | Polyform Shield 1.0.0 | 클라 전용 렌더링 최적화. 재배포 대신 Modrinth에서 받음 |
 | Lithium | 0.26.6+mc26.3 | Modrinth | LGPL-3.0 | 게임 로직 최적화 |

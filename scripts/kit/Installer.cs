@@ -64,7 +64,7 @@ namespace PyundleKit
         }
 
         public string PackVersion { get { return Str(Lock, "packVersion"); } }
-        /// <summary>0.6.0 shows as 0.6: releases only count up the second number.</summary>
+        /// <summary>0.6.0 shows as 0.6, 1.0.1 stays 1.0.1.</summary>
         public static string Short(string version) { return Regex.Replace(version ?? "", @"^(\d+\.\d+)\.0$", "$1"); }
         public string ServerAddress { get { return Str(Obj(Lock, "server"), "address"); } }
         public string ProfileName { get { return Str(Obj(Lock, "profile"), "name"); } }

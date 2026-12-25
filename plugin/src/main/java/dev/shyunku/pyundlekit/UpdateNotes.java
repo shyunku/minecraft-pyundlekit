@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "1.0.1v",
+            List.of(
+                "§f체력이 찰 때는 갈증이 줄지 않습니다.",
+                "§f보트를 물에 놓거나 탈 때 물을 마시던 버그를 고쳤습니다.",
+                "§f채운 물병이 바로 합쳐지고, 묶음의 마지막 병까지 한 칸에 모입니다.",
+                "§f겹치지 않아야 할 물약이 겹쳐지던 버그를 고쳤습니다."
+            )
+        ),
+        new VersionNote(
             "1.0v",
             List.of(
                 "§f새 보스 3종의 이름이 센티넬, 네더 타이탄, 엔더 리퍼로 바뀌고 체력이 줄었습니다.",
