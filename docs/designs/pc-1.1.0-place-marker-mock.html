@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="93">
+<meta name="doc-state" content="open">
+<title>좌표·죽은 자리 표시 시안 1차</title>
+<meta name="claude:search" content="Interactive mock for a Minecraft client mod: a pillar of light over the place where a player died while the dropped items last, a show toggle for saved coordinates, and a walkable path drawn on the ground to the guided place. The reader picks looks on real game captures, leaves comments in the side note and copies the result as text.">
+<meta name="viewport" content="width=device-width">
+<style>
+  /* the pictures are captures of the real client (1280x720, GUI 2), kept in .local */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; user-select: none; }
+  .game img, .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+  .game img.off { display: none; }
+  #bg { width: 1280px; height: 720px; }
+  #title { transition: opacity .5s; } #title.fade { opacity: 0; }
+  .lbl { position: absolute; right: 6px; bottom: 6px; z-index: 5; font: 12px "Malgun Gothic", sans-serif; color: #fff; background: rgba(0,0,0,.62); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+  .z { position: absolute; }
+  .z.clk { cursor: pointer; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: -1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; pointer-events: none; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 350px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .sec { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; font-weight: 700; color: #ffcf4d; cursor: pointer; background: #22252b; border: 1px solid transparent; }
+  .sec:hover { border-color: #4a4f58; } .sec.on { border-color: #ffcf4d; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @font-face { font-family: ui; src: url("../../.local/marker-mock/web/noto.ttf"); }
+  @font-face { font-family: num; src: url("../../.local/marker-mock/web/oxa.ttf"); }
+  #world, #menu, #zones { position: absolute; inset: 0; }
+  #world { pointer-events: none; }
+  .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: 16px/22px num, ui, sans-serif; padding: 0 7px; background: rgba(0,0,0,.44); }
+  .tag i { font-style: normal; color: #d5dade; }
+  .flag { position: absolute; width: 2px; height: 16px; background: #fff; } .flag::after { content: ""; position: absolute; left: 2px; top: 0; width: 8px; height: 6px; background: var(--c, #ff8a8a); }
+  .dia { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: var(--c); box-shadow: 0 0 0 1px rgba(40,28,0,.8); }
+  .stag { position: absolute; top: 38px; transform: translateX(-50%); white-space: nowrap; font: 12px/16px num, ui, sans-serif; } .stag i { font-style: normal; margin: 0 2px; }
+  #menu { display: none; font: 17.3px/30px num, ui, sans-serif; color: #e9ecef; }
+  #menu .t { position: absolute; white-space: nowrap; } #menu .mut { color: #aeb6be; } #menu .num { font-family: num, ui; }
+  .row { position: absolute; left: 350px; width: 744px; height: 40px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 2px rgba(255,255,255,.07); }
+  .row.guide { box-shadow: inset 0 0 0 2px #ff8a8a; }
+  .row .nm { position: absolute; left: 12px; top: 5px; } .row .xyz { position: absolute; left: 240px; top: 5px; color: #aeb6be; word-spacing: 5px; } .row .xyz b { font-weight: 400; color: #878f97; }
+  .row .st { position: absolute; left: 360px; top: 5px; color: #ff8a8a; }
+  .row .bs { position: absolute; right: 8px; top: 6px; display: flex; gap: 6px; }
+  .btn { height: 28px; padding: 0 10px; background: rgba(255,255,255,.15); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: rgba(255,255,255,.28); } .btn.red { color: #ff8a8a; box-shadow: inset 0 0 0 2px #ff8a8a; } .btn.on { color: var(--c, #7ee08f); box-shadow: inset 0 0 0 2px var(--c, #7ee08f); }
+  .sw { display: flex; gap: 8px; align-items: center; cursor: pointer; color: #aeb6be; padding-right: 6px; } .sw u { position: relative; width: 36px; height: 18px; background: #11141a; box-shadow: inset 0 0 0 2px #59616a; } .sw u::after { content: ""; position: absolute; left: 4px; top: 4px; width: 12px; height: 10px; background: #8d959d; }
+  .sw.on { color: var(--c); } .sw.on u { box-shadow: inset 0 0 0 2px var(--c); } .sw.on u::after { left: 20px; background: var(--c); }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="bg" width="1280" height="720"></canvas>
+  <img id="hud" alt="">
+  <div id="world"></div>
+  <div id="menu"></div>
+  <div id="zones"></div>
+  <div class="lbl" id="lbl"></div>
+</div>
+
+<div class="note">
+  <div class="note-top"><button id="copy">결과 복사</button>
+    <p>노란 제목을 누르면 그 장면으로 넘어감. Shift를 누르고 있으면 누를 수 있는 곳(파랑)과 후보가 있는 곳(주황)이 보임.</p></div>
+  <div class="manual" id="manual">자동 복사가 막혔습니다. 아래 글을 직접 복사해 주세요 (Ctrl+C).<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="list"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</div>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = "../../.local/marker-mock/web/";
+const SCENES = [
+  { id: "field", name: "들판에서 본 모습" },
+  { id: "menu", name: "좌표 메뉴" },
+];
+const OPTS = {
+  look: { scene: "field", title: "죽은 자리: 빛기둥 모습", list: [
+    { id: "none", name: "기둥 없음", old: 1, desc: "지금처럼 아무 표시도 없음" },
+    { id: "thin", name: "가는 선", desc: "하늘까지 뻗는 가는 줄 하나. 화면은 덜 가리지만 멀면 놓치기 쉬움" },
+    { id: "beam", name: "빛기둥", rec: 1, desc: "밝은 심에 옅은 빛이 둘러쌈. 멀리서도 바로 보임" },
+    { id: "wide", name: "굵은 빛기둥", desc: "제일 잘 보이지만 가까이 가면 화면을 많이 가림" },
+  ]},
+  death: { scene: "field", title: "죽은 자리: 글자", list: [
+    { id: "none", name: "글자 없음", old: 1, desc: "기둥만 서 있음" },
+    { id: "dist", name: "거리만", desc: "죽은 자리까지 남은 거리" },
+    { id: "time", name: "거리 + 남은 시간", rec: 1, desc: "아이템이 사라질 때까지 남은 시간. 근처에 사람이 있을 때만 줄어듦" },
+    { id: "count", name: "아이템 수 + 거리 + 남은 시간", desc: "아직 몇 개 남았는지도 나옴. 글자가 길어짐" },
+  ]},
+  strip: { scene: "field", title: "죽은 자리: 위쪽 방향띠", list: [
+    { id: "none", name: "방향띠에는 없음", old: 1, desc: "빛기둥만 있음. 기둥이 등 뒤에 있으면 돌아봐야 보임" },
+    { id: "on", name: "방향띠에도 표시", rec: 1, desc: "노란 마름모와 거리가 뜸. 등 뒤에 있어도 어느 쪽인지 알 수 있음" },
+  ]},
+  color: { scene: "field", title: "표시한 좌표: 깃발 색", list: [
+    { id: "none", name: "표시 기능 없음", old: 1, desc: "저장한 좌표는 길 안내를 켜야만 화면에 나옴" },
+    { id: "green", name: "연두색", rec: 1, desc: "빨간 길 안내 깃발과 바로 구분되고 하늘 앞에서도 글자가 잘 보임" },
+    { id: "blue", name: "하늘색", desc: "길 안내와 구분은 되지만 낮에는 방향띠 글자가 하늘에 묻힘" },
+    { id: "same", name: "길 안내와 같은 빨강", desc: "지금 깃발과 똑같음. 어느 것이 안내 중인지는 이름을 봐야 앎" },
+    { id: "each", name: "좌표마다 다른 색", desc: "여러 개를 켜도 서로 구분됨. 색은 저장한 순서대로 정해짐" },
+  ]},
+  path: { scene: "field", title: "길 안내: 경로 모습", list: [
+    { id: "none", name: "경로 없음", old: 1, desc: "지금처럼 목적지에 깃발만 뜸" },
+    { id: "dots", name: "빛나는 점", rec: 1, desc: "바닥을 따라 작은 빛이 목적지 쪽으로 흘러감" },
+    { id: "arrow", name: "화살표", desc: "바닥에 화살표가 이어짐. 방향은 제일 분명하지만 눈에 많이 띔" },
+    { id: "line", name: "이어진 선", desc: "바닥에 선 하나가 쭉 이어짐" },
+  ]},
+  far: { scene: "field", title: "길 안내: 목적지가 멀 때 (약 120칸 밖)", list: [
+    { id: "flag", name: "깃발만", old: 1, desc: "목적지까지 길을 다 찾을 수 있을 만큼 가까워져야 경로가 나옴. 모드는 내 주변 약 120칸 지형만 알기 때문" },
+    { id: "go", name: "아는 데까지 그리고 걸으면서 이어 감", rec: 1, desc: "멀어도 바로 경로가 나옴. 그 너머 지형은 몰라서 가다가 막히면 길이 바뀌거나 사라질 수 있음" },
+  ]},
+  toggle: { scene: "menu", title: "저장한 좌표: 표시/숨기기 버튼", list: [
+    { id: "none", name: "버튼 없음", old: 1, desc: "저장한 좌표는 길 안내로만 볼 수 있음" },
+    { id: "btn", name: "'표시' / '숨기기'", rec: 1, desc: "옆의 '길 안내 / 안내 끄기'와 같은 방식. 누르면 할 일이 적혀 있고, 표시 중이면 테두리에 색이 들어옴" },
+    { id: "onoff", name: "'표시 OFF' / '표시 ON'", desc: "지금 상태가 적혀 있음. 버튼이 길어서 줄에 있던 '안내 중' 글자가 빠짐 (빨간 테두리는 남음)" },
+    { id: "switch", name: "좌우 스위치", desc: "켜고 끄는 것임이 제일 분명함. 메뉴의 다른 버튼과 모양이 다르고 '안내 중' 글자가 빠짐" },
+  ]},
+  hide: { scene: "menu", title: "죽은 자리: 빛기둥을 직접 없애는 방법", list: [
+    { id: "none", name: "따로 없음", old: 1, desc: "아이템을 다 줍거나 사라질 때까지 계속 보임. 안 주우러 가면 시간이 멈춰 있어 기둥도 계속 남음" },
+    { id: "row", name: "좌표 메뉴 맨 위에 '숨기기'", rec: 1, desc: "죽은 자리가 한 줄로 나오고 숨기기를 누르면 그 기둥만 사라짐" },
+    { id: "nav", name: "'숨기기' + '길 안내'", desc: "같은 줄에서 죽은 자리까지 길 안내(깃발 + 경로)도 켤 수 있음" },
+    { id: "set", name: "설정에서 켜고 끄기", desc: "설정의 화면 표시 탭에 한 줄이 생김. 끄면 앞으로 죽어도 기둥이 안 뜸" },
+  ]},
+  all: { title: "시안 전체", list: [
+    { id: "ok", name: "이대로 확정", desc: "고른 대로 구현을 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
+  ]},
+};
+const KEY = "pyundle-marker-mock-2";
+let pick = { look: "beam", death: "time", strip: "on", color: "green", path: "dots", far: "go", toggle: "btn", hide: "row" }, notes = {};
+/* the places in the menu: name, x, y, z, shown, where the pillar stands on the screen (x at the horizon), distance */
+const PLACES = [
+  { n: "집", p: [-212, 71, 1140], on: true, at: 200, d: 340 },
+  { n: "마을", p: [-880, 70, 455], on: false, at: 948, d: 612 },
+  { n: "다이아 동굴", p: [96, -54, 1518], on: false, at: 1160, d: 455, h: -110 },
+  { n: "용암 호수", p: [1234, 12, -2210], on: false, at: 66, d: 2840 },
+];
+let guide = 1, dead = true, setOff = false;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+const pics = {}; ["field", "front", "menu"].forEach(n => { const i = pics[n] = new Image(); i.onload = () => { i.ok = true; if (n === "menu") draw(); }; i.src = IMG + n + ".webp"; });
+el("hud").src = IMG + "hud.webp";
+const g = el("bg").getContext("2d");
+
+/* ---- the camera of the capture: 70 degrees, looking 20.6 degrees down, eyes 1.62 over the ground */
+const F = 514, P = 20.6 * Math.PI / 180, C = Math.cos(P), S = Math.sin(P), EYE = 1.62;
+const view = (x, y, z) => [x, y * C + z * S, z * C - y * S], pr = (x, y, z) => { const v = view(x, y, z); return [640 + F * v[0] / v[2], 360 - F * v[1] / v[2], v[2]]; };
+/** The spot on the ground of that height under a pixel. */
+function ground(sx, sy, level) { const a = (sx - 640) / F, b = (360 - sy) / F, dy = b * C - S, t = (level - EYE) / dy; return [a * t, level - EYE, (b * S + C) * t]; }
+
+/* ---- pillars: from the place itself up to the sky, always at least a few pixels wide */
+const LOOK = { thin: [2, 0], beam: [4, 14], wide: [12, 34] };
+const YELLOW = "255,214,82", NAV = "255,138,138", EACH = ["160,240,124", "127,212,255", "201,160,255", "255,180,92"];
+const colorOf = i => pick.color === "same" ? NAV : pick.color === "each" ? EACH[i % 4] : pick.color === "blue" ? EACH[1] : EACH[0];
+function spot(sx, d, y) { const a = (sx - 640) / F, z = d / Math.hypot(1, a / C); return [a * z / C, y - EYE, z]; }
+function pillar(m, color, k) {
+  const l = LOOK[pick.look]; if (!l) return;
+  const lo = pr(...m), hi = pr(m[0], m[2] * 0.9, m[2]), top = hi[0] + (hi[0] - lo[0]) * (hi[1] + 40) / (lo[1] - hi[1]);
+  const band = (w, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(top - w / 2, -40); g.lineTo(top + w / 2, -40); g.lineTo(lo[0] + w / 2, lo[1]); g.lineTo(lo[0] - w / 2, lo[1]); g.fill(); };
+  if (l[1]) { band(l[1], `rgba(${color},${.30 * k})`); band((l[0] + l[1]) / 2, `rgba(${color},${.34 * k})`); }
+  band(l[0], pick.look === "thin" ? `rgba(${color},${k})` : `rgba(255,255,255,${.92 * k})`);
+}
+
+function pillarBox(m) { const lo = pr(...m), hi = pr(m[0], m[2] * 0.9, m[2]), top = hi[0] + (hi[0] - lo[0]) * hi[1] / (lo[1] - hi[1]), x = Math.max(0, Math.min(top, lo[0]) - 14); return { x, y: 0, w: Math.min(1280, Math.max(top, lo[0]) + 14) - x, h: lo[1] + 4 }; }
+
+/* ---- the path: over the edge, down one block, over the meadow, up the ledge and up the next one */
+const PATH = (() => {
+  const out = [], leg = (level, pts) => pts.forEach(p => out.push(ground(p[0], p[1], level)));
+  leg(0, [[640, 712], [643, 560], [650, 470], [658, 402]]); const e = out[out.length - 1]; out.push([e[0], e[1] - 1, e[2] + .1]);
+  leg(-1, [[676, 372], [706, 326], [738, 290], [757, 273]]); let f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
+  leg(0, [[782, 229], [826, 229], [874, 225], [917, 219]]); f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
+  leg(1, [[938, 188], [972, 185], [1006, 183]]);
+  const len = [0]; for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(...out[i].map((v, k) => v - out[i - 1][k])));
+  return { pts: out, len, all: len[len.length - 1] };
+})();
+function along(d) {
+  let i = 1; while (i < PATH.len.length - 1 && PATH.len[i] < d) i++;
+  const a = PATH.pts[i - 1], b = PATH.pts[i], w = PATH.len[i] - PATH.len[i - 1], t = w ? (d - PATH.len[i - 1]) / w : 0;
+  return { at: a.map((v, k) => v + (b[k] - v) * t), dir: b.map((v, k) => (v - a[k]) / (w || 1)), hidden: false };
+}
+/** Behind the near edge the lower ground cannot be seen. */
+const hidden = p => p[1] < -EYE - .05 && p[2] < 6 && pr(...p)[1] > 399;
+function path(now) {
+  if (pick.path === "none" || pick.far === "flag") return;
+  const fade = d => Math.min(1, d / 1.2) * Math.min(1, (PATH.all - d) / 5);
+  if (pick.path === "line") {
+    for (const [w, a, c] of [[.34, .28, NAV], [.13, .95, "255,214,214"]]) for (let d = .3; d < PATH.all; d += .1) {
+      const p = along(d), q = along(Math.min(PATH.all, d + .12)); if (hidden(p.at)) continue;
+      const s = pr(p.at[0], p.at[1] + .04, p.at[2]), t = pr(q.at[0], q.at[1] + .04, q.at[2]), up = Math.abs(p.dir[1]) > .5, v = Math.hypot(p.dir[0], p.dir[2]) || 1;
+      const sd = up ? [w / 2, 0] : [p.dir[2] / v * w / 2, -p.dir[0] / v * w / 2];
+      const l = pr(p.at[0] - sd[0], p.at[1] + .04, p.at[2] - sd[1]), r = pr(p.at[0] + sd[0], p.at[1] + .04, p.at[2] + sd[1]), l2 = pr(q.at[0] - sd[0], q.at[1] + .04, q.at[2] - sd[1]), r2 = pr(q.at[0] + sd[0], q.at[1] + .04, q.at[2] + sd[1]);
+      g.fillStyle = `rgba(${c},${a * fade(d)})`; g.beginPath(); g.moveTo(l[0], l[1]); g.lineTo(r[0], r[1]); g.lineTo(r2[0], r2[1]); g.lineTo(l2[0], l2[1]); g.fill();
+      if (s[2] > 14) { g.fillRect(s[0] - .8, Math.min(s[1], t[1]) - .8, 1.6, Math.abs(t[1] - s[1]) + 1.6); }
+    }
+    return;
+  }
+  const gap = pick.path === "dots" ? .55 : .95, move = now / 1000 * 1.3 % gap;
+  for (let d = PATH.all; d > .4; d -= gap) {
+    const at = d - gap + move; if (at < .4) continue;
+    const p = along(at); if (hidden(p.at)) continue; const a = fade(at);
+    if (pick.path === "dots") {
+      const s = pr(p.at[0], p.at[1] + .14, p.at[2]), px = Math.max(1.6, F * .085 / s[2]);
+      g.fillStyle = `rgba(${NAV},${.30 * a})`; g.fillRect(s[0] - px * 1.1, s[1] - px * 1.1, px * 2.2, px * 2.2);
+      g.fillStyle = `rgba(255,205,205,${a})`; g.fillRect(s[0] - px / 2, s[1] - px / 2, px, px);
+    } else {
+      const up = Math.abs(p.dir[1]) > .5, v = Math.hypot(p.dir[0], p.dir[2]) || 1, fx = p.dir[0] / v, fz = p.dir[2] / v;
+      const q = (f, s) => up ? pr(p.at[0] + s, p.at[1] + f, p.at[2] - .03) : pr(p.at[0] + fx * f + fz * s, p.at[1] + .04, p.at[2] + fz * f - fx * s);
+      const poly = [q(.34, 0), q(0, .34), q(-.18, .34), q(.14, 0), q(-.18, -.34), q(0, -.34)];
+      g.fillStyle = `rgba(${NAV},${.95 * a})`; g.strokeStyle = `rgba(90,20,24,${.55 * a})`; g.lineWidth = 1; g.beginPath(); poly.forEach((c, i) => i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1])); g.closePath(); g.fill(); if (F / poly[0][2] > 60) g.stroke();
+    }
+  }
+}
+
+/* ---- the direction strip at the top: 60 degrees to each side, names up to 45, the guide's name first and then the nearest; a name that would run into another is left out */
+const K = 230.4 / 60;
+function band(flags) {
+  const items = flags.map(f => ({ m: posOf(f.p), c: f.c, n: f.p.n, d: f.p.d, first: f.nav }));
+  if (deathShown() && pick.look !== "none" && pick.strip === "on") items.push({ m: DEATH, c: YELLOW, n: "죽은 자리", d: 148, first: 1, dia: 1 });
+  const used = []; let h = "";
+  items.sort((a, b) => (b.first || 0) - (a.first || 0) || a.d - b.d).forEach(o => {
+    const rel = Math.atan2(o.m[0], o.m[2]) * 180 / Math.PI, x = 640 + Math.max(-60, Math.min(60, rel)) * K, w = (o.n.length * 11 + String(num(o.d)).length * 7 + 18) / 2;
+    h += o.dia ? `<div class="dia" style="left:${x}px;top:22px;--c:rgb(${o.c})"></div>` : `<div class="flag" style="left:${x - 2}px;top:14px;--c:rgb(${o.c})"></div>`;
+    if (Math.abs(rel) > 45 || used.some(u => Math.abs(u[0] - x) < u[1] + w + 3)) return;
+    used.push([x, w]); h += `<div class="stag" style="left:${x}px;color:rgb(${o.c})">${o.n}<i>·</i>${num(o.d)}m</div>`;
+  });
+  return h;
+}
+
+/* ---- drawing */
+const DEATH = spot(446, 148, -58), shownPlaces = () => pick.toggle === "none" || pick.color === "none" ? [] : PLACES.map((p, i) => ({ ...p, i })).filter(p => p.on && p.i !== guide), deathShown = () => dead && !(pick.hide === "set" && setOff);
+const posOf = p => spot(p.at, p.d, (p.h || 0) + 1.5);
+let scene = "field";
+function go(id) { scene = id; draw(); renderSecs(); }
+function tick(now) { if (scene === "field" && pics.field.ok && pics.front.ok) world(now); requestAnimationFrame(tick); }
+function world(now) {
+  g.drawImage(pics.field, 0, 0);
+  if (deathShown()) pillar(DEATH, YELLOW, 1); g.drawImage(pics.front, 0, 0); if (deathShown()) pillar(DEATH, YELLOW, .34);
+  if (deathShown() && pick.look !== "none") { const s = pr(...DEATH); for (const [r, c] of [[8, "rgba(40,28,0,.8)"], [6, `rgb(${YELLOW})`]]) { g.fillStyle = c; g.beginPath(); g.moveTo(s[0], s[1] - r); g.lineTo(s[0] + r, s[1]); g.lineTo(s[0], s[1] + r); g.lineTo(s[0] - r, s[1]); g.fill(); } }
+  if (guide >= 0) path(now);
+}
+function draw() {
+  const field = scene === "field"; el("menu").style.display = field ? "none" : "block"; el("world").style.display = el("hud").style.display = field ? "block" : "none";
+  if (field) tags(); else { if (pics.menu.ok) g.drawImage(pics.menu, 0, 0); menu(); }
+  zones();
+}
+const tagHtml = (s, dy, color, text) => `<div class="tag" style="left:${s[0]}px;top:${s[1] - dy}px;color:rgb(${color})">${text}</div>`;
+function tags() {
+  let h = "";
+  if (deathShown() && pick.look !== "none" && pick.death !== "none") h += tagHtml(pr(...DEATH), 13, YELLOW, "죽은 자리" + (pick.death === "count" ? " <i>아이템 38개</i>" : "") + " <i>148m</i>" + (pick.death === "dist" ? "" : " 4:49"));
+  const flags = shownPlaces().map(p => ({ p, c: colorOf(p.i) })); if (guide >= 0) flags.push({ p: PLACES[guide], c: NAV, nav: 1 });
+  flags.forEach(({ p, c }) => { const s = pr(...posOf(p)); h += tagHtml(s, 6, c, `${p.n} ${num(p.d)}m`) + `<div class="flag" style="left:${s[0] - 2}px;top:${s[1] - 2}px;--c:rgb(${c})"></div>`; });
+  h += band(flags);
+  el("world").innerHTML = h;
+  const seen = pick.look !== "none", on = shownPlaces().map(p => p.n);
+  el("lbl").textContent = [seen && deathShown() ? "148칸 밖 땅속에서 죽은 뒤" : "", on.length ? `'${on.join("', '")}' 표시 중` : "", guide >= 0 ? `'${PLACES[guide].n}' 길 안내 중` : ""].filter(Boolean).join(" · ") || "아무 표시도 없음";
+}
+let ROWS = [];
+function menu() {
+  let y = 248, h = '<div class="t num mut" style="left:430px;top:132px">4 / 50 · 서버에 저장</div><div class="t num" style="left:266px;top:96px;color:#8d959d">1.1v</div>'; ROWS = [];
+  const xyz = p => `<span class="xyz">${p[0]} <b>${p[1]}</b> ${p[2]}</span>`;
+  if (dead && (pick.hide === "row" || pick.hide === "nav")) {
+    h += `<div class="t mut" style="left:350px;top:${y}px">죽은 자리</div>`; y += 30;
+    h += `<div class="row" style="top:${y}px"><span class="nm num" style="color:rgb(${YELLOW})">아이템 38개 · 4:49</span>${xyz([-146, 10, 902])}<div class="bs">${pick.hide === "nav" ? '<span class="btn" data-m="dn">길 안내</span>' : ""}<span class="btn" data-m="dh">숨기기</span></div></div>`;
+    ROWS.push({ k: "dead", y }); y += 50;
+  }
+  h += `<div class="t mut" style="left:350px;top:${y}px">저장한 좌표</div>`; y += 30;
+  PLACES.forEach((p, i) => {
+    const t = pick.toggle, on = p.on && t !== "none", nav = guide === i, c = colorOf(i);
+    h += `<div class="row${nav ? " guide" : ""}" style="top:${y}px;--c:rgb(${c})"><span class="nm">${p.n}</span>${xyz(p.p)}${nav && t !== "onoff" && t !== "switch" ? '<span class="st">안내 중</span>' : ""}<div class="bs">` +
+      (t === "btn" || t === "onoff" ? `<span class="btn num${on ? " on" : ""}" data-m="s${i}">${t === "btn" ? (on ? "숨기기" : "표시") : "표시 " + (on ? "ON" : "OFF")}</span>` : t === "switch" ? `<span class="sw${on ? " on" : ""}" data-m="s${i}">표시<u></u></span>` : "") +
+      `<span class="btn${nav ? " red" : ""}" data-m="g${i}">${nav ? "안내 끄기" : "길 안내"}</span><span class="btn" data-m="x">보내기</span><span class="btn" data-m="x">지우기</span></div></div>`;
+    ROWS.push({ k: i, y }); y += 44;
+  });
+  if (pick.hide === "set") { y += 8; h += `<div class="t mut" style="left:350px;top:${y}px">설정 › 화면 표시 탭에 생기는 줄</div>`; y += 30; h += `<div class="row" style="top:${y}px"><span class="nm">죽은 자리 기둥</span><div class="bs"><span class="btn${setOff ? "" : " on"}" data-m="set">${setOff ? "꺼짐" : "켜짐"}</span></div></div>`; ROWS.push({ k: "set", y }); y += 44; }
+  h += `<div class="t" style="left:350px;top:${y + 4}px;color:#878f97">친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.</div>`;
+  el("menu").innerHTML = h; el("lbl").textContent = "편들 메뉴 › 좌표 (버튼을 누르면 들판 장면에도 반영됨)";
+}
+function act(m) {
+  if (m[0] === "s" && m !== "set") { const p = PLACES[+m[1]]; p.on = !p.on; }
+  else if (m[0] === "g") guide = guide === +m[1] ? -1 : +m[1];
+  else if (m === "dh") { dead = false; flash("죽은 자리 기둥을 숨김. 3초 뒤 되돌림"); setTimeout(() => { dead = true; draw(); }, 3000); }
+  else if (m === "dn") flash("죽은 자리까지 길 안내를 켬. 도착하면 꺼짐");
+  else if (m === "set") setOff = !setOff;
+  else flash("지금과 같음");
+  draw();
+}
+
+/* ---- zones: c = candidates of that option, a = click, n = newly added part. x, y, w, h in screen pixels */
+const box = n => { const a = n.getBoundingClientRect(), b = el("game").getBoundingClientRect(); return { x: Math.round(a.left - b.left), y: Math.round(a.top - b.top), w: Math.round(a.width), h: Math.round(a.height) }; };
+function zones() {
+  const out = [], rel = (n, o) => out.push({ ...o, ...box(n) });
+  if (scene === "field") {
+    const d = pillarBox(DEATH), box1 = m => { const s = pr(...m); return { x: Math.min(1276, s[0] + 75) - 150, y: s[1] - 34, w: 150, h: 50 }; }, onStrip = (m, w) => ({ x: 640 + Math.max(-60, Math.min(60, Math.atan2(m[0], m[2]) * 180 / Math.PI)) * K - w / 2, y: 10, w, h: 44 });
+    const home = PLACES.map((p, i) => ({ ...p, i })).find(p => p.on && p.i !== guide) || PLACES[0];
+    out.push({ c: "look", ...d }, { c: "path", x: 600, y: 246, w: 190, h: 464 }, { c: "far", x: 792, y: 150, w: 230, h: 90 }, { c: "death", ...box1(DEATH) }, { c: "strip", ...onStrip(DEATH, 86) }, { c: "color", ...box1(posOf(home)) }, { c: "color", ...onStrip(posOf(home), 62) });
+    if (deathShown() && pick.look !== "none") { out.push({ n: 1, ...d }); if (pick.strip === "on") out.push({ n: 1, ...onStrip(DEATH, 86) }); }
+    shownPlaces().forEach(p => out.push({ n: 1, ...box1(posOf(p)) }, { n: 1, ...onStrip(posOf(p), 62) }));
+    if (guide >= 0 && pick.path !== "none" && pick.far === "go") out.push({ n: 1, x: 606, y: 178, w: 416, h: 534 });
+  } else {
+    document.querySelectorAll("#menu [data-m]").forEach(n => rel(n, { a: n.dataset.m }));
+    out.push({ a: "field", x: 1078, y: 96, w: 24, h: 24 });
+    ROWS.filter(r => typeof r.k === "number").forEach(r => out.push({ c: "toggle", x: 766, y: r.y + 2, w: 96, h: 36 }));
+    const d = ROWS.find(r => r.k === "dead" || r.k === "set"); out.push(d ? { c: "hide", x: 346, y: d.y - 4, w: 752, h: 48 } : { c: "hide", x: 350, y: 246, w: 744, h: 30 });
+    if (d) out.push({ n: 1, x: 350, y: d.y, w: 744, h: 40 });
+    if (pick.toggle !== "none") document.querySelectorAll('#menu [data-m^="s"]:not([data-m="set"])').forEach(n => rel(n, { n: 1 }));
+  }
+  el("zones").innerHTML = out.sort((a, b) => b.w * b.h - a.w * a.h).map(z => `<div class="z ${z.c ? "cand" : z.a ? "clk" : "new"}" ${z.c ? `data-c="${z.c}"` : ""} ${z.a ? `data-a="${z.a}"` : ""} style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px"></div>`).join("");
+}
+el("zones").addEventListener("click", e => {
+  const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.dataset && n.dataset.a); if (!hit) return;
+  const a = hit.dataset.a; if (a === "field") go("field"); else act(a);
+});
+document.fonts.ready.then(() => draw());
+
+
+/* ---- candidate tooltip: only while Shift is held; stays when the mouse moves onto it or Shift is let go */
+let shift = false, mouse = null, tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  if (!mouse) return;
+  const under = document.elementsFromPoint(...mouse); if (under.some(n => n.id === "ctip")) return;
+  const z = under.filter(n => n.dataset && n.dataset.c).sort((a, b) => a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight)[0];
+  if (!z || z.dataset.c === tipKey) return;
+  tipKey = z.dataset.c; tipHtml(); const t = el("ctip"); t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(mouse[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(mouse[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+function tipHtml() {
+  const it = OPTS[tipKey];
+  el("ctip").innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[tipKey] === o.id ? " cur" : ""}" data-k="${tipKey}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) { choose(o.dataset.k, o.dataset.id, false); tipHtml(); } });
+addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
+addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
+const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && e.target.tagName !== "TEXTAREA") setShift(true); });
+addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+addEventListener("blur", () => setShift(false));
+
+/* ---- side note */
+function choose(k, id, focus) {
+  pick[k] = id; save();
+  if (OPTS[k].scene && OPTS[k].scene !== scene) go(OPTS[k].scene);
+  draw();
+  renderNotes(); if (focus) { const a = document.querySelector(`textarea[data-k="${k}"][data-id="${id}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function grow(a) { a.style.height = "auto"; a.style.height = a.scrollHeight + 2 + "px"; }
+function renderSecs() { document.querySelectorAll(".sec").forEach(s => s.classList.toggle("on", s.dataset.s === scene)); }
+function renderNotes() {
+  let last = null, i = 0;
+  const top = el("list").scrollTop;
+  el("list").innerHTML = Object.entries(OPTS).map(([k, it]) => {
+    let head = ""; if (it.scene && it.scene !== last) { last = it.scene; head = `<div class="sec" data-s="${last}">${SCENES.find(s => s.id === last).name}</div>`; }
+    return head + `<div class="item"><h3>${++i}. ${it.title}</h3>` + it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><span class="n">${o.name}</span>${badges(o)}<div class="d">${o.desc}</div><textarea rows="1" data-k="${k}" data-id="${o.id}" placeholder="추가 의견 (선택)"></textarea></div>`).join("") + "</div>";
+  }).join("");
+  document.querySelectorAll(".orow textarea").forEach(a => { a.value = notes[a.dataset.k + "/" + a.dataset.id] || ""; if (a.offsetParent) grow(a); });
+  el("list").scrollTop = top; renderSecs();
+}
+el("list").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const s = e.target.closest(".sec"); if (s) { go(s.dataset.s); return; }
+  const o = e.target.closest(".orow"); if (o) choose(o.dataset.k, o.dataset.id, true);
+});
+el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.k + "/" + a.dataset.id] = a.value; grow(a); save(); });
+
+let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[좌표·죽은 자리 표시 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
+    return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+renderNotes(); go(scene); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
