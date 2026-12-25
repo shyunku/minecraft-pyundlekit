@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="doc-kind" content="mock">
 <meta name="doc-task" content="92">
-<meta name="doc-state" content="open">
-<title>관리자 페이지 로그 날짜 시안</title>
+<meta name="doc-state" content="fixed">
+<title>관리자 페이지 로그 날짜 시안 (확정)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The markup uses the admin page's own Tailwind classes. The block below is generated from this file by
      .local/admin-mock/build92.cjs (run it after using a class or an icon that is not here yet). -->
@@ -75,7 +75,7 @@ const ICONS = {"loader-circle":"<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>","x":"
 const OPTS = {
   date: { title: "로그에 날짜 보여 주기", tab: "관리·대시보드", view: "manage", list: [
     { id: "old", name: "시간만", old: 1, desc: "어제 것인지 오늘 것인지 알 수 없음" },
-    { id: "each", name: "줄마다 날짜와 시간", rec: 1, desc: "모든 줄이 12-25 09:31:31처럼 시작함. 한 줄만 복사해도 날짜가 같이 들어감. 줄이 6글자 길어짐" },
+    { id: "each", name: "줄마다 날짜와 시간", rec: 1, desc: "모든 줄이 26.12.25 09:31:31처럼 시작함. 한 줄만 복사해도 날짜가 같이 들어감. 줄이 9글자 길어짐" },
     { id: "split", name: "날짜 줄로 나누기", desc: "날짜가 바뀌는 곳에 \"12월 25일 금요일\" 줄이 들어가고, 위로 올려 봐도 그 날짜가 맨 위에 붙어 있음. 줄은 지금처럼 짧지만 복사하면 날짜가 빠짐" },
   ]},
   all: { title: "시안 전체", list: [
@@ -83,8 +83,8 @@ const OPTS = {
     { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
   ]},
 };
-const KEY = "pyundle-admin-log-date-1";
-let pick = { date: "each", theme: "blue", cards: "six", del: "menu", never: "blue", manage: "console", log: "filter", trades: "pair", records: "tab" }, notes = {};
+const KEY = "pyundle-admin-log-date-1-final";
+let pick = { date: "each", all: "ok", theme: "blue", cards: "six", del: "menu", never: "blue", manage: "console", log: "filter", trades: "pair", records: "tab" }, notes = {};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
 const el = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -132,7 +132,7 @@ const CMDS = [["difficulty", "서버 난이도를 바꿉니다"], ["effect", "�
 const LOG = [];
 (() => { const src = [["i", "Saving chunks for level 'world'"], ["j", "김민수 joined the game"], ["i", "[PyundleKit] minsu_kim joined with client mod 0.13.0"], ["c", "<김민수> 철 남는 사람?"], ["c", "<한유나> 나 두 세트 있음"], ["i", "minsu_kim issued server command: /파티 초대 한유나"], ["j", "가나다라마바사Abc joined the game"], ["w", "Can't keep up! Is the server overloaded? Running 2104ms or 42 ticks behind"], ["c", "<가나다라마바사Abc> 네더 갈 사람 구함"], ["i", "[PyundleKit] arena #0 opened for 2"], ["j", "박철수 left the game"], ["e", "Could not pass event PlayerMoveEvent to 예시플러그인 v1.0"], ["i", "Saved the game"], ["c", "<한유나> 집에 왔음"]];
   let s = 23 * 3600; for (let i = 0; i < 90; i++) { s += i === 79 ? 8 * 3600 + 1500 : 7 + i * 13 % 41; const x = src[i % src.length]; LOG.push({ s, k: x[0], t: x[1] }); } })();
-const DAY = [["12-24", "12월 24일 목요일"], ["12-25", "12월 25일 금요일"], ["12-26", "12월 26일 토요일"]], dayOf = l => Math.floor(l.s / 86400);
+const DAY = [["26.12.24", "12월 24일 목요일"], ["26.12.25", "12월 25일 금요일"], ["26.12.26", "12월 26일 토요일"]], dayOf = l => Math.floor(l.s / 86400);
 const clock = s => [s / 3600 % 24, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":");
 
 /* ================= state of the page ================= */
