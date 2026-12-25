@@ -4,8 +4,8 @@ export type LogKind = "chat" | "join" | "warn" | "error" | "info";
 export type LogFilter = "all" | "chat" | "join" | "warn";
 export type ShownLine = { index: number; kind: LogKind; prefix: string; text: string };
 
-// "[09:31:31] [Server thread/INFO]: message" in the log file, "[09:31:31 INFO]: message" on the console.
-const HEAD = /^\[(\d{2}:\d{2}:\d{2})(?:\] \[[^\]]*?\/| )(INFO|WARN|ERROR|FATAL|DEBUG)\]: ?(.*)$/;
+// "[26.12.25 09:31:31] [Server thread/INFO]: message": the backend puts the date in front of the log file's time.
+const HEAD = /^\[((?:\d{2}\.\d{2}\.\d{2} )?\d{2}:\d{2}:\d{2})(?:\] \[[^\]]*?\/| )(INFO|WARN|ERROR|FATAL|DEBUG)\]: ?(.*)$/;
 const CHAT = /^(\[Not Secure\] )?<[^>]+> /;
 const JOIN = / (joined the game|left the game)$| joined with client mod |^\S+ (lost connection|\(.*\) lost connection)|님이 (접속|퇴장|나갔)/;
 
