@@ -2,7 +2,10 @@ package dev.shyunku.pyundlekit.thirst;
 
 import dev.shyunku.pyundlekit.PyundleKitPlugin;
 import dev.shyunku.pyundlekit.achievement.AchievementService;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.UseRemainder;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -92,6 +95,10 @@ public final class ThirstService implements Listener {
         int rainTimer;
         long handReadyAt;
         long pressUsedUntil;
+        /** The bag slot where bottles from the stack in pileHand started a new pile, or -1. */
+        int pileSlot = -1;
+        int pileHand = -1;
+        boolean bottlePending;
         int sent = -1;
         int sentRelief = -1;
         Location last;
@@ -260,6 +267,9 @@ public final class ThirstService implements Listener {
         }
         pressUsed(player);
         ItemStack item = event.getItem();
+        if (leavesBottle(item)) {
+            gatherBottles(player, event.getHand());
+        }
         Integer custom = customThirst == null ? null : customThirst.apply(item);
         if (custom != null) {
             if (custom != 0) {
@@ -316,13 +326,7 @@ public final class ThirstService implements Listener {
     public void onFillBottle(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         if (event.getMaterial() == Material.GLASS_BOTTLE && event.getAction().isRightClick() && active(player)) {
-            // the last bottle of the held stack is filled in the hand
-            boolean inHand = event.getHand() == EquipmentSlot.HAND && event.getItem().getAmount() == 1;
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (player.isOnline() && active(player)) {
-                    normalizeWater(player, inHand);
-                }
-            });
+            gatherBottles(player, event.getHand());
         }
     }
 
@@ -488,7 +492,7 @@ public final class ThirstService implements Listener {
         } else {
             state.rainTimer = 0;
         }
-        normalizeWater(player, false);
+        normalizeWater(player, -1);
         if (tick % SYNC_INTERVAL_TICKS == 0) {
             save(player);
         }
@@ -718,10 +722,10 @@ public final class ThirstService implements Listener {
 
     /**
      * Water bottles stack up to waterStackSize: tag new ones and move them into the stacks the player already has.
-     * Only water: other potions keep their own stack size. The new ones move, the stacks stay where they are, except
-     * that a stack further right comes to the hand when the last held bottle was just filled there (inHand).
+     * Only water: other potions keep their own stack size. The new ones move, the stacks stay where they are.
+     * The bottle in the slot keep (-1: none) stays too, gatherLast decides about it.
      */
-    private void normalizeWater(Player player, boolean inHand) {
+    private void normalizeWater(Player player, int keep) {
         PlayerInventory inventory = player.getInventory();
         Set<Integer> fresh = new LinkedHashSet<>();
         for (int slot = 0; slot < inventory.getSize(); slot++) {
@@ -738,31 +742,96 @@ public final class ThirstService implements Listener {
             }
         }
         for (int slot : fresh) {
-            if (slot == OFF_HAND_SLOT) {
-                continue;
-            }
-            // the game's own order: the off hand, then the slots from the left
-            moveWater(inventory, slot, OFF_HAND_SLOT);
-            for (int other = 0; other < 36; other++) {
-                boolean toHand = inHand && slot == inventory.getHeldItemSlot() && other > slot;
-                moveWater(inventory, toHand ? other : slot, toHand ? slot : other);
+            if (slot != OFF_HAND_SLOT && slot != keep) {
+                moveToPiles(inventory, slot);
             }
         }
     }
 
-    /** Moves as many bottles as fit from one slot onto the same bottles in another. */
-    private void moveWater(PlayerInventory inventory, int from, int to) {
+    /** Drinks that stack and leave a glass bottle: water, boiled water, our own drinks, honey. */
+    private static boolean leavesBottle(ItemStack item) {
+        UseRemainder remainder = item.getData(DataComponentTypes.USE_REMAINDER);
+        return item.getMaxStackSize() > 1 && remainder != null && remainder.transformInto().getType() == Material.GLASS_BOTTLE;
+    }
+
+    /**
+     * A bottle of the held stack is about to be filled or drunk. The game puts the result into the bag, but leaves
+     * the last one in the hand, apart from the others: right after it, gather them in one slot (#91).
+     */
+    private void gatherBottles(Player player, EquipmentSlot hand) {
+        State state = state(player);
+        PlayerInventory inventory = player.getInventory();
+        int held = hand == EquipmentSlot.OFF_HAND ? OFF_HAND_SLOT : inventory.getHeldItemSlot();
+        ItemStack used = inventory.getItem(held);
+        if (state.bottlePending || used == null) {
+            return;
+        }
+        state.bottlePending = true;
+        ItemStack before = used.clone();
+        Set<Integer> empty = new HashSet<>();
+        for (int slot = 0; slot < 36; slot++) {
+            if (inventory.getItem(slot) == null) {
+                empty.add(slot);
+            }
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            state.bottlePending = false;
+            if (!player.isOnline() || !active(player)) {
+                return;
+            }
+            boolean last = before.getAmount() == 1;
+            normalizeWater(player, last ? held : -1);
+            if (last) {
+                ItemStack now = inventory.getItem(held);
+                if (now != null && !now.isSimilar(before)) {
+                    gatherLast(inventory, state, held);
+                }
+                return;
+            }
+            for (int slot : empty) {
+                ItemStack item = inventory.getItem(slot);
+                if (item != null && item.getAmount() == 1 && (item.getType() == Material.GLASS_BOTTLE || isPlainWater(item))) {
+                    state.pileSlot = slot;
+                    state.pileHand = held;
+                }
+            }
+        });
+    }
+
+    /** The last bottle: a pile this stack started comes to the hand, otherwise the bottle goes to a pile from before. */
+    private void gatherLast(PlayerInventory inventory, State state, int held) {
+        if (state.pileHand == held) {
+            state.pileHand = -1;
+            if (moveBottles(inventory, state.pileSlot, held)) {
+                return;
+            }
+        }
+        moveToPiles(inventory, held);
+    }
+
+    /** Onto the same bottles elsewhere, in the game's own order: the off hand, then the slots from the left. */
+    private static void moveToPiles(PlayerInventory inventory, int slot) {
+        moveBottles(inventory, slot, OFF_HAND_SLOT);
+        for (int other = 0; other < 36; other++) {
+            moveBottles(inventory, slot, other);
+        }
+    }
+
+    /** Moves as many bottles as fit from one slot onto the same bottles in another; false when none could move. */
+    private static boolean moveBottles(PlayerInventory inventory, int from, int to) {
         ItemStack item = inventory.getItem(from);
         ItemStack into = inventory.getItem(to);
         if (from == to || item == null || into == null || !into.isSimilar(item)) {
-            return;
+            return false;
         }
-        int moved = Math.min(settings.waterStackSize - into.getAmount(), item.getAmount());
-        if (moved > 0) {
-            into.setAmount(into.getAmount() + moved);
-            item.setAmount(item.getAmount() - moved);
-            inventory.setItem(to, into);
-            inventory.setItem(from, item.getAmount() > 0 ? item : null);
+        int moved = Math.min(into.getMaxStackSize() - into.getAmount(), item.getAmount());
+        if (moved <= 0) {
+            return false;
         }
+        into.setAmount(into.getAmount() + moved);
+        item.setAmount(item.getAmount() - moved);
+        inventory.setItem(to, into);
+        inventory.setItem(from, item.getAmount() > 0 ? item : null);
+        return true;
     }
 }
