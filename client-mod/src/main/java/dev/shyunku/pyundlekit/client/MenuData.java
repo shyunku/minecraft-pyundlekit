@@ -78,12 +78,17 @@ public record MenuData(
                          long voteAt, boolean hide, String req) {
     }
 
-    public record Waypoint(long id, String name, int x, int y, int z, String from) {
+    /** shown: kept on screen by its owner (1.1). */
+    public record Waypoint(long id, String name, int x, int y, int z, String from, boolean shown) {
     }
 
-    public record Social(int rep, int dislikesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints,
+    /** Where I died, while what I dropped is left. left: ticks until the first of it is gone; here: in the world I am in. */
+    public record Death(long id, int x, int y, int z, int items, int left, boolean shown, String world, boolean here) {
+    }
+
+    public record Social(int rep, int dislikesLeft, List<Person> friends, List<Person> met, List<Waypoint> waypoints, List<Death> deaths,
                          int waypointMax, List<Waypoint> received, long nav, List<ItemView> inbox, Party party) {
-        static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of(), Party.EMPTY);
+        static final Social EMPTY = new Social(0, 0, List.of(), List.of(), List.of(), List.of(), 50, List.of(), 0L, List.of(), Party.EMPTY);
     }
 
     /**
@@ -225,12 +230,18 @@ public record MenuData(
         for (JsonElement element : array(social, "waypoints")) {
             waypoints.add(waypoint(element.getAsJsonObject()));
         }
+        List<Death> deaths = new ArrayList<>();
+        for (JsonElement element : array(social, "deaths")) {
+            JsonObject item = element.getAsJsonObject();
+            deaths.add(new Death(lng(item, "id"), floor(item, "x"), floor(item, "y"), floor(item, "z"), integer(item, "c"), integer(item, "left"),
+                item.get("on").getAsBoolean(), str(item, "world"), item.get("here").getAsBoolean()));
+        }
         List<Waypoint> received = new ArrayList<>();
         for (JsonElement element : array(social, "received")) {
             received.add(waypoint(element.getAsJsonObject()));
         }
         return new Social(integer(social, "rep"), social.has("dislikesLeft") ? integer(social, "dislikesLeft") : 3, people(social, "friends"), people(social, "met"),
-            waypoints, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"),
+            waypoints, deaths, social.has("waypointMax") ? integer(social, "waypointMax") : 50, received, lng(social, "nav"), items(social, "inbox"),
             social.has("party") ? parseParty(social.getAsJsonObject("party")) : Party.EMPTY);
     }
 
@@ -262,7 +273,12 @@ public record MenuData(
     }
 
     private static Waypoint waypoint(JsonObject item) {
-        return new Waypoint(lng(item, "id"), str(item, "n"), integer(item, "x"), integer(item, "y"), integer(item, "z"), str(item, "from"));
+        return new Waypoint(lng(item, "id"), str(item, "n"), integer(item, "x"), integer(item, "y"), integer(item, "z"), str(item, "from"),
+            item.has("on") && item.get("on").getAsBoolean());
+    }
+
+    private static int floor(JsonObject item, String key) {
+        return (int) Math.floor(item.get(key).getAsDouble());
     }
 
     static List<ItemView> items(JsonObject object, String key) {

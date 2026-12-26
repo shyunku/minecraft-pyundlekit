@@ -230,6 +230,9 @@ public final class PyundleMenuScreen extends Screen {
         var focused = getFocused();
         String focus = focused == null ? null
             : focused == nameBox ? "name"
+            : focused == placeBoxes[0] ? "x"
+            : focused == placeBoxes[1] ? "y"
+            : focused == placeBoxes[2] ? "z"
             : focused == searchBox ? "search"
             : focused == noticeBox ? "notice" : null;
         rebuildWidgets();
@@ -239,6 +242,9 @@ public final class PyundleMenuScreen extends Screen {
         }
         EditBox again = focus == null ? null : switch (focus) {
             case "name" -> nameBox;
+            case "x" -> placeBoxes[0];
+            case "y" -> placeBoxes[1];
+            case "z" -> placeBoxes[2];
             case "search" -> searchBox;
             default -> noticeBox;
         };
@@ -1244,13 +1250,28 @@ public final class PyundleMenuScreen extends Screen {
     private EditBox nameBox;
 
     private void initWaypoints(int cx, int cy, int cw) {
-        int boxW = Math.min(120, cw - 140);
-        nameBox = new ComposingBox(ui, cx + cw - boxW - 70, cy + 30, Math.max(60, boxW), 16, Component.literal("이름"));
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            EditBox box = new EditBox(ui, cx + PLACE_X[i] + 9, cy + 30, PLACE_W[i], 16, Component.literal("XYZ".substring(i, i + 1)));
+            box.setMaxLength(12);
+            box.setTextShadow(false);
+            box.setValue(placeDraft[i]);
+            box.setResponder(value -> placeDraft[n] = value);
+            box.visible = dialog == null;
+            placeBoxes[i] = box;
+            addRenderableWidget(box);
+            scrollingWidgets.put(box, cy + 30);
+        }
+        boolean wide = saveCardHeight(cw) == 38;
+        int left = wide ? NAME_X : PLACE_X[0];
+        int nameY = wide ? cy + 30 : cy + 50;
+        nameBox = new ComposingBox(ui, cx + left, nameY, cw - left - buttonWidth("저장") - 10, 16, Component.literal("이름"));
         nameBox.setMaxLength(24);
+        nameBox.setTextShadow(false);
         nameBox.setHint(Component.literal("이름 (비우면 새 좌표 N)"));
         nameBox.visible = dialog == null;
         addRenderableWidget(nameBox);
-        scrollingWidgets.put(nameBox, cy + 30);
+        scrollingWidgets.put(nameBox, nameY);
     }
 
     private void initTrade(int cx, int cy, int cw) {
@@ -1610,30 +1631,51 @@ public final class PyundleMenuScreen extends Screen {
         g.text(ui, social.waypoints().size() + " / " + social.waypointMax() + " · 서버에 저장", x + ui.width("좌표 저장") + 6, y, MUTED, false);
         y += 14;
 
-        // current position
-        card(g, x, y, w, 38);
-        g.text(ui, "지금 내 위치", x + 6, y + 4, MUTED, false);
-        var player = minecraft.player;
-        boolean overworld = minecraft.level != null && minecraft.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
-        if (player != null) {
-            var pos = player.blockPosition();
-            coords(g, x + 6, y + 18, pos.getX(), pos.getY(), pos.getZ(), TEXT);
-        }
-        boolean full = social.waypoints().size() >= social.waypointMax();
-        button(g, "이 위치 저장", x + w - 66, y + 16, mouseX, mouseY, overworld && !full, 0, false, () -> {
-            sendAction("wp", "save", "name", nameBox == null ? "" : nameBox.getValue(), "coords");
-            if (nameBox != null) {
-                // without the focus for a moment, so a syllable still being written does not come into the empty box
-                var focused = getFocused();
-                setFocused(null);
-                nameBox.setValue("");
-                setFocused(focused);
+        // the place to save: where I stand, or typed over it
+        followPlayer();
+        int cardH = saveCardHeight(w);
+        card(g, x, y, w, cardH);
+        String wrong = placeError();
+        g.text(ui, "저장할 위치", x + 6, y + 4, MUTED, false);
+        g.text(ui, wrong != null ? wrong : placeAt == null ? "오버월드 좌표를 적어 주세요" : placeTyped() ? "직접 적은 위치" : "지금 내 위치",
+            x + 6 + ui.width("저장할 위치") + 6, y + 4, wrong != null ? RED : DIM, false);
+        for (int i = 0; i < 3; i++) {
+            g.text(ui, "XYZ".substring(i, i + 1), x + PLACE_X[i], y + 20, MUTED, false);
+            if (placeBoxes[i] != null && placeBoxes[i].visible && !placeDraft[i].isBlank() && placeWrong(i)) {
+                g.outline(placeBoxes[i].getX() - 1, placeBoxes[i].getY() - 1, placeBoxes[i].getWidth() + 2, placeBoxes[i].getHeight() + 2, RED);
             }
-        });
-        if (!overworld) {
-            g.text(ui, "네더·엔드는 저장 안 됨", x + 6 + 110, y + 4, DIM, false);
         }
-        y += 44;
+        if (placeAt != null && placeTyped()) {
+            button(g, "내 위치로", x + PLACE_X[2] + 58, y + 17, mouseX, mouseY, true, 0, false, () -> fillPlace(placeAt));
+        }
+        button(g, "저장", x + w - 6 - buttonWidth("저장"), y + cardH - 21, mouseX, mouseY, canSavePlace(), 0, false, this::savePlace);
+        y += cardH + 6;
+
+        int widest = 0;
+        for (MenuData.Waypoint point : social.waypoints()) {
+            widest = Math.max(widest, coordsWidth(point.x(), point.y(), point.z()));
+        }
+        for (MenuData.Death death : social.deaths()) {
+            widest = Math.max(widest, coordsWidth(death.x(), death.y(), death.z()));
+        }
+        if (!social.deaths().isEmpty()) {
+            g.text(ui, "사망 지점", x, y, MUTED, false);
+            y += 12;
+            for (MenuData.Death death : social.deaths()) {
+                int left = death.left();
+                int items = death.items();
+                // what the server says twice a second is newer than the menu
+                for (SocialHud.Death live : SocialHud.deaths()) {
+                    if (live.id() == death.id()) {
+                        left = live.left();
+                        items = live.items();
+                    }
+                }
+                y = placeRow(g, x, y, w, widest, mouseX, mouseY, -death.id(), "아이템 " + items + "개 · " + SocialHud.clock(left), SocialHud.DEATH_COLOR,
+                    death.x(), death.y(), death.z(), death.here() ? "" : death.world(), death.shown(), SocialHud.DEATH_COLOR);
+            }
+            y += 3;
+        }
 
         g.text(ui, "저장한 좌표", x, y, MUTED, false);
         y += 12;
@@ -1642,24 +1684,9 @@ public final class PyundleMenuScreen extends Screen {
             y += 14;
         }
         for (MenuData.Waypoint point : social.waypoints()) {
-            boolean guiding = social.nav() == point.id();
-            card(g, x, y, w, ROW_H - 2);
-            if (guiding) {
-                g.outline(x, y, w, ROW_H - 2, RED);
-            }
-            int left = buttonsRight(g, x + w - 4, y + 3, mouseX, mouseY,
-                guiding ? "안내 끄기" : "길 안내", true, guiding ? RED : 0,
-                (Runnable) () -> sendAction("wp", "nav", "id", guiding ? 0L : point.id(), "coords"),
-                "보내기", !social.friends().isEmpty(), 0, (Runnable) () -> openDialog("send:" + point.id()),
-                "지우기", true, 0, (Runnable) () -> openDialog("wpdel:" + point.id()));
-            int nameW = Math.max(40, Math.min(110, left - x - 140));
-            g.text(ui, fit(point.name(), nameW), x + 6, y + 6, TEXT, false);
-            int end = coords(g, x + 10 + nameW, y + 6, point.x(), point.y(), point.z(), MUTED);
-            if (guiding && end + 4 + ui.width("안내 중") < left) {
-                g.text(ui, "안내 중", end + 6, y + 6, RED, false);
-            }
-            y += ROW_H;
+            y = placeRow(g, x, y, w, widest, mouseX, mouseY, point.id(), point.name(), TEXT, point.x(), point.y(), point.z(), "", point.shown(), SocialHud.SHOWN_COLOR);
         }
+        boolean full = social.waypoints().size() >= social.waypointMax();
 
         if (!social.received().isEmpty()) {
             y += 4;
@@ -1680,6 +1707,192 @@ public final class PyundleMenuScreen extends Screen {
         y += 4;
         g.text(ui, fit("친구에게만 보낼 수 있음. 네더·엔드 좌표는 저장·보내기 안 됨.", w), x, y, DIM, false);
         return y + 12;
+    }
+
+    /** One coordinate with its switches; a place of death has its number below zero and nothing to send or delete. */
+    private int placeRow(GuiGraphicsExtractor g, int x, int y, int w, int widest, int mouseX, int mouseY, long id, String name, int nameColor,
+                         int bx, int by, int bz, String world, boolean shown, int shownColor) {
+        boolean guiding = data.social().nav() == id;
+        int icons = 2 * ICON_W + 3;
+        int right = x + w - 4 - icons - 7;
+        int guideX = right - switchWidth("안내");
+        int showX = guideX - 7 - switchWidth("표시");
+        // too narrow for the name (all of it for a place of death: the time left is at its end) and the numbers side by side:
+        // the numbers go under the name
+        boolean tight = showX - x - 14 - widest < (id < 0 ? ui.width(name) : 44);
+        int rowH = tight ? ROW_H + 10 : ROW_H;
+        card(g, x, y, w, rowH - 2);
+        if (guiding) {
+            g.outline(x, y, w, rowH - 2, RED);
+        }
+        int nameW = tight ? showX - x - 12 : Math.min(110, showX - x - 14 - widest);
+        g.text(ui, fit(name, nameW), x + 6, y + 6, nameColor, false);
+        int end = coords(g, tight ? x + 6 : x + 10 + nameW, tight ? y + 17 : y + 6, bx, by, bz, MUTED);
+        if (!world.isEmpty() && end + 6 + ui.width(world) < (tight ? x + w : showX)) {
+            g.text(ui, world, end + 6, tight ? y + 17 : y + 6, DIM, false);
+        }
+        // the guide shows the place anyway: its switch rests meanwhile and keeps its setting
+        toggleSwitch(g, "표시", showX, y + 2, shown, !guiding, shownColor, mouseX, mouseY, () -> showPlace(id, !shown));
+        toggleSwitch(g, "안내", guideX, y + 2, guiding, true, RED, mouseX, mouseY, () -> sendAction("wp", "nav", "id", guiding ? 0L : id, "coords"));
+        if (id > 0) {
+            boolean friends = !data.social().friends().isEmpty();
+            iconButton(g, SEND_ICON, 15, friends ? "친구에게 보내기" : "보낼 친구가 없음", x + w - 4 - icons, y + 2, mouseX, mouseY, friends, () -> openDialog("send:" + id));
+            iconButton(g, DELETE_ICON, 18, "지우기", x + w - 4 - ICON_W, y + 2, mouseX, mouseY, true, () -> openDialog("wpdel:" + id));
+        }
+        return y + rowH;
+    }
+
+    private static final int ICON_W = 18;
+    private static final net.minecraft.resources.Identifier SEND_ICON = net.minecraft.resources.Identifier.withDefaultNamespace("friends/send_request");
+    private static final net.minecraft.resources.Identifier DELETE_ICON = net.minecraft.resources.Identifier.withDefaultNamespace("friends/reject");
+
+    private void iconButton(GuiGraphicsExtractor g, net.minecraft.resources.Identifier icon, int size, String tip, int x, int y, int mouseX, int mouseY,
+                            boolean enabled, Runnable action) {
+        boolean hover = inside(mouseX, mouseY, x, y, ICON_W, 16) && dialog == null;
+        g.fill(x, y, x + ICON_W, y + 16, !enabled ? 0x12FFFFFF : hover ? 0x47FFFFFF : 0x26FFFFFF);
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, x + (ICON_W - size) / 2, y + (16 - size) / 2, size, size, enabled ? 0xFFFFFFFF : 0x60FFFFFF);
+        if (hover) {
+            g.setTooltipForNextFrame(ui, Component.literal(tip), mouseX, mouseY);
+        }
+        if (enabled) {
+            hits.add(new Hit(x, y, ICON_W, 16, event -> action.run()));
+        }
+    }
+
+    private int switchWidth(String label) {
+        return ui.width(label) + 4 + 18;
+    }
+
+    /** A word and a switch that is on to the right. */
+    private void toggleSwitch(GuiGraphicsExtractor g, String label, int x, int y, boolean on, boolean enabled, int color, int mouseX, int mouseY, Runnable action) {
+        int w = switchWidth(label);
+        boolean hover = enabled && inside(mouseX, mouseY, x, y, w, 16) && dialog == null;
+        g.text(ui, label, x, y + 4, !enabled ? 0xFF6B7279 : on ? color : hover ? TEXT : MUTED, false);
+        int sx = x + w - 18;
+        g.fill(sx, y + 4, sx + 18, y + 13, 0xFF11141A);
+        g.outline(sx, y + 4, 18, 9, !enabled ? 0xFF3D444C : on ? color : hover ? 0xFF8D959D : 0xFF59616A);
+        int knob = sx + (on ? 10 : 2);
+        g.fill(knob, y + 6, knob + 6, y + 11, !enabled ? 0xFF4D555D : on ? color : 0xFF8D959D);
+        if (enabled) {
+            hits.add(new Hit(x, y, w, 16, event -> action.run()));
+        }
+    }
+
+    private void showPlace(long id, boolean on) {
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "wp");
+        message.addProperty("a", "show");
+        message.addProperty("id", id);
+        message.addProperty("on", on);
+        message.addProperty("refresh", "coords");
+        PyundleKitClient.send(message);
+    }
+
+    // ----- the place to save
+
+    /** Height of the overworld, and how far out a block can be: the same as the server takes. */
+    private static final int LOWEST = -64;
+    private static final int HIGHEST = 319;
+    private static final int FURTHEST = 29_999_983;
+    /** Where the letters X, Y and Z stand on the card; each box is 9 further. */
+    private static final int[] PLACE_X = {6, 63, 108};
+    private static final int[] PLACE_W = {43, 31, 43};
+    private static final int NAME_X = 214;
+
+    private final EditBox[] placeBoxes = new EditBox[3];
+    private final String[] placeDraft = {"", "", ""};
+    /** The block the boxes were filled from last; null in the nether and the end, where they start empty. */
+    private net.minecraft.core.BlockPos placeAt;
+
+    /** On a narrow menu the name goes under the numbers. */
+    private int saveCardHeight(int w) {
+        return w - NAME_X - buttonWidth("저장") - 10 >= 70 ? 38 : 58;
+    }
+
+    /** Whenever the player gets to another block the boxes show that one, also after something was typed (owner 2026-12-26). */
+    private void followPlayer() {
+        boolean overworld = minecraft.level != null && minecraft.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        if (minecraft.player == null || !overworld) {
+            placeAt = null;
+            return;
+        }
+        var now = minecraft.player.blockPosition();
+        if (!now.equals(placeAt)) {
+            placeAt = now;
+            fillPlace(now);
+        }
+    }
+
+    private void fillPlace(net.minecraft.core.BlockPos at) {
+        String[] values = at == null ? new String[] {"", "", ""}
+            : new String[] {String.valueOf(at.getX()), String.valueOf(at.getY()), String.valueOf(at.getZ())};
+        for (int i = 0; i < 3; i++) {
+            placeDraft[i] = values[i];
+            if (placeBoxes[i] != null) {
+                placeBoxes[i].setValue(values[i]);
+            }
+        }
+    }
+
+    private boolean placeTyped() {
+        return !(placeDraft[0] + " " + placeDraft[1] + " " + placeDraft[2]).equals(placeAt.getX() + " " + placeAt.getY() + " " + placeAt.getZ());
+    }
+
+    private Integer placeNumber(int i) {
+        try {
+            return Integer.valueOf(placeDraft[i].trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private boolean placeWrong(int i) {
+        Integer n = placeNumber(i);
+        return n == null || (i == 1 ? n < LOWEST || n > HIGHEST : Math.abs((long) n) > FURTHEST);
+    }
+
+    /** What is wrong with the numbers, or null; three empty boxes are only not filled in yet. */
+    private String placeError() {
+        if (placeAt == null && (placeDraft[0] + placeDraft[1] + placeDraft[2]).isBlank()) {
+            return null;
+        }
+        for (int i = 0; i < 3; i++) {
+            if (placeNumber(i) == null) {
+                return "숫자로 적어 주세요";
+            }
+        }
+        return placeWrong(1) ? "Y는 -64부터 319까지입니다" : placeWrong(0) || placeWrong(2) ? "월드 밖입니다" : null;
+    }
+
+    private boolean canSavePlace() {
+        return !placeWrong(0) && !placeWrong(1) && !placeWrong(2) && data.social().waypoints().size() < data.social().waypointMax();
+    }
+
+    private void savePlace() {
+        if (!canSavePlace()) {
+            return;
+        }
+        JsonObject message = new JsonObject();
+        message.addProperty("t", "wp");
+        message.addProperty("a", "save");
+        message.addProperty("name", nameBox == null ? "" : nameBox.getValue());
+        for (int i = 0; i < 3; i++) {
+            message.addProperty("xyz".substring(i, i + 1), String.valueOf(placeNumber(i)));
+        }
+        message.addProperty("refresh", "coords");
+        PyundleKitClient.send(message);
+        if (nameBox != null) {
+            // without the focus for a moment, so a syllable still being written does not come into the empty box
+            var focused = getFocused();
+            setFocused(null);
+            nameBox.setValue("");
+            setFocused(focused);
+        }
+        fillPlace(placeAt);
+    }
+
+    private int coordsWidth(int bx, int by, int bz) {
+        return ui.width(number(bx)) + ui.width(String.valueOf(by)) + ui.width(number(bz)) + 10;
     }
 
     // ----- trade tab
@@ -2040,7 +2253,7 @@ public final class PyundleMenuScreen extends Screen {
         String version = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("pyundlekit")
             .map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("?");
         String[] parts = version.split("\\.");
-        return (parts.length >= 2 ? parts[0] + "." + parts[1] : version) + "v";
+        return (parts.length == 3 && parts[2].equals("0") ? parts[0] + "." + parts[1] : version) + "v";
     }
 
     // ---------------------------------------------------------------- input
@@ -2147,6 +2360,11 @@ public final class PyundleMenuScreen extends Screen {
         if (PyundleKitClient.isOpenMenuKey(event)
             && (!(getFocused() instanceof EditBox) || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_TAB)) {
             onClose();
+            return true;
+        }
+        if ("coords".equals(tab) && dialog == null && event.isConfirmation()
+            && (getFocused() == nameBox || java.util.Arrays.asList(placeBoxes).contains(getFocused()))) {
+            savePlace();
             return true;
         }
         // Esc on the ranking page goes back to the achievements list first.

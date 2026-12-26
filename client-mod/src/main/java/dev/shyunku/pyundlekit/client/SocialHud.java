@@ -19,8 +19,9 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 0.4.0 HUD: the compass strip at the top (friends and the guided waypoint on it), name markers over
- * friends within 1000 blocks, and the Shift aim menu next to the player the crosshair is on.
+ * 0.4.0 HUD: the compass strip at the top (friends, the guided waypoint, shown coordinates and the place of
+ * death on it), name markers over friends within 1000 blocks, flags over coordinates, and the Shift aim menu
+ * next to the player the crosshair is on.
  * The server pushes who is around ("people") every half second.
  */
 public final class SocialHud {
@@ -28,6 +29,10 @@ public final class SocialHud {
     private static final int MARKER_RANGE = 1000;
     private static final int[] COLORS = {0xFF7EE08F, 0xFF6CC4FF, 0xFFFFCF4D, 0xFFFF9BD2, 0xFFB79CFF, 0xFFFFA05A, 0xFF5AE0D0, 0xFFE0E05A};
     private static final int NAV_COLOR = 0xFFFF8A8A;
+    /** Coordinates their owner keeps on screen (#95). */
+    static final int SHOWN_COLOR = 0xFFA0F07C;
+    static final int DEATH_COLOR = 0xFFFFD652;
+    private static final String DEATH_NAME = "사망 지점";
 
     /** One other player as the server describes them. Position only for friends who show it to me. */
     public record Person(String uuid, String name, String rel, int rep, String req, boolean hide, boolean hasPos, double x, double y, double z) {
@@ -36,7 +41,12 @@ public final class SocialHud {
         }
     }
 
+    /** A guided or shown place. The guide to a place of death has that place's number below zero. */
     public record Nav(long id, String name, double x, double y, double z) {
+    }
+
+    /** A place where I died in this world (#93). left: ticks until the first item is gone. */
+    public record Death(long id, double x, double y, double z, int items, int left, boolean on) {
     }
 
     private static List<Person> people = List.of();
@@ -48,6 +58,9 @@ public final class SocialHud {
     private static final java.util.Map<String, double[]> track = new java.util.HashMap<>();
     private static final double PUSH_MILLIS = 500;
     private static Nav nav;
+    private static List<Nav> shown = List.of();
+    private static List<Death> deaths = List.of();
+    private static boolean bossFight;
     private static int myRep;
 
     // aim menu
@@ -109,6 +122,31 @@ public final class SocialHud {
         return nav;
     }
 
+    /** Coordinates kept on screen. */
+    public static List<Nav> shown() {
+        return shown;
+    }
+
+    public static List<Death> deaths() {
+        return deaths;
+    }
+
+    /** Whether I am in a boss fight, as the server sees it: no path then. Told while a guide is on. */
+    public static boolean bossFight() {
+        return bossFight;
+    }
+
+    /** A guide to a place of death shows it anyway, whatever its switch says. */
+    public static boolean seen(Death death) {
+        return death.on() || nav != null && nav.id() == -death.id();
+    }
+
+    /** Minutes and seconds of game ticks. */
+    static String clock(int ticks) {
+        int seconds = Math.max(0, ticks) / 20;
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
     public static List<Person> people() {
         return people;
     }
@@ -117,6 +155,9 @@ public final class SocialHud {
         people = List.of();
         titles = java.util.Map.of();
         nav = null;
+        shown = List.of();
+        deaths = List.of();
+        bossFight = false;
     }
 
     public static void handle(JsonObject message) {
@@ -151,10 +192,28 @@ public final class SocialHud {
         myRep = message.has("rep") ? message.get("rep").getAsInt() : 0;
         if (message.has("nav")) {
             JsonObject n = message.getAsJsonObject("nav");
-            nav = new Nav(n.get("id").getAsLong(), str(n, "n"), n.get("x").getAsInt() + 0.5, n.get("y").getAsInt(), n.get("z").getAsInt() + 0.5);
+            nav = new Nav(n.get("id").getAsLong(), str(n, "n"), n.get("x").getAsDouble(), n.get("y").getAsDouble(), n.get("z").getAsDouble());
         } else {
             nav = null;
         }
+        List<Nav> flags = new ArrayList<>();
+        if (message.has("show")) {
+            for (JsonElement element : message.getAsJsonArray("show")) {
+                JsonObject n = element.getAsJsonObject();
+                flags.add(new Nav(n.get("id").getAsLong(), str(n, "n"), n.get("x").getAsInt() + 0.5, n.get("y").getAsInt(), n.get("z").getAsInt() + 0.5));
+            }
+        }
+        shown = flags;
+        List<Death> places = new ArrayList<>();
+        if (message.has("dead")) {
+            for (JsonElement element : message.getAsJsonArray("dead")) {
+                JsonObject d = element.getAsJsonObject();
+                places.add(new Death(d.get("id").getAsLong(), d.get("x").getAsDouble(), d.get("y").getAsDouble(), d.get("z").getAsDouble(),
+                    d.get("c").getAsInt(), d.get("left").getAsInt(), d.get("on").getAsBoolean()));
+            }
+        }
+        deaths = places;
+        bossFight = message.has("boss");
     }
 
     /** Where a tracked player is drawn now: glide from the previous push to the latest over one push interval. */
@@ -424,18 +483,99 @@ public final class SocialHud {
                 fillF(g, p[0] - 1, p[1] - 0.5, 2, 2, dot | (color & 0xFFFFFF));
             }
         }
-        if (nav != null && ClientSettings.get().navFlag) {
-            Vec3 at = new Vec3(nav.x(), nav.y() + 1.5, nav.z());
-            int[] p = toScreen(client, g, at);
-            if (p != null) {
-                double d = at.distanceTo(eye);
-                String label = nav.name() + " " + distance(d) + "m";
-                int lw = font.width(label);
-                g.fill(p[0] - lw / 2 - 3, p[1] - 14, p[0] + lw / 2 + 3, p[1] - 3, 0x70000000);
-                g.text(font, label, p[0] - lw / 2, p[1] - 12, NAV_COLOR, false);
-                flag(g, p[0] - 1, p[1] - 1, NAV_COLOR);
+        // the guide's words keep their place, then the places of death, then the nearest
+        List<int[]> labels = new java.util.ArrayList<>();
+        if (guideFlag()) {
+            placeFlag(g, client, eye, nav, NAV_COLOR, labels);
+        }
+        for (Death death : deaths) {
+            if (seen(death)) {
+                deathMark(g, client, eye, death, labels);
             }
         }
+        List<Nav> nearest = new java.util.ArrayList<>(shown);
+        nearest.sort(java.util.Comparator.comparingDouble(place -> eye.distanceToSqr(place.x(), place.y(), place.z())));
+        for (Nav place : nearest) {
+            if (!guided(place)) {
+                placeFlag(g, client, eye, place, SHOWN_COLOR, labels);
+            }
+        }
+    }
+
+    /** The guide's flag; a place of death has its pillar instead. */
+    private static boolean guideFlag() {
+        return nav != null && nav.id() > 0 && ClientSettings.get().navFlag;
+    }
+
+    /** A shown coordinate the guide leads to has the guide's flag only. */
+    private static boolean guided(Nav place) {
+        return guideFlag() && nav.id() == place.id();
+    }
+
+    /** Finds room for words of this width: over the ones drawn before if they would lie on them. Returns their top. */
+    private static int room(List<int[]> labels, int left, int right, int top) {
+        for (int i = 0; i < labels.size(); i++) {
+            int[] other = labels.get(i);
+            if (left < other[1] && right > other[0] && Math.abs(top - other[2]) < 12) {
+                top = other[2] - 12;
+                i = -1;
+            }
+        }
+        labels.add(new int[] {left, right, top});
+        return top;
+    }
+
+    /** A flag at the place with its name and distance over it. labels: {left, right, top} of the words drawn before. */
+    private static void placeFlag(GuiGraphicsExtractor g, Minecraft client, Vec3 eye, Nav place, int color, List<int[]> labels) {
+        Vec3 at = new Vec3(place.x(), place.y() + 1.5, place.z());
+        int[] p = toScreen(client, g, at);
+        if (p == null) {
+            return;
+        }
+        String label = place.name() + " " + distance(at.distanceTo(eye)) + "m";
+        int lw = client.font.width(label);
+        int top = room(labels, p[0] - lw / 2 - 3, p[0] + lw / 2 + 3, p[1] - 14);
+        g.fill(p[0] - lw / 2 - 3, top, p[0] + lw / 2 + 3, top + 11, 0x70000000);
+        g.text(client.font, label, p[0] - lw / 2, top + 2, color, false);
+        flag(g, p[0] - 1, p[1] - 1, color);
+    }
+
+    /**
+     * A diamond where I died, with the distance and the time left over it. The pillar is drawn in the world (DeathPillar).
+     * Dying twice at one place puts the older one's words higher up.
+     */
+    private static void deathMark(GuiGraphicsExtractor g, Minecraft client, Vec3 eye, Death death, List<int[]> labels) {
+        Vec3 at = new Vec3(death.x(), death.y() + 0.3, death.z());
+        int[] p = toScreen(client, g, at);
+        if (p == null) {
+            return;
+        }
+        diamond(g, p[0], p[1], 8.5F, 11.5F);
+        String[] pieces = {DEATH_NAME + " ", distance(at.distanceTo(eye)) + "m ", clock(death.left())};
+        int lw = 0;
+        for (String piece : pieces) {
+            lw += client.font.width(piece);
+        }
+        int x = p[0] - lw / 2;
+        int top = room(labels, x - 3, x + lw + 3, p[1] - 18);
+        g.fill(x - 3, top, x + lw + 3, top + 11, 0x70000000);
+        for (int i = 0; i < pieces.length; i++) {
+            g.text(client.font, pieces[i], x, top + 2, i == 1 ? 0xFFD5DADE : DEATH_COLOR, false);
+            x += client.font.width(pieces[i]);
+        }
+    }
+
+    /** A yellow square on its corner with a dark rim; half the sides in quarter pixels. */
+    private static void diamond(GuiGraphicsExtractor g, double x, double y, float in, float out) {
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y);
+        g.pose().rotate((float) (Math.PI / 4));
+        g.pose().scale(0.125F, 0.125F);
+        int rim = Math.round(out * 2);
+        int half = Math.round(in * 2);
+        g.fill(-rim, -rim, rim, rim, 0xCC281C00);
+        g.fill(-half, -half, half, half, DEATH_COLOR);
+        g.pose().popMatrix();
     }
 
     /** True once the friend's player is loaded nearby and drawn, so the world shows them and the marker goes away. */
@@ -603,12 +743,41 @@ public final class SocialHud {
             String dist = distance(dist(person, eye)) + "m";
             tags.add(new Tag(groupX.get(i)[0], label, dist, colorOf(person.uuid()), tagWidth(font, label, dist), false, PartyHud.nameColor(person.uuid(), colorOf(person.uuid()))));
         }
-        boolean showNav = nav != null && ClientSettings.get().navFlag;
+        boolean showNav = guideFlag();
         if (showNav) {
             double rel = wrap(bearing(nav.x() - eye.x, nav.z() - eye.z) - head);
             if (Math.abs(rel) <= NAME_VIEW) {
                 String dist = distance(new Vec3(nav.x(), nav.y(), nav.z()).distanceTo(eye)) + "m";
                 tags.add(new Tag(center + rel * k, nav.name(), dist, NAV_COLOR, tagWidth(font, nav.name(), dist), true, NAV_COLOR));
+            }
+        }
+        // places of death, then shown coordinates, the nearest first: a name that would run into another is left out
+        List<Nav> marks = new ArrayList<>();
+        for (Death death : deaths) {
+            if (seen(death)) {
+                marks.add(new Nav(-death.id(), DEATH_NAME, death.x(), death.y(), death.z()));
+            }
+        }
+        for (Nav place : shown) {
+            if (!guided(place)) {
+                marks.add(place);
+            }
+        }
+        marks.sort(Comparator.comparing((Nav m) -> m.id() > 0).thenComparingDouble(m -> new Vec3(m.x(), m.y(), m.z()).distanceTo(eye)));
+        for (Nav mark : marks) {
+            double rel = wrap(bearing(mark.x() - eye.x, mark.z() - eye.z) - head);
+            if (Math.abs(rel) > NAME_VIEW) {
+                continue;
+            }
+            String dist = distance(new Vec3(mark.x(), mark.y(), mark.z()).distanceTo(eye)) + "m";
+            int color = mark.id() > 0 ? SHOWN_COLOR : DEATH_COLOR;
+            Tag tag = new Tag(center + rel * k, mark.name(), dist, color, tagWidth(font, mark.name(), dist), false, color);
+            boolean room = true;
+            for (Tag other : tags) {
+                room &= Math.abs(tag.x() - other.x()) >= (tag.w() + other.w()) / 2 + 1.5;
+            }
+            if (room) {
+                tags.add(tag);
             }
         }
 
@@ -653,6 +822,14 @@ public final class SocialHud {
         for (Person person : inside) {
             double rel = wrap(bearing(person.x() - eye.x, person.z() - eye.z) - head);
             downArrow(g, center + rel * k, top, colorOf(person.uuid()));
+        }
+        for (Nav mark : marks.reversed()) {
+            double x = center + Math.max(-SPAN, Math.min(SPAN, wrap(bearing(mark.x() - eye.x, mark.z() - eye.z) - head))) * k;
+            if (mark.id() > 0) {
+                flag(g, (int) Math.round(x) - 1, top + 3, SHOWN_COLOR);
+            } else {
+                diamond(g, x, top + 7, 9, 11);
+            }
         }
         int below = top + BH - 8;
         for (Tag tag : tags) {

@@ -338,14 +338,15 @@ public final class MenuScreenshotTest implements FabricClientGameTest {
             new MenuData.Person("00000000-0000-0000-0000-000000000007", "향단", 7, now - 4 * 86400_000L, true, "오버월드", 0, 0, false, "")
         );
         List<MenuData.Waypoint> waypoints = List.of(
-            new MenuData.Waypoint(1, "집", 120, 64, -340, ""),
-            new MenuData.Waypoint(2, "용암 호수", 1234, 12, -2210, ""),
-            new MenuData.Waypoint(3, "마을", -880, 70, 455, ""),
-            new MenuData.Waypoint(4, "새 좌표 4", 15, 102, 3021, "")
+            new MenuData.Waypoint(1, "집", 120, 64, -340, "", true),
+            new MenuData.Waypoint(2, "용암 호수", 1234, 12, -2210, "", false),
+            new MenuData.Waypoint(3, "마을", -880, 70, 455, "", false),
+            new MenuData.Waypoint(4, "새 좌표 4", 15, 102, 3021, "", false)
         );
-        List<MenuData.Waypoint> received = List.of(new MenuData.Waypoint(9, "다이아 광맥", -51, -58, 712, "길동"));
+        List<MenuData.Waypoint> received = List.of(new MenuData.Waypoint(9, "다이아 광맥", -51, -58, 712, "길동", false));
         List<MenuData.ItemView> inbox = List.of(item("iron_ingot", 32), item("diamond", 5), item("oak_log", 64), item("bread", 12));
-        return new MenuData.Social(14, 3, friends, met, waypoints, 50, received, 2, inbox, MenuData.Party.EMPTY);
+        return new MenuData.Social(14, 3, friends, met, waypoints,
+            List.of(new MenuData.Death(1, -146, 10, 902, 38, 5780, true, "오버월드", true), new MenuData.Death(2, 31, 40, -88, 3, 4000, false, "네더", false)), 50, received, 2, inbox, MenuData.Party.EMPTY);
     }
 
     private static MenuData.Market market(long now) {
