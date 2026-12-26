@@ -5,6 +5,15 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "1.1v",
+            List.of(
+                "§f죽으면 떨어뜨린 아이템이 남아 있는 동안 그 자리에 빛기둥이 섭니다. 나한테만 보입니다.",
+                "§f저장한 좌표가 화면에 계속 표시됩니다. 좌표마다 '표시' 스위치로 끌 수 있습니다.",
+                "§f길 안내를 켜면 가는 길이 바닥에 선으로 보입니다.",
+                "§f좌표를 저장할 때 X, Y, Z를 직접 적을 수 있습니다."
+            )
+        ),
+        new VersionNote(
             "1.0.1v",
             List.of(
                 "§f체력이 찰 때는 갈증이 줄지 않습니다.",
