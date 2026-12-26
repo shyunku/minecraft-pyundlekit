@@ -16,21 +16,21 @@ class PlacesRepositoryTest {
     Path folder;
 
     @Test
-    void aCoordinateIsHiddenUntilItsOwnerShowsIt() throws Exception {
+    void aCoordinateIsShownUntilItsOwnerHidesIt() throws Exception {
         try (SocialRepository repository = new SocialRepository(folder.resolve("social.sqlite3"))) {
             long home = repository.addWaypoint("a", "home", 1, 2, 3, 1);
-            assertEquals(Set.of(), repository.shownWaypoints("a"));
-            repository.showWaypoint("b", home, true);
-            assertEquals(Set.of(), repository.shownWaypoints("a"));
-            repository.showWaypoint("a", home, true);
+            assertEquals(Set.of(home), repository.shownWaypoints("a"));
+            repository.showWaypoint("b", home, false);
             assertEquals(Set.of(home), repository.shownWaypoints("a"));
             repository.showWaypoint("a", home, false);
             assertEquals(Set.of(), repository.shownWaypoints("a"));
+            repository.showWaypoint("a", home, true);
+            assertEquals(Set.of(home), repository.shownWaypoints("a"));
         }
     }
 
     @Test
-    void coordinatesOfAnOlderVersionStayAndAreHidden() throws Exception {
+    void coordinatesOfAnOlderVersionStayAndAreShownUntilHidden() throws Exception {
         Path file = folder.resolve("social.sqlite3");
         try (var old = DriverManager.getConnection("jdbc:sqlite:" + file); var statement = old.createStatement()) {
             statement.execute("CREATE TABLE waypoints (id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, name TEXT NOT NULL,"
@@ -40,7 +40,8 @@ class PlacesRepositoryTest {
         for (int start = 0; start < 2; start++) {
             try (SocialRepository repository = new SocialRepository(file)) {
                 assertEquals("home", repository.waypoints("a").getFirst().name());
-                assertEquals(Set.of(), repository.shownWaypoints("a"));
+                assertEquals(start == 0 ? Set.of(1L) : Set.of(), repository.shownWaypoints("a"));
+                repository.showWaypoint("a", 1, false);
             }
         }
     }

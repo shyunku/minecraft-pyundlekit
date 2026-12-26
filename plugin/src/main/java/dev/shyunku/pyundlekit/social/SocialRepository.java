@@ -61,7 +61,7 @@ public final class SocialRepository implements Closeable {
                     id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, name TEXT NOT NULL,
                     x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, created_at INTEGER NOT NULL)""");
             // 1.1: a coordinate its owner keeps on screen (flag and compass strip), apart from the guide
-            addColumn(statement, "waypoints", "shown", "INTEGER NOT NULL DEFAULT 0");
+            addColumn(statement, "waypoints", "shown", "INTEGER NOT NULL DEFAULT 1");
             // 1.1: where a player died, while anything they dropped there is left. stacks: JSON array of
             // {u item entity, n amount, left ticks until it is gone, cx, cz the chunk it was last in}
             statement.execute("""
@@ -424,7 +424,7 @@ public final class SocialRepository implements Closeable {
 
     public synchronized long addWaypoint(String player, String name, int x, int y, int z, long at) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-            "INSERT INTO waypoints(player, name, x, y, z, created_at) VALUES (?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+            "INSERT INTO waypoints(player, name, x, y, z, created_at, shown) VALUES (?, ?, ?, ?, ?, ?, 1)", Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, player);
             statement.setString(2, name);
             statement.setInt(3, x);

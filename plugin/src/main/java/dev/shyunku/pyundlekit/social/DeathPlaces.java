@@ -266,9 +266,27 @@ public final class DeathPlaces implements Listener {
         Item item = stack.entity;
         Location at = item.getLocation();
         stack.amount = item.getItemStack().getAmount();
-        stack.left = item.isUnlimitedLifetime() ? life(item.getWorld()) : Math.max(0, life(item.getWorld()) - item.getTicksLived());
+        stack.left = item.isUnlimitedLifetime() ? life(item.getWorld()) : Math.max(0, life(item.getWorld()) - age(item));
         stack.cx = at.getBlockX() >> 4;
         stack.cz = at.getBlockZ() >> 4;
+    }
+
+    private java.lang.reflect.Method ageOf;
+
+    /**
+     * The age an item goes by when it disappears. A stack that a fresher one joined counts from that one again, which
+     * getTicksLived does not tell.
+     */
+    private int age(Item item) {
+        try {
+            Object handle = item.getClass().getMethod("getHandle").invoke(item);
+            if (ageOf == null) {
+                ageOf = handle.getClass().getMethod("getAge");
+            }
+            return (int) ageOf.invoke(handle);
+        } catch (ReflectiveOperationException exception) {
+            return item.getTicksLived();
+        }
     }
 
     private int life(World world) {

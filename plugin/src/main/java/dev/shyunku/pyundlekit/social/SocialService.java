@@ -921,6 +921,8 @@ public final class SocialService implements Listener {
 
     private static final double ARRIVE_RADIUS = 5;
     private static final double ARRIVE_HEIGHT = 8;
+    /** This close across it is the same spot, whatever is between. */
+    private static final double ARRIVE_BESIDE = 1.5;
     /** Consecutive checks a player has been at their guide target. */
     private final Map<String, Integer> arriveHits = new HashMap<>();
 
@@ -955,8 +957,7 @@ public final class SocialService implements Listener {
         if (viewer.getWorld().getEnvironment() != World.Environment.NORMAL) {
             return null;
         }
-        Location at = viewer.getLocation();
-        if (reached(me, at, point.x() + 0.5, point.y(), point.z() + 0.5)) {
+        if (reached(me, viewer, point.x() + 0.5, point.y(), point.z() + 0.5)) {
             repository.setNavigation(me, null);
             arrived(viewer, point.name() == null || point.name().isBlank() ? point.x() + " " + point.y() + " " + point.z() : point.name());
             return null;
@@ -970,9 +971,13 @@ public final class SocialService implements Listener {
         return nav;
     }
 
-    /** Within 5 blocks across and 8 up or down, on two checks in a row so a flicker doesn't count. */
-    private boolean reached(String me, Location at, double x, double y, double z) {
-        if (Math.hypot(at.getX() - x, at.getZ() - z) > ARRIVE_RADIUS || Math.abs(at.getY() - y) > ARRIVE_HEIGHT) {
+    /**
+     * Within 5 blocks across and 8 up or down and no wall or floor between, on two checks in a row so a flicker doesn't
+     * count.
+     */
+    private boolean reached(String me, Player player, double x, double y, double z) {
+        Location at = player.getLocation();
+        if (Math.hypot(at.getX() - x, at.getZ() - z) > ARRIVE_RADIUS || Math.abs(at.getY() - y) > ARRIVE_HEIGHT || walled(player, x, y, z)) {
             arriveHits.remove(me);
             return false;
         }
@@ -980,6 +985,26 @@ public final class SocialService implements Listener {
             return false;
         }
         arriveHits.remove(me);
+        return true;
+    }
+
+    /** Whether something is between the player and a place that is still to be walked to. A buried place has only its distance. */
+    private static boolean walled(Player player, double x, double y, double z) {
+        World world = player.getWorld();
+        Location eye = player.getEyeLocation();
+        if (Math.hypot(eye.getX() - x, eye.getZ() - z) <= ARRIVE_BESIDE && Math.abs(player.getLocation().getY() - y) <= 2) {
+            return false;
+        }
+        if (!new Location(world, x, y, z).getBlock().isPassable()) {
+            return false;
+        }
+        for (double up : new double[] {0.5, 1.5}) {
+            org.bukkit.util.Vector way = new org.bukkit.util.Vector(x, y + up, z).subtract(eye.toVector());
+            double far = way.length();
+            if (far < 0.1 || world.rayTraceBlocks(eye, way, far, org.bukkit.FluidCollisionMode.NEVER, true) == null) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -993,7 +1018,7 @@ public final class SocialService implements Listener {
         if (!viewer.getWorld().equals(place.world()) || viewer.isDead()) {
             return null;
         }
-        if (reached(me, viewer.getLocation(), place.x(), place.y(), place.z())) {
+        if (reached(me, viewer, place.x(), place.y(), place.z())) {
             repository.setNavigation(me, null);
             arrived(viewer, DEATH_NAME);
             return null;
