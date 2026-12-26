@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="doc-kind" content="mock">
+<meta name="doc-task" content="96">
+<meta name="doc-state" content="open">
+<title>경로 애니메이션 시안</title>
+<meta name="claude:search" content="Interactive mock for a Minecraft client mod: light that flows along the guided path towards the destination. The reader picks the shape, speed and brightness of the moving light on a real game capture, leaves comments in the side note and copies the result as text.">
+<meta name="viewport" content="width=device-width">
+<style>
+  /* the pictures are captures of the real client (1280x720, GUI 2), kept in .local */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d10; color: #e9ecef; font: 14px/1.4 "Malgun Gothic", system-ui, sans-serif; display: flex; gap: 16px; padding: 16px; height: 100vh; overflow: hidden; }
+  .game { position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; background: #000; user-select: none; }
+  .game img, .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+  .game img.off { display: none; }
+  #bg { width: 1280px; height: 720px; }
+  #title { transition: opacity .5s; } #title.fade { opacity: 0; }
+  .lbl { position: absolute; right: 6px; bottom: 6px; z-index: 5; font: 12px "Malgun Gothic", sans-serif; color: #fff; background: rgba(0,0,0,.62); padding: 2px 8px; border-radius: 3px; pointer-events: none; }
+  .z { position: absolute; }
+  .z.clk { cursor: pointer; }
+  body.shift .z.clk { outline: 2px dashed #4da3ff; outline-offset: -1px; }
+  body.shift .z.cand { outline: 2px dashed #ffa24d; outline-offset: -1px; }
+  .z.new { display: none; box-shadow: 0 0 0 3px #7ee08f, 0 0 12px #7ee08f; pointer-events: none; }
+  body.shownew .z.new { display: block; }
+  .ctip { position: fixed; z-index: 20; background: #1b1e24; border: 1px solid #ffa24d; border-radius: 6px; padding: 6px; width: 350px; display: none; font-size: 13px; }
+  .ctip h4 { margin: 2px 6px 4px; font-size: 13px; color: #ffcf4d; }
+  .ctip .o { padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+  .ctip .o:hover { background: #2a2f38; } .ctip .o.cur { background: #34404f; } .ctip .o .d { color: #9aa3ab; font-size: 12px; }
+
+  .note { flex: 1; min-width: 330px; max-width: 520px; background: #16181c; border: 1px solid #2a2e35; border-radius: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+  .note-top { padding: 12px; border-bottom: 1px solid #2a2e35; }
+  .note-top button { width: 100%; padding: 8px; background: #ffcf4d; color: #222; border: 0; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+  .note-top p { margin: 8px 0 0; color: #9aa3ab; font-size: 12px; }
+  .note-list { flex: 1; overflow: auto; padding: 8px 12px; }
+  .sec { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; font-weight: 700; color: #ffcf4d; cursor: pointer; background: #22252b; border: 1px solid transparent; }
+  .sec:hover { border-color: #4a4f58; } .sec.on { border-color: #ffcf4d; }
+  .item { border: 1px solid #2a2e35; border-radius: 8px; padding: 8px; margin-bottom: 10px; background: #1b1e23; }
+  .item h3 { margin: 0 0 6px; font-size: 14px; }
+  .orow { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .orow:hover { background: #22262d; } .orow.sel { background: #2c3644; }
+  .orow .n { font-weight: 600; } .orow .d { color: #9aa3ab; font-size: 12px; }
+  .badge { font-size: 11px; padding: 0 5px; border-radius: 4px; margin-left: 5px; border: 1px solid; vertical-align: 1px; font-weight: 400; }
+  .b-old { color: #9aa3ab; border-color: #555; } .b-rec { color: #7ee08f; border-color: #3f7a4a; }
+  .orow textarea { display: none; width: 100%; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #333; border-radius: 4px; padding: 5px; font: inherit; font-size: 12px; resize: none; overflow: hidden; }
+  .orow.sel textarea { display: block; }
+  .note-bottom { padding: 10px 12px; border-top: 1px solid #2a2e35; font-size: 13px; }
+  .manual { padding: 8px 12px 12px; border-bottom: 1px solid #2a2e35; font-size: 12px; color: #ffcf4d; display: none; }
+  .manual textarea { width: 100%; height: 110px; margin-top: 6px; background: #111317; color: #e9ecef; border: 1px solid #ffcf4d; border-radius: 4px; padding: 6px; font: inherit; }
+  .toast { position: fixed; bottom: 28px; left: 656px; transform: translateX(-50%); background: #333; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; z-index: 30; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @font-face { font-family: ui; src: url("../../.local/marker-mock/web/noto.ttf"); }
+  @font-face { font-family: num; src: url("../../.local/marker-mock/web/oxa.ttf"); }
+  #world, #menu, #zones { position: absolute; inset: 0; }
+  #world { pointer-events: none; }
+  .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: 16px/22px num, ui, sans-serif; padding: 0 7px; background: rgba(0,0,0,.44); }
+  .tag i { font-style: normal; color: #d5dade; }
+  .flag { position: absolute; width: 2px; height: 16px; background: #fff; } .flag::after { content: ""; position: absolute; left: 2px; top: 0; width: 8px; height: 6px; background: var(--c, #ff8a8a); }
+  .dia { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: var(--c); box-shadow: 0 0 0 1px rgba(40,28,0,.8); }
+  .stag { position: absolute; top: 38px; transform: translateX(-50%); white-space: nowrap; font: 12px/16px num, ui, sans-serif; } .stag i { font-style: normal; margin: 0 2px; }
+  #menu { display: none; font: 17.3px/30px num, ui, sans-serif; color: #e9ecef; }
+  #menu .t { position: absolute; white-space: nowrap; } #menu .mut { color: #aeb6be; } #menu .num { font-family: num, ui; }
+  .row { position: absolute; left: 350px; width: 744px; height: 40px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 2px rgba(255,255,255,.07); }
+  .row.guide { box-shadow: inset 0 0 0 2px #ff8a8a; }
+  .row .nm { position: absolute; left: 12px; top: 5px; } .row .xyz { position: absolute; left: 240px; top: 5px; color: #aeb6be; word-spacing: 5px; } .row .xyz b { font-weight: 400; color: #878f97; }
+  .row .st { position: absolute; left: 360px; top: 5px; color: #ff8a8a; }
+  .row .bs { position: absolute; right: 8px; top: 0; height: 40px; display: flex; gap: 6px; align-items: center; }
+  .btn { height: 28px; padding: 0 10px; background: rgba(255,255,255,.15); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: rgba(255,255,255,.28); } .btn.red { color: #ff8a8a; box-shadow: inset 0 0 0 2px #ff8a8a; } .btn.on { color: var(--c, #7ee08f); box-shadow: inset 0 0 0 2px var(--c, #7ee08f); }
+  .sw { height: 32px; margin-right: 8px; display: flex; gap: 8px; align-items: center; cursor: pointer; color: #aeb6be; } .sw u { position: relative; width: 36px; height: 18px; background: #11141a; box-shadow: inset 0 0 0 2px #59616a; } .sw u::after { content: ""; position: absolute; left: 4px; top: 4px; width: 12px; height: 10px; background: #8d959d; }
+  .sw.on { color: var(--c); } .sw.on u { box-shadow: inset 0 0 0 2px var(--c); } .sw.on u::after { left: 20px; background: var(--c); }
+  .btn.ic { width: 36px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; } .btn.ic img { position: static; inset: auto; image-rendering: pixelated; flex: none; } .gap { visibility: hidden; display: flex; gap: 6px; }
+  .btn.cb { position: absolute; top: 200px; } .btn.off { opacity: .4; cursor: default; } .sub { margin-left: 8px; color: #878f97; } .sub.err { color: #ff8a8a; }
+  #menu input.mc { position: absolute; z-index: 3; top: 198px; height: 32px; box-sizing: border-box; margin: 0; padding: 0 7px; background: #000; border: 2px solid #a0a0a0; border-radius: 0; outline: none; color: #e0e0e0; font: 17.3px num, ui, sans-serif; }
+  #menu input.mc:focus { border-color: #fff; } #menu input.mc.bad { border-color: #ff8a8a; } #menu input.mc::placeholder { color: #6d6d6d; }
+  body.shift #menu input.mc { pointer-events: none; }
+  #uitip { display: none; position: absolute; z-index: 6; pointer-events: none; white-space: nowrap; padding: 3px 9px; font: 16px/22px num, ui, sans-serif; color: #fff; background: rgba(16,0,16,.94); box-shadow: inset 0 0 0 2px #2a0a5e; }
+  body.shift #uitip { display: none !important; }
+  .sw.off { color: #6b7279; cursor: default; } .sw.off u { box-shadow: inset 0 0 0 2px #3d444c; } .sw.off u::after { background: #4d555d; }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="bg" width="1280" height="720"></canvas>
+  <img id="hud" alt="">
+  <div id="world"></div>
+  <div id="zones"></div>
+  <div class="lbl" id="lbl"></div>
+</div>
+
+<div class="note">
+  <div class="note-top"><button id="copy">결과 복사</button>
+    <p>옵션을 누르면 왼쪽 화면이 바로 바뀜. Shift를 누르고 있으면 후보가 있는 곳(주황)이 보임.</p></div>
+  <div class="manual" id="manual">자동 복사가 막혔습니다. 아래 글을 직접 복사해 주세요 (Ctrl+C).<textarea id="manualText" readonly></textarea></div>
+  <div class="note-list" id="list"></div>
+  <div class="note-bottom"><label><input type="checkbox" id="showNew"> 새로 생기는 부분 표시</label></div>
+</div>
+<div class="ctip" id="ctip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const IMG = "../../.local/marker-mock/web/";
+const SCENES = [{ id: "field", name: "들판에서 본 모습" }];
+const OPTS = {
+  look: { title: "움직이는 빛의 모습", list: [
+    { id: "none", name: "움직임 없음", desc: "선만 있음", old: 1 },
+    { id: "wave", name: "부드러운 빛 물결", desc: "약 4블록 길이로 부드럽게 밝아졌다 어두워지는 빛이 10블록마다 흘러감", rec: 1 },
+    { id: "tail", name: "꼬리 달린 빛", desc: "앞이 가장 밝고 뒤로 6블록 정도 흐려지는 빛. 방향이 가장 뚜렷함" },
+    { id: "short", name: "짧은 빛 여러 개", desc: "1.5블록쯤 되는 짧은 빛이 4블록마다 촘촘히 흘러감" },
+  ]},
+  speed: { title: "흐르는 빠르기", list: [
+    { id: "none", name: "움직임 없음", desc: "선만 있음", old: 1 },
+    { id: "slow", name: "느리게", desc: "1초에 5블록. 걷는 것보다 조금 빠름" },
+    { id: "mid", name: "보통", desc: "1초에 9블록. 달려도 빛이 앞서감", rec: 1 },
+    { id: "fast", name: "빠르게", desc: "1초에 16블록" },
+  ]},
+  light: { title: "선과 빛의 밝기", list: [
+    { id: "none", name: "선 60%, 움직이는 빛 없음", desc: "선만 있음", old: 1 },
+    { id: "low", name: "선 30%, 빛 60%", desc: "선을 연하게 낮춤. 가장 밝은 곳이 지금 선의 밝기와 같음", rec: 1 },
+    { id: "mid", name: "선 45%, 빛 80%", desc: "선도 빛도 중간" },
+    { id: "high", name: "선 60%, 빛 95%", desc: "지금 선은 그대로 두고 빛만 더 밝음. 눈에 가장 잘 띔" },
+  ]},
+  all: { title: "시안 전체", list: [
+    { id: "ok", name: "이대로 확정", desc: "고른 대로 구현을 시작함" },
+    { id: "fix", name: "더 고칠 것 있음", desc: "고칠 점을 의견 칸에 적으면 시안을 다시 만듦" },
+  ]},
+};
+const KEY = "pyundle-flow-mock-1";
+let pick = { look: "wave", speed: "mid", light: "low" }, notes = {};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(pick, s.pick); notes = s.notes || {}; } } catch (e) {}
+const el = id => document.getElementById(id), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ pick, notes })); } catch (e) {} };
+const badges = o => (o.old ? '<span class="badge b-old">기존</span>' : "") + (o.rec ? '<span class="badge b-rec">추천</span>' : "");
+const pics = {}; ["field", "front"].forEach(n => { const i = pics[n] = new Image(); i.onload = () => { i.ok = true; }; i.src = IMG + n + ".webp"; });
+el("hud").src = IMG + "hud.webp";
+const g = el("bg").getContext("2d"), NAV = "255,138,138";
+
+/* ---- the camera of the capture: 70 degrees, looking 20.6 degrees down, eyes 1.62 over the ground */
+const F = 514, P = 20.6 * Math.PI / 180, C = Math.cos(P), S = Math.sin(P), EYE = 1.62;
+const view = (x, y, z) => [x, y * C + z * S, z * C - y * S], pr = (x, y, z) => { const v = view(x, y, z); return [640 + F * v[0] / v[2], 360 - F * v[1] / v[2], v[2]]; };
+function ground(sx, sy, level) { const a = (sx - 640) / F, b = (360 - sy) / F, dy = b * C - S, t = (level - EYE) / dy; return [a * t, level - EYE, (b * S + C) * t]; }
+function spot(sx, d, y) { const a = (sx - 640) / F, z = d / Math.hypot(1, a / C); return [a * z / C, y - EYE, z]; }
+
+/* ---- the path: over the edge, down one block, over the meadow, up the ledge and up the next one */
+const measure = out => { const len = [0]; for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(...out[i].map((v, k) => v - out[i - 1][k]))); return { pts: out, len, all: len[len.length - 1] }; };
+const WAY = (() => {
+  const out = [], leg = (level, pts) => pts.forEach(p => out.push(ground(p[0], p[1], level)));
+  leg(0, [[640, 712], [643, 560], [650, 470], [658, 402]]); const e = out[out.length - 1]; out.push([e[0], e[1] - 1, e[2] + .1]);
+  leg(-1, [[676, 372], [706, 326], [738, 290], [757, 273]]); let f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
+  leg(0, [[782, 229], [826, 229], [874, 225], [917, 219]]); f = out[out.length - 1]; out.push([f[0], f[1] + 1, f[2]]);
+  leg(1, [[938, 188], [972, 185], [1006, 183]]);
+  return measure(out);
+})();
+/** Behind the near edge the lower ground cannot be seen. */
+const hidden = p => p[1] < -EYE - .05 && p[2] < 6 && pr(...p)[1] > 399;
+
+/* ---- the line as in the game: lying on the ground, 0.13 blocks wide in the middle and 0.34 with its glow */
+const LINE = .065, GLOW = .17, STEP = .12;
+const flat = i => { const a = WAY.pts[i - 1], b = WAY.pts[i], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z); return l < .15 ? null : [x / l, z / l]; };
+const CUTS = (() => {
+  const out = [];
+  for (let i = 1; i < WAY.pts.length; i++) {
+    const a = WAY.pts[i - 1], b = WAY.pts[i], l = WAY.len[i] - WAY.len[i - 1], n = Math.max(1, Math.ceil(l / STEP)), dir = flat(i);
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const t = k / n, p = a.map((v, j) => v + (b[j] - v) * t), other = t === 0 ? i > 1 && flat(i - 1) : t === 1 && i < WAY.pts.length - 1 ? flat(i + 1) : null, away = Math.hypot(p[0], p[2]) || 1;
+      let side = dir ? [-dir[1], dir[0]] : [p[2] / away, -p[0] / away]; if (!dir && side[0] * -(flat(i - 1) || [0, 1])[1] + side[1] * (flat(i - 1) || [0, 1])[0] < 0) side = side.map(v => -v);
+      if (dir && other) { const m = [side[0] - other[1], side[1] + other[0]], q = m[0] * m[0] + m[1] * m[1]; if (q > .6) side = m.map(v => 2 * v / q); }
+      p[1] += .04; const s = pr(...p), half = Math.max(GLOW, 1.6 * s[2] / F * GLOW / LINE);
+      const at = w => { const c = pr(p[0] + side[0] * half * w, p[1], p[2] + side[1] * half * w); return [c[0], c[1]]; }, mid = LINE / GLOW;
+      out.push({ d: WAY.len[i - 1] + l * t, x: [at(-1), at(-mid), at(mid), at(1)], gone: hidden(p) });
+    }
+  }
+  return out;
+})();
+const SPEED = { slow: 5, mid: 9, fast: 16 }, LIGHT = { low: [.3, .6], mid: [.45, .8], high: [.6, .95] };
+const moving = () => pick.look !== "none" && pick.speed !== "none" && pick.light !== "none";
+/** How bright the light is this far along the way, 0 to 1. */
+function glow(d, now) {
+  const run = now / 1000 * (SPEED[pick.speed] || 0), mod = (v, m) => (v % m + m) % m;
+  if (pick.look === "tail") { const back = mod(run - d, 12); return back < 6 ? Math.pow(1 - back / 6, 1.6) : back > 11.6 ? (back - 11.6) / .4 : 0; }
+  const [gap, half] = pick.look === "short" ? [4, .75] : [10, 2.2], off = Math.abs(mod(d - run + gap / 2, gap) - gap / 2);
+  return off < half ? Math.pow(Math.cos(off / half * Math.PI / 2), 2) : 0;
+}
+const layer = document.createElement("canvas"); layer.width = 1280; layer.height = 720; const q = layer.getContext("2d");
+function line(now) {
+  const on = moving(), [low, high] = on ? LIGHT[pick.light] : [.6, .6], end = Math.min(5, WAY.all * .4);
+  // neighbours share an edge: adding them up leaves no seams
+  q.globalCompositeOperation = "copy"; q.fillStyle = "rgba(0,0,0,0)"; q.fillRect(0, 0, 1280, 720); q.globalCompositeOperation = "lighter";
+  for (let i = 1; i < CUTS.length; i++) {
+    const a = CUTS[i - 1], b = CUTS[i]; if (a.gone || b.gone) continue;
+    const d = (a.d + b.d) / 2, f = on ? glow(d, now) : 0, most = (low + (high - low) * f) * Math.min(1, d / 1.2) * Math.min(1, (WAY.all - d) / end), w = Math.round(208 + 36 * f);
+    for (const [l, r, c, s] of [[0, 1, NAV, .28], [1, 2, `255,${w},${w}`, 1], [2, 3, NAV, .28]]) {
+      q.fillStyle = `rgba(${c},${Math.max(0, most * s)})`; q.beginPath(); q.moveTo(...a.x[l]); q.lineTo(...a.x[r]); q.lineTo(...b.x[r]); q.lineTo(...b.x[l]); q.fill();
+    }
+  }
+  g.drawImage(layer, 0, 0);
+}
+
+/* ---- drawing */
+const PLACE = { n: "마을", d: 612, m: spot(948, 612, 1.5) };
+let scene = "field";
+function go(id) { scene = id; draw(); renderSecs(); }
+function tick(now) { if (pics.field.ok && pics.front.ok) { g.drawImage(pics.field, 0, 0); g.drawImage(pics.front, 0, 0); line(now); } requestAnimationFrame(tick); }
+function draw() {
+  const s = pr(...PLACE.m), x = 640 + Math.max(-60, Math.min(60, Math.atan2(PLACE.m[0], PLACE.m[2]) * 180 / Math.PI)) * 230.4 / 60;
+  el("world").innerHTML = `<div class="tag" style="left:${s[0]}px;top:${s[1] - 6}px;color:rgb(${NAV})">${PLACE.n} ${PLACE.d}m</div><div class="flag" style="left:${s[0] - 2}px;top:${s[1] - 2}px;--c:rgb(${NAV})"></div>`
+    + `<div class="flag" style="left:${x - 2}px;top:14px;--c:rgb(${NAV})"></div><div class="stag" style="left:${x}px;color:rgb(${NAV})">${PLACE.n}<i>·</i>${PLACE.d}m</div>`;
+  el("lbl").textContent = `'${PLACE.n}' 길 안내 중` + (moving() ? "" : " · 움직임 없음(지금)");
+  const way = "left:606px;top:178px;width:416px;height:534px";
+  el("zones").innerHTML = `<div class="z cand" data-c="look" style="${way}"></div>` + (moving() ? `<div class="z new" style="${way}"></div>` : "");
+}
+document.fonts.ready.then(() => draw());
+
+/* ---- candidate tooltip: only while Shift is held; stays when the mouse moves onto it or Shift is let go */
+let shift = false, mouse = null, tipKey = null;
+function hideTip() { el("ctip").style.display = "none"; tipKey = null; }
+function tipAt() {
+  if (!mouse) return;
+  const under = document.elementsFromPoint(...mouse); if (under.some(n => n.id === "ctip")) return;
+  const z = under.filter(n => n.dataset && n.dataset.c).sort((a, b) => a.offsetWidth * a.offsetHeight - b.offsetWidth * b.offsetHeight)[0];
+  if (!z || z.dataset.c === tipKey) return;
+  tipKey = z.dataset.c; tipHtml(); const t = el("ctip"); t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(mouse[0] - 10, innerWidth - t.offsetWidth - 8)) + "px"; t.style.top = Math.max(8, Math.min(mouse[1] - 10, innerHeight - t.offsetHeight - 8)) + "px";
+}
+function tipHtml() {
+  const it = OPTS[tipKey];
+  el("ctip").innerHTML = `<h4>${it.title}</h4>` + it.list.map(o => `<div class="o${pick[tipKey] === o.id ? " cur" : ""}" data-k="${tipKey}" data-id="${o.id}">${o.name}${badges(o)}<div class="d">${o.desc}</div></div>`).join("");
+}
+el("ctip").addEventListener("click", e => { const o = e.target.closest(".o"); if (o) { choose(o.dataset.k, o.dataset.id, false); tipHtml(); } });
+addEventListener("mousemove", e => { mouse = [e.clientX, e.clientY]; if (shift) tipAt(); else if (tipKey && !e.target.closest(".ctip")) { const r = el("ctip").getBoundingClientRect(); if (mouse[0] < r.left - 24 || mouse[0] > r.right + 24 || mouse[1] < r.top - 24 || mouse[1] > r.bottom + 24) hideTip(); } });
+addEventListener("mousedown", e => { if (!e.target.closest(".ctip")) hideTip(); });
+const setShift = on => { shift = on; document.body.classList.toggle("shift", on); if (on) tipAt(); };
+addEventListener("keydown", e => { if (e.key === "Shift" && !shift && !/TEXTAREA|INPUT/.test(e.target.tagName)) setShift(true); });
+addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+addEventListener("blur", () => setShift(false));
+
+/* ---- side note */
+function choose(k, id, focus) {
+  pick[k] = id; save();
+  if (OPTS[k].scene && OPTS[k].scene !== scene) go(OPTS[k].scene);
+  draw();
+  renderNotes(); if (focus) { const a = document.querySelector(`textarea[data-k="${k}"][data-id="${id}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function grow(a) { a.style.height = "auto"; a.style.height = a.scrollHeight + 2 + "px"; }
+function renderSecs() { document.querySelectorAll(".sec").forEach(s => s.classList.toggle("on", s.dataset.s === scene)); }
+function renderNotes() {
+  let last = null, i = 0;
+  const top = el("list").scrollTop;
+  el("list").innerHTML = Object.entries(OPTS).map(([k, it]) => {
+    let head = ""; if (it.scene && it.scene !== last) { last = it.scene; head = `<div class="sec" data-s="${last}">${SCENES.find(s => s.id === last).name}</div>`; }
+    return head + `<div class="item"><h3>${++i}. ${it.title}</h3>` + it.list.map(o => `<div class="orow${pick[k] === o.id ? " sel" : ""}" data-k="${k}" data-id="${o.id}"><span class="n">${o.name}</span>${badges(o)}<div class="d">${o.desc}</div><textarea rows="1" data-k="${k}" data-id="${o.id}" placeholder="추가 의견 (선택)"></textarea></div>`).join("") + "</div>";
+  }).join("");
+  document.querySelectorAll(".orow textarea").forEach(a => { a.value = notes[a.dataset.k + "/" + a.dataset.id] || ""; if (a.offsetParent) grow(a); });
+  el("list").scrollTop = top; renderSecs();
+}
+el("list").addEventListener("click", e => {
+  if (e.target.tagName === "TEXTAREA") return;
+  const s = e.target.closest(".sec"); if (s) { go(s.dataset.s); return; }
+  const o = e.target.closest(".orow"); if (o) choose(o.dataset.k, o.dataset.id, true);
+});
+el("list").addEventListener("input", e => { const a = e.target; notes[a.dataset.k + "/" + a.dataset.id] = a.value; grow(a); save(); });
+
+let toastT; function flash(m) { const t = el("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+function oldCopy(text) { const a = document.createElement("textarea"); a.value = text; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+el("copy").addEventListener("click", async () => {
+  const out = ["[경로 애니메이션 시안 1차]"].concat(Object.entries(OPTS).map(([k, it]) => {
+    const o = it.list.find(x => x.id === pick[k]), n = o && (notes[k + "/" + o.id] || "").trim();
+    return `- ${it.title}: ${o ? o.name : "안 고름"}${n ? " (" + n.replace(/\n/g, " / ") + ")" : ""}`;
+  })).join("\n");
+  let ok = oldCopy(out); if (!ok) try { await navigator.clipboard.writeText(out); ok = true; } catch (e) {}
+  el("manual").style.display = ok ? "none" : "block";
+  if (ok) flash("복사했습니다"); else { el("manualText").value = out; el("manualText").focus(); el("manualText").select(); }
+});
+el("showNew").addEventListener("change", e => document.body.classList.toggle("shownew", e.target.checked));
+
+renderNotes(); go(scene); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
