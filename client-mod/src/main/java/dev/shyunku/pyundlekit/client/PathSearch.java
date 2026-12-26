@@ -90,8 +90,13 @@ public final class PathSearch {
     /**
      * The way as points on the ground, one after the other; whole: it gets to the place. cells: every block it goes
      * through. works: the player has to put blocks under them or dig on the way; dug: the ones that are in a wall now.
+     * spent: what the way costs up to each point; beyond: what is guessed for the rest of a way that ends before the place.
      */
-    public record Route(double[][] points, boolean whole, long[] cells, double toX, double toY, double toZ, boolean works, java.util.Set<Long> dug) {
+    public record Route(double[][] points, double[] spent, double beyond, boolean whole, long[] cells, double toX, double toY, double toZ, boolean works, java.util.Set<Long> dug) {
+        /** What is left to pay from so far along the leg after point i. */
+        double left(int i, double share) {
+            return spent[spent.length - 1] - spent[i] - (spent[i + 1] - spent[i]) * share + beyond;
+        }
     }
 
     private final Terrain terrain;
@@ -138,6 +143,8 @@ public final class PathSearch {
     /** Spots a search for a way with work may look at, first and if nothing else helps. */
     int workLimit = 200_000;
     static final int MOST_WORK = 1_000_000;
+    /** The same where somebody can walk there, but only a long way round. */
+    private static final int DETOUR_WORK = 600_000;
     /** For a place beyond the known land; what was found by then is a way in its direction. */
     private static final int FAR_LIMIT = 300_000;
 
@@ -242,9 +249,10 @@ public final class PathSearch {
      */
     Route onto(Route route, double fromX, double fromY, double fromZ) {
         double[][] points = route.points();
+        double[] spent = route.spent();
         double[] left = new double[points.length];
-        for (int i = points.length - 2; i >= 0; i--) {
-            left[i] = left[i + 1] + Math.sqrt(Math.pow(points[i][0] - points[i + 1][0], 2) + Math.pow(points[i][1] - points[i + 1][1], 2) + Math.pow(points[i][2] - points[i + 1][2], 2));
+        for (int i = 0; i < points.length; i++) {
+            left[i] = spent[points.length - 1] - spent[i];
         }
         double[] need = needs(points);
         Long2IntOpenHashMap corners = new Long2IntOpenHashMap();
@@ -292,17 +300,43 @@ public final class PathSearch {
         }
         Route first = route(here, false, 0, 0, 0);
         List<double[]> all = new ArrayList<>(List.of(first.points()));
+        List<Double> costs = new ArrayList<>();
+        for (double cost : first.spent()) {
+            costs.add(cost);
+        }
+        double before = costs.getLast();
         for (int i = corner; i < points.length; i++) {
             if (i > corner || first.points().length == 1 || Math.abs(points[i][1] - all.getLast()[1]) > 0.01) {
                 all.add(points[i]);
+                costs.add(before + spent[i] - spent[corner]);
             }
         }
         it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet cells = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet(first.cells());
         for (long cell : route.cells()) {
             cells.add(cell);
         }
-        worth = least;
-        return new Route(all.toArray(new double[0][]), route.whole(), cells.toLongArray(), route.toX(), route.toY(), route.toZ(), route.works(), route.dug());
+        worth = least + route.beyond();
+        return new Route(all.toArray(new double[0][]), costs.stream().mapToDouble(Double::doubleValue).toArray(), route.beyond(), route.whole(), cells.toLongArray(), route.toX(), route.toY(), route.toZ(), route.works(), route.dug());
+    }
+
+    /**
+     * Whether a way found from where the player is now is worth leaving the one they are on for, which has so much left to
+     * pay. Land that is out of sight again must not turn them round: a way that gets there only goes for a clearly better
+     * one that does as well. One that ends before the place was a guess; it goes as soon as more is known.
+     */
+    boolean better(Route found, Route old, double left) {
+        if (old.whole() ? !found.whole() : found.whole() || !atEdge(old)) {
+            return !old.whole();
+        }
+        return worth <= left * 0.9 - 2;
+    }
+
+    /** Whether the land still ends where this way does. */
+    private boolean atEdge(Route route) {
+        double[] end = route.points()[route.points().length - 1];
+        int x = (int) Math.floor(end[0]);
+        int z = (int) Math.floor(end[2]);
+        return !terrain.known(x + 1, z) || !terrain.known(x - 1, z) || !terrain.known(x, z + 1) || !terrain.known(x, z - 1);
     }
 
     /** Whether it is only a few steps from one point to another. */
@@ -377,7 +411,7 @@ public final class PathSearch {
             return walk;
         }
         if (walk != null || !terrain.known(toX, toZ)) {
-            Route work = ahead(fromX, fromY, fromZ, toX, toY, toZ, walk == null ? Double.MAX_VALUE : worth, workLimit);
+            Route work = ahead(fromX, fromY, fromZ, toX, toY, toZ, walk == null ? Double.MAX_VALUE : worth, walk != null && walk.whole() ? DETOUR_WORK : workLimit);
             visited += looked;
             return work != null ? work : walk;
         }
@@ -800,16 +834,20 @@ public final class PathSearch {
             return null;
         }
         List<Long> way = new ArrayList<>();
+        List<Double> costs = new ArrayList<>();
         for (int at = here; at >= 0; at = parent[at]) {
             way.add(keys[at]);
+            costs.add(cost[at]);
         }
         way = new ArrayList<>(way.reversed());
+        costs = new ArrayList<>(costs.reversed());
         for (int at = back.parent[there]; at >= 0; at = back.parent[at]) {
             way.add(back.keys[at]);
+            costs.add(least - back.cost[at]);
         }
         worth = least;
         working = true;
-        Route route = route(way, true, toX, toY, toZ);
+        Route route = route(way, costs, true, toX, toY, toZ);
         working = false;
         return route;
     }
@@ -1073,19 +1111,21 @@ public final class PathSearch {
 
     private Route route(int end, boolean whole, int toX, int toY, int toZ) {
         List<Long> way = new ArrayList<>();
+        List<Double> costs = new ArrayList<>();
         for (int at = end; at >= 0; at = parent[at]) {
             way.add(keys[at]);
+            costs.add(cost[at]);
         }
-        return route(way.reversed(), whole, toX, toY, toZ);
+        return route(way.reversed(), costs.reversed(), whole, toX, toY, toZ);
     }
 
-    private Route route(List<Long> way, boolean whole, int toX, int toY, int toZ) {
-        Route route = route(way, whole, toX, toY, toZ, true);
+    private Route route(List<Long> way, List<Double> costs, boolean whole, int toX, int toY, int toZ) {
+        Route route = route(way, costs, whole, toX, toY, toZ, true);
         // cut short through a pocket of air it may leave too little time to breathe
-        return lasts(route, 0, 0) ? route : route(way, whole, toX, toY, toZ, false);
+        return lasts(route, 0, 0) ? route : route(way, costs, whole, toX, toY, toZ, false);
     }
 
-    private Route route(List<Long> way, boolean whole, int toX, int toY, int toZ, boolean cut) {
+    private Route route(List<Long> way, List<Double> costs, boolean whole, int toX, int toY, int toZ, boolean cut) {
         java.util.Set<Long> dug = new java.util.HashSet<>();
         for (long key : way) {
             if (working && !fits(keyX(key), keyY(key), keyZ(key))) {
@@ -1097,6 +1137,8 @@ public final class PathSearch {
         cells.addAll(way);
         int i = 0;
         points.add(point(way.get(0)));
+        List<Double> spent = new ArrayList<>();
+        spent.add(costs.get(0));
         while (i < way.size() - 1) {
             // as far straight ahead as the ground allows
             int next = i + 1;
@@ -1110,9 +1152,14 @@ public final class PathSearch {
                 straight(way.get(i), way.get(next), cells);
             }
             corner(points, points.getLast(), point(way.get(next)));
+            // the points at an edge share the cost of the step over it
+            for (int k = 1, n = points.size() - spent.size(); k <= n; k++) {
+                spent.add(costs.get(i) + (costs.get(next) - costs.get(i)) * k / n);
+            }
             i = next;
         }
-        return new Route(points.toArray(new double[0][]), whole, cells.toLongArray(), toX, toY, toZ, working, dug);
+        double beyond = whole ? 0 : Math.max(0, worth - costs.getLast());
+        return new Route(points.toArray(new double[0][]), spent.stream().mapToDouble(Double::doubleValue).toArray(), beyond, whole, cells.toLongArray(), toX, toY, toZ, working, dug);
     }
 
     /** Up or down an edge the line goes straight up or down, not through the block. */
@@ -1185,13 +1232,13 @@ public final class PathSearch {
         return true;
     }
 
-    /** Whether a way found earlier can still be walked. */
+    /** Whether a way found earlier can still be walked, as far as the land is known. */
     boolean holds(Route route) {
         for (long cell : route.cells()) {
             int x = keyX(cell);
             int z = keyZ(cell);
             int y = keyY(cell);
-            if (!terrain.known(x, z) || foot(x, y, z) == NONE && !(route.works() && (fits(x, y, z) || route.dug().contains(cell) && dig(x, y, z) >= 0 && dig(x, y + 1, z) >= 0))) {
+            if (terrain.known(x, z) && foot(x, y, z) == NONE && !(route.works() && (fits(x, y, z) || route.dug().contains(cell) && dig(x, y, z) >= 0 && dig(x, y + 1, z) >= 0))) {
                 return false;
             }
         }

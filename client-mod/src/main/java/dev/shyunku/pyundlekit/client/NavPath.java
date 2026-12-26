@@ -2,6 +2,7 @@ package dev.shyunku.pyundlekit.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
@@ -47,7 +49,8 @@ public final class NavPath {
     private static final double TURN = 14;
     /** Spots a search may look at before it gives up. More spots than the known land has: a way is only missing if there is none. */
     private static final int LIMIT = 1_500_000;
-    private static final int MAX_CHUNKS = 12;
+    /** How many chunks around the player are remembered: the server takes land out of sight back, at 8 chunks already. */
+    private static final int KEEP = 16;
     /** Spots to look at for the few steps back onto the way. */
     private static final int STEPS = 600;
     /** Further from the way than this, a new one is looked for. */
@@ -106,6 +109,9 @@ public final class NavPath {
     private static boolean soFar;
     private static BlockPos goal;
     private static ClientLevel level;
+    /** The land seen so far, also what is out of sight again: else a way turns round each time some of it comes and goes. */
+    private static final Long2ObjectOpenHashMap<ChunkAccess> SEEN = new Long2ObjectOpenHashMap<>();
+    private static ClientLevel seenLevel;
     /** Where the player is, for the searches. */
     private static volatile Vec3 here = Vec3.ZERO;
 
@@ -191,7 +197,35 @@ public final class NavPath {
         return way == null ? 0 : way.route.dug().size();
     }
 
+    /** For tests: how many chunks are remembered. */
+    public static int remembered() {
+        return SEEN.size();
+    }
+
+    /** Keeps the chunks around the player, guided or not: the way back leads through land they came through. */
+    private static void remember(Minecraft client) {
+        if (client.level != seenLevel) {
+            SEEN.clear();
+            seenLevel = client.level;
+        }
+        if (client.level == null || client.player == null || client.level.getGameTime() % 20 != 0) {
+            return;
+        }
+        int cx = client.player.getBlockX() >> 4;
+        int cz = client.player.getBlockZ() >> 4;
+        SEEN.values().removeIf(chunk -> Math.abs(chunk.getPos().x() - cx) > KEEP || Math.abs(chunk.getPos().z() - cz) > KEEP);
+        for (int z = cz - KEEP; z <= cz + KEEP; z++) {
+            for (int x = cx - KEEP; x <= cx + KEEP; x++) {
+                ChunkAccess chunk = client.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                if (chunk != null) {
+                    SEEN.put(ChunkPos.pack(x, z), chunk);
+                }
+            }
+        }
+    }
+
     private static void tick(Minecraft client) {
+        remember(client);
         SocialHud.Nav nav = SocialHud.nav();
         if (nav == null || client.player == null || client.level == null) {
             if (goal != null) {
@@ -380,9 +414,9 @@ public final class NavPath {
         int mine = round;
         int turn = ++exactRound;
         BlockPos to = goal;
-        // a whole way that is good enough is only given up for one that is clearly shorter
-        boolean had = !lost && !needed && !soFar && way.route.whole() && !way.route.works();
-        double left = had ? way.all() - along : 0;
+        // the way they are on is only given up for one that is clearly better
+        PathSearch.Route on = !lost && !needed && !soFar ? way.route : null;
+        double left = on == null ? 0 : on.left(leg(way, along), share(way, along));
         boolean something = known != null && !needed;
         double used = used(client);
         EXACT.execute(() -> {
@@ -423,7 +457,7 @@ public final class NavPath {
                 failed = true;
             }
             PathSearch.Route answer = found == null || found.points().length < 2 ? null : found;
-            double worth = search.worth;
+            boolean stay = answer != null && on != null && (near && on.whole() || !search.better(answer, on, left));
             boolean part = near;
             boolean again = failed;
             client.execute(() -> {
@@ -438,7 +472,7 @@ public final class NavPath {
                 if (part) {
                     restUntil = System.currentTimeMillis() + (long) Math.min(REST_MILLIS, 3 * lastSearchMillis);
                 }
-                if (answer != null && !(had && !needed && (part || answer.whole() && worth > left * 0.9 - 2))) {
+                if (answer != null && !(stay && !needed)) {
                     show(client, answer, me, false);
                 }
                 if (answer != null) {
@@ -482,14 +516,15 @@ public final class NavPath {
     }
 
     private static PathTerrain gather(Minecraft client, Vec3 me) {
-        int radius = Math.min(MAX_CHUNKS, client.options.getEffectiveRenderDistance() + 1);
+        int radius = KEEP;
         int size = radius * 2 + 1;
         int minX = ((int) Math.floor(me.x) >> 4) - radius;
         int minZ = ((int) Math.floor(me.z) >> 4) - radius;
         ChunkAccess[] chunks = new ChunkAccess[size * size];
         for (int z = 0; z < size; z++) {
             for (int x = 0; x < size; x++) {
-                chunks[z * size + x] = client.level.getChunkSource().getChunk(minX + x, minZ + z, ChunkStatus.FULL, false);
+                ChunkAccess chunk = client.level.getChunkSource().getChunk(minX + x, minZ + z, ChunkStatus.FULL, false);
+                chunks[z * size + x] = chunk != null || client.level != seenLevel ? chunk : SEEN.get(ChunkPos.pack(minX + x, minZ + z));
             }
         }
         return new PathTerrain(chunks, minX, minZ, size, client.level.getMinY(), client.level.getMaxY());
