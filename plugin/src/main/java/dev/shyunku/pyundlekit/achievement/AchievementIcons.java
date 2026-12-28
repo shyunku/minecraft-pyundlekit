@@ -40,7 +40,7 @@ public final class AchievementIcons {
         return current.getOrDefault(definition.id(), 0);
     }
 
-    private static String baseKey(AchievementDef definition) {
+    static String baseKey(AchievementDef definition) {
         String statKey = definition.statKey();
         int separator = statKey.indexOf(':');
         return separator < 0 ? statKey : statKey.substring(0, separator);

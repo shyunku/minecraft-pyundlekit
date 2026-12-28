@@ -10,6 +10,7 @@ import dev.shyunku.pyundlekit.UpdateNotes;
 import dev.shyunku.pyundlekit.achievement.AchievementDef;
 import dev.shyunku.pyundlekit.achievement.AchievementDefs;
 import dev.shyunku.pyundlekit.achievement.AchievementIcons;
+import dev.shyunku.pyundlekit.achievement.AchievementOrder;
 import dev.shyunku.pyundlekit.achievement.AchievementRepository;
 import dev.shyunku.pyundlekit.achievement.LeaderboardEntry;
 import dev.shyunku.pyundlekit.achievement.PlayerAchievementProfile;
@@ -517,7 +518,7 @@ public final class MenuChannel implements PluginMessageListener {
         }
 
         JsonArray array = new JsonArray();
-        for (AchievementDef definition : AchievementDefs.DEFS.values()) {
+        for (AchievementDef definition : AchievementOrder.sort(AchievementDefs.DEFS.values(), unlocked)) {
             if (AchievementDefs.ALL_ACHIEVEMENTS_ID.equals(definition.id())) {
                 continue;
             }

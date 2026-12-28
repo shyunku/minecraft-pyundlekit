@@ -1,6 +1,7 @@
 package dev.shyunku.pyundlekit.achievement;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -582,7 +583,8 @@ public final class AchievementDefs {
 
         add(defs, ALL_ACHIEVEMENTS_ID, "명예의 전당", "all_achievements", 1, 30000);
 
-        return Map.copyOf(defs);
+        // Map.copyOf would shuffle the written order on every server start (#103).
+        return Collections.unmodifiableMap(defs);
     }
 
     private static void add(
