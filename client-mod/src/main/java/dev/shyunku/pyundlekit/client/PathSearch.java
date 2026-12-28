@@ -58,8 +58,8 @@ public final class PathSearch {
     static final double BACK = 40;
     /** With hardly any air left there still has to be a way up. */
     private static final double MOST_USED = 40;
-    /** Digging a block under water takes as long as swimming this far. */
-    private static final double DIG_BREATH = 20;
+    /** Water comes in while a wall is opened to it: digging the rest of that spot takes as long as swimming this far. */
+    private static final double OPENING = 20;
     /** Spots under water are kept apart by how much air is left: a longer way with more air may get further. */
     private static final int BREATHS = 11;
     /** A wall is worth this many blocks of walking times its thickness to the power of 1.5. */
@@ -735,10 +735,30 @@ public final class PathSearch {
         if (free(here & 15)) {
             return 0;
         }
-        if ((here & DIG) == 0 || kind(x + 1, y, z) == BAD || kind(x - 1, y, z) == BAD || kind(x, y, z + 1) == BAD || kind(x, y, z - 1) == BAD || kind(x, y + 1, z) == BAD) {
+        if ((here & DIG) == 0 || beside(x, y, z, BAD)) {
             return -100;
         }
         return 1;
+    }
+
+    /** Whether something that flows would come in where this block is. */
+    private boolean beside(int x, int y, int z, int kind) {
+        return kind(x + 1, y, z) == kind || kind(x - 1, y, z) == kind || kind(x, y, z + 1) == kind || kind(x, y, z - 1) == kind || kind(x, y + 1, z) == kind;
+    }
+
+    /** Whether this block is in the way and holds back water. */
+    private boolean dam(int x, int y, int z) {
+        return !free(kind(x, y, z)) && beside(x, y, z, WATER);
+    }
+
+    /** Whether this spot is in a wall and fills with water once it is dug free. */
+    private boolean floods(int x, int y, int z) {
+        return (dam(x, y, z) || dam(x, y + 1, z)) && foot(x, y, z) == NONE;
+    }
+
+    /** Whether one can dig from this spot. Under water it takes longer than a breath lasts, so nobody is led through a wall there. */
+    private boolean digs(int x, int y, int z) {
+        return !under(x, y, z) && !floods(x, y, z);
     }
 
     private boolean floor(int x, int y, int z) {
@@ -749,6 +769,9 @@ public final class PathSearch {
     private void work(int at, int x, int y, int z, int toX, int toY, int toZ) {
         if (fits(x, y + 1, z)) {
             step(at, x, y + 1, z, BUILD, toX, toY, toZ);
+        }
+        if (!digs(x, y, z)) {
+            return;
         }
         int deep = Math.min(wall[at] + 1, DEEPER.length - 1);
         for (int d = 0; d < 4; d++) {
@@ -770,7 +793,12 @@ public final class PathSearch {
 
     /** How much has to be dug to get from one spot to the next, at most one up or down; below zero if it can't be. */
     private int through(int x, int y, int z, int nx, int ny, int nz) {
-        return (foot(nx, ny, nz) != NONE ? 0 : dig(nx, ny, nz) + dig(nx, ny + 1, nz)) + (ny > y ? dig(x, y + 2, z) : ny < y ? dig(nx, y + 1, nz) : 0);
+        return (foot(nx, ny, nz) != NONE ? 0 : dig(nx, ny, nz) + dig(nx, ny + 1, nz)) + (ny > y ? above(x, y + 2, z) : ny < y ? above(nx, y + 1, nz) : 0);
+    }
+
+    /** The same as dig for a block over the head, which must not let water in. */
+    private int above(int x, int y, int z) {
+        return dam(x, y, z) ? -100 : dig(x, y, z);
     }
 
     private void wallStep(int at, int x, int y, int z, double length, int deep, int toX, int toY, int toZ) {
@@ -900,7 +928,7 @@ public final class PathSearch {
                     }
                     int dug = through(px, py, pz, x, y, z);
                     double length = (up > 0 ? 1.6 : 1) * pace(px, py, pz) + (foot == SWIM && kind(px, py, pz) != WATER ? WET : 0);
-                    if (dug > 0 && floor(x, y, z)) {
+                    if (dug > 0 && floor(x, y, z) && digs(px, py, pz)) {
                         reach(px, py, pz, cost[at] + length + DEEPER[deep], at, deep);
                     } else if (dug == 0 && foot != NONE && 16 * up + height(foot) - Math.max(0, height(foot(px, py, pz))) <= JUMP) {
                         reach(px, py, pz, cost[at] + length, at, 0);
@@ -913,7 +941,7 @@ public final class PathSearch {
                     }
                 }
             }
-            if (foot == NONE && dig(x, y, z) > 0 && room(x, y + 1, z)) {
+            if (foot == NONE && dig(x, y, z) > 0 && room(x, y + 1, z) && digs(x, y + 1, z)) {
                 reach(x, y + 1, z, cost[at] + 2 + DEEPER[deep], at, deep);
             }
         }
@@ -967,7 +995,7 @@ public final class PathSearch {
         if (order >= bound) {
             return;
         }
-        double breath = breathes ? breath(key, from, deep) : 0;
+        double breath = breathes ? breath(key, from) : 0;
         if (breath > BREATH) {
             return;
         }
@@ -1015,16 +1043,19 @@ public final class PathSearch {
     }
 
     /** How much of a breath is used up after a step to this spot. */
-    private double breath(long key, int from, int deep) {
+    private double breath(long key, int from) {
         int x = keyX(key);
         int y = keyY(key);
         int z = keyZ(key);
         boolean under = under(x, y, z);
+        long last = from < 0 ? key : keys[from];
+        // in a search from the end the step leads from here to the spot looked at before
+        boolean opening = working && (reverse ? floods(keyX(last), keyY(last), keyZ(last)) : floods(x, y, z));
         if (from < 0) {
             return !under ? 0 : reverse ? BREATH - BACK : Math.min(used, MOST_USED);
         }
         double had = air[from];
-        if (!under && had == 0 && !reverse) {
+        if (!under && had == 0 && !reverse && !opening) {
             return 0;
         }
         // nobody is told to wait for their breath: each place to breathe at counts once
@@ -1033,13 +1064,8 @@ public final class PathSearch {
                 return Double.MAX_VALUE;
             }
         }
-        long last = keys[from];
         double length = Math.sqrt(Math.pow(x - keyX(last), 2) + Math.pow(y - keyY(last), 2) + Math.pow(z - keyZ(last), 2));
-        if (reverse) {
-            // the step leads from here to the spot looked at before; a wall is dug on the air left from the water in front of it
-            return deep > 0 ? had + length + (under ? DIG_BREATH * deep : 0) : breath(had, under(keyX(last), keyY(last), keyZ(last)), length);
-        }
-        return deep > 0 && had > 0 ? had + length + DIG_BREATH : breath(had, under, length);
+        return opening ? had + length + OPENING : breath(had, reverse ? under(keyX(last), keyY(last), keyZ(last)) : under, length);
     }
 
     private void push(int value, double order) {
