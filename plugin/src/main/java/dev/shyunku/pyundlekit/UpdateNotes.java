@@ -5,6 +5,14 @@ import java.util.List;
 public final class UpdateNotes {
     private static final List<VersionNote> NOTES = List.of(
         new VersionNote(
+            "1.1.3v",
+            List.of(
+                "§f화로에서 물을 끓이는 시간을 10초에서 6초로 줄였습니다.",
+                "§f업적 목록이 서버를 켤 때마다 섞이던 것을 고쳤습니다. 달성한 업적이 먼저 나옵니다.",
+                "§f일부 업적에 조건 대신 색상 코드가 나오던 것을 고쳤습니다."
+            )
+        ),
+        new VersionNote(
             "1.1.2v",
             List.of(
                 "§f길 안내가 물속에서 벽을 캐야 하는 길로 이끌던 것을 고쳤습니다.",
