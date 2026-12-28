@@ -37,7 +37,7 @@ public final class FoodSettings {
     }
 
     public record Def(String id, String name, Where where, List<Ingredient> ingredients, Container container, int count,
-        double seconds, int hunger, float saturation, int thirst, float eatSeconds, int stack, boolean water,
+        double seconds, int hunger, float saturation, double thirst, float eatSeconds, int stack, boolean water,
         List<Effect> effects, double sick, int thirstRelief, boolean drink, boolean alwaysEat, Material returns, float xp) {
     }
 
@@ -168,7 +168,7 @@ public final class FoodSettings {
         }
         return new Def(id, f.getString("name", id), where, List.copyOf(ingredients), container,
             Math.max(1, f.getInt("count", 1)), Math.max(0, f.getDouble("seconds", 10)), hunger,
-            (float) Math.max(0, f.getDouble("saturation", 0)), f.getInt("thirst", 0),
+            (float) Math.max(0, f.getDouble("saturation", 0)), f.getDouble("thirst", 0),
             (float) Math.max(0.05, f.getDouble("eatSeconds", 1.6)), Math.max(1, Math.min(99, f.getInt("stack", 16))),
             f.getBoolean("water", false), List.copyOf(effects), Math.max(0, Math.min(100, f.getDouble("sick", 0))) / 100D,
             Math.max(0, f.getInt("thirstRelief", 0)), drink, f.getBoolean("alwaysEat", drink || hunger == 0), returns,

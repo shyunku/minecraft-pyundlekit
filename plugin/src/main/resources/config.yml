@@ -106,28 +106,29 @@ thirst:
     sweet_berries: 1
     glow_berries: 1
     ominous_bottle: 1
+  # Dry food may cost half a point; two halves make one.
   foods:
-    bread: -2
-    cookie: -2
-    dried_kelp: -2
-    baked_potato: -2
-    pumpkin_pie: -2
-    cooked_beef: -1
-    cooked_porkchop: -1
-    cooked_mutton: -1
-    cooked_chicken: -1
-    cooked_rabbit: -1
-    cooked_cod: -1
-    cooked_salmon: -1
-    beef: -1
-    porkchop: -1
-    mutton: -1
-    chicken: -1
-    rabbit: -1
-    cod: -1
-    salmon: -1
-    tropical_fish: -1
-    rotten_flesh: -2
+    bread: -1
+    cookie: -1
+    dried_kelp: -1
+    baked_potato: -1
+    pumpkin_pie: -1
+    cooked_beef: -0.5
+    cooked_porkchop: -0.5
+    cooked_mutton: -0.5
+    cooked_chicken: -0.5
+    cooked_rabbit: -0.5
+    cooked_cod: -0.5
+    cooked_salmon: -0.5
+    beef: -0.5
+    porkchop: -0.5
+    mutton: -0.5
+    chicken: -0.5
+    rabbit: -0.5
+    cod: -0.5
+    salmon: -0.5
+    tropical_fish: -0.5
+    rotten_flesh: -1
     # Juicy foods
     apple: 1
     carrot: 1
@@ -315,7 +316,7 @@ food:
       seconds: 15
       hunger: 12
       saturation: 15
-      thirst: -1
+      thirst: -0.5
       eatSeconds: 2.4
     omelette:
       name: "오믈렛"
@@ -375,7 +376,7 @@ food:
       ingredients: [bread, "#cooked_meat", "#vegetable"]
       hunger: 10
       saturation: 12
-      thirst: -1
+      thirst: -0.5
       effects:
         - {type: regeneration, level: 1, seconds: 10, chance: 100}
     jerky:
@@ -387,7 +388,7 @@ food:
       xp: 0.35
       hunger: 3
       saturation: 4.8
-      thirst: -2
+      thirst: -1
       eatSeconds: 0.8
       stack: 64
     field_ration:
@@ -396,7 +397,7 @@ food:
       ingredients: [golden_carrot, "pyundlekit:jerky", bread]
       hunger: 10
       saturation: 16
-      thirst: -1
+      thirst: -0.5
       effects:
         - {type: absorption, level: 1, seconds: 60, chance: 100}
 

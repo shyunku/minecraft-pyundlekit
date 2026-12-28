@@ -161,9 +161,9 @@ public final class ThirstService implements Listener {
     }
 
     /** Thirst change of our own foods (#44), or null for anything else. */
-    private java.util.function.Function<ItemStack, Integer> customThirst;
+    private java.util.function.Function<ItemStack, Double> customThirst;
 
-    public void setCustomThirst(java.util.function.Function<ItemStack, Integer> customThirst) {
+    public void setCustomThirst(java.util.function.Function<ItemStack, Double> customThirst) {
         this.customThirst = customThirst;
     }
 
@@ -270,11 +270,9 @@ public final class ThirstService implements Listener {
         if (leavesBottle(item)) {
             gatherBottles(player, event.getHand());
         }
-        Integer custom = customThirst == null ? null : customThirst.apply(item);
+        Double custom = customThirst == null ? null : customThirst.apply(item);
         if (custom != null) {
-            if (custom != 0) {
-                change(player, custom);
-            }
+            eat(player, custom);
             return;
         }
         if (item.getType() == Material.POTION) {
@@ -295,9 +293,9 @@ public final class ThirstService implements Listener {
             change(player, drink);
             return;
         }
-        Integer food = settings.foods.get(item.getType());
-        if (food != null && food != 0) {
-            change(player, food);
+        Double food = settings.foods.get(item.getType());
+        if (food != null) {
+            eat(player, food);
         }
     }
 
@@ -528,14 +526,29 @@ public final class ThirstService implements Listener {
             multiplier *= 0.5D;
         }
         multiplier *= extraMultiplier.applyAsDouble(player);
-        state.exhaustion += amount * multiplier;
-        int lost = 0;
-        while (state.exhaustion >= settings.exhaustionPerPoint) {
-            state.exhaustion -= settings.exhaustionPerPoint;
-            lost++;
-        }
+        spend(player, state, amount * multiplier);
+    }
+
+    private void spend(Player player, State state, double amount) {
+        state.exhaustion += amount;
+        int lost = points(state.exhaustion, settings.exhaustionPerPoint);
+        state.exhaustion -= lost * settings.exhaustionPerPoint;
         if (lost > 0) {
             change(player, -lost);
+        }
+    }
+
+    /** Whole thirst points in so much exhaustion; two halves are one in spite of rounding. */
+    static int points(double exhaustion, double perPoint) {
+        return (int) Math.floor(exhaustion / perPoint + 1e-9);
+    }
+
+    /** What a food does to the thirst. Dry food may cost half a point: that goes into the exhaustion, so two of them cost one. */
+    private void eat(Player player, double delta) {
+        if (delta > 0) {
+            change(player, (int) Math.round(delta));
+        } else if (delta < 0) {
+            spend(player, state(player), -delta * settings.exhaustionPerPoint);
         }
     }
 

@@ -42,7 +42,8 @@ public final class ThirstSettings {
     final int plainPotion;
     final int rainSeconds;
     final Map<Material, Integer> drinks;
-    final Map<Material, Integer> foods;
+    /** Below zero for dry food; halves are allowed there. */
+    final Map<Material, Double> foods;
     final int protectMinutes;
     final int starterBottles;
 
@@ -91,10 +92,10 @@ public final class ThirstSettings {
             Material.SWEET_BERRIES, 1,
             Material.GLOW_BERRIES, 1,
             Material.OMINOUS_BOTTLE, 1
-        ));
-        Map<Material, Integer> foodDefaults = new EnumMap<>(Material.class);
+        ), ConfigurationSection::getInt);
+        Map<Material, Double> foodDefaults = new EnumMap<>(Material.class);
         for (Material dry : new Material[] {Material.BREAD, Material.COOKIE, Material.DRIED_KELP, Material.BAKED_POTATO, Material.PUMPKIN_PIE}) {
-            foodDefaults.put(dry, -2);
+            foodDefaults.put(dry, -1.0D);
         }
         for (Material meat : new Material[] {
             Material.COOKED_BEEF, Material.COOKED_PORKCHOP, Material.COOKED_MUTTON, Material.COOKED_CHICKEN,
@@ -102,13 +103,13 @@ public final class ThirstSettings {
             Material.BEEF, Material.PORKCHOP, Material.MUTTON, Material.CHICKEN, Material.RABBIT,
             Material.COD, Material.SALMON, Material.TROPICAL_FISH
         }) {
-            foodDefaults.put(meat, -1);
+            foodDefaults.put(meat, -0.5D);
         }
-        foodDefaults.put(Material.ROTTEN_FLESH, -2);
+        foodDefaults.put(Material.ROTTEN_FLESH, -1.0D);
         for (Material juicy : new Material[] {Material.APPLE, Material.CARROT, Material.BEETROOT, Material.GOLDEN_APPLE, Material.GOLDEN_CARROT}) {
-            foodDefaults.put(juicy, 1);
+            foodDefaults.put(juicy, 1.0D);
         }
-        foods = materials(s.getConfigurationSection("foods"), foodDefaults);
+        foods = materials(s.getConfigurationSection("foods"), foodDefaults, ConfigurationSection::getDouble);
         protectMinutes = s.getInt("starter.halfDrainMinutes", 30);
         starterBottles = s.getInt("starter.waterBottles", 3);
     }
@@ -152,16 +153,17 @@ public final class ThirstSettings {
         return new double[] {values.get(0), values.get(1), values.get(2), values.get(3)};
     }
 
-    private static Map<Material, Integer> materials(ConfigurationSection section, Map<Material, Integer> fallback) {
+    private static <T> Map<Material, T> materials(ConfigurationSection section, Map<Material, T> fallback,
+        java.util.function.BiFunction<ConfigurationSection, String, T> value) {
         // getConfigurationSection creates an empty section when only the bundled defaults have it.
         if (section == null || section.getKeys(false).isEmpty()) {
             return Map.copyOf(fallback);
         }
-        Map<Material, Integer> result = new EnumMap<>(Material.class);
+        Map<Material, T> result = new EnumMap<>(Material.class);
         for (String key : section.getKeys(false)) {
             Material material = Material.matchMaterial(key.toUpperCase(Locale.ROOT));
             if (material != null) {
-                result.put(material, section.getInt(key));
+                result.put(material, value.apply(section, key));
             }
         }
         return Map.copyOf(result);
