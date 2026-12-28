@@ -422,7 +422,7 @@
     "boiled_water": {
       "type": "smelting",
       "input": "minecraft:water_bottle",
-      "cookTime": 200,
+      "cookTime": 120,
       "result": {
         "item": "pyundlekit:boiled_water",
         "count": 1

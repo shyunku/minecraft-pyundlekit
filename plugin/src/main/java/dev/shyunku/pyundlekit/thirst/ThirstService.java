@@ -129,7 +129,7 @@ public final class ThirstService implements Listener {
         }
         Bukkit.addRecipe(new FurnaceRecipe(recipeKey, boiledWater(1),
             // any water bottle, whatever name an anvil gave it (vanilla furnaces do not mind names either)
-            RecipeChoice.predicateChoice(item -> isPlainWater(item) && !isBoiled(item), plainWaterBottle()), 0.1F, 200));
+            RecipeChoice.predicateChoice(item -> isPlainWater(item) && !isBoiled(item), plainWaterBottle()), 0.1F, 120));
         for (Player player : Bukkit.getOnlinePlayers()) {
             load(player);
             player.discoverRecipe(recipeKey);
