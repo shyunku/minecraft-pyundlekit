@@ -98,8 +98,11 @@ public final class SeaLiveTest implements FabricClientGameTest {
             System.out.println("[SeaLiveTest] " + mode + ", deep cave: first line after " + first + " ticks, the whole after " + whole);
             tell(context, mode + ", to the deep cave");
             int done = whole;
-            expect(context, mode + ", deep cave: a whole way", client -> done >= 0);
-            if (mode.equals("survival")) {
+            if (mode.equals("creative")) {
+                expect(context, mode + ", deep cave: a whole way", client -> done >= 0);
+            } else {
+                // with one breath nobody gets there but through a wall under water (#100): the line ends before that
+                expect(context, "deep cave: nothing to dig under water", client -> NavPath.points() != null && NavPath.dug() == 0);
                 expect(context, "deep cave: air for all of it", client -> NavPath.points() != null && left(client) > 0);
             }
             context.takeScreenshot("sea-2-deep-" + mode);
