@@ -11,6 +11,7 @@
       "dev.shyunku.pyundlekit.gametest.TitleCheck",
       "dev.shyunku.pyundlekit.gametest.LiveServerTest",
       "dev.shyunku.pyundlekit.gametest.TitleLiveTest",
+      "dev.shyunku.pyundlekit.gametest.AchievementOrderLiveTest",
       "dev.shyunku.pyundlekit.gametest.WikiShots",
       "dev.shyunku.pyundlekit.gametest.OreLiveTest",
       "dev.shyunku.pyundlekit.gametest.FoodLiveTest",
