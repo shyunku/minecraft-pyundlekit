@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs or updates the admin page on the Minecraft host. Run as root from the
 # staging folder that holds this script, the files next to it and the built files:
-#   pyundle-admin.mjs, frontend/ (built page), AchievementDefs.java, AchievementIcons.java
+#   pyundle-admin.mjs, frontend/ (built page), AchievementDefs.java, AchievementIcons.java,
+#   achievement.md
 #   and pyundle-icons/ (the client mod's own achievement textures).
 # Safe to run again. It never prints secrets.
 set -euo pipefail
@@ -24,6 +25,7 @@ echo "== app files"
 install -m 644 pyundle-admin.mjs /opt/pyundle-admin/pyundle-admin.mjs
 install -m 644 AchievementDefs.java /opt/pyundle-admin/AchievementDefs.java
 install -m 644 AchievementIcons.java /opt/pyundle-admin/AchievementIcons.java
+install -m 644 achievement.md /opt/pyundle-admin/achievement.md
 cp -r frontend "/opt/pyundle-admin/frontend.$STAMP"
 chmod -R u=rwX,go=rX "/opt/pyundle-admin/frontend.$STAMP"
 if [ -d /opt/pyundle-admin/frontend ]; then

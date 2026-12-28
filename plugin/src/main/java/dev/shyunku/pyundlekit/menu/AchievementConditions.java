@@ -10,6 +10,8 @@ import java.util.Map;
 
 /** How each achievement is earned, read from the last column of docs/achievement.md (bundled in the jar). */
 final class AchievementConditions {
+    /** Columns of the achievement tables: id, stat, threshold, points, condition. */
+    private static final int COLUMNS = 5;
     private static final Map<String, String> CONDITIONS = load();
 
     private AchievementConditions() {
@@ -33,13 +35,14 @@ final class AchievementConditions {
                     continue;
                 }
                 String[] cells = line.split("\\|");
-                if (cells.length < 3) {
+                // the title table further down has three columns and would put its color here (#105)
+                if (cells.length != COLUMNS + 1) {
                     continue;
                 }
                 String id = cells[1].trim().replace("`", "");
                 String condition = cells[cells.length - 1].trim();
                 if (!id.isEmpty() && !condition.isEmpty()) {
-                    map.put(id, condition.replace("`", ""));
+                    map.put(id, condition.replace("`", "").replaceFirst("^\\(숨김\\) ", ""));
                 }
             }
         } catch (IOException ignored) {
